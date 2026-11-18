@@ -2,6 +2,7 @@ import {
   "pangbit/moonipmi" @ipmi,
   "moonbitlang/async",
   "moonbitlang/async/socket",
+  "moonbitlang/async/fs",
   "moonbitlang/async/stdio",
   "moonbitlang/core/env",
   "moonbitlang/core/string",

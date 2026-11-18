@@ -2,6 +2,7 @@
 """Direct chassis/SEL field comparisons at boundary values, on localhost only."""
 import argparse
 import json
+import re
 import struct
 
 from diagnostics_check import execute, fields, parsed
@@ -132,6 +133,111 @@ def boot_flags_projection(value):
     return text
 
 
+def check_boot_mailbox(args, ipmitool, reference):
+    executions, leaves = [], []
+
+    def run(mode, moon, request, raw, completion=0):
+        result, trace, elapsed = execute(args.moon_client if moon else ipmitool, mode, moon=moon,
+                                         model=BootOptions(request, raw, completion))
+        allowed = {(0, 9), (6, 0x3b), (6, 0x3c)}
+        if not moon:
+            allowed |= {(6, 1), (0x2c, 0), (0x2c, 0x3e)}
+        assert all((c["netfn"], c["command"]) in allowed for c in trace["commands"])
+        reads = [c for c in trace["commands"] if (c["netfn"], c["command"]) == (0, 9)]
+        assert len(reads) == 1 and reads[0]["request_data"] == request.hex()
+        assert trace["open_privilege"] == 2 and trace["rakp_role"] == (2 if moon else 0x12)
+        assert "synthetic-password" not in result.stdout + result.stderr
+        index = len(executions)
+        executions.append({"id": index, "client": "moonipmi" if moon else "ipmitool", "argv": result.args,
+                           "stdout_hex": result.stdout.encode().hex(), "stderr_hex": result.stderr.encode().hex(),
+                           "exit_code": result.returncode, "trace": trace, "elapsed_seconds": elapsed})
+        return result, trace, index
+
+    def record(name, status, ids, scope):
+        leaves.append({"id": "C05.mailbox." + name, "status": status, "executions": ids, "scope": scope})
+        print(status, name, flush=True)
+
+    cases = []
+    for name, manufacturer, version, locked in [("zero", 0, 1, False), ("intel", 343, 255, True),
+            ("little-endian", 0x010203, 254, False), ("unsigned-high", 0x800001, 0, True),
+            ("manufacturer-max", 0xffffff, 128, False)]:
+        content = b"\x00\xff\x80MOON\x00mock!"
+        cases.append((name, 0, bytes([version, 7 | (128 if locked else 0), 0]) + manufacturer.to_bytes(3, "little") + content))
+    cases += [("zero-no-content", 0, bytes.fromhex("010700570100")),
+              ("zero-extra", 0, bytes.fromhex("fe8700570100") + bytes(range(18)))]
+    cases += [(f"block-{block}", block, bytes([block, 0x87, block]) + bytes(range(16)))
+              for block in (1, 127, 128, 254, 255)]
+    cases += [("nonzero-no-content", 255, bytes.fromhex("0007ff")),
+              ("nonzero-extra", 128, bytes.fromhex("ff8780") + bytes(range(20))),
+              ("different-reported-block", 255, bytes.fromhex("fe0702") + bytes(range(16))),
+              ("reported-zero", 1, bytes.fromhex("fe8700570100") + bytes(range(13)))]
+    for name, selector, raw in cases:
+        request = bytes([7, selector, 0])
+        moon, mt, mid = run(f"boot-mailbox:{selector}", True, request, raw)
+        ref, rt, rid = run(f"chassis bootparam get 7 {selector}", False, request, raw)
+        alias, at, aid = run(f"chassis bootmbox get block {selector}", False, request, raw)
+        assert moon.returncode == ref.returncode == alias.returncode == 0 and mt["closed"] and rt["closed"] and at["closed"]
+        assert moon.stderr == ref.stderr == alias.stderr == "" and ref.stdout == alias.stdout
+        value, = parsed(moon)
+        block = raw[2]
+        manufacturer = int.from_bytes(raw[3:6], "little") if block == 0 else None
+        data = raw[6:] if block == 0 else raw[3:]
+        assert value == {"version": raw[0], "invalid": bool(raw[1] & 128), "block": block,
+                         "manufacturer_id": manufacturer, "data": list(data), "raw": list(raw)}
+        prefix = (f"Boot parameter version: {value['version']}\nBoot parameter 7 is "
+                  f"{'invalid/locked' if value['invalid'] else 'valid/unlocked'}\n"
+                  f"Boot parameter data: {raw[2:].hex()}\n Selector       : {value['block']}\n")
+        pattern = re.escape(prefix)
+        if manufacturer is not None:
+            pattern += re.escape(f" IANA PEN       : {value['manufacturer_id']} [") + r"[^\n]+" + re.escape("]\n")
+        pattern += re.escape(f" Block Data     : {bytes(value['data']).hex()}\n")
+        assert re.fullmatch(pattern, ref.stdout), (name, value, ref.stdout)
+        record(name, "PASS_MAILBOX_FIELDS_AND_REFERENCE_HEX", [mid, rid, aid],
+               "single-block SDK fields/raw versus both actual reference hex read commands; manufacturer-name text recorded but not implemented or certified; not a compatible CLI")
+
+    for name, mode, command, request, raw in [
+        ("flags", "boot-flags:5:255:0", "chassis bootparam get 5 255", b"\x05\xff\x00", bytes.fromhex("fe85a1d6bc0f90aa")),
+        ("raw-initiator", "boot-parameter:6:128:0", "raw 0 9 6 128 0", b"\x06\x80\x00", bytes.fromhex("ff86feefcdab89ffffffffaa")),
+    ]:
+        moon, mt, mid = run(mode, True, request, raw)
+        ref, rt, rid = run(command, False, request, raw)
+        assert moon.returncode == ref.returncode == 0 and moon.stderr == ref.stderr == "" and mt["closed"] and rt["closed"]
+        value, = parsed(moon)
+        assert bytes(value["raw"]) == raw
+        if name == "flags":
+            assert boot_flags_projection(value) == ref.stdout
+        else:
+            assert bytes.fromhex(ref.stdout) == raw and value["flags"] is None
+        record("regression." + name, "PASS_AFFECTED_REGRESSION", [mid, rid], "existing generic boot read and complete Boot Flags projection unchanged")
+
+    for name, raw, completion in [("unsupported", b"", 0x80), ("denied", b"", 0xd4),
+                                  ("other-layout", bytes.fromhex("0106000000000000000000"), 0)]:
+        moon, mt, mid = run("boot-mailbox:0", True, b"\x07\x00\x00", raw, completion)
+        ref, rt, rid = run("chassis bootparam get 7 0", False, b"\x07\x00\x00", raw, completion)
+        assert moon.returncode != 0 and not mt["closed"] and not any(line.startswith("{") for line in moon.stdout.splitlines())
+        assert rt["closed"] and ref.returncode == (1 if completion else 0)
+        if completion:
+            assert not ref.stdout and ref.stderr and f"completion code {completion}" in moon.stdout + moon.stderr
+        else:
+            assert ref.stdout and not ref.stderr and "requires parameter 7" in moon.stdout + moon.stderr
+        record(name, "DIFFERENCE_RETAINED", [mid, rid], "existing required layout, exception diagnostics/local abort versus reference remote close; no Operator hardware permission claim")
+
+    for name, raw in [("header-0", b""), ("header-1", b"\x01"), ("selector", b"\x01\x07")]+[
+            (f"iana-{n}", b"\x01\x07\x00" + bytes(n)) for n in range(3)]:
+        moon, mt, mid = run("boot-mailbox:0", True, b"\x07\x00\x00", raw)
+        assert moon.returncode != 0 and not mt["closed"] and not any(line.startswith("{") for line in moon.stdout.splitlines())
+        record("local." + name, "PASS_MOON_LOCAL_BOUNDARY_ONLY", [mid], "required header/block/IANA missing; no unchecked reference field reads executed")
+
+    assert len(executions) == 64 and len(leaves) == len({row["id"] for row in leaves}) == 27
+    summary = {status: sum(row["status"] == status for row in leaves) for status in sorted({row["status"] for row in leaves})}
+    with open(args.output, "w") as out:
+        json.dump({"scope": "Explicit single-block parameter-7 SDK reads/decoding versus reference bootparam/bootmbox hex commands; synthetic loopback only; no mailbox CLI, name/text/enumeration or hardware acceptance; lookup/Operator differences retained",
+                   "reference": reference, "implementation": reference_profile.implementation(args.moon_client),
+                   "summary": summary, "leaves": leaves, "executions": executions}, out, indent=2)
+        out.write("\n")
+    print(f"PASS: {len(executions)} executions / {len(leaves)} leaves; {summary}")
+
+
 def check_boot_options(args, ipmitool, reference):
     executions, leaves = [], []
 
@@ -244,10 +350,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--moon-client", required=True)
     parser.add_argument("--output", required=True)
-    parser.add_argument("--boot-options", action="store_true", help="only boot parameter/flag reads and two affected SDK regressions")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--boot-options", action="store_true", help="only boot parameter/flag reads and two affected SDK regressions")
+    group.add_argument("--boot-mailbox", action="store_true", help="only explicit mailbox block SDK reads and two affected boot regressions")
     reference_profile.add_arguments(parser)
     args = parser.parse_args()
     ipmitool, reference = reference_profile.resolve(args)
+    if args.boot_mailbox:
+        check_boot_mailbox(args, ipmitool, reference)
+        return
     if args.boot_options:
         check_boot_options(args, ipmitool, reference)
         return

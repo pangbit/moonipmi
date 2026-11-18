@@ -2,6 +2,7 @@
 """Compare actual chassis/power status CLI text, exits and reads on loopback."""
 import argparse
 import json
+from pathlib import Path
 import struct
 
 from lan_alert_check import destination, expected_requests as alert_requests, projection as alert_text
@@ -64,6 +65,104 @@ class BootParameter:
             self.requests.append((netfn, command, request.hex()))
             return self.raw, self.completion
         return None
+
+
+def check_boot_mailbox(run, record, iana_file):
+    assert iana_file.read_bytes() == b"343\n  Synthetic fixture vendor\n", "use the pinned synthetic registry"
+    cases = []
+    for number in (0, 343, 1, 0x010203, 0x0fffff, 0xfffffe, 0xffffff):
+        raw = b"\xfe\x87\x00" + number.to_bytes(3, "little") + b"\x00\xff\x80MOON\x00mock!"
+        for alias in (False, True):
+            command = ["chassis", "bootmbox", "get", "block", "0"] if alias else ["chassis", "bootparam", "get", "7"]
+            cases.append((f"iana-{number:06x}-{'alias' if alias else 'parameter'}", raw, command, 0, None, iana_file))
+    for name, requested, reported, content in [
+        ("first", 1, 1, bytes(range(16))), ("127", 127, 127, bytes(range(16))),
+        ("128-extra", 128, 128, bytes(range(20))), ("255-empty", 255, 255, b""),
+        ("reported-zero", 1, 0, b"\x57\x01\x00" + bytes(range(13))),
+        ("reported-other", 0, 2, bytes(range(16))),
+    ]:
+        raw = bytes([0, 7, reported]) + content
+        for alias in (False, True):
+            command = (["chassis", "bootmbox", "get", "block", str(requested)] if alias
+                       else ["chassis", "bootparam", "get", "7", str(requested)])
+            cases.append((name + ("-alias" if alias else "-parameter"), raw, command, requested, None, iana_file))
+    compact = ["-cE", "-Ilanplus", "-C17", "-LUSER+", "-Utester", "-H127.0.0.1", "-p{port}", "-N1", "-R1", "--"]
+    for selector in (127, 128, 255):
+        cases.append((f"masked-selector-{selector}", b"\xff\x87\x00\x57\x01\x00", ["chassis", "bootparam", "get",
+                      " \t+0X87", f"0{selector:o}", "255", "set", "bootflag", "pxe"], selector, compact, iana_file))
+    for value in (256, 32767):
+        cases.append((f"alias-short-{value}", b"\x01\x07\xff\x00\x80\xff", ["chassis", "bootmbox", "get", "block",
+                      str(value), "set", "power", "off"], value & 255, compact, iana_file))
+    cases.append(("no-registry-unknown", b"\x01\x07\x00\x01\x00\x00", ["chassis", "bootparam", "get", "7"], 0, None, None))
+    for name, raw, command, selector, options, registry in cases:
+        models = [BootParameter(raw, selector, parameter=7), BootParameter(raw, selector, parameter=7)]
+        moon, mt, mid = run(models[0], True, command, options=options, iana_file=registry)
+        ref, rt, rid = run(models[1], False, command, options=options)
+        assert moon.returncode == ref.returncode == 0 and moon.stdout == ref.stdout and moon.stderr == ref.stderr == b""
+        assert mt["closed"] and rt["closed"] and models[0].requests == models[1].requests == [(0, 9, bytes([7, selector, 0]).hex())]
+        block = raw[2]
+        text = (f"Boot parameter version: {raw[0]}\nBoot parameter 7 is {'invalid/locked' if raw[1] & 128 else 'valid/unlocked'}\n"
+                f"Boot parameter data: {raw[2:].hex()}\n Selector       : {block}\n")
+        if block == 0:
+            number = int.from_bytes(raw[3:6], "little")
+            vendor = {0: "Unknown", 343: "Synthetic fixture vendor", 0x0fffff: "Unspecified",
+                      0xfffffe: "A Debug Assisting Company, Ltd."}.get(number, f"Unknown (0x{number:02X})")
+            text += f" IANA PEN       : {number} [{vendor}]\n"
+        text += " Block Data     : " + (raw[6:] if block == 0 else raw[3:]).hex() + "\n"
+        assert moon.stdout == text.encode()
+        record("C05.cli.mailbox." + name, "PASS_STDOUT_STDERR_EXIT_AND_READS", [mid, rid],
+               scope="actual complete explicit-single-block hex CLI including names under the selected synthetic registry; not earlier SDK projection or default discovery/text/enumeration acceptance")
+    for parameter, raw in [(0, b"\x01\x00\xfe"), (5, bytes.fromhex("fe85a1d6bc0f90aa")),
+                           (6, bytes.fromhex("ff86feefcdab89ffffffffaa"))]:
+        models = [BootParameter(raw, parameter=parameter), BootParameter(raw, parameter=parameter)]
+        command = ["chassis", "bootparam", "get", str(parameter)]
+        moon, mt, mid = run(models[0], True, command)
+        ref, rt, rid = run(models[1], False, command)
+        assert moon.returncode == ref.returncode == 0 and moon.stdout == ref.stdout and moon.stderr == ref.stderr == b""
+        assert mt["closed"] and rt["closed"] and models[0].requests == models[1].requests == [(0, 9, bytes([parameter, 0, 0]).hex())]
+        record(f"C05.cli.mailbox.regression.parameter-{parameter}", "PASS_STDOUT_STDERR_EXIT_AND_READS", [mid, rid])
+    for name, raw, completion in [("unsupported", b"", 0x80), ("denied", b"", 0xd4),
+                                  ("other-layout", bytes.fromhex("0106000000000000000000"), 0)]:
+        models = [BootParameter(raw, completion=completion, parameter=7), BootParameter(raw, completion=completion, parameter=7)]
+        command = ["chassis", "bootparam", "get", "7"]
+        moon, mt, mid = run(models[0], True, command, iana_file=iana_file)
+        ref, rt, rid = run(models[1], False, command)
+        assert moon.returncode == 1 and not moon.stdout and moon.stderr.startswith(b"moonipmi: ") and not mt["closed"] and rt["closed"]
+        assert models[0].requests == models[1].requests == [(0, 9, "070000")]
+        assert ref.returncode == (1 if completion else 0) and bool(ref.stdout) == (not completion) and bool(ref.stderr) == bool(completion)
+        record("C05.cli.mailbox." + name, "DIFFERENCE_RETAINED", [mid, rid],
+               reason="existing required layout and completion diagnostics/local abort versus reference remote close")
+    raw = b"\x01\x07\x00\x57\x01\x00"
+    models = [BootParameter(raw, parameter=7), BootParameter(raw, parameter=7)]
+    command = ["chassis", "bootparam", "get", "7"]
+    moon, mt, mid = run(models[0], True, command)
+    ref, rt, rid = run(models[1], False, command)
+    assert moon.returncode == ref.returncode == 0 and moon.stderr == ref.stderr == b"" and mt["closed"] and rt["closed"]
+    assert b" IANA PEN       : 343 [Unknown (0x157)]\n" in moon.stdout
+    assert moon.stdout.replace(b"Unknown (0x157)", b"Synthetic fixture vendor") == ref.stdout
+    assert models[0].requests == models[1].requests == [(0, 9, "070000")]
+    record("C05.cli.mailbox.no-default-registry", "DIFFERENCE_RETAINED", [mid, rid],
+           reason="without IPMI_IANA_FILE the minimal CLI uses fixed/unknown names; reference discovers its configured registry; default paths/data/failure behavior remain unimplemented")
+    for name, raw in [("header-0", b""), ("header-1", b"\x01"), ("selector", b"\x01\x07")]+[
+            (f"iana-{n}", b"\x01\x07\x00" + bytes(n)) for n in range(3)]:
+        model = BootParameter(raw, parameter=7)
+        moon, trace, mid = run(model, True, ["chassis", "bootparam", "get", "7"], iana_file=iana_file)
+        assert moon.returncode == 1 and not moon.stdout and moon.stderr.startswith(b"moonipmi: ") and not trace["closed"]
+        assert model.requests == [(0, 9, "070000")]
+        record("C05.cli.mailbox.local." + name, "PASS_MOON_LOCAL_BOUNDARY_ONLY", [mid], reason="missing fields; no unchecked reference reads executed")
+    for name, command in [
+        ("enumeration", ["bootmbox", "get"]), ("text", ["bootmbox", "get", "text", "block", "0"]),
+        ("negative", ["bootmbox", "get", "block", "-1"]), ("short-overflow", ["bootmbox", "get", "block", "32768"]),
+        ("missing-block", ["bootmbox", "get", "block"]), ("mailbox-write", ["bootmbox", "set", "block", "0"]),
+        ("reserved", ["bootparam", "get", "8"]), ("parameter-overflow", ["bootparam", "get", "256"]),
+        ("selector-overflow", ["bootparam", "get", "7", "256"]), ("boot-write", ["bootparam", "set", "bootflag", "pxe"]),
+        ("bootdev", ["bootdev", "pxe"]),
+    ]:
+        model = BootParameter(b"\x01\x07\x01", parameter=7)
+        moon, trace, mid = run(model, True, ["chassis"] + command)
+        assert moon.returncode == 1 and not moon.stdout and moon.stderr.startswith(b"moonipmi: ")
+        assert not trace["commands"] and not trace["authenticated"] and not model.requests
+        record("C05.cli.mailbox.rejected." + name, "PASS_MOON_LOCAL_BOUNDARY_ONLY", [mid])
 
 
 def check_boot_initiator(run, record):
@@ -143,7 +242,7 @@ def check_boot_initiator(run, record):
         assert model.requests == [(0, 9, "060000")]
         record("C05.cli.boot-initiator.local." + name, "PASS_MOON_LOCAL_BOUNDARY_ONLY", [mid],
                reason="Required header/nine data bytes missing; unchecked reference reads not executed")
-    for name, argv in [("mailbox", command + ["7"]), ("reserved", command + ["8"]),
+    for name, argv in [("unsupported-parameter", command + ["9"]), ("reserved", command + ["8"]),
                        ("masked-reserved", command + ["255"]), ("parameter-overflow", command + ["256"]),
                        ("selector-overflow", command + ["6", "256"]), ("missing-parameter", command),
                        ("case-sensitive", ["chassis", "bootparam", "GET", "6"]),
@@ -236,7 +335,7 @@ def check_boot_state(run, record):
         assert model.requests == [(0, 9, bytes([parameter, 0, 0]).hex())]
         record("C05.cli.boot-state.local." + name, "PASS_MOON_LOCAL_BOUNDARY_ONLY", [mid],
                reason="Required header/data missing; no unchecked reference reads executed")
-    for name, argv in [("missing-parameter", command), ("unsupported-parameter", command + ["8"]), ("mailbox", command + ["7"]),
+    for name, argv in [("missing-parameter", command), ("unsupported-parameter", command + ["8"]), ("reserved-9", command + ["9"]),
                        ("reserved", command + ["127"]), ("masked-reserved", command + ["255"]),
                        ("parameter-overflow", command + ["256"]), ("selector-overflow", command + ["0", "256"]),
                        ("case-sensitive", ["chassis", "bootparam", "GET", "0"]),
@@ -334,7 +433,7 @@ def check_boot_flags(run, record):
         record("C05.cli.boot-flags.local." + name, "PASS_MOON_LOCAL_BOUNDARY_ONLY", [mid],
                reason="Required fields missing; no unchecked reference reads executed")
 
-    for name, argv in [("missing-parameter", command), ("unsupported-parameter", command + ["8"]), ("mailbox", command + ["7"]),
+    for name, argv in [("missing-parameter", command), ("unsupported-parameter", command + ["8"]), ("reserved-9", command + ["9"]),
                        ("parameter-overflow", command + ["261"]), ("selector-overflow", command + ["5", "256"]),
                        ("numeric-underscore", command + ["0x8_5"]), ("selector-prefix", command + ["5", "0x0xff"]),
                        ("case-sensitive", ["chassis", "bootparam", "GET", "5"]),
@@ -558,19 +657,24 @@ def main():
     group.add_argument("--boot-flags", action="store_true", help="only parameter-5 CLI reads and four affected regressions")
     group.add_argument("--boot-state", action="store_true", help="only parameter 0..4 CLI reads and affected regressions")
     group.add_argument("--boot-initiator", action="store_true", help="only parameter-6 CLI reads and affected regressions")
+    group.add_argument("--boot-mailbox", action="store_true", help="only explicit-single-block parameter-7 hex CLI reads and affected regressions")
+    parser.add_argument("--iana-file", type=Path, help="pinned synthetic enterprise-numbers file for the mailbox CLI")
     reference_profile.add_arguments(parser)
     args = parser.parse_args()
+    if args.boot_mailbox and args.iana_file is None:
+        parser.error("--boot-mailbox requires --iana-file")
     ipmitool, reference = reference_profile.resolve(args)
     executions, leaves = [], []
 
-    def run(model, moon, command, *, options=None, timezone="UTC"):
-        result, trace, elapsed = execute_cli(args.moon_client if moon else ipmitool, model, command, options=options, timezone=timezone)
+    def run(model, moon, command, *, options=None, timezone="UTC", iana_file=None):
+        result, trace, elapsed = execute_cli(args.moon_client if moon else ipmitool, model, command, options=options,
+                                           timezone=timezone, iana_file=iana_file)
         targets = {(0, 1), (6, 4), (6, 0x42), (12, 2), (12, 4)}
         if args.policy_list or args.restart_cause:
             targets.add((0, 6))
         if args.restart_cause or args.boot_flags:
             targets.add((0, 7))
-        if args.boot_flags or args.boot_state or args.boot_initiator:
+        if args.boot_flags or args.boot_state or args.boot_initiator or args.boot_mailbox:
             targets.add((0, 9))
         allowed = targets | {(6, 0x3b), (6, 0x3c)}
         if not moon:
@@ -586,8 +690,11 @@ def main():
             assert trace["open_privilege"] == trace["rakp_role"] == 2
         assert b"synthetic-password" not in result.stdout + result.stderr
         index = len(executions)
+        environment = {"LC_ALL": "C", "TZ": timezone}
+        if iana_file is not None:
+            environment["IPMI_IANA_FILE"] = str(iana_file)
         executions.append({"id": index, "client": "moonipmi" if moon else "ipmitool", "argv": result.args,
-                           "environment": {"LC_ALL": "C", "TZ": timezone},
+                           "environment": environment,
                            "stdout_hex": result.stdout.hex(), "stderr_hex": result.stderr.hex(), "exit_code": result.returncode,
                            "trace": trace, "elapsed_seconds": elapsed})
         return result, trace, index
@@ -600,10 +707,19 @@ def main():
         assert len(executions) == count and len(leaves) == len({row["id"] for row in leaves}) == leaf_count
         summary = {status: sum(row["status"] == status for row in leaves) for status in sorted({row["status"] for row in leaves})}
         with open(args.output, "w") as output:
-            json.dump({"scope": scope, "reference": reference, "implementation": reference_profile.implementation(args.moon_client),
-                       "summary": summary, "leaves": leaves, "executions": executions}, output, indent=2)
+            report = {"scope": scope, "reference": reference, "implementation": reference_profile.implementation(args.moon_client),
+                      "summary": summary, "leaves": leaves, "executions": executions}
+            if args.boot_mailbox:
+                report["iana_registry"] = {"path": str(args.iana_file), "sha256": reference_profile.sha256(args.iana_file),
+                                           "scope": "selected synthetic file, not a complete authoritative registry"}
+            json.dump(report, output, indent=2)
             output.write("\n")
         print(f"PASS: {len(executions)} executions / {len(leaves)} leaves; {summary}")
+
+    if args.boot_mailbox:
+        check_boot_mailbox(run, record, args.iana_file)
+        finish("Actual parameter-7 and explicit bootmbox single-block hex CLI full bytes/names/exits/reads under the selected synthetic IANA file; suite17/User+ loopback only; SDK evidence separate; default paths/text/enumeration/Operator hardware and full family acceptance absent", 95, 56)
+        return
 
     if args.policy_list:
         check_policy_list(run, record)

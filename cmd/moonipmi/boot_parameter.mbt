@@ -14,7 +14,11 @@ fn boot_parameter_header(parameter : @ipmi.BootParameter) -> String {
 fn boot_parameter_text(
   parameter : @ipmi.BootParameter,
   requested : Byte,
+  names~ : Map[UInt32, Bytes] = Map([]),
 ) -> Bytes raise {
+  if requested == b'\x07' {
+    return boot_mailbox_text(parameter, names)
+  }
   if requested == b'\x05' {
     return @utf8.encode(boot_flags_text(parameter))
   }

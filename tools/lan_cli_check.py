@@ -13,7 +13,7 @@ import reference_profile
 import shared_bmc
 
 
-def execute_cli(executable, model, command, *, options=None, password="primary", timezone="UTC"):
+def execute_cli(executable, model, command, *, options=None, password="primary", timezone="UTC", iana_file=None):
     """Run the actual CLI against one isolated synthetic loopback BMC."""
     trace = {"authenticated": False, "closed": False, "commands": []}
     stop, errors = threading.Event(), []
@@ -37,6 +37,8 @@ def execute_cli(executable, model, command, *, options=None, password="primary",
         argv = [executable] + [v.replace("{port}", str(server.getsockname()[1])) for v in options] + command
         environment = reference_profile.environment()
         environment["TZ"] = timezone
+        if iana_file is not None:
+            environment["IPMI_IANA_FILE"] = str(iana_file)
         if password in ("primary", "precedence"):
             environment["IPMITOOL_PASSWORD"] = "synthetic-password"
         if password in ("fallback", "precedence"):

@@ -133,8 +133,8 @@ fn invocation(args : Array[String]) -> Invocation raise {
     command[1] == "bootparam" &&
     command[2] == "get" {
     let parameter = number(command[3], 0, 255) & 127
-    guard parameter <= 6 else {
-      raise CliError("only boot parameters 0 through 6 are supported")
+    guard parameter <= 7 else {
+      raise CliError("only boot parameters 0 through 7 are supported")
     }
     BootParameter(
       parameter.to_byte(),
@@ -144,6 +144,13 @@ fn invocation(args : Array[String]) -> Invocation raise {
         b'\x00'
       },
     )
+  } else if command.length() >= 5 &&
+    command[0] == "chassis" &&
+    command[1] == "bootmbox" &&
+    command[2] == "get" &&
+    command[3] == "block" {
+    // Negative reference values enumerate. This CLI only reads explicit blocks.
+    BootParameter(7, (number(command[4], 0, 32767) & 255).to_byte())
   } else if command.length() >= 2 &&
     command[0] == "chassis" &&
     command[1] == "restart_cause" {

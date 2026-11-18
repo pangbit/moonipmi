@@ -9,7 +9,8 @@ let usage : String =
   #|       moonipmi [options] chassis power status | power status
   #|       moonipmi [options] chassis policy list
   #|       moonipmi [options] chassis restart_cause
-  #|       moonipmi [options] chassis bootparam get <0..6> [set-selector]
+  #|       moonipmi [options] chassis bootparam get <0..7> [set-selector]
+  #|       moonipmi [options] chassis bootmbox get block <nonnegative-short>
   #|Read-only LAN, MC and chassis status; bmc aliases mc. Omit LAN channel to discover 1..13.
   #|  -H host       Single authorised BMC host or IP address (required)
   #|  -p port       UDP port (default 623)
@@ -22,6 +23,7 @@ let usage : String =
   #|  -R 1          One attempt; no automatic retry
   #|  -c            Accepted; reads retain reference text output
   #|  -h / -V       This help / moonipmi version
+  #|  IPMI_IANA_FILE  Optional enterprise-numbers file for mailbox names
   #|Options precede the command. Attached values and short flag clusters work.
   #|Other commands/options, argv/file/prompt passwords and writes/controls are absent.
   #|Defaults, error text, packet validation and cleanup are not full ipmitool parity.
@@ -57,6 +59,10 @@ async fn run_cli() -> Int32 {
       0
     }
     Read(options, command) => {
+      let names = match command {
+        BootParameter(b'\x07', _) => load_iana_names()
+        _ => Map([])
+      }
       let password = password_from_environment()
       let username = @utf8.encode(options.username)
       guard username.length() >= 1 && username.length() <= 16 else {
@@ -77,6 +83,7 @@ async fn run_cli() -> Int32 {
             boot_parameter_text(
               client.boot_parameter(parameter, set_selector=selector),
               parameter,
+              names~,
             ),
           )
         (RestartCause, _) =>

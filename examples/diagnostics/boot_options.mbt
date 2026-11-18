@@ -27,6 +27,24 @@ async fn run_boot_options_case(
   client : @ipmi.Client,
   parts : Array[StringView],
 ) -> Unit {
+  if parts[0] == "boot-mailbox" {
+    guard parts.length() == 2 else { fail("missing mailbox block selector") }
+    let selector = @string.parse_int(parts[1])
+    guard selector >= 0 && selector <= 255 else {
+      fail("invalid mailbox block")
+    }
+    let block = client.boot_mailbox_block(selector.to_byte())
+    let output : Json = {
+      "version": block.version,
+      "invalid": block.invalid,
+      "block": block.block,
+      "manufacturer_id": optional_int(block.manufacturer_id),
+      "data": byte_json(block.data),
+      "raw": byte_json(block.raw),
+    }
+    println(output.stringify())
+    return
+  }
   guard parts.length() == 4 else { fail("missing boot selectors") }
   let selectors = parts[1:].map(text => {
     let value = @string.parse_int(text)

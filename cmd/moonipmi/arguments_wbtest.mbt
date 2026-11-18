@@ -174,7 +174,7 @@ test "CLI boot parameter 5 preserves reference selectors and ignores later argum
     args in [
       ["chassis", "bootparam", "get"],
       ["chassis", "bootparam", "get", "8"],
-      ["chassis", "bootparam", "get", "7"],
+      ["chassis", "bootparam", "get", "9"],
       ["chassis", "bootparam", "get", "261"],
       ["chassis", "bootparam", "get", "5", "256"],
       ["chassis", "bootparam", "get", "0x8_5"],
@@ -191,7 +191,7 @@ test "CLI boot parameter 5 preserves reference selectors and ignores later argum
 ///|
 test "CLI reads supported boot parameters and masks only the parameter high bit" {
   let prefix = ["-E", "-H127.0.0.1", "-Utester", "chassis", "bootparam", "get"]
-  for expected in 0..<7 {
+  for expected in 0..<8 {
     for supplied in [expected, expected + 128] {
       guard invocation(prefix + [supplied.to_string(), "255", "255", "set"])
         is Read(options, BootParameter(parameter, selector)) else {
@@ -200,6 +200,33 @@ test "CLI reads supported boot parameters and masks only the parameter high bit"
       assert_eq(options.channel, None)
       assert_eq(parameter.to_int(), expected)
       assert_eq(selector.to_int(), 255)
+    }
+  }
+}
+
+///|
+test "CLI mailbox alias keeps reference nonnegative short block casting" {
+  let prefix = ["-E", "-H127.0.0.1", "-Utester", "chassis", "bootmbox"]
+  for (text, expected) in [("0", 0), ("0xff", 255), ("0400", 0), ("32767", 255)] {
+    guard invocation(prefix + ["get", "block", text, "set", "bootflag", "pxe"])
+      is Read(_, BootParameter(parameter, selector)) else {
+      fail("expected one explicit mailbox block")
+    }
+    assert_eq(parameter.to_int(), 7)
+    assert_eq(selector.to_int(), expected)
+  }
+  for
+    tail in [
+      ["get"],
+      ["get", "text", "block", "0"],
+      ["get", "block"],
+      ["get", "block", "-1"],
+      ["get", "block", "32768"],
+      ["set", "block", "0"],
+    ] {
+    let result = Ok(invocation(prefix + tail)) catch { error => Err(error) }
+    guard result is Err(_) else {
+      fail("mailbox enumeration/text/write accepted")
     }
   }
 }
