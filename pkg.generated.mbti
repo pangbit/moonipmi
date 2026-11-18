@@ -258,6 +258,7 @@ pub async fn Client::lan_cipher_configuration(Self, Int32, timeout_ms? : Int32) 
 pub async fn Client::lan_configuration(Self, Int32, timeout_ms? : Int32) -> Array[LanParameterResult]
 pub async fn Client::lan_configuration_auto(Self, timeout_ms? : Int32) -> (Int32, Array[LanParameterResult])
 pub async fn Client::lan_ipv4_configuration(Self, Int32, timeout_ms? : Int32) -> LanIpv4Configuration
+pub async fn Client::lan_ipv4_header_and_arp(Self, Int32, timeout_ms? : Int32) -> LanIpv4HeaderAndArp
 pub async fn Client::lan_ipv4_parameter(Self, LanIpv4Parameter, channel? : Int32) -> LanIpv4Field
 pub async fn Client::lan_parameter(Self, LanParameter, channel? : Int32) -> LanParameterField
 pub async fn Client::lan_statistics(Self, Int32, timeout_ms? : Int32) -> LanStatistics
@@ -479,6 +480,16 @@ pub fn LanAlerts::not_equal(Self, Self) -> Bool
 pub fn LanAlerts::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
+pub struct LanArpControl {
+  arp_responses_enabled : Bool
+  gratuitous_arp_enabled : Bool
+  field : LanParameterField
+}
+pub fn LanArpControl::equal(Self, Self) -> Bool
+pub fn LanArpControl::not_equal(Self, Self) -> Bool
+pub fn LanArpControl::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
 pub struct LanBadPasswordPolicy {
   threshold : Int32
   disable_on_invalid_password : Bool
@@ -524,6 +535,16 @@ pub fn LanCipherSuiteIds::not_equal(Self, Self) -> Bool
 pub fn LanCipherSuiteIds::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
+pub struct LanGratuitousArpInterval {
+  milliseconds : Int32
+  field : LanParameterField
+}
+pub fn LanGratuitousArpInterval::equal(Self, Self) -> Bool
+pub fn LanGratuitousArpInterval::ipmitool_print_seconds(Self) -> Int32
+pub fn LanGratuitousArpInterval::not_equal(Self, Self) -> Bool
+pub fn LanGratuitousArpInterval::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
 pub struct LanIpv4Configuration {
   address_source : Int32
   address : Bytes
@@ -551,6 +572,28 @@ pub struct LanIpv4Field {
 pub fn LanIpv4Field::equal(Self, Self) -> Bool
 pub fn LanIpv4Field::not_equal(Self, Self) -> Bool
 pub fn LanIpv4Field::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct LanIpv4Header {
+  ttl : Int32
+  flags : Int32
+  precedence : Int32
+  type_of_service : Int32
+  field : LanParameterField
+}
+pub fn LanIpv4Header::equal(Self, Self) -> Bool
+pub fn LanIpv4Header::not_equal(Self, Self) -> Bool
+pub fn LanIpv4Header::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct LanIpv4HeaderAndArp {
+  header : LanIpv4Header
+  arp_control : LanArpControl
+  gratuitous_arp_interval : LanGratuitousArpInterval
+}
+pub fn LanIpv4HeaderAndArp::equal(Self, Self) -> Bool
+pub fn LanIpv4HeaderAndArp::not_equal(Self, Self) -> Bool
+pub fn LanIpv4HeaderAndArp::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub(all) enum LanIpv4Parameter {
@@ -617,10 +660,13 @@ pub struct LanParameterField {
   data : Bytes
   raw : Bytes
 }
+pub fn LanParameterField::arp_control(Self) -> LanArpControl raise ProtocolError
 pub fn LanParameterField::bad_password_policy(Self) -> LanBadPasswordPolicy raise ProtocolError
 pub fn LanParameterField::cipher_privileges(Self) -> LanCipherPrivileges raise ProtocolError
 pub fn LanParameterField::cipher_suite_ids(Self, Self) -> LanCipherSuiteIds raise ProtocolError
 pub fn LanParameterField::equal(Self, Self) -> Bool
+pub fn LanParameterField::gratuitous_arp_interval(Self) -> LanGratuitousArpInterval raise ProtocolError
+pub fn LanParameterField::ipv4_header(Self) -> LanIpv4Header raise ProtocolError
 pub fn LanParameterField::not_equal(Self, Self) -> Bool
 pub fn LanParameterField::to_repr(Self) -> @debug.Repr
 

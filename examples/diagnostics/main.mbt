@@ -290,6 +290,8 @@ async fn run_case() -> Unit {
         run_network_status_case(client, parts)
       } else if parts[0] == "lan-ciphers" || parts[0] == "lan-password-policy" {
         run_lan_policy_case(client, parts)
+      } else if parts[0] == "lan-ipv4-header-arp" {
+        run_lan_ipv4_header_arp_case(client, parts)
       } else if parts[0] == "lan-configuration" || parts[0] == "lan-parameter" {
         run_lan_configuration_case(client, parts)
       } else if parts[0] == "lan-discover" ||
