@@ -80,7 +80,7 @@ test "SEL standard events preserve raw fields and timestamp sentinels" {
 }
 
 ///|
-test "SEL info validates version length and completion code" {
+test "SEL info preserves unknown versions and validates length and completion code" {
   let info = Response::{
     completion_code: 0,
     data: b"\x51\x03\x00\xff\xff\xff\xff\xff\xff\x00\x00\x00\x00\x82",
@@ -94,14 +94,14 @@ test "SEL info validates version length and completion code" {
   }.sel_info()
   assert_eq(v2.version, 2)
   assert_eq(v2.entries, info.entries)
-  rejected(() => {
-    ignore(
-      Response::{
-        completion_code: 0,
-        data: b"\x50\x03\x00\xff\xff\xff\xff\xff\xff\x00\x00\x00\x00\x82",
-      }.sel_info(),
-    )
-  })
+  for version in [0, 0x50, 0x51, 0x02, 0xff] {
+    let data = Bytes::from_array([byte(version)]) +
+      b"\x03\x00\xff\xff\xff\xff\xff\xff\x00\x00\x00\x00\x82"
+    let result = Response::{ completion_code: 0, data, }.sel_info()
+    assert_eq(result.version, version)
+    assert_eq(result.entries, info.entries)
+    assert_eq(result.last_addition, info.last_addition)
+  }
   for size in [0, 13, 15] {
     rejected(() => {
       ignore(

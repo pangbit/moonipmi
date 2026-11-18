@@ -1,4 +1,5 @@
 """Bind comparison reports to a verified reference build, or label them unfrozen."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -54,5 +55,9 @@ def implementation(executable):
     root = Path(__file__).resolve().parents[1]
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
     dirty = bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=root))
-    return {"source_commit": commit, "working_tree_dirty": dirty, "binary_sha256": sha256(executable),
+    tree = subprocess.check_output(["git", "rev-parse", commit + "^{tree}"], cwd=root, text=True).strip()
+    archive = subprocess.check_output(["git", "archive", commit], cwd=root)
+    return {"source_commit": commit, "source_tree": tree,
+            "committed_source_archive_sha256": hashlib.sha256(archive).hexdigest(),
+            "working_tree_dirty": dirty, "binary_sha256": sha256(executable),
             "note": "A dirty working tree is not exact-commit evidence; use clean CI artifacts for that claim."}
