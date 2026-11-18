@@ -23,6 +23,31 @@ Corresponding `Response` decoders are public for offline use. The example `examp
 
 对应 `Response` 解码器也公开供离线使用。诊断示例新增四个模式，固定连接本机回环地址并使用合成凭据；它是示例和验证适配器，尚不是兼容 ipmitool 的 CLI。
 
+The [native status CLI](CLI.md) now connects `mc getenables` and `mc watchdog get`
+(including the reference `bmc` alias) to these existing APIs, with complete normal
+reference text and exits. Its CLI checker defines 52 executions across 30 leaves.
+The later [stored self-test CLI](SELFTEST_CLI.md) also exposes `mc/bmc selftest`
+and `chassis selftest`, retaining their different complete text and result exits.
+POH and other management CLI commands remain absent; strict lengths,
+diagnostics, authentication and cleanup differences remain open.
+
+[原生状态 CLI](CLI.md)现已将 `mc getenables`、`mc watchdog get`（含参考 `bmc` 别名）接到
+已有 API，输出完整正常参考文本及退出码；独立检查器含 52 次执行、30 个叶项。后续[已有自检结果 CLI](SELFTEST_CLI.md)也接入 `mc/bmc selftest`
+和 `chassis selftest`，保留各自完整文本与结果退出码。POH 和其他管理 CLI 仍缺失，严格长度、
+诊断、认证及清理差异保留。
+
+The later [`mc info` / `bmc info` CLI](MC_INFO_CLI.md) uses the existing Device ID
+API for complete normal numeric/auxiliary fields, the shared [IANA loader](IANA_NAMES.md)
+for manufacturer-name bytes and the fixed reference's 831-record software table
+for OEM product names. Its CLI checker defines 75 executions across 41 leaves. The product table retains its original BSD notice;
+the external manufacturer registry's complete supply/redistribution terms and
+missing/empty/malformed-file behavior remain unresolved. Authored name fixtures
+are test data, not a complete manufacturer registry or default-data acceptance.
+
+后续 [`mc info` / `bmc info` CLI](MC_INFO_CLI.md)复用 Device ID API 的完整正常数值/辅助字段、
+共用 IANA 加载器的制造商名称字节及固定参考的 831 条 OEM 产品记录；CLI 检查器定义 75 次执行、41 个叶项。产品表保留 BSD 版权；外部厂商注册表的完整供应/再分发许可及
+缺失/空表/畸形表行为继续未决。合成名称夹具不是完整厂商表，也不代表默认数据验收。
+
 ## Results and interpretation / 结果与解释
 
 `SelfTestResult` preserves both result bytes, `code` and `detail`. `status()` classifies `55/56/57/58/ff` as `Passed/NotImplemented/Corrupted/FatalError/Reserved`, with other codes classified as `DeviceSpecific` following the pinned reference. Device-specific does not imply healthy. `corruption_flags()` returns a bitmap only for `0x57`; detail has a different meaning for other codes.

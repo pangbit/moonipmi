@@ -1,0 +1,99 @@
+# Read-only chassis status CLI / 只读机箱状态 CLI
+
+The unreleased CLI now implements `chassis status`, `chassis power status` and
+the `power status` shortcut. Each sends one empty-payload Get Chassis Status
+(`00/01`) through the existing `Client.read(GetChassisStatus)` and
+`Response.chassis_status()` API. No library API or authentication/privilege policy
+changes. Connection options follow the [restricted CLI](CLI.md).
+
+未发布 CLI 新增上述三条命令，每项通过既有 API 发送一次无参数 `00/01`，不改变库接口或认证/
+权限策略。连接选项沿用[受限 CLI](CLI.md)。
+
+## Normal reference output / 正常参考输出
+
+`chassis status` prints every field of the fixed reference's normal response:
+
+- System power, overload, interlock, main/control faults and all four restore
+  policies, including `unknown`.
+- Last power events in bit order: `ac-failed `, `overload `, `interlock `,
+  `fault `, `command`. The first four retain their trailing spaces; reserved bits
+  do not add text.
+- Intrusion, front-panel lockout, drive and cooling/fan status.
+- No front-panel lines for a three-byte response; `Front Panel Control  : none`
+  for a zero fourth byte; otherwise all four permission and four disabled-state
+  lines in Sleep/Diag/Reset/Power order, with the reference labels and spacing.
+
+`chassis status` 完整输出参考的电源及故障、全部恢复策略、按位排列且保留尾随空格的最后电源事件、
+入侵/锁定/驱动器/风扇状态及可选面板状态。三字节响应不输出面板行；第四字节为零输出 `none`，
+非零则按参考顺序输出全部八行。保留位不被解释为额外状态。
+
+Both power-status forms print exactly `Chassis Power is on\n` or
+`Chassis Power is off\n` from the same read. They do not change a restore
+policy. All three command names are case-sensitive; reference dispatchers ignore
+trailing arguments, including CSV-mode calls. Ignored words never dispatch another
+operation. A complete valid response prints status, closes the session and exits 0.
+
+两个电源状态入口通过同一读取精确输出上述单行文本，不改变恢复策略。三种命令名均区分
+大小写，分发器按参考忽略尾随参数，CSV 模式保持文本；被忽略的词不会触发另一操作。完整合法
+响应输出状态、关闭会话并退出 0。
+
+Power on/off/up/down/cycle/reset/diag/soft/acpi, identify, boot configuration and
+all other controls remain unsupported. Reading the status and showing button
+permissions does not press a button, clear events or change the device.
+
+电源开关/循环/复位/诊断/软关机、identify、启动配置等控制仍不支持。读取状态和显示按钮权限
+不会按下按钮、清空事件或修改设备。
+
+## Retained differences / 保留差异
+
+The existing decoder accepts exactly three or four bytes, also for power status.
+The reference full-status code ignores bytes beyond the fourth; its power-status
+code reads only byte zero, so one/two-byte prefixes and extra bytes print a state.
+These are recorded differences, not compatibility passes. No policy was changed
+to hide them. Zero-byte power responses and short full-status layouts are tested
+only locally, without relying on unchecked reference tail reads.
+
+既有解码器严格接受三/四字节，也用于电源状态。参考完整状态忽略第四字节后的数据，电源状态
+仅读第零字节，一/两字节前缀及多余字节仍输出状态；这些明确记录为差异，不计通过。本批不改动
+策略来掩盖差异。零字节电源响应及短完整状态仅作本库边界，不依赖参考未检查尾部值。
+
+Acquisition/completion failures produce no status stdout and exit 1. Diagnostic
+text and local abort versus the reference's remote close remain different;
+post-output close failures, other global-option edges and device-dependent behavior
+are not fully accepted. Existing statistics/alert/MC differences, `mc info` name
+data and `lan print` decisions remain open.
+
+采集/完成码失败不输出状态，退出 1；诊断文本及本地中止/参考远端关闭继续有差异。输出后关闭
+失败、其他全局选项边界和设备相关行为尚未完整验收。旧统计/告警/MC 差异、`mc info` 名称数据层
+和 `lan print` 裁决保持未决。
+
+## Focused evidence / 针对性证据
+
+```sh
+moon test cmd/moonipmi --target native --deny-warn --frozen
+python3 tools/chassis_cli_check.py \
+  --reference-profile _build/ipmitool-reference/profile.json \
+  --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
+  --output _build/chassis-cli-comparison.json
+```
+
+The checker uses real CLI binaries and synthetic environment credentials against
+separately reset loopback peers. Its 76 executions / 43 leaves include 24 complete
+chassis/power text/exit/request matches, three affected regressions (nonzero MC
+self-test result, automatic LAN statistics, explicit LAN alert), six retained
+length/completion/cleanup differences, and ten local boundaries (four short layouts
+and six rejected controls/case variants). All eight front-panel bits, four restore
+policies, power/fault/event/misc masks, absent/zero/nonzero optional bytes, both
+power aliases, CSV and trailing arguments are covered. A trace allowlist excludes
+controls and clearing; no real device or credentials are used.
+
+检查器对真实 CLI 使用合成凭据和独立重置的回环模拟对端，记录完整输出/退出码/请求响应。上述
+有限用例覆盖完整正常字段和三个既有路径回归，并保留错误差异；白名单拒绝控制和清零，不涉及
+实机或真实凭据。测试数量不代表完整功能族验收。
+
+The checker covers selected read-only commands against a synthetic peer. Full
+chassis-family acceptance and hardware permissions remain open.
+
+检查器使用合成模拟对端验证选定的只读命令。完整机箱功能族和实机权限仍待验收。
+
+Pinned [chassis status, power-status functions and dispatchers](https://github.com/ipmitool/ipmitool/blob/19d78782d795d0cf4ceefe655f616210c9143e62/lib/ipmi_chassis.c).

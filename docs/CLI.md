@@ -1,0 +1,373 @@
+# Read-only CLI / 只读命令行
+
+The unreleased checkout now builds `cmd/moonipmi`, a native command-line client
+for the complete normal `lan stats get [channel]` and
+`lan alert print [channel [destination]]`, `mc getenables`, `mc watchdog get`,
+`mc selftest`, [`mc info`](MC_INFO_CLI.md) (also via `bmc`), `chassis selftest`, `chassis status`,
+`chassis power status`, `power status`, `chassis policy list`, `chassis restart_cause`
+and `chassis bootparam get <0..7> [set-selector]` plus explicit hex
+`chassis bootmbox get block n` (parameter 7 with the selected IANA data)
+read flows. It uses typed LAN, management and chassis APIs. LAN configuration `print` remains
+library-only. This is a restricted CLI increment toward
+ipmitool 1.8.19, not full CLI or C04/C05/C06/C08/C09 acceptance.
+
+未发布源码可构建原生命令行客户端 `cmd/moonipmi`，接入 `lan stats get [channel]` 的完整正常
+读取流程及 `lan alert print [channel [destination]]`、`mc getenables`、`mc watchdog get`、
+`mc selftest`、[`mc info`](MC_INFO_CLI.md)（也接受 `bmc`）、`chassis selftest`、`chassis status`、`chassis power status` 和
+`power status`、`chassis policy list`、`chassis restart_cause` 和启动参数读取
+`chassis bootparam get <0..7> [set-selector]` 及显式十六进制 `chassis bootmbox get block n`
+（参数 7 名称取决于指定 IANA 数据），使用类型化 LAN、管理状态和机箱 API。
+LAN 配置 `print` 仍只有库能力。
+这是向 ipmitool 1.8.19 对齐的受限 CLI 增量，尚未通过完整 CLI 或 C04/C05/C06/C08/C09 验收。
+
+```sh
+moon build cmd/moonipmi --target native --deny-warn --frozen
+# Supply IPMITOOL_PASSWORD or IPMI_PASSWORD in the process environment.
+_build/native/debug/build/cmd/moonipmi/moonipmi.exe \
+  -I lanplus -C 17 -L USER+ -H 127.0.0.1 -p 9623 -U tester -E lan stats get
+```
+
+The address/port above is only an example; it does not start a mock BMC. Run the
+checker below for a self-contained synthetic demonstration. For actual use, supply
+one authorised peer and credentials. No host-range scanning or device mutation is
+implemented. The CLI prints all nine unsigned 16-bit counters with the reference's
+labels, spaces, order and final newlines. Success exits 0. Errors go to stderr and
+exit 1; acquisition failures produce no statistics stdout. A later close failure
+can occur after the counters have already been printed, following the existing SDK
+close contract; reference cleanup/error equivalence remains unclaimed.
+
+上面地址/端口仅为示例，不会启动模拟 BMC；下面检查器提供独立可运行的合成演示。实际使用时指定
+一个已授权对端及其凭据，不提供主机范围扫描或设备修改。九个无符号 16 位计数器按参考的标签、
+空格、顺序和末尾换行输出，成功退出 0；错误写 stderr 并退出 1，采集失败时不输出统计。
+沿用既有 SDK close 契约，计数器输出后仍可能关闭失败；不宣称清理/错误与参考完全一致。
+
+| Input / 输入 | Implemented behavior / 已实现行为 |
+|---|---|
+| `lan stats get` | First LAN in 1..13, two selected-channel rechecks, then `0c/04 [channel, 00]` / 发现 1..13 中首个 LAN，复查两次，再不清零读取 |
+| `lan stats get <channel>` | Explicit 1..14, including 12/13/14; two rechecks and the same read / 显式 1..14（含 12/13/14），复查两次后读取 |
+| `lan alert print` | First LAN in 1..13, one recheck, parameter 17, then parameters 18/19 for selectors 0..maximum (at most 16 entries) / 发现 1..13 中首个 LAN，复查一次，读取参数 17，再按 0..最大编号读取 18/19，最多 16 项 |
+| `lan alert print <channel> [destination]` | Explicit channel 1..14; destination 0..255 must fit the advertised maximum; omit destination to enumerate / 显式通道 1..14，目的地 0..255 仍须落在声明范围内，省略目的地则枚举 |
+| `mc getenables` / `bmc getenables` | One empty-payload `06/2f` read; seven reference enable lines, omitting reserved bit 4 / 一次无参数读取，输出参考七行使能状态，不显示第 4 保留位 |
+| `mc info` / `bmc info` | One empty-payload `06/01` read; complete normal Device ID text, selected-source manufacturer bytes and fixed OEM product names / 一次无参数身份读取，完整正常字段、选定来源的制造商名称字节及固定产品名；默认 IANA 数据仍缺 |
+| `mc watchdog get` / `bmc watchdog get` | One empty-payload `06/25` read; complete watchdog status and one-decimal countdown text / 一次无参数读取，输出完整看门狗状态和一位小数倒计时 |
+| `mc selftest` / `bmc selftest` | One empty-payload `06/04` stored-result read; reference text and exit 1 for result codes `56/57/58/ff`, exit 0 otherwise / 无参数读取已有自检结果；结果码 `56/57/58/ff` 退出 1，其余退出 0 |
+| `chassis selftest` | The same read with chassis-specific text and exit 0 for every complete valid result / 同一读取采用机箱专用文本，完整合法结果均退出 0 |
+| `chassis status` | One empty-payload `00/01` read; complete status text including optional front-panel controls / 一次无参数读取，输出完整状态文本及可选前面板控制状态 |
+| `chassis power status` / `power status` | The same read and complete-layout decoder; one reference power-state line / 同一读取和完整布局解码器，输出参考单行电源状态 |
+| `-H`, `-p` | Required single hostname/address; UDP port defaults to 623, accepts 1..65535; dependency resolver selects one address / 必填单个主机名或地址，端口默认 623、允许 1..65535，由依赖解析一个地址 |
+| `-U`, `-E` | Required username and environment-password flag; UTF-8 1..16 / 1..20 bytes; `IPMITOOL_PASSWORD` takes precedence over `IPMI_PASSWORD`, including an empty primary value that is rejected / 用户名及环境凭据开关必填，UTF-8 长度分别为 1..16 / 1..20 字节，首个变量优先，即使其为空也不改用后备值 |
+| `-I lanplus`, `-C 17`, `-L USER[+]` | Only supported interface/suite/privilege; current SDK defaults and RAKP role `0x02` retained / 仅支持该接口/套件/权限，保留当前 SDK 默认值与 RAKP role `0x02` |
+| `-N`, `-R` | Exchange seconds 1..60 (default 2); only `-R 1`; no retry; LAN reads also have a 10-second overall acquisition limit, excluding resolution/login/close; other listed reads use one exchange / 单次交换时限 1..60 秒（默认 2），只接受 `-R 1`、不重试；LAN 另有 10 秒整体采集时限，不含解析/登录/关闭；其他所列读取使用一次交换 |
+| `-c` | Accepted and ignored for these reads, as in the reference / 按参考行为接受，所列读取仍输出文本 |
+| `-h`, `-V` | Local help and moonipmi identity, with no connection; not ipmitool help/version equivalence / 本地帮助及 moonipmi 身份，不连接；尚非参考帮助/版本一致 |
+
+Options precede the command. Separate/attached values, short flag clusters, `--`
+and last-value precedence for repeated host/port/username are supported. Numeric
+channel/port/suite arguments accept decimal, hexadecimal and octal forms. Other
+option-order permutations, all getopt edge cases, hostname/IP-family behavior,
+signals, broken pipes and terminal behavior have not passed full acceptance.
+
+选项放在命令之前，支持分离/附加值、短开关组合、`--` 及重复 host/port/username 的末次值。
+通道/端口/套件编号接受十进制、十六进制和八进制形式。其他选项顺序、全部 getopt 边界、主机名/
+IP 家族行为、信号、断管及终端行为尚未通过完整验收。
+
+Numeric syntax is checked before conversion: C leading ASCII whitespace, one
+optional sign, decimal digits, a leading-zero octal form or one `0x`/`0X` hexadecimal
+prefix. Underscores and repeated prefixes are rejected. This fixes the reviewed
+`-C1_7 -V` and `-p0x0x26f -V` acceptance errors; existing option ranges still apply.
+
+转换前先检查数字语法：C 前导 ASCII 空白、至多一个符号、十进制数字、前导零八进制或单个
+`0x`/`0X` 十六进制前缀；拒绝下划线和重复前缀。修复审核发现的 `-C1_7 -V` 与
+`-p0x0x26f -V` 错误接受情况，既有选项取值范围继续适用。
+
+Alert output uses the reference's complete labels, spacing and blank line after
+each destination. Acknowledge/type/timeout/retry/gateway/IPv4/MAC fields reuse the
+library decoders; unknown address formats omit the address lines. The destination
+printed is the returned type byte, not the requested selector. `print` is case
+insensitive, as in the reference. There is no syntax for an automatic-channel
+single destination: a destination follows an explicit channel. Extra arguments,
+command-specific help and other dispatch/getopt edges are not fully aligned.
+
+告警输出包含参考的完整标签、空格及每项目的地后的空行，确认/类型/时限/重试/网关/IPv4/MAC
+复用库解码；未知地址格式省略地址行。显示响应类型内的目的地字节，不替换成请求选择器。
+`print` 按参考不区分大小写；单目的地必须跟在显式通道之后，不提供自动通道单项语法。
+多余参数、命令专用 help 及其他分发/getopt 边界尚未完整对齐。
+
+Like reference print-all, a completed enumeration prints successful entries,
+continues past failed/short entries and exits 0. The CLI retains its own stderr
+diagnostics, including an explicit diagnostic where the reference silently skips
+a short entry. Single-destination failures exit 1. Reads complete before rendering;
+a later exchange failure/deadline produces no earlier entries, unlike reference
+incremental output. Error text, abort/close and partial-output decisions remain
+open; no alert configuration, delivery/test or statistics-clear command is exposed.
+
+与参考 print-all 一样，完成的枚举输出成功项，跳过失败/短响应项并继续，退出 0。
+stderr 保留本库诊断文本，参考静默跳过短项时本库仍给出诊断。单项目的地失败退出 1。
+先完成采集再呈现；后续交换失败/超时不会输出之前条目，与参考逐项输出不同。
+错误文本、中止/关闭及部分输出仍待裁决，不提供告警配置、发送/测试或统计清零路径。
+
+Authentication defaults still differ from ipmitool's default interface, automatic
+cipher choice and Administrator privilege. Explicit `-L USER+` gives both tested
+clients role `0x02`; `-L USER` retains moonipmi role `0x02` versus reference `0x12`.
+No role/default change or downgrade was made. `-P/-f/-a`, verbose packet logs,
+other interfaces/ciphers/privileges, configuration writes and statistics clearing
+are unsupported. Missing/empty credentials fail before connecting, with no prompt
+or anonymous fallback. Credentials are not included in CLI diagnostics.
+
+认证默认值仍与参考的默认接口、自动套件选择及 Administrator 不同；实测显式 `-L USER+` 时双方
+role 为 `0x02`，`-L USER` 时本库仍为 `0x02`、参考为 `0x12`。未改变权限/默认值或添加降级。
+不支持 `-P/-f/-a`、详细报文日志、其他接口/套件/权限、配置写入和统计清零；缺失/空凭据在连接前
+失败，不提示输入或回退匿名认证，CLI 诊断不含凭据。
+
+## Management status / 管理状态
+
+The two MC reads use case-sensitive reference command names and the `bmc` alias.
+As in the reference dispatcher, trailing arguments after `getenables` or `watchdog
+get` are ignored; they are never interpreted as configuration or another command.
+Getenables prints all seven defined flag labels at width 40. Watchdog prints use,
+running/logging state, action and raw flag bytes, pre-timeout settings, all eight
+expiration bits in bit order (including reserved labels), and both unsigned 16-bit
+100-ms countdowns in seconds with exactly one decimal. They read status only;
+`setenables`, watchdog `set/reset/off` and MC reset remain unsupported.
+
+两条 MC 读取使用参考大小写敏感命令名及 `bmc` 别名。按参考分发器，`getenables` 或
+`watchdog get` 后的多余参数会被忽略，不解释成配置或另一命令。全局使能按 40 列标签输出七个
+定义位；看门狗输出用途、运行/日志、动作及原始标志字节、预超时、按位序列出的全部八个到期位
+（含保留标签），以及两个无符号 16 位 100-ms 倒计时，秒数固定一位小数。只读取状态，仍不支持
+`setenables`、看门狗 `set/reset/off` 或 MC reset。
+
+Successful reads print the complete reference text and exit 0; acquisition errors
+have no status stdout and exit 1. The existing strict 1/8-byte decoders reject extra
+or short successful responses; the reference ignores extra bytes and reads short
+layouts without checks. Error text, abort/close and post-output close failures
+remain distinct. No existing authentication, precision or LAN error policy changed.
+
+成功读取输出完整参考文本并退出 0，采集错误不输出状态且退出 1。沿用严格 1/8 字节解码器，拒绝
+多余字节及短响应；参考忽略多余字节并无检查地访问短布局。错误文本、中止/关闭及输出后关闭失败
+仍有差异，不改变既有认证、精度或 LAN 错误策略。
+
+The [stored self-test CLI](SELFTEST_CLI.md) adds `mc/bmc/chassis selftest` using the
+existing two-byte decoder. The reference MC/chassis texts, flag order and result
+exits differ; an unhealthy MC result prints status, closes the session and then
+exits 1 with no extra stderr. These reads do not initiate tests or reset anything.
+
+[已有自检结果 CLI](SELFTEST_CLI.md)复用两字节解码器，接入 `mc/bmc/chassis selftest`。
+参考 MC/机箱文本、位顺序和结果退出码不同；MC 非健康结果打印状态、关闭会话后退出 1，不附加
+stderr。读取不发起测试或复位。
+
+The [chassis status CLI](CHASSIS_CLI.md) adds `chassis status` and both power-status
+forms. It preserves every normal reference field, optional front-panel output,
+event trailing spaces, and the single `00/01` request. All three accept ignored
+trailing arguments as in the reference and exit 0 on a valid complete response.
+The existing 3/4-byte decoder also applies to power status: unlike the reference,
+one/two-byte prefixes or extra bytes fail. Controls stay unsupported.
+
+[机箱状态 CLI](CHASSIS_CLI.md)新增完整 `chassis status` 及两个 power-status 入口，保留全部正常
+参考字段、可选面板输出、事件尾随空格及单次 `00/01` 请求。三者均按参考忽略尾随参数，完整合法
+响应退出 0。电源状态也沿用严格 3/4 字节解码器；参考接受的一/两字节前缀或多余字节仍失败。
+控制命令不支持。
+
+The [supported restore-policy query](POWER_RESTORE_POLICIES.md) adds
+`chassis policy list`. It sends only `00/06` with fixed NO_CHANGE `03`, and prints
+all supported policies with the reference order and trailing spaces. Reserved
+bits and extra response bytes are retained by the API; policy selection remains
+unsupported. Its error/cleanup differences and broader CLI decisions stay open.
+
+[恢复策略支持查询](POWER_RESTORE_POLICIES.md)新增 `chassis policy list`，仅发送固定 NO_CHANGE
+`03` 的 `00/06`，按参考顺序及空格列出全部支持策略。API 保留保留位和额外响应字节，仍无策略
+设置；错误/清理差异及其他 CLI 裁决保持未决。
+
+The [stored restart-cause CLI](RESTART_CAUSE_CLI.md) adds `chassis restart_cause`
+using one empty `00/07` read. It prints all known and reserved cause values with
+the exact reference text; channel/reserved bits add no output. The existing
+strict two-byte decoder, diagnostics and cleanup differences remain. It does not
+initiate a restart or add any controls.
+
+[已存重启原因 CLI](RESTART_CAUSE_CLI.md)新增单次无参数 `00/07` 读取，完整输出已知和保留原因的
+参考文本，不输出通道/保留位。沿用严格两字节解码器，诊断/清理差异保留，不发起重启或增加控制。
+
+[Boot option reads](BOOT_OPTIONS.md) are now available in the library, including
+the complete five-byte Boot Flags decoder. The API's earlier comparison uses the
+synthetic library example and explicit field projections. A separate
+[parameter-5 CLI](BOOT_FLAGS_CLI.md) now prints the complete normal reference
+output through `chassis bootparam get 5 [set-selector]`. The later [boot state
+CLI](BOOT_STATE_CLI.md) adds complete normal output for parameters 0..4, and
+[Boot Initiator Info](BOOT_INITIATOR_CLI.md) adds parameter 6's channel/session/
+reference timestamp output. The later [mailbox hex CLI](BOOT_MAILBOX_CLI.md) adds parameter 7.
+Only parameters 0..7 are supported; other parameters
+and writes are rejected.
+Operator permission on real hardware is unverified.
+
+[启动参数读取](BOOT_OPTIONS.md)的此前库字段投影证据保持。[参数 5 CLI](BOOT_FLAGS_CLI.md)现已
+接入完整正常输出，[启动状态 CLI](BOOT_STATE_CLI.md)扩至参数 0–4，[启动发起者信息](BOOT_INITIATOR_CLI.md)
+新增参数 6，后续[邮箱十六进制 CLI](BOOT_MAILBOX_CLI.md)加入参数 7；当前仅支持 0–7，其他参数及写入拒绝，
+Operator 实机权限未验证。
+
+The [mailbox block API](BOOT_MAILBOX.md) reads and decodes parameter 7 as binary
+blocks with block-zero IANA numbers. The [explicit single-block CLI](BOOT_MAILBOX_CLI.md)
+formats hex output. [IANA loading](IANA_NAMES.md) tries user then configured system
+paths, with an optional `IPMI_IANA_FILE` override. Full registry data supply,
+initialization failures, mailbox text and enumeration remain open.
+
+[邮箱块 API](BOOT_MAILBOX.md)的旧证据与新[正式显式单块十六进制 CLI](BOOT_MAILBOX_CLI.md)分开；
+[名称加载](IANA_NAMES.md)先查用户路径再查构建配置的系统路径，显式文件优先；完整表供应、
+初始化失败行为、文本/枚举仍缺，诊断示例仅用于回环模拟。
+
+[`mc info` / `bmc info`](MC_INFO_CLI.md) now print complete normal identity text
+through the existing Device ID API. Manufacturer names use the shared IANA
+loader, and the pinned software's 831-record OEM product table is included with
+its BSD notice. Full default registry supply/redistribution and name-loading
+failure differences remain open; selected-file normal matches do not close them.
+
+[`mc info` / `bmc info`](MC_INFO_CLI.md)现已通过既有 Device ID API 输出完整正常身份文本，
+制造商名使用共用加载器，831 条固定 OEM 产品表附带 BSD 版权与条款。完整默认注册表供应/再分发及
+名称加载失败差异仍未解决，选定文件下正常匹配不代表这些缺口闭合。
+
+`lan print` is still absent. Its full output includes SNMP community bytes via C
+`%s`, count-dependent cipher IDs and exact-length policy displays. The current raw
+API does not resolve the pending K06/K08/K10 secret/text and malformed-response
+decisions. Keep all 21 raw fields available and settle those concrete display rules
+before exposing a complete CLI; omitting the community or other fields would not
+be complete reference output. See the [decision register](PARITY_DECISIONS.md).
+
+The [LAN cipher/policy SDK](LAN_POLICY.md) now decodes the normal 22/23/24/26
+layouts independently without reading SNMP. Its selected reference text projections
+do not add `lan print` or resolve those pending display/partial-output decisions.
+
+[LAN 套件/策略 SDK](LAN_POLICY.md)现已补齐正常参数 22/23/24/26 解码，独立读取不访问 SNMP。
+选定参考文本投影不表示新增 print CLI，也不替代秘密显示和部分输出裁决。
+
+The [IPv4 header and ARP SDK](LAN_IPV4_HEADER_ARP.md) decodes parameters 7,
+10 and 11. Its comparison covers the three reference display lines, including
+the whole-second display of an interval stored in half-second units.
+
+[IPv4 头和 ARP SDK](LAN_IPV4_HEADER_ARP.md)解码参数 7、10、11。对照涵盖三行参考显示，
+包括按半秒存储的间隔在参考工具中的整秒显示。
+
+`lan print` 仍未接入：完整输出含 C `%s` 形式的 SNMP community、依赖计数的套件 ID 及要求精确
+长度的策略字段，当前 raw API 尚未解决 K06/K08/K10 的秘密/文本及坏响应裁决。建议保留全部 21 项
+原始数据，先明确这些显示规则再接入完整 CLI；省略 community 或其他字段不能称为参考完整输出。
+详见[裁决记录](PARITY_DECISIONS.md)。
+
+## Focused evidence / 针对性证据
+
+```sh
+moon test cmd/moonipmi --target native --deny-warn --frozen
+moon build cmd/moonipmi --target native --deny-warn --frozen
+python3 tools/lan_cli_check.py \
+  --reference-profile _build/ipmitool-reference/profile.json \
+  --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
+  --output _build/lan-cli-comparison.json
+python3 tools/lan_cli_numeric_check.py \
+  --reference-profile _build/ipmitool-reference/profile.json \
+  --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
+  --output _build/lan-cli-numeric-comparison.json
+python3 tools/lan_alert_cli_check.py \
+  --reference-profile _build/ipmitool-reference/profile.json \
+  --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
+  --output _build/lan-alert-cli-comparison.json
+python3 tools/mc_cli_check.py \
+  --reference-profile _build/ipmitool-reference/profile.json \
+  --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
+  --output _build/mc-cli-comparison.json
+python3 tools/selftest_cli_check.py \
+  --reference-profile _build/ipmitool-reference/profile.json \
+  --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
+  --output _build/selftest-cli-comparison.json
+python3 tools/chassis_cli_check.py \
+  --reference-profile _build/ipmitool-reference/profile.json \
+  --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
+  --output _build/chassis-cli-comparison.json
+python3 tools/chassis_cli_check.py --policy-list \
+  --reference-profile _build/ipmitool-reference/profile.json \
+  --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
+  --output _build/power-policy-comparison.json
+python3 tools/chassis_cli_check.py --restart-cause \
+  --reference-profile _build/ipmitool-reference/profile.json \
+  --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
+  --output _build/restart-cli-comparison.json
+python3 tools/chassis_cli_check.py --boot-flags \
+  --reference-profile _build/ipmitool-reference/profile.json \
+  --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
+  --output _build/boot-flags-cli-comparison.json
+python3 tools/chassis_cli_check.py --boot-state \
+  --reference-profile _build/ipmitool-reference/profile.json \
+  --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
+  --output _build/boot-state-cli-comparison.json
+python3 tools/chassis_cli_check.py --boot-initiator \
+  --reference-profile _build/ipmitool-reference/profile.json \
+  --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
+  --output _build/boot-initiator-cli-comparison.json
+```
+
+The focused checker uses the actual CLI argv and synthetic environment credentials
+against a fixed localhost peer, independently resetting each client. It records
+41 executions / 26 leaves: ten complete stdout/stderr/exit/read-sequence matches,
+eleven moon-only boundaries/default/help checks and five retained differences.
+Normal cases include discovery/explicit channels, hex/octal arguments, counter
+zero/65535, CSV/attached/clustered/repeated options and both password variables.
+Its trace allowlist permits only statistics/channel reads and the existing
+reference/session initialisation; it rejects writes and clearing. Five retained differences cover the role lookup bit, no LAN,
+changed medium, completion denial and an extra statistics byte: error text, local
+abort/remote-close policy and strict 18-byte statistics decoding remain distinct.
+Short responses, partial results and other [pending decisions](PARITY_DECISIONS.md)
+are not closed by normal invocation matches.
+
+检查器用真实 CLI argv 和合成环境凭据访问固定本地模拟对端，每个客户端独立重置。记录 41 次执行、
+26 个叶项：10 项完整 stdout/stderr/退出/读取顺序一致，11 项本库边界/默认值/帮助，以及 5 项保留
+差异。正常情况含发现/显式通道、进制、零/65535 计数、CSV/附加/组合/重复选项和两个凭据变量。
+trace 白名单只允许统计/通道读取及既有参考/会话初始化，拒绝写入和清零。保留差异为 lookup 位、无 LAN、介质变化、完成码
+拒绝及统计多余字节；错误文本、本地中止/远端关闭策略和严格 18 字节统计解码仍不同。短响应、部分
+结果及其他[待裁决事项](PARITY_DECISIONS.md)不因正常调用一致而关闭。
+
+The numeric checker defines 12 executions across six leaves. It runs `-V` with
+decimal, octal, hexadecimal and signed forms, plus invalid underscores and
+repeated prefixes. It checks acceptance and exits without connecting or
+reading credentials.
+
+数值检查器定义 12 次执行、6 个叶项，使用 `-V` 检查十进制、八进制、十六进制、有符号形式及
+非法下划线和重复前缀的接受行为与退出码。检查无需连接或读取凭据。
+
+The alert CLI checker records 34 executions / 19 leaves: nine complete alert
+stdout/stderr/exit/read-order matches, two affected statistics regressions, four
+retained diagnostic/cleanup differences and four local rejections. It covers
+automatic first/last channels, explicit channels, single/all destinations,
+zero/maximum ranges, both LAN media, masks, unknown formats/types, non-echoed bytes,
+hex/octal/signed arguments and CSV/attached options. Its command allowlist rejects
+configuration writes, alert transmission and statistics clearing. These bounded
+cases do not close the earlier five statistics differences, short responses or
+other CLI acceptance.
+
+告警 CLI 检查器记录 34 次执行、19 个叶项：9 项告警完整 stdout/stderr/退出/读取顺序一致、
+2 项受影响统计回归、4 项保留的诊断/清理差异和 4 项本地拒绝。覆盖发现首个/最后通道、显式通道、
+单项/枚举、零/最大范围、两种 LAN 介质、掩码、未知格式/类型、不回显字节、进制/符号及 CSV/附加选项。
+命令白名单拒绝配置写入、告警发送和统计清零。这些有界用例不关闭先前 5 项统计差异、短响应或
+其他 CLI 验收。
+
+The MC CLI checker has 52 executions / 30 leaves: 16 complete MC text/exit/read
+matches, two affected LAN regressions, four retained completion/length/cleanup
+differences and eight moon-only boundaries (two short layouts and six rejected
+commands). It covers both aliases, CSV/trailing arguments, flags including reserved
+bits, every use/action/interrupt value, expiration labels and zero/65535 countdowns.
+Only empty-payload status reads and the established LAN regression/session reads
+are allowed; watchdog reset/off/set, global-enable writes and MC reset are rejected
+before connecting. No real credentials, device effects or family-wide acceptance
+are inferred.
+
+MC CLI 检查器含 52 次执行、30 个叶项：16 项完整 MC 文本/退出/读取一致、2 项 LAN 回归、
+4 项保留完成码/长度/清理差异，以及 8 项本库边界（2 项短布局、6 项命令拒绝）。覆盖两个别名、
+CSV/尾随参数、含保留位的标志、全部用途/动作/中断值、到期标签及零/65535 倒计时。白名单只允许
+无参数状态读取及既有 LAN 回归/会话读取；看门狗 reset/off/set、使能写入及 MC reset 在连接前
+拒绝。测试使用合成凭据和只读模拟。完整功能族仍待验收。
+
+See the command-specific checkers for stored self-test results, chassis status,
+restore policies and restart causes.
+[Self-test](SELFTEST_CLI.md), [chassis status](CHASSIS_CLI.md),
+[restore policies](POWER_RESTORE_POLICIES.md), [restart cause](RESTART_CAUSE_CLI.md).
+
+已有自检结果、机箱状态、电源恢复策略和重启原因各有独立的检查模式。
+[自检](SELFTEST_CLI.md)、[机箱状态](CHASSIS_CLI.md)、[恢复策略](POWER_RESTORE_POLICIES.md)、[重启原因](RESTART_CAUSE_CLI.md)。
+
+Reference: pinned [`ipmi_lan_stats_get`, `ipmi_lan_alert_print`/`print_all` and LAN dispatchers](https://github.com/ipmitool/ipmitool/blob/19d78782d795d0cf4ceefe655f616210c9143e62/lib/ipmi_lanp.c)
+and [global short options](https://github.com/ipmitool/ipmitool/blob/19d78782d795d0cf4ceefe655f616210c9143e62/lib/ipmi_main.c).
+Management reference: [`ipmi_mc_get_enables`, `ipmi_mc_get_watchdog` and MC dispatch](https://github.com/ipmitool/ipmitool/blob/19d78782d795d0cf4ceefe655f616210c9143e62/lib/ipmi_mc.c).
