@@ -73,6 +73,48 @@ jobs:
         run: python3 tools/session_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/examples/diagnostics/diagnostics.exe --output _build/session-comparison.json
       - name: Compare network status reads with ipmitool
         run: python3 tools/network_status_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/examples/diagnostics/diagnostics.exe --output _build/network-status-comparison.json
+      - name: Compare selected LAN IPv4 reads with ipmitool
+        run: python3 tools/lan_ipv4_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/examples/diagnostics/diagnostics.exe --output _build/lan-ipv4-comparison.json
+      - name: Compare LAN configuration acquisition with ipmitool
+        run: python3 tools/lan_configuration_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/examples/diagnostics/diagnostics.exe --output _build/lan-configuration-comparison.json
+      - name: Compare read-only LAN IPv4 header and ARP settings with ipmitool
+        run: python3 tools/lan_ipv4_header_arp_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/examples/diagnostics/diagnostics.exe --output _build/lan-ipv4-header-arp-comparison.json
+      - name: Compare LAN alert destination reads with ipmitool
+        run: python3 tools/lan_alert_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/examples/diagnostics/diagnostics.exe --output _build/lan-alert-comparison.json
+      - name: Compare LAN discovery and read acquisition with ipmitool
+        run: python3 tools/lan_discovery_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/examples/diagnostics/diagnostics.exe --output _build/lan-discovery-comparison.json
+      - name: Compare the read-only LAN statistics CLI with ipmitool
+        run: python3 tools/lan_cli_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/lan-cli-comparison.json
+      - name: Check CLI numeric syntax against ipmitool without a connection
+        run: python3 tools/lan_cli_numeric_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/lan-cli-numeric-comparison.json
+      - name: Compare the read-only LAN alert CLI with ipmitool
+        run: python3 tools/lan_alert_cli_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/lan-alert-cli-comparison.json
+      - name: Compare the read-only management CLI with ipmitool
+        run: python3 tools/mc_cli_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/mc-cli-comparison.json
+      - name: Compare stored self-test CLI results with ipmitool
+        run: python3 tools/selftest_cli_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/selftest-cli-comparison.json
+      - name: Compare read-only chassis status CLI with ipmitool
+        run: python3 tools/chassis_cli_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/chassis-cli-comparison.json
+      - name: Compare supported restore-policy queries with ipmitool
+        run: python3 tools/chassis_cli_check.py --policy-list --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/power-policy-comparison.json
+      - name: Compare stored restart cause CLI with ipmitool
+        run: python3 tools/chassis_cli_check.py --restart-cause --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/restart-cli-comparison.json
+      - name: Compare read-only parameter-5 Boot Flags CLI with ipmitool
+        run: python3 tools/chassis_cli_check.py --boot-flags --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/boot-flags-cli-comparison.json
+      - name: Compare read-only boot state parameter CLI with ipmitool
+        run: python3 tools/chassis_cli_check.py --boot-state --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/boot-state-cli-comparison.json
+      - name: Compare read-only boot initiator CLI with ipmitool
+        run: python3 tools/chassis_cli_check.py --boot-initiator --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/boot-initiator-cli-comparison.json
+      - name: Compare explicit boot mailbox hex CLI with ipmitool
+        run: python3 tools/chassis_cli_check.py --boot-mailbox --iana-file _build/ipmitool-reference/data/enterprise-numbers --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/boot-mailbox-cli-comparison.json
+      - name: Compare chassis and SEL field boundaries with ipmitool
+        run: python3 tools/diagnostics_fields_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/examples/diagnostics/diagnostics.exe --output _build/diagnostics-fields-comparison.json
+      - name: Check diagnostic comparison regressions
+        run: python3 -m unittest discover -s tools -p test_diagnostics_fields_check.py
+      - name: Compare boot parameter reads and Boot Flags projections with ipmitool
+        run: python3 tools/diagnostics_fields_check.py --boot-options --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/examples/diagnostics/diagnostics.exe --output _build/boot-options-comparison.json
+      - name: Compare explicit boot mailbox block SDK reads with ipmitool
+        run: python3 tools/diagnostics_fields_check.py --boot-mailbox --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/examples/diagnostics/diagnostics.exe --output _build/boot-mailbox-comparison.json
       - name: Compare reads and command limits against the go-ipmi BMC
         if: runner.os == 'Linux'
         run: python3 tools/go_interop.py _build/native/debug/build/examples/comparison/comparison.exe _build/reference-bmc --compare-reads --reference-profile _build/ipmitool-reference/profile.json
