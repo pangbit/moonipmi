@@ -194,6 +194,9 @@ pub async fn Client::device_guid(Self) -> DeviceGuid
 pub async fn Client::fru_info(Self, Byte) -> FruInfo
 pub async fn Client::fru_inventory(Self, Byte, max_bytes? : Int32, timeout_ms? : Int32) -> FruInventory
 pub async fn Client::global_enables(Self) -> GlobalEnables
+pub async fn Client::lan_alert_count(Self, channel? : Int32) -> LanAlertCount
+pub async fn Client::lan_alert_destination(Self, Int32, Int32, timeout_ms? : Int32) -> LanAlertDestination
+pub async fn Client::lan_alerts(Self, Int32, timeout_ms? : Int32) -> LanAlerts
 pub async fn Client::lan_configuration(Self, Int32, timeout_ms? : Int32) -> Array[LanParameterResult]
 pub async fn Client::lan_ipv4_configuration(Self, Int32, timeout_ms? : Int32) -> LanIpv4Configuration
 pub async fn Client::lan_ipv4_parameter(Self, LanIpv4Parameter, channel? : Int32) -> LanIpv4Field
@@ -336,6 +339,83 @@ pub struct HandshakePacket {
 pub fn HandshakePacket::equal(Self, Self) -> Bool
 pub fn HandshakePacket::not_equal(Self, Self) -> Bool
 pub fn HandshakePacket::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct LanAlertAddress {
+  destination : Int32
+  format : Int32
+  ipv4 : LanAlertIpv4?
+  revision : Int32
+  raw : Bytes
+}
+pub fn LanAlertAddress::equal(Self, Self) -> Bool
+pub fn LanAlertAddress::not_equal(Self, Self) -> Bool
+pub fn LanAlertAddress::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct LanAlertCount {
+  maximum_destination : Int32
+  revision : Int32
+  raw : Bytes
+}
+pub fn LanAlertCount::equal(Self, Self) -> Bool
+pub fn LanAlertCount::not_equal(Self, Self) -> Bool
+pub fn LanAlertCount::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct LanAlertDestination {
+  selector : Int32
+  destination_type : LanAlertType
+  address : LanAlertAddress
+}
+pub fn LanAlertDestination::equal(Self, Self) -> Bool
+pub fn LanAlertDestination::not_equal(Self, Self) -> Bool
+pub fn LanAlertDestination::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct LanAlertIpv4 {
+  backup_gateway : Bool
+  address : Bytes
+  mac_address : Bytes
+}
+pub fn LanAlertIpv4::equal(Self, Self) -> Bool
+pub fn LanAlertIpv4::not_equal(Self, Self) -> Bool
+pub fn LanAlertIpv4::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct LanAlertRead {
+  selector : Int32
+  type_response : Response
+  address_response : Response?
+}
+pub fn LanAlertRead::configuration(Self) -> LanAlertDestination raise ProtocolError
+pub fn LanAlertRead::equal(Self, Self) -> Bool
+pub fn LanAlertRead::not_equal(Self, Self) -> Bool
+pub fn LanAlertRead::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct LanAlertType {
+  destination : Int32
+  acknowledged : Bool
+  kind : Int32
+  timeout_seconds : Int32
+  retries : Int32
+  revision : Int32
+  raw : Bytes
+}
+pub fn LanAlertType::equal(Self, Self) -> Bool
+pub fn LanAlertType::kind_description(Self) -> String
+pub fn LanAlertType::not_equal(Self, Self) -> Bool
+pub fn LanAlertType::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct LanAlerts {
+  count : LanAlertCount
+  destinations : Array[LanAlertRead]
+}
+pub fn LanAlerts::equal(Self, Self) -> Bool
+pub fn LanAlerts::not_equal(Self, Self) -> Bool
+pub fn LanAlerts::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct LanIpv4Configuration {
@@ -524,6 +604,9 @@ pub fn Response::device_id(Self) -> DeviceId raise ProtocolError
 pub fn Response::equal(Self, Self) -> Bool
 pub fn Response::fru_info(Self) -> FruInfo raise ProtocolError
 pub fn Response::global_enables(Self) -> GlobalEnables raise ProtocolError
+pub fn Response::lan_alert_address(Self) -> LanAlertAddress raise ProtocolError
+pub fn Response::lan_alert_count(Self) -> LanAlertCount raise ProtocolError
+pub fn Response::lan_alert_type(Self) -> LanAlertType raise ProtocolError
 pub fn Response::lan_ipv4_parameter(Self, LanIpv4Parameter) -> LanIpv4Field raise ProtocolError
 pub fn Response::lan_parameter(Self, LanParameter) -> LanParameterField raise ProtocolError
 pub fn Response::lan_statistics(Self) -> LanStatistics raise ProtocolError
