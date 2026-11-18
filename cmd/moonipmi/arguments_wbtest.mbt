@@ -237,6 +237,32 @@ test "CLI mailbox alias keeps reference nonnegative short block casting" {
 }
 
 ///|
+test "CLI parses LAN print and printconf with explicit or automatic channels" {
+  let prefix = ["-E", "-H127.0.0.1", "-Utester"]
+  guard invocation(prefix + ["lan", "print"]) is Read(auto, LanPrint) else {
+    fail("expected automatic LAN print")
+  }
+  assert_eq(auto.channel, None)
+  guard invocation(prefix + ["lan", "printconf", "014"])
+    is Read(explicit, LanPrint) else {
+    fail("expected explicit LAN printconf")
+  }
+  assert_eq(explicit.channel, Some(12))
+  for
+    args in [
+      ["lan", "Print"],
+      ["lan", "print", "0"],
+      ["lan", "print", "15"],
+      ["lan", "print", "1", "extra"],
+    ] {
+    let result = Ok(invocation(prefix + args)) catch { error => Err(error) }
+    guard result is Err(_) else {
+      fail("invalid LAN print invocation was accepted")
+    }
+  }
+}
+
+///|
 test "CLI parses alert enumeration and explicit destinations" {
   let prefix = ["-E", "-H127.0.0.1", "-Utester"]
   guard invocation(prefix + ["lan", "alert", "print"])

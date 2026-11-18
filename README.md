@@ -39,11 +39,12 @@ Use only on explicitly authorised systems and isolated management networks.
 - Read stored IPv4 header and ARP settings with exact interval milliseconds and
   complete raw fields. [LAN IPv4 header and ARP reads](docs/LAN_IPV4_HEADER_ARP.md).
 - Single or bounded combined acquisition of all 21 `lan print` parameter blocks,
-  retaining raw values, including SNMP/ARP/authentication/cipher policy. See
-  [LAN configuration acquisition](docs/LAN_CONFIGURATION.md) for remaining semantic/CLI gaps.
+  retaining raw values, including SNMP/ARP/authentication/cipher policy. The read-only
+  `lan print`/`printconf` CLI matches reference text and defined failure behavior;
+  unsafe short-response reads remain explicit errors. See [LAN configuration acquisition](docs/LAN_CONFIGURATION.md).
 - [Typed LAN cipher/lockout policy reads](docs/LAN_POLICY.md) decode counted IDs,
   fifteen fixed-suite privilege nibbles and threshold/intervals, retaining raw
-  fields. These independent reads do not access SNMP or implement `lan print`.
+  fields. These independent reads do not access SNMP; the CLI provides `lan print`.
 - LAN alert destination count, single reads and bounded enumeration, with typed
   acknowledgement/retry and IPv4/MAC fields plus retained failed entries. See
   [LAN alert reads](docs/LAN_ALERTS.md).
@@ -101,8 +102,8 @@ have been checked. The native target is required; this is not a zero-C library.
 ## Use
 
 The unreleased checkout also builds a [read-only CLI](docs/CLI.md) with
-`moon build cmd/moonipmi --target native`. It supports `lan stats get [channel]`
-and `lan alert print [channel [destination]]`, plus `mc getenables`,
+`moon build cmd/moonipmi --target native`. It supports `lan print`/`printconf`,
+`lan stats get [channel]` and `lan alert print [channel [destination]]`, plus `mc getenables`,
 `mc watchdog get` and `mc selftest` (also via `bmc`), and `chassis selftest`.
 [`mc info` / `bmc info`](docs/MC_INFO_CLI.md) print complete normal Device ID
 fields, manufacturer names from the selected IANA source and the fixed

@@ -21,6 +21,7 @@ enum Invocation {
 
 ///|
 enum ReadCommand {
+  LanPrint
   Statistics
   Alerts(Int32?)
   Enables
@@ -192,6 +193,10 @@ fn invocation(args : Array[String]) -> Invocation raise {
     command[1] == "watchdog" &&
     command[2] == "get" {
     Watchdog
+  } else if (command.length() == 2 || command.length() == 3) &&
+    command[0] == "lan" &&
+    (command[1] == "print" || command[1] == "printconf") {
+    LanPrint
   } else if (command.length() == 3 || command.length() == 4) &&
     command[0] == "lan" &&
     command[1] == "stats" &&
@@ -213,6 +218,12 @@ fn invocation(args : Array[String]) -> Invocation raise {
     raise CliError("unsupported read command; see -h")
   }
   let channel = match read_command {
+    LanPrint =>
+      if command.length() == 3 {
+        Some(number(command[2], 1, 14))
+      } else {
+        None
+      }
     Statistics | Alerts(_) =>
       if command.length() >= 4 {
         Some(number(command[3], 1, 14))

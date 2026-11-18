@@ -39,7 +39,7 @@
 | C01 `raw` [源码][raw] | 任意 netfn/cmd/data，目标 LUN/地址，响应与完成码 | P：离线 `encode_request`，无通用发送 API/CLI | 全字节输入、边界长度、响应 hex、专用超时/尝试次数；读取与写入分别建例 | R/W；P2/P4；K03–K05 |
 | C02 `i2c` [源码][raw] | bus/channel、public、地址、读长度和写数据的 Master Write-Read | N | 总线选择、读写组合、长度、NACK/错误、输出；不能把带写前缀的读取当成无副作用 | R/W、I2C 目标；P3/P4 |
 | C03 `spd` [源码][raw] | I2C SPD 读取及内存信息解释 | N | 各被参考识别的 SPD 类型/字段、缺失/截断、输出和总线失败 | R、SPD fixture/硬件；P3/P7 |
-| C04 `lan` [源码][lanp] | print/printconf；set 的 IP/netmask/MAC/gateway/ARP/VLAN/auth/access/user/password/SNMP/alert/cipher_privs/bad_pass_thresh；alert print/set；stats get/clear | P/D：已有不清零统计、类型化 IPv4 子集、print 全部 21 参数块、告警读取/枚举、发现及受限 stats get/alert print CLI；保留短响应/部分输出/选定范围差异；完整解释/其他 LAN CLI/写入/清零缺失；[正常套件/锁定策略 SDK](LAN_POLICY.md)、[IPv4 头和 ARP SDK](LAN_IPV4_HEADER_ARP.md) | 每个参数值/默认 channel、读回、设置顺序/提交、掉线后的状态、统计清除 | R/W、channel 策略；P3/P4 |
+| C04 `lan` [源码][lanp] | print/printconf；set 的 IP/netmask/MAC/gateway/ARP/VLAN/auth/access/user/password/SNMP/alert/cipher_privs/bad_pass_thresh；alert print/set；stats get/clear | P/D：已有不清零统计、类型化 IPv4 子集、print 全部 21 参数块、告警读取/枚举/发现及只读 print/printconf/stats/alert CLI，已对齐已定义文本、部分输出和完成行为；不安全短尾部仍有差异，写入/清零及其他 LAN 行为缺失；[策略 SDK](LAN_POLICY.md)、[头部/ARP SDK](LAN_IPV4_HEADER_ARP.md) | 每个参数值/默认 channel、读回、设置顺序/提交、掉线后的状态、统计清除 | R/W、channel 策略；P3/P4 |
 | C05 `chassis` [源码][chassis] | status/power/selftest/identify/poh/restart_cause/policy；bootparam get/set、bootdev、bootmbox | P/D：已有状态/能力/重启原因/自检/通电计数/恢复策略支持 API、启动参数原始读取/完整 Boot Flags 解码/二进制邮箱块 SDK 及受限 status/power status/selftest/policy list/restart_cause/参数 0–7 bootparam get 和显式 bootmbox 十六进制 CLI；名称支持用户/系统搜索和指定表，计数精度和长度/布局/错误/清理有差异，完整表供应/失败行为、邮箱文本/枚举及其他启动解释/CLI、读取和控制未完成 | 位字段和可选字段；每个 power 别名；启动参数/邮箱块/持久标志、identify 时长、策略、失败中断 | R/W、通用 BMC；P3/P4 |
 | C06 `power` [源码][chassis] | chassis power 快捷入口；status、on/up、off/down、cycle/reset/diag/soft/acpi | P/D：受限 status CLI，完整 3/4 字节解码与参考前缀/多余字节接受不同；控制及其他 CLI 未完成 | 与 C05 对应调用的输出/退出/实际命令一致；不能只复用成功返回 | R/W；P2/P4 |
 | C07 `event` [源码][event] | 预定义事件、sensor/event state、事件文件 | N | 所有发送模式、断言/撤销、文件语法、记录副作用、非法状态和重复发送 | W/F；P4 |
@@ -192,9 +192,9 @@
 | [LAN 套件与锁定策略](LAN_POLICY.md) | 计数 ID、固定套件权限半字节及阈值和时限 |
 | [LAN IPv4 头与 ARP](LAN_IPV4_HEADER_ARP.md) | 参数 7、10、11、精确间隔及选定文本 |
 
-各页面列有复现命令或检查器以及保留差异。完整 `lan print` 仍待确定配置状态、认证、SNMP 字节、
-布局、部分输出和退出清理行为。完整 IANA 注册表供应与失败处理、Operator 实机权限、平台参考构建
-冻结及完整命令族兼容性仍待验收。
+各页面列有复现命令或检查器以及保留差异。只读 `lan print`/`printconf` CLI 已覆盖配置状态、认证、
+SNMP 字节、布局、部分输出、退出和预期关闭行为；不安全短尾部、完整 IANA 注册表供应与失败处理、
+Operator 实机权限、更多平台参考构建及完整命令族兼容性仍待验收。
 
 ## 后续叶用例示例 / Reviewable test records
 

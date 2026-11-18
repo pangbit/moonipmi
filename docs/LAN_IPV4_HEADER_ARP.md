@@ -74,10 +74,9 @@ ipmitool 1.8.19，通过 `--reference-profile` 核对构建指纹。对照校验
 失败后的停止位置及整体时限，并保留 JSON 报告。每份清单对应所在运行环境的构建，
 使用合成注册表并记录依赖指纹。验证范围限于合成回环。
 
-The checker covers SDK fields and selected reference text. C04 remains partial.
-Full `lan print` requires configuration state and authentication interpretation
-as well as decisions on SNMP byte display, malformed layouts and counts, partial
-output, exits and cleanup. [Full LAN scope and pending decisions](LAN_POLICY.md).
+The checker covers SDK fields and selected reference text. The separate
+[read-only LAN print CLI](CLI.md) now covers the complete normal text and defined
+failure behavior; unsafe short tails remain explicit errors.
 
-检查器覆盖 SDK 字段和选定的参考文本，C04 仍是部分覆盖。完整 `lan print` 还需解读配置状态与认证，
-并确定 SNMP 字节、坏布局与计数、部分输出、退出及清理行为。[完整 LAN 范围与待定事项](LAN_POLICY.md)。
+检查器覆盖 SDK 字段和选定的参考文本；独立[只读 LAN print CLI](CLI.md)现已覆盖完整正常文本及
+已定义失败行为，不安全短尾部仍明确报错。

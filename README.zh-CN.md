@@ -27,8 +27,10 @@
 - 选定 IPv4 地址/来源、掩码、MAC、网关及 VLAN 读取，保留各参数修订/错误及组合时限，见 [LAN IPv4 读取](docs/LAN_IPV4.md)。
 - 读取已配置的 IPv4 头和 ARP 设置，保留精确的毫秒间隔和原始字段。[LAN IPv4 头和 ARP 读取](docs/LAN_IPV4_HEADER_ARP.md)。
 - [类型化 LAN 套件/锁定策略读取](docs/LAN_POLICY.md)解码计数 ID、15 项固定套件权限及阈值/时间，
-  保留原始字段；独立读取不访问 SNMP，尚无完整 `lan print`。
-- 单项或有界组合采集 `lan print` 的全部 21 项参数，保留 SNMP/ARP/认证/套件策略等原始值；语义和 CLI 未完成项见 [LAN 配置采集](docs/LAN_CONFIGURATION.md)。
+  保留原始字段；独立读取不访问 SNMP，CLI 已提供 `lan print`。
+- 单项或有界组合采集 `lan print` 的全部 21 项参数，保留 SNMP/ARP/认证/套件策略等原始值；
+  只读 `lan print`/`printconf` CLI 对齐参考文本及已定义失败行为，不安全的短响应读取仍明确报错。
+  见 [LAN 配置采集](docs/LAN_CONFIGURATION.md)。
 - LAN 告警目的地编号范围、单项读取和有界枚举，解释确认/重试及 IPv4/MAC 字段，保留失败项，见 [LAN 告警读取](docs/LAN_ALERTS.md)。
 - 在已连接 BMC 内自动选择 LAN 通道，衔接完整参数采集、告警枚举和不清零统计，见 [LAN 通道发现](docs/LAN_DISCOVERY.md)。
 - 机箱能力/重启原因、有界基础 FRU 清单与 SEL 记录，限制总量与整体时长。SEL 信息保留所有版本字节，已知重启原因文字与 ipmitool 1.8.19 一致，见 [只读诊断](docs/DIAGNOSTICS.md)。
@@ -71,7 +73,8 @@ python3 tools/interop.py _build/native/debug/build/examples/loopback/loopback.ex
 ## 使用
 
 未发布源码也可用 `moon build cmd/moonipmi --target native` 构建[只读 CLI](docs/CLI.md)，
-支持 `lan stats get [channel]` 和 `lan alert print [channel [destination]]`，以及
+支持 `lan print`/`printconf`、`lan stats get [channel]` 和
+`lan alert print [channel [destination]]`，以及
 `mc getenables`、`mc watchdog get`、`mc selftest`（也接受 `bmc` 别名）及 `chassis selftest`。
 [`mc info` / `bmc info`](docs/MC_INFO_CLI.md)输出完整正常 Device ID 字段、选定 IANA 来源的
 制造商名称及固定参考的 OEM 产品名。831 条产品记录保留 BSD [版权与许可](licenses/ipmitool-BSD.txt)，

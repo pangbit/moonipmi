@@ -1,23 +1,21 @@
 # Read-only CLI / 只读命令行
 
 The unreleased checkout now builds `cmd/moonipmi`, a native command-line client
-for the complete normal `lan stats get [channel]` and
+for `lan print`/`printconf`, `lan stats get [channel]` and
 `lan alert print [channel [destination]]`, `mc getenables`, `mc watchdog get`,
 `mc selftest`, [`mc info`](MC_INFO_CLI.md) (also via `bmc`), `chassis selftest`, `chassis status`,
 `chassis power status`, `power status`, `chassis policy list`, `chassis restart_cause`
 and `chassis bootparam get <0..7> [set-selector]` plus explicit hex
 `chassis bootmbox get block n` (parameter 7 with the selected IANA data)
-read flows. It uses typed LAN, management and chassis APIs. LAN configuration `print` remains
-library-only. This is a restricted CLI increment toward
-ipmitool 1.8.19, not full CLI or C04/C05/C06/C08/C09 acceptance.
+read flows. It uses typed LAN, management and chassis APIs. This is a restricted CLI
+increment toward ipmitool 1.8.19, not full CLI or C04/C05/C06/C08/C09 acceptance.
 
-未发布源码可构建原生命令行客户端 `cmd/moonipmi`，接入 `lan stats get [channel]` 的完整正常
-读取流程及 `lan alert print [channel [destination]]`、`mc getenables`、`mc watchdog get`、
+未发布源码可构建原生命令行客户端 `cmd/moonipmi`，接入 `lan print`/`printconf`、
+`lan stats get [channel]`、`lan alert print [channel [destination]]`、`mc getenables`、`mc watchdog get`、
 `mc selftest`、[`mc info`](MC_INFO_CLI.md)（也接受 `bmc`）、`chassis selftest`、`chassis status`、`chassis power status` 和
 `power status`、`chassis policy list`、`chassis restart_cause` 和启动参数读取
 `chassis bootparam get <0..7> [set-selector]` 及显式十六进制 `chassis bootmbox get block n`
 （参数 7 名称取决于指定 IANA 数据），使用类型化 LAN、管理状态和机箱 API。
-LAN 配置 `print` 仍只有库能力。
 这是向 ipmitool 1.8.19 对齐的受限 CLI 增量，尚未通过完整 CLI 或 C04/C05/C06/C08/C09 验收。
 
 ```sh
@@ -43,6 +41,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 
 | Input / 输入 | Implemented behavior / 已实现行为 |
 |---|---|
+| `lan print` / `lan printconf` | First LAN in 1..13 when omitted, explicit 1..14 otherwise; two selected-channel checks and all 21 reference fields, with reference text and defined completion behavior / 省略时自动发现，显式通道 1..14；两次介质检查及全部 21 项，保留参考文本和已定义完成码行为 |
 | `lan stats get` | First LAN in 1..13, two selected-channel rechecks, then `0c/04 [channel, 00]` / 发现 1..13 中首个 LAN，复查两次，再不清零读取 |
 | `lan stats get <channel>` | Explicit 1..14, including 12/13/14; two rechecks and the same read / 显式 1..14（含 12/13/14），复查两次后读取 |
 | `lan alert print` | First LAN in 1..13, one recheck, parameter 17, then parameters 18/19 for selectors 0..maximum (at most 16 entries) / 发现 1..13 中首个 LAN，复查一次，读取参数 17，再按 0..最大编号读取 18/19，最多 16 项 |
@@ -223,19 +222,28 @@ failure differences remain open; selected-file normal matches do not close them.
 制造商名使用共用加载器，831 条固定 OEM 产品表附带 BSD 版权与条款。完整默认注册表供应/再分发及
 名称加载失败差异仍未解决，选定文件下正常匹配不代表这些缺口闭合。
 
-`lan print` is still absent. Its full output includes SNMP community bytes via C
-`%s`, count-dependent cipher IDs and exact-length policy displays. The current raw
-API does not resolve the pending K06/K08/K10 secret/text and malformed-response
-decisions. Keep all 21 raw fields available and settle those concrete display rules
-before exposing a complete CLI; omitting the community or other fields would not
-be complete reference output. See the [decision register](PARITY_DECISIONS.md).
+`lan print` and `printconf` now render all 21 fields in reference order. SNMP
+community bytes use C-string semantics: output stops at the first NUL without
+requiring UTF-8. Counted cipher IDs are capped at sixteen; invalid oversized ID,
+privilege and password-policy layouts print `None` or `Not Available` and continue.
+Non-VLAN completion failures retain previous stdout and exit 1; VLAN completion
+failures are ignored. Expected failures close the session. A ten-second overall
+bound and explicit errors for responses too short to read safely are retained;
+the reference's out-of-bounds tail reads are not reproduced. See the
+[decision register](PARITY_DECISIONS.md).
 
-The [LAN cipher/policy SDK](LAN_POLICY.md) now decodes the normal 22/23/24/26
-layouts independently without reading SNMP. Its selected reference text projections
-do not add `lan print` or resolve those pending display/partial-output decisions.
+`lan print`/`printconf` 现已按参考顺序输出全部 21 项。SNMP community 按 C 字符串在首个
+NUL 停止，保留非 UTF-8 字节；计数套件 ID 最多十六项，超长 ID、权限和密码策略布局分别显示
+`None`/`Not Available` 后继续。非 VLAN 完成码失败保留已有 stdout 并退出 1，VLAN 失败忽略；
+预期失败路径关闭会话。整体十秒上限及短数据安全错误继续保留，不复制参考越过返回字节的读取。
+详见[裁决记录](PARITY_DECISIONS.md)。
 
-[LAN 套件/策略 SDK](LAN_POLICY.md)现已补齐正常参数 22/23/24/26 解码，独立读取不访问 SNMP。
-选定参考文本投影不表示新增 print CLI，也不替代秘密显示和部分输出裁决。
+The [LAN cipher/policy SDK](LAN_POLICY.md) remains independently usable without
+reading SNMP. The [IPv4 header and ARP SDK](LAN_IPV4_HEADER_ARP.md) decodes parameters
+7, 10 and 11 with exact intervals.
+
+[LAN 套件/策略 SDK](LAN_POLICY.md)仍可独立使用且不读取 SNMP；[IPv4 头和 ARP SDK](LAN_IPV4_HEADER_ARP.md)
+解码参数 7、10、11 并保留精确间隔。
 
 The [IPv4 header and ARP SDK](LAN_IPV4_HEADER_ARP.md) decodes parameters 7,
 10 and 11. Its comparison covers the three reference display lines, including
@@ -262,6 +270,10 @@ python3 tools/lan_cli_numeric_check.py \
   --reference-profile _build/ipmitool-reference/profile.json \
   --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
   --output _build/lan-cli-numeric-comparison.json
+python3 tools/lan_print_cli_check.py \
+  --reference-profile _build/ipmitool-reference/profile.json \
+  --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
+  --output _build/lan-print-cli-comparison.json
 python3 tools/lan_alert_cli_check.py \
   --reference-profile _build/ipmitool-reference/profile.json \
   --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
@@ -299,6 +311,16 @@ python3 tools/chassis_cli_check.py --boot-initiator \
   --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
   --output _build/boot-initiator-cli-comparison.json
 ```
+
+The `lan print` checker runs 42 executions across 22 leaves. Twenty leaves compare
+complete stdout/stderr/exit/read order for normal, discovery, alias, CSV, raw SNMP,
+VLAN, fatal-completion and special-layout cases; two assert safe local errors for
+short required fields and missing counted IDs. It checks both explicit channels
+1..14 and automatic discovery, not real hardware or unspecified tail bytes.
+
+`lan print` 检查器包含 42 次执行、22 个叶项：20 项完整对照正常、发现、别名、CSV、SNMP 原始字节、
+VLAN、致命完成码及特殊布局的 stdout/stderr/退出/读取顺序，另两项验证必需字段和计数 ID 缺失时的
+安全错误。覆盖显式通道 1..14 与自动发现，不涉及实机或未定义尾部字节。
 
 The focused checker uses the actual CLI argv and synthetic environment credentials
 against a fixed localhost peer, independently resetting each client. It records

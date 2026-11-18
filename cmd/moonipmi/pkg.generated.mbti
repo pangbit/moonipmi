@@ -9,6 +9,8 @@ type CliError
 // Types and methods
 type Invocation
 
+type LanReadResult
+
 type Options
 
 type ReadCommand

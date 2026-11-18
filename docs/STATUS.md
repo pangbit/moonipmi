@@ -133,8 +133,8 @@ revisions, raw bytes and optional field errors. [Selected IPv4 scope](LAN_IPV4.m
 
 The library acquires all 21 reference print parameter blocks and discovers the
 first supported LAN channel. Typed reads cover alert destinations, cipher and
-lockout policy, IPv4 headers and ARP. Full print interpretation and CLI behavior
-remain open.
+lockout policy, IPv4 headers and ARP. The read-only CLI now implements reference
+`lan print`/`printconf` text and defined failure behavior, with safe short-data errors.
 [Acquisition](LAN_CONFIGURATION.md), [discovery](LAN_DISCOVERY.md),
 [alerts](LAN_ALERTS.md), [policy](LAN_POLICY.md), [headers and ARP](LAN_IPV4_HEADER_ARP.md).
 
@@ -144,7 +144,8 @@ queries. Device ID product names and IANA registry lookup have dedicated
 coverage. [Diagnostics](DIAGNOSTICS.md), [CLI scope](CLI.md), [IANA names](IANA_NAMES.md).
 
 库支持参考 print 的 21 项参数采集和首个受支持的 LAN 通道发现，并提供告警目的地、套件与锁定策略、
-IPv4 头部与 ARP 的类型化读取。完整 print 解释和 CLI 行为仍待完成。
+IPv4 头部与 ARP 的类型化读取。只读 CLI 已实现参考 `lan print`/`printconf` 文本及已定义失败行为，
+短数据仍采用安全错误。
 [采集](LAN_CONFIGURATION.md)、[发现](LAN_DISCOVERY.md)、[告警](LAN_ALERTS.md)、
 [策略](LAN_POLICY.md)、[头部与 ARP](LAN_IPV4_HEADER_ARP.md)。
 

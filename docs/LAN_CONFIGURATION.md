@@ -16,6 +16,13 @@ let parameters = client.lan_configuration(1, timeout_ms=10000)
 // Each result retains parameter, completion_code, optional field and raw bytes.
 ```
 
+For command-specific completion handling, `lan_parameter_response()` returns the
+read-only `Response` without decoding it, and `lan_channel_info()` accepts the
+reference LAN range 1..14. The strict `lan_parameter()` behavior is unchanged.
+
+需要按命令处理完成码时，`lan_parameter_response()` 返回未解释的只读 `Response`；
+`lan_channel_info()` 接受参考 LAN 范围 1..14。严格 `lan_parameter()` 行为不变。
+
 | `LanParameter` | Selector / 选择器 | Minimum data bytes excluding revision / 不含修订的最小数据长度 |
 |---|---|---|
 | `SetInProgress` | 0 | 1 |
@@ -82,15 +89,15 @@ outside this implementation/evidence.
 [`lan_configuration_auto`](LAN_DISCOVERY.md) 可先发现通道再执行本采集。IPv6、写入、兼容 CLI
 行为及实机证据仍缺失或未验证。
 
-The later [status CLI](CLI.md) implements LAN statistics/alerts and MC enables/
-watchdog reads. It does not expose `lan print`: reference SNMP `%s` rendering and
-count-dependent/short-layout behavior still need the existing K06/K08/K10 decisions.
-This is a CLI display gap, not a missing parameter acquisition; a partial print
-without those fields is not advertised as compatible output.
+The [read-only CLI](CLI.md) now implements `lan print` and `printconf`, including
+reference SNMP `%s` bytes, counted IDs, partial text and completion/exit behavior.
+A separate 42-execution / 22-leaf checker compares stdout, stderr, exit status and
+read order. Short responses that would make the reference read beyond returned
+bytes remain explicit safe errors rather than copied undefined behavior.
 
-后续[状态 CLI](CLI.md)已接入 LAN 统计/告警和 MC 使能/看门狗读取；仍未开放 `lan print`，参考的
-SNMP `%s` 呈现及依赖计数/短布局行为继续需要既有 K06/K08/K10 裁决。这是 CLI 显示缺口，不是参数
-采集缺失；不把省略这些字段的部分 print 称为兼容输出。
+[只读 CLI](CLI.md)现已实现 `lan print`/`printconf`，保留参考的 SNMP `%s` 字节、计数 ID、
+部分文本及完成码/退出行为。独立检查器以 42 次执行、22 个叶项对照 stdout、stderr、退出码和读取顺序。
+短响应若会导致参考越过实际返回字节读取，本库仍明确报错，不复制未定义行为。
 
 ## Focused evidence / 针对性证据
 

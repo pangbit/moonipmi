@@ -2,6 +2,17 @@
 
 ## Unreleased / 未发布
 
+- Add read-only `lan print`/`printconf` with all 21 reference fields, raw SNMP
+  C-string bytes, reference partial-output/completion behavior and expected close.
+  Add typed LAN channel-info and parameter-response reads for command-specific
+  output policies. Unsafe short-response reads remain explicit errors.
+- Correct discrete sensor state decoding when the optional high status byte is
+  absent: it now defaults to zero instead of becoming `MissingStatus`.
+- 新增只读 `lan print`/`printconf`，覆盖全部 21 项参考字段、原始 SNMP C 字符串字节、
+  参考部分输出/完成码行为及预期关闭；新增类型化 LAN 通道信息和参数响应读取以支持命令显示策略。
+  不安全的短响应读取仍明确报错。
+- 修正离散传感器可选高状态字节缺失时的解码：高字节按零处理，不再误判为 `MissingStatus`。
+
 - Add chassis capabilities/restart-cause diagnostics, bounded byte/word FRU reads
   with validated basic areas and raw unsupported fields, and bounded SEL traversal
   with standard event metadata, threshold transitions and explicit timestamp kinds.

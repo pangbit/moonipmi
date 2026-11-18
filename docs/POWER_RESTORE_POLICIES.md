@@ -62,10 +62,12 @@ Completion failures produce no status stdout and exit 1. Existing diagnostic
 text and local abort versus reference remote close remain different, as do the
 previous CLI/packet/default/permission decisions. Post-output close failures and
 real-device privileges are not accepted by these fixtures. C04/C05/C06/C08/C09
-stay P/D; `mc info` name data and `lan print` decisions remain open.
+stay P/D; `mc info` name data remains open. `lan print` is implemented with safe
+short-data errors.
 
 失败完成码不输出状态，退出 1；诊断文本和本地中止/参考远端关闭仍有差异，旧 CLI/报文/默认值/
-权限裁决保持。模拟证据不验收输出后关闭失败或实机权限，各功能族仍为 P/D，旧待办不变。
+权限裁决保持。模拟证据不验收输出后关闭失败或实机权限，各功能族仍为 P/D；`mc info` 名称数据层
+仍未解决，`lan print` 已实现并保留短数据安全错误。
 
 ## Focused evidence / 针对性证据
 

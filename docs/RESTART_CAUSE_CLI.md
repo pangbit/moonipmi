@@ -5,11 +5,12 @@ command through the existing `Client.restart_cause()` API. It sends exactly one
 empty-payload Get System Restart Cause (`00/07`). Reading the stored cause does
 not restart the controller or chassis. [Boot-parameter raw reads and Boot Flags
 decoding](BOOT_OPTIONS.md) are available; other boot interpretation/CLI, POH
-precision, `mc info` names and `lan print` decisions remain open.
+precision and `mc info` names remain open. `lan print` is implemented with safe
+short-data errors.
 
 未发布 CLI 通过既有 API 新增 `chassis restart_cause`，只发送一次无参数 `00/07`，读取已存
 重启原因，不触发控制器或机箱重启。启动参数原始读取/Boot Flags 解码已具备；其他启动参数
-解释/CLI、POH 精度、`mc info` 名称数据和 `lan print` 裁决继续未决。
+解释/CLI、POH 精度及 `mc info` 名称数据继续未决；`lan print` 已实现，短数据采用安全错误。
 
 ## Complete normal flow / 完整正常流程
 

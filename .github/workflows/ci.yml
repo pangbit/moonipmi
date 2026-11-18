@@ -77,6 +77,8 @@ jobs:
         run: python3 tools/lan_ipv4_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/examples/diagnostics/diagnostics.exe --output _build/lan-ipv4-comparison.json
       - name: Compare LAN configuration acquisition with ipmitool
         run: python3 tools/lan_configuration_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/examples/diagnostics/diagnostics.exe --output _build/lan-configuration-comparison.json
+      - name: Compare the read-only LAN print CLI with ipmitool
+        run: python3 tools/lan_print_cli_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/lan-print-cli-comparison.json
       - name: Compare read-only LAN IPv4 header and ARP settings with ipmitool
         run: python3 tools/lan_ipv4_header_arp_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/examples/diagnostics/diagnostics.exe --output _build/lan-ipv4-header-arp-comparison.json
       - name: Compare LAN alert destination reads with ipmitool

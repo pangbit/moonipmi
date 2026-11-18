@@ -254,6 +254,7 @@ pub async fn Client::lan_alert_destination(Self, Int32, Int32, timeout_ms? : Int
 pub async fn Client::lan_alerts(Self, Int32, timeout_ms? : Int32) -> LanAlerts
 pub async fn Client::lan_alerts_auto(Self, timeout_ms? : Int32) -> (Int32, LanAlerts)
 pub async fn Client::lan_bad_password_policy(Self, channel? : Int32) -> LanBadPasswordPolicy
+pub async fn Client::lan_channel_info(Self, Int32) -> ChannelInfo
 pub async fn Client::lan_cipher_configuration(Self, Int32, timeout_ms? : Int32) -> LanCipherConfiguration
 pub async fn Client::lan_configuration(Self, Int32, timeout_ms? : Int32) -> Array[LanParameterResult]
 pub async fn Client::lan_configuration_auto(Self, timeout_ms? : Int32) -> (Int32, Array[LanParameterResult])
@@ -261,6 +262,7 @@ pub async fn Client::lan_ipv4_configuration(Self, Int32, timeout_ms? : Int32) ->
 pub async fn Client::lan_ipv4_header_and_arp(Self, Int32, timeout_ms? : Int32) -> LanIpv4HeaderAndArp
 pub async fn Client::lan_ipv4_parameter(Self, LanIpv4Parameter, channel? : Int32) -> LanIpv4Field
 pub async fn Client::lan_parameter(Self, LanParameter, channel? : Int32) -> LanParameterField
+pub async fn Client::lan_parameter_response(Self, LanParameter, channel? : Int32) -> Response
 pub async fn Client::lan_statistics(Self, Int32, timeout_ms? : Int32) -> LanStatistics
 pub async fn Client::lan_statistics_auto(Self, timeout_ms? : Int32) -> (Int32, LanStatistics)
 pub async fn Client::power_on_hours(Self) -> PowerOnHours

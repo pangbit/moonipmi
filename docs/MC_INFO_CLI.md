@@ -86,11 +86,13 @@ The exact-length decoder rejects partial auxiliary lengths and extra bytes;
 the reference accepts those selected responses. Completion-code diagnostics
 and abort-versus-remote-close differ. Short unchecked reference reads are not
 reproduced. These remain unresolved differences, alongside default IANA supply/
-failure behavior, older CLI differences, `lan print` decisions and other
-read/control gaps. C04/C05/C06/C08/C09/X07 stay P/D.
+failure behavior and other older CLI/read/control gaps. The `lan print` CLI is
+now implemented; only its unsafe short-tail behavior remains deliberately distinct.
+C04/C05/C06/C08/C09/X07 stay P/D.
 
 精确长度解码仍拒绝部分辅助字节和多余字节，参考接受本批对应样例；完成码诊断、失败后的本地中止与远端关闭
-有差异，不复现参考短响应越界读取。默认名称供应/失败、旧 CLI 差异、lan print 裁决及其他读写缺口仍未解决。
+有差异，不复现参考短响应越界读取。默认名称供应/失败及其他旧 CLI/读写缺口仍未解决；`lan print` 已实现，
+仅其不安全短尾部行为保留有意差异。
 
 Reference: [Device ID output](https://github.com/ipmitool/ipmitool/blob/19d78782d795d0cf4ceefe655f616210c9143e62/lib/ipmi_mc.c),
 [product table](https://github.com/ipmitool/ipmitool/blob/19d78782d795d0cf4ceefe655f616210c9143e62/lib/ipmi_strings.c),

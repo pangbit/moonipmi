@@ -38,7 +38,7 @@ G1 includes help, empty invocation and argument-error behavior for every entry. 
 | C01 `raw` [source][raw] | Arbitrary netfn/cmd/data, target LUN/address, response/completion | P: offline encoder only; no generic send API/CLI | Byte and length boundaries, response hex, command-specific timeout/attempts; separate read/write leaves | R/W; P2/P4; K03–K05 |
 | C02 `i2c` [source][raw] | Master Write-Read, bus/channel/public/address/read count/write bytes | N | Bus selection, mixed read/write, length/NACK/errors/output; a read with a write prefix is not effect-free | R/W, I2C target; P3/P4 |
 | C03 `spd` [source][raw] | I2C SPD read and memory interpretation | N | Each reference-recognized SPD type/field, missing/truncated data, output and bus errors | R, SPD fixture/hardware; P3/P7 |
-| C04 `lan` [source][lanp] | print/printconf; set IP/netmask/MAC/gateway/ARP/VLAN/auth/access/user/password/SNMP/alert/cipher_privs/bad_pass_thresh; alert print/set; stats get/clear | P/D: non-clearing statistics, typed IPv4 subset, all 21 print blocks, alert reads/enumeration, discovery and restricted stats get/alert print CLI; short-response/partial-output/selected-scope differences retained; full interpretation/other LAN CLI/writes/clearing missing; [normal cipher/lockout policy SDK](LAN_POLICY.md), [IPv4 header and ARP SDK](LAN_IPV4_HEADER_ARP.md) | Every parameter/default channel, readback, set/commit order, disconnected state and counter clearing | R/W, channel policy; P3/P4 |
+| C04 `lan` [source][lanp] | print/printconf; set IP/netmask/MAC/gateway/ARP/VLAN/auth/access/user/password/SNMP/alert/cipher_privs/bad_pass_thresh; alert print/set; stats get/clear | P/D: non-clearing statistics, typed IPv4 subset, all 21 print blocks, alert reads/enumeration/discovery and read-only print/printconf/stats/alert CLI with matching defined text, partial-output and completion behavior; unsafe short tails remain distinct; writes/clearing and wider LAN behavior missing; [policy SDK](LAN_POLICY.md), [header/ARP SDK](LAN_IPV4_HEADER_ARP.md) | Every parameter/default channel, readback, set/commit order, disconnected state and counter clearing | R/W, channel policy; P3/P4 |
 | C05 `chassis` [source][chassis] | status/power/selftest/identify/poh/restart_cause/policy; bootparam get/set, bootdev, bootmbox | P/D: status/capabilities/restart/self-test/POH/supported-restore-policy APIs, raw boot parameter reads/full Boot Flags decode/binary mailbox block SDK, and restricted status/power status/selftest/policy list/restart_cause/parameter-0..7 bootparam get plus explicit bootmbox hex CLI; names use user/system search or explicit file; POH precision and length/layout/error/cleanup differ; full registry supply/failure behavior, mailbox text/enumeration and other boot interpretation/CLI, reads and controls missing | Optional bits, power aliases, boot/mailbox blocks/persistence, identify durations, policy and interrupted failures | R/W, general BMC; P3/P4 |
 | C06 `power` [source][chassis] | chassis power shortcut: status, on/up, off/down, cycle/reset/diag/soft/acpi | P/D: restricted status CLI; complete 3/4-byte decoder differs from reference prefix/extra acceptance; controls and wider CLI missing | Match corresponding C05 output/status/requests; sharing a success return is insufficient | R/W; P2/P4 |
 | C07 `event` [source][event] | Predefined events, sensor/event states, event files | N | Every send mode, assertion/deassertion, file syntax, record side effects, invalid states and duplicates | W/F; P4 |
@@ -192,10 +192,11 @@ See [reference profiles and leaf evidence](IPMITOOL_REFERENCE.md): 71 reference 
 | [LAN IPv4 header and ARP](LAN_IPV4_HEADER_ARP.md) | Parameters 7, 10 and 11, exact intervals and selected text |
 
 The linked pages identify reproduction commands or checkers and retained
-differences. Full `lan print` still needs configuration-state and authentication
-interpretation, an SNMP byte policy, and layout, partial-output, exit and cleanup
-behavior. Complete IANA data supply and failure handling, Operator hardware
-permission, platform reference profiles and command-family parity remain open.
+differences. The read-only `lan print`/`printconf` CLI now covers configuration,
+authentication, SNMP bytes, layouts, partial output, exit and expected close
+behavior. Unsafe short tails, complete IANA data supply/failure handling,
+Operator hardware permission, broader platform profiles and command-family
+parity remain open.
 
 ## Example leaf records for review
 

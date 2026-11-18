@@ -115,6 +115,41 @@ pub fn Response::lan_parameter(
 }
 
 ///|
+/// Read channel information for LAN operations on channels 1..14, including
+/// the additional channel numbers accepted by the reference LAN entry points.
+///
+/// ```mbt nocheck
+/// let info = client.lan_channel_info(14)
+/// ```
+pub async fn Client::lan_channel_info(
+  self : Client,
+  channel : Int32,
+) -> ChannelInfo {
+  validate_lan_ipv4_channel(channel)
+  self.exchange(6, 0x42, Bytes::from_array([byte(channel)])).channel_info()
+}
+
+///|
+/// Read one named LAN parameter without interpreting its completion code.
+/// This is a read-only transport operation for command-specific output policies.
+///
+/// ```mbt nocheck
+/// let response = client.lan_parameter_response(IpHeader, channel=14)
+/// ```
+pub async fn Client::lan_parameter_response(
+  self : Client,
+  parameter : LanParameter,
+  channel~ : Int32 = 14,
+) -> Response {
+  validate_lan_ipv4_channel(channel)
+  self.exchange(
+    12,
+    2,
+    Bytes::from_array([byte(channel), parameter.selector(), 0, 0]),
+  )
+}
+
+///|
 /// Read one named LAN parameter on channel 1..14 without a medium preflight.
 /// Every nonzero completion is an error. Authentication/session policy is unchanged.
 pub async fn Client::lan_parameter(
@@ -122,14 +157,7 @@ pub async fn Client::lan_parameter(
   parameter : LanParameter,
   channel~ : Int32 = 14,
 ) -> LanParameterField {
-  validate_lan_ipv4_channel(channel)
-  self
-  .exchange(
-    12,
-    2,
-    Bytes::from_array([byte(channel), parameter.selector(), 0, 0]),
-  )
-  .lan_parameter(parameter)
+  self.lan_parameter_response(parameter, channel~).lan_parameter(parameter)
 }
 
 ///|

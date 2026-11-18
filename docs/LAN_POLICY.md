@@ -48,32 +48,28 @@ not evidence that a reserved value means a usable or negotiated privilege.
 
 | Normal print section / 正常段落 | Selectors / 参数 | Current position / 当前状态 |
 |---|---|---|
-| Set state, supported/enabled authentication | 0/1/2 | Raw acquisition exists; state text and all five per-role authentication masks still need CLI presentation / 已采集，状态文本及五个角色的认证位图仍待 CLI |
-| Address source/IP/mask/MAC | 4/3/6/5 | Existing typed IPv4 view; CLI absent / 已有 IPv4 类型化视图 |
-| SNMP community | 16 | Raw acquisition exists; reference `%s` plaintext, NUL and non-UTF-8 rendering policy remains open / 明文及 NUL/非 UTF-8 行为待裁决 |
+| Set state, supported/enabled authentication | 0/1/2 | Raw SDK acquisition and reference CLI text / 已采集并接入参考 CLI 文本 |
+| Address source/IP/mask/MAC | 4/3/6/5 | Typed IPv4 view and CLI output / 已有类型化视图及 CLI 输出 |
+| SNMP community | 16 | Raw acquisition and reference `%s` bytes through the first NUL, including non-UTF-8 / 保留首个 NUL 前的原始字节，包括非 UTF-8 |
 | IP header, ARP control/interval | 7/10/11 | [Typed header and ARP reads](LAN_IPV4_HEADER_ARP.md) preserve masks, enable bits and exact intervals. The selected projection matches the reference's whole-second display. / 已有类型化掩码、使能位及精确间隔，并对照参考整秒显示。 |
-| Default/backup gateway IP/MAC | 12/13/14/15 | Existing typed IPv4 view / 已有 IPv4 类型化视图 |
-| VLAN ID/priority | 20/21 | Existing typed view and optional-completion preservation; short/extra/partial-output differences remain / 已解码，可选失败保留，短/多余字节与部分文本差异保留 |
-| Counted cipher IDs, privilege table, lockout policy | 22/23/24/26 | Normal typed reads/decoders added here; whole CLI presentation still absent / 本批补齐正常解码与独立读取 |
+| Default/backup gateway IP/MAC | 12/13/14/15 | Existing typed IPv4 view and CLI output / 已有 IPv4 类型化视图及 CLI 输出 |
+| VLAN ID/priority | 20/21 | Typed view and reference completion-ignoring CLI; unsafe short tails remain distinct / 已解码并按参考忽略完成码，不安全短尾部仍有差异 |
+| Counted cipher IDs, privilege table, lockout policy | 22/23/24/26 | Typed reads plus reference counted/special-layout CLI output / 已有类型化读取及参考计数/特殊布局输出 |
 
 The acquisition order remains `0,1,2,4,3,6,5,16,7,10,11,12,13,14,15,20,21,22,23,24,26`,
-after two medium checks for explicit-channel `lan print`. The reference emits
-earlier text as it reads. A failure at 22/23/24/26 leaves the previous prefix
-(including the synthetic community in our tests) on stdout and exits nonzero;
-the library returns a typed error. A complete CLI therefore still needs:
+after two medium checks for explicit-channel `lan print`. The CLI emits earlier
+text as it reads. Non-VLAN completion failures retain the previous prefix and exit
+1; VLAN failures are ignored. Expected failures close the session, matching the
+reference's defined behavior. Responses too short to interpret safely return an
+explicit error instead of reading unreturned bytes.
 
-1. An explicit decision about displaying SNMP bytes, including NUL/non-NUL and
-   non-UTF-8 data. No redacted/omitted field is presented as full compatibility.
-2. Per-layout rules for missing counted IDs and short/extra fields. The new typed
-   decoders reject incomplete/overlong ID layouts and non-9/non-6 policy layouts;
-   reference print can read unreturned counted bytes or print None/Not Available.
-   Raw bytes are retained; unchecked tail values are not invented.
-3. Per-failure stdout/stderr/exit/cleanup rules, including preserving prior
-   sections and later close failures. This batch does not change that contract.
+参考边读边输出，CLI 同样逐步保留文本。非 VLAN 完成码失败保留前缀并退出 1，VLAN 失败忽略；
+预期失败路径关闭会话，与参考已定义行为一致。短到无法安全解释的数据明确报错，不读取未返回字节。
 
-参考边读边输出，后段失败仍留下此前文本及非零退出；库返回类型化错误。完整 CLI 仍需决定 SNMP 明文及
-NUL/非 UTF-8、缺失计数字节及短/多余布局、每个失败位置的部分 stdout/stderr/退出/清理规则。
-本批不读取真实 community、不放宽保护，也不将省略字段的输出称为完整兼容。
+A separate [LAN print CLI checker](CLI.md) compares 42 executions / 22 leaves,
+including raw SNMP bytes, fatal completions and special layouts.
+
+独立 [LAN print CLI 检查器](CLI.md)以 42 次执行、22 个叶项对照原始 SNMP 字节、致命完成码和特殊布局。
 
 ## Focused evidence / 定向证据
 

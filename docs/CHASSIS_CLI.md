@@ -60,12 +60,12 @@ only locally, without relying on unchecked reference tail reads.
 Acquisition/completion failures produce no status stdout and exit 1. Diagnostic
 text and local abort versus the reference's remote close remain different;
 post-output close failures, other global-option edges and device-dependent behavior
-are not fully accepted. Existing statistics/alert/MC differences, `mc info` name
-data and `lan print` decisions remain open.
+are not fully accepted. Existing statistics/alert/MC differences and `mc info`
+name-data gaps remain open; `lan print` is implemented with safe short-data errors.
 
 采集/完成码失败不输出状态，退出 1；诊断文本及本地中止/参考远端关闭继续有差异。输出后关闭
-失败、其他全局选项边界和设备相关行为尚未完整验收。旧统计/告警/MC 差异、`mc info` 名称数据层
-和 `lan print` 裁决保持未决。
+失败、其他全局选项边界和设备相关行为尚未完整验收。旧统计/告警/MC 差异及 `mc info` 名称数据层
+仍未解决；`lan print` 已实现，短数据采用安全错误。
 
 ## Focused evidence / 针对性证据
 

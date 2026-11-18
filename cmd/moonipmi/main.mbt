@@ -1,6 +1,7 @@
 ///|
 let usage : String =
-  #|Usage: moonipmi [options] lan stats get [channel]
+  #|Usage: moonipmi [options] lan print|printconf [channel]
+  #|       moonipmi [options] lan stats get [channel]
   #|       moonipmi [options] lan alert print [channel [destination]]
   #|       moonipmi [options] mc getenables
   #|       moonipmi [options] mc info
@@ -79,6 +80,7 @@ async fn run_cli() -> Int32 {
       defer client.abort()
       let mut exit_code = 0
       match (command, options.channel) {
+        (LanPrint, channel) => exit_code = run_lan_print(client, channel)
         (DeviceInfo, _) =>
           @stdio.stdout.write(
             device_info_text(client.read(GetDeviceId).device_id(), names),
