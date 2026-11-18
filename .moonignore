@@ -2,32 +2,24 @@
 .github/
 _build/
 .mooncakes/
+.DS_Store
 .env*
+*.pem
+*.key
 *.pcap
 *.pcapng
 
 **/__pycache__/
-
 **/*.pyc
 
+# Reference validation runs from the Git source checkout.
 tools/go-reference/
 tools/go_interop.py
-tools/ipmitool_check.py
 tools/compare_clients.py
 tools/shared_bmc.py
-tools/address_check.py
-
-tools/sdr_check.py
 tools/sdr_fixture.py
-
-tools/diagnostics_check.py
 tools/diagnostics_fixture.py
 tools/reference_build.py
 tools/reference_profile.py
 tools/reference_cases.py
-tools/management_check.py
-tools/identity_check.py
-tools/channel_check.py
-tools/user_check.py
-tools/session_check.py
-tools/network_status_check.py
+tools/*_check.py
