@@ -191,17 +191,21 @@ pub async fn Client::chassis_capabilities(Self) -> ChassisCapabilities
 pub async fn Client::close(Self) -> Unit
 pub async fn Client::connect(@socket.Addr, Bytes, Bytes, timeout_ms? : Int32) -> Self
 pub async fn Client::device_guid(Self) -> DeviceGuid
+pub async fn Client::find_lan_channel(Self, start? : Byte, timeout_ms? : Int32) -> Int32?
 pub async fn Client::fru_info(Self, Byte) -> FruInfo
 pub async fn Client::fru_inventory(Self, Byte, max_bytes? : Int32, timeout_ms? : Int32) -> FruInventory
 pub async fn Client::global_enables(Self) -> GlobalEnables
 pub async fn Client::lan_alert_count(Self, channel? : Int32) -> LanAlertCount
 pub async fn Client::lan_alert_destination(Self, Int32, Int32, timeout_ms? : Int32) -> LanAlertDestination
 pub async fn Client::lan_alerts(Self, Int32, timeout_ms? : Int32) -> LanAlerts
+pub async fn Client::lan_alerts_auto(Self, timeout_ms? : Int32) -> (Int32, LanAlerts)
 pub async fn Client::lan_configuration(Self, Int32, timeout_ms? : Int32) -> Array[LanParameterResult]
+pub async fn Client::lan_configuration_auto(Self, timeout_ms? : Int32) -> (Int32, Array[LanParameterResult])
 pub async fn Client::lan_ipv4_configuration(Self, Int32, timeout_ms? : Int32) -> LanIpv4Configuration
 pub async fn Client::lan_ipv4_parameter(Self, LanIpv4Parameter, channel? : Int32) -> LanIpv4Field
 pub async fn Client::lan_parameter(Self, LanParameter, channel? : Int32) -> LanParameterField
 pub async fn Client::lan_statistics(Self, Int32, timeout_ms? : Int32) -> LanStatistics
+pub async fn Client::lan_statistics_auto(Self, timeout_ms? : Int32) -> (Int32, LanStatistics)
 pub async fn Client::power_on_hours(Self) -> PowerOnHours
 pub async fn Client::read(Self, ReadCommand) -> Response
 pub async fn Client::read_sensor(Self, SdrSensor) -> SensorReading

@@ -9,6 +9,25 @@ fn lan_parameter_field_json(field : @ipmi.LanParameterField) -> Json {
 }
 
 ///|
+fn lan_configuration_json(parameters : Array[@ipmi.LanParameterResult]) -> Json {
+  Json::array(
+    parameters.map(r => {
+      let field = match r.field {
+        Some(f) => lan_parameter_field_json(f)
+        None => Json::null()
+      }
+      let entry : Json = {
+        "parameter": r.parameter.selector().to_int(),
+        "completion": r.completion_code,
+        "field": field,
+        "raw": byte_json(r.raw),
+      }
+      entry
+    }),
+  )
+}
+
+///|
 async fn run_lan_configuration_case(
   client : @ipmi.Client,
   parts : Array[StringView],
@@ -48,21 +67,6 @@ async fn run_lan_configuration_case(
       channel,
       timeout_ms=@string.parse_int(parts[2]),
     )
-    let output = Json::array(
-      parameters.map(r => {
-        let field = match r.field {
-          Some(f) => lan_parameter_field_json(f)
-          None => Json::null()
-        }
-        let entry : Json = {
-          "parameter": r.parameter.selector().to_int(),
-          "completion": r.completion_code,
-          "field": field,
-          "raw": byte_json(r.raw),
-        }
-        entry
-      }),
-    )
-    println(output.stringify())
+    println(lan_configuration_json(parameters).stringify())
   }
 }

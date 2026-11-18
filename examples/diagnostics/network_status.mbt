@@ -1,4 +1,20 @@
 ///|
+fn lan_statistics_json(c : @ipmi.LanStatistics) -> Json {
+  {
+    "ip_received": c.ip_received,
+    "ip_header_errors": c.ip_header_errors,
+    "ip_address_errors": c.ip_address_errors,
+    "ip_fragmented": c.ip_fragmented,
+    "ip_transmitted": c.ip_transmitted,
+    "udp_received": c.udp_received,
+    "rmcp_received": c.rmcp_received,
+    "udp_proxy_received": c.udp_proxy_received,
+    "udp_proxy_dropped": c.udp_proxy_dropped,
+    "raw": byte_json(c.raw),
+  }
+}
+
+///|
 async fn run_network_status_case(
   client : @ipmi.Client,
   parts : Array[StringView],
@@ -35,18 +51,6 @@ async fn run_network_status_case(
       @string.parse_int(parts[1]),
       timeout_ms=@string.parse_int(parts[2]),
     )
-    let value : Json = {
-      "ip_received": c.ip_received,
-      "ip_header_errors": c.ip_header_errors,
-      "ip_address_errors": c.ip_address_errors,
-      "ip_fragmented": c.ip_fragmented,
-      "ip_transmitted": c.ip_transmitted,
-      "udp_received": c.udp_received,
-      "rmcp_received": c.rmcp_received,
-      "udp_proxy_received": c.udp_proxy_received,
-      "udp_proxy_dropped": c.udp_proxy_dropped,
-      "raw": byte_json(c.raw),
-    }
-    println(value.stringify())
+    println(lan_statistics_json(c).stringify())
   }
 }

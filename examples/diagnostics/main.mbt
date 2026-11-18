@@ -290,6 +290,11 @@ async fn run_case() -> Unit {
         run_network_status_case(client, parts)
       } else if parts[0] == "lan-configuration" || parts[0] == "lan-parameter" {
         run_lan_configuration_case(client, parts)
+      } else if parts[0] == "lan-discover" ||
+        parts[0] == "lan-auto-configuration" ||
+        parts[0] == "lan-auto-alerts" ||
+        parts[0] == "lan-auto-stats" {
+        run_lan_discovery_case(client, parts)
       } else if parts[0] == "lan-alert-count" ||
         parts[0] == "lan-alert" ||
         parts[0] == "lan-alerts" {

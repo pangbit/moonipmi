@@ -77,32 +77,36 @@ async fn run_lan_alert_case(
       channel,
       timeout_ms=@string.parse_int(parts[2]),
     )
-    let output : Json = {
-      "count": lan_alert_count_json(alerts.count),
-      "destinations": Json::array(
-        alerts.destinations.map(entry => {
-          let (configuration, error) = (
-            lan_alert_json(entry.configuration()),
-            Json::null(),
-          ) catch {
-            @ipmi.ProtocolError(message) =>
-              (Json::null(), Json::string(message))
-          }
-          let address = match entry.address_response {
-            Some(response) => lan_alert_response_json(response)
-            None => Json::null()
-          }
-          let value : Json = {
-            "selector": entry.selector,
-            "type_response": lan_alert_response_json(entry.type_response),
-            "address_response": address,
-            "configuration": configuration,
-            "error": error,
-          }
-          value
-        }),
-      ),
-    }
-    println(output.stringify())
+    println(lan_alerts_json(alerts).stringify())
   }
+}
+
+///|
+fn lan_alerts_json(alerts : @ipmi.LanAlerts) -> Json {
+  let output : Json = {
+    "count": lan_alert_count_json(alerts.count),
+    "destinations": Json::array(
+      alerts.destinations.map(entry => {
+        let (configuration, error) = (
+          lan_alert_json(entry.configuration()),
+          Json::null(),
+        ) catch {
+          @ipmi.ProtocolError(message) => (Json::null(), Json::string(message))
+        }
+        let address = match entry.address_response {
+          Some(response) => lan_alert_response_json(response)
+          None => Json::null()
+        }
+        let value : Json = {
+          "selector": entry.selector,
+          "type_response": lan_alert_response_json(entry.type_response),
+          "address_response": address,
+          "configuration": configuration,
+          "error": error,
+        }
+        value
+      }),
+    ),
+  }
+  output
 }
