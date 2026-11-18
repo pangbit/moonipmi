@@ -5,7 +5,11 @@ let usage : String =
   #|       moonipmi [options] mc getenables
   #|       moonipmi [options] mc watchdog get
   #|       moonipmi [options] mc selftest | chassis selftest
-  #|Read-only LAN and MC status; bmc aliases mc. Omit LAN channel to discover 1..13.
+  #|       moonipmi [options] chassis status
+  #|       moonipmi [options] chassis power status | power status
+  #|       moonipmi [options] chassis policy list
+  #|       moonipmi [options] chassis restart_cause
+  #|Read-only LAN, MC and chassis status; bmc aliases mc. Omit LAN channel to discover 1..13.
   #|  -H host       Single authorised BMC host or IP address (required)
   #|  -p port       UDP port (default 623)
   #|  -U username   User name (required, 1..16 UTF-8 bytes)
@@ -67,6 +71,19 @@ async fn run_cli() -> Int32 {
       defer client.abort()
       let mut exit_code = 0
       match (command, options.channel) {
+        (RestartCause, _) =>
+          @stdio.stdout.write(restart_cause_text(client.restart_cause()))
+        (PowerPolicies, _) =>
+          @stdio.stdout.write(
+            power_policies_text(client.power_restore_policies()),
+          )
+        (ChassisStatus(power_only~), _) =>
+          @stdio.stdout.write(
+            chassis_text(
+              client.read(GetChassisStatus).chassis_status(),
+              power_only~,
+            ),
+          )
         (SelfTest(chassis~), _) => {
           let (text, status) = selftest_text(client.self_test(), chassis~)
           @stdio.stdout.write(text)

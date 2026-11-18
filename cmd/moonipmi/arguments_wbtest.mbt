@@ -82,6 +82,77 @@ test "CLI distinguishes MC and chassis stored self-test reads" {
 }
 
 ///|
+test "CLI accepts only chassis status and the two power status forms" {
+  let prefix = ["-E", "-H127.0.0.1", "-Utester"]
+  guard invocation(prefix + ["chassis", "status", "ignored", "not-a-channel"])
+    is Read(status, ChassisStatus(power_only=false)) else {
+    fail("expected full chassis status")
+  }
+  assert_eq(status.channel, None)
+  for command in [["chassis", "power", "status"], ["power", "status"]] {
+    guard invocation(prefix + command + ["reset", "off"])
+      is Read(power, ChassisStatus(power_only=true)) else {
+      fail("expected read-only power status")
+    }
+    assert_eq(power.channel, None)
+  }
+  for
+    args in [
+      ["chassis", "power", "on"],
+      ["chassis", "power", "reset"],
+      ["power", "off"],
+      ["power", "cycle"],
+    ] {
+    let result = Ok(invocation(prefix + args)) catch { error => Err(error) }
+    guard result is Err(_) else { fail("power control was accepted") }
+  }
+}
+
+///|
+test "CLI policy list ignores reference trailing words and rejects policy changes" {
+  let prefix = ["-E", "-H127.0.0.1", "-Utester"]
+  guard invocation(prefix + ["chassis", "policy", "list", "always-on", "15"])
+    is Read(options, PowerPolicies) else {
+    fail("expected policy support query")
+  }
+  assert_eq(options.channel, None)
+  for args in [["chassis", "policy"], ["chassis", "policy", "LIST"]] {
+    let result = Ok(invocation(prefix + args)) catch { error => Err(error) }
+    guard result is Err(_) else {
+      fail("unsupported policy invocation accepted")
+    }
+  }
+  for policy in ["always-on", "always-off", "previous"] {
+    let result = Ok(invocation(prefix + ["chassis", "policy", policy])) catch {
+      error => Err(error)
+    }
+    guard result is Err(_) else { fail("policy change was accepted") }
+  }
+}
+
+///|
+test "CLI restart cause is a read and ignores reference trailing arguments" {
+  let prefix = ["-E", "-H127.0.0.1", "-Utester"]
+  guard invocation(prefix + ["chassis", "restart_cause", "power", "reset"])
+    is Read(options, RestartCause) else {
+    fail("expected stored restart cause read")
+  }
+  assert_eq(options.channel, None)
+  for
+    args in [
+      ["chassis", "RESTART_CAUSE"],
+      ["mc", "restart_cause"],
+      ["restart_cause"],
+      ["chassis", "restart"],
+    ] {
+    let result = Ok(invocation(prefix + args)) catch { error => Err(error) }
+    guard result is Err(_) else {
+      fail("unsupported restart invocation accepted")
+    }
+  }
+}
+
+///|
 test "CLI parses alert enumeration and explicit destinations" {
   let prefix = ["-E", "-H127.0.0.1", "-Utester"]
   guard invocation(prefix + ["lan", "alert", "print"])

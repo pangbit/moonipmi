@@ -207,6 +207,7 @@ pub async fn Client::lan_parameter(Self, LanParameter, channel? : Int32) -> LanP
 pub async fn Client::lan_statistics(Self, Int32, timeout_ms? : Int32) -> LanStatistics
 pub async fn Client::lan_statistics_auto(Self, timeout_ms? : Int32) -> (Int32, LanStatistics)
 pub async fn Client::power_on_hours(Self) -> PowerOnHours
+pub async fn Client::power_restore_policies(Self) -> PowerRestorePolicies
 pub async fn Client::read(Self, ReadCommand) -> Response
 pub async fn Client::read_sensor(Self, SdrSensor) -> SensorReading
 pub async fn Client::restart_cause(Self) -> RestartCause
@@ -574,6 +575,17 @@ pub fn PowerOnHours::not_equal(Self, Self) -> Bool
 pub fn PowerOnHours::to_repr(Self) -> @debug.Repr
 pub fn PowerOnHours::total_minutes(Self) -> UInt64
 
+#derive(Eq, @debug.Debug)
+pub struct PowerRestorePolicies {
+  always_off : Bool
+  previous : Bool
+  always_on : Bool
+  raw : Bytes
+}
+pub fn PowerRestorePolicies::equal(Self, Self) -> Bool
+pub fn PowerRestorePolicies::not_equal(Self, Self) -> Bool
+pub fn PowerRestorePolicies::to_repr(Self) -> @debug.Repr
+
 pub struct RakpChallenge {
   bmc_random : Bytes
   bmc_guid : Bytes
@@ -616,6 +628,7 @@ pub fn Response::lan_parameter(Self, LanParameter) -> LanParameterField raise Pr
 pub fn Response::lan_statistics(Self) -> LanStatistics raise ProtocolError
 pub fn Response::not_equal(Self, Self) -> Bool
 pub fn Response::power_on_hours(Self) -> PowerOnHours raise ProtocolError
+pub fn Response::power_restore_policies(Self) -> PowerRestorePolicies raise ProtocolError
 pub fn Response::restart_cause(Self) -> RestartCause raise ProtocolError
 pub fn Response::sdr_repository_info(Self) -> SdrRepositoryInfo raise ProtocolError
 pub fn Response::sel_info(Self) -> SelInfo raise ProtocolError

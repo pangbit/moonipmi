@@ -93,6 +93,59 @@ pub async fn Client::restart_cause(self : Client) -> RestartCause {
 }
 
 ///|
+/// Supported power-restore policies, not the currently configured policy.
+/// `raw` retains reserved bits and any additional response bytes.
+#derive(Eq, @debug.Debug)
+pub struct PowerRestorePolicies {
+  always_off : Bool
+  previous : Bool
+  always_on : Bool
+  raw : Bytes
+}
+
+///|
+pub extend PowerRestorePolicies with Eq::{equal, not_equal}
+
+///|
+pub extend PowerRestorePolicies with @debug.Debug::{to_repr}
+
+///|
+/// Decode the support bitmap returned by the NO_CHANGE policy query.
+///
+/// ```mbt check
+/// test {
+///   let response = @moonipmi.decode_response(
+///     b"\x81\x04\x7b\x20\x00\x06\x00\x07\xd3", 0, 6, 0,
+///   )
+///   assert_eq(response.power_restore_policies().always_on, true)
+/// }
+/// ```
+pub fn Response::power_restore_policies(
+  self : Response,
+) -> PowerRestorePolicies raise ProtocolError {
+  let raw = command_data(self, "Power Restore Policy")
+  guard raw.length() >= 1 else {
+    raise invalid("Power Restore Policy must contain at least 1 byte")
+  }
+  let flags = raw[0].to_int()
+  {
+    always_off: (flags & 1) != 0,
+    previous: (flags & 2) != 0,
+    always_on: (flags & 4) != 0,
+    raw,
+  }
+}
+
+///|
+/// Query supported policies using Set Power Restore Policy with NO_CHANGE (3),
+/// as in ipmitool `chassis policy list`. Never selects or changes a policy.
+pub async fn Client::power_restore_policies(
+  self : Client,
+) -> PowerRestorePolicies {
+  self.exchange(0, 6, b"\x03").power_restore_policies()
+}
+
+///|
 /// Get Power-On Hours Counter. Preserve the reported unit, including zero.
 #derive(Eq, @debug.Debug)
 pub struct PowerOnHours {

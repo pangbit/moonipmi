@@ -26,6 +26,9 @@ enum ReadCommand {
   Enables
   Watchdog
   SelfTest(chassis~ : Bool)
+  ChassisStatus(power_only~ : Bool)
+  PowerPolicies
+  RestartCause
 }
 
 ///|
@@ -125,6 +128,29 @@ fn invocation(args : Array[String]) -> Invocation raise {
   }
   let command = args[index:]
   let read_command = if command.length() >= 2 &&
+    command[0] == "chassis" &&
+    command[1] == "restart_cause" {
+    RestartCause
+  } else if command.length() >= 3 &&
+    command[0] == "chassis" &&
+    command[1] == "policy" &&
+    command[2] == "list" {
+    PowerPolicies
+  } else if command.length() >= 2 &&
+    command[0] == "chassis" &&
+    command[1] == "status" {
+    ChassisStatus(power_only=false)
+  } else if (
+      command.length() >= 2 && command[0] == "power" && command[1] == "status"
+    ) ||
+    (
+      command.length() >= 3 &&
+      command[0] == "chassis" &&
+      command[1] == "power" &&
+      command[2] == "status"
+    ) {
+    ChassisStatus(power_only=true)
+  } else if command.length() >= 2 &&
     command[1] == "selftest" &&
     (command[0] == "mc" || command[0] == "bmc" || command[0] == "chassis") {
     SelfTest(chassis=command[0] == "chassis")
@@ -165,7 +191,12 @@ fn invocation(args : Array[String]) -> Invocation raise {
         None
       }
     // Reference MC/chassis dispatchers ignore trailing arguments to these reads.
-    Enables | Watchdog | SelfTest(_) => None
+    Enables
+    | Watchdog
+    | SelfTest(_)
+    | ChassisStatus(_)
+    | PowerPolicies
+    | RestartCause => None
   }
   guard !host.is_empty() && !username.is_empty() && environment_password else {
     raise CliError("-H, -U and -E are required; see -h")
