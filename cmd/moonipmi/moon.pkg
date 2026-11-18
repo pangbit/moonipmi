@@ -1,0 +1,15 @@
+import {
+  "pangbit/moonipmi" @ipmi,
+  "moonbitlang/async",
+  "moonbitlang/async/socket",
+  "moonbitlang/async/stdio",
+  "moonbitlang/core/env",
+  "moonbitlang/core/string",
+  "moonbitlang/core/encoding/utf8",
+}
+
+pkgtype(kind: "executable")
+
+options(
+  supported_targets: "native",
+)

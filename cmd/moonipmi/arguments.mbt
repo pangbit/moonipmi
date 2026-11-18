@@ -1,0 +1,133 @@
+///|
+suberror CliError {
+  CliError(String)
+}
+
+///|
+struct Options {
+  host : String
+  port : Int32
+  username : String
+  exchange_timeout_ms : Int32
+  channel : Int32?
+}
+
+///|
+enum Invocation {
+  Help
+  Version
+  Statistics(Options)
+}
+
+///|
+// The reference uses C strtol/strtoul with base zero, not MoonBit literals.
+fn number(text : StringView, minimum : Int32, maximum : Int32) -> Int32 raise {
+  let text = text.trim_start(chars=" \t\n\r\u{b}\u{c}")
+  let negative = text.has_prefix("-")
+  let text = if negative || text.has_prefix("+") { text[1:] } else { text }
+  let (base, digits) = if text.has_prefix("0x") || text.has_prefix("0X") {
+    (16U, text[2:])
+  } else if text.has_prefix("0") {
+    (8U, text)
+  } else {
+    (10U, text)
+  }
+  // Validate before parse_int: it also accepts underscores and another prefix.
+  guard !digits.is_empty() && digits.all(c => c.is_digit(base)) else {
+    raise CliError("invalid numeric argument")
+  }
+  let magnitude = @string.parse_int(digits, base=base.reinterpret_as_int()) catch {
+    _ => raise CliError("invalid numeric argument")
+  }
+  let value = if negative { -magnitude } else { magnitude }
+  guard value >= minimum && value <= maximum else {
+    raise CliError("numeric argument out of supported range")
+  }
+  value
+}
+
+///|
+// This is the supported short-option subset, not a replacement for getopt.
+fn invocation(args : Array[String]) -> Invocation raise {
+  let mut host = ""
+  let mut username = ""
+  let mut port = 623
+  let mut exchange_timeout_ms = 2000
+  let mut environment_password = false
+  let mut index = 0
+  while index < args.length() && args[index].has_prefix("-") {
+    let token = args[index]
+    index += 1
+    if token == "--" {
+      break
+    }
+    guard token.length() > 1 else { raise CliError("unsupported option") }
+    let mut cursor = 1
+    while cursor < token.length() {
+      let flag = token[cursor:cursor + 1]
+      cursor += 1
+      match flag {
+        "h" => return Help
+        "V" => return Version
+        "c" => () // Reference statistics output ignores CSV mode.
+        "E" => environment_password = true
+        "H" | "p" | "U" | "I" | "C" | "L" | "N" | "R" => {
+          let value = if cursor < token.length() {
+            token[cursor:].to_owned()
+          } else {
+            guard index < args.length() else {
+              raise CliError("option requires an argument")
+            }
+            let value = args[index]
+            index += 1
+            value
+          }
+          cursor = token.length()
+          match flag {
+            "H" => host = value
+            "p" => port = number(value, 1, 65535)
+            "U" => username = value
+            "I" => {
+              guard value == "lanplus" else {
+                raise CliError("only -I lanplus is supported")
+              }
+            }
+            "C" => {
+              guard number(value, 0, 255) == 17 else {
+                raise CliError("only -C 17 is supported")
+              }
+            }
+            "L" => {
+              guard value == "USER" || value == "USER+" else {
+                raise CliError("only User privilege is supported")
+              }
+            }
+            "N" => exchange_timeout_ms = number(value, 1, 60) * 1000
+            _ => {
+              guard number(value, 0, 2147483647) == 1 else {
+                raise CliError("only one attempt (-R 1) is supported")
+              }
+            }
+          }
+        }
+        _ => raise CliError("unsupported option; see -h")
+      }
+    }
+  }
+  let command = args[index:]
+  guard command.length() == 3 || command.length() == 4 else {
+    raise CliError("usage: moonipmi [options] lan stats get [channel]")
+  }
+  guard command[0] == "lan" && command[1] == "stats" && command[2] == "get" else {
+    raise CliError("only the read-only lan stats get command is supported")
+  }
+  let channel = if command.length() == 4 {
+    Some(number(command[3], 1, 14))
+  } else {
+    None
+  }
+  guard !host.is_empty() && !username.is_empty() && environment_password else {
+    raise CliError("-H, -U and -E are required; see -h")
+  }
+  Statistics({ host, port, username, exchange_timeout_ms, channel, })
+}

@@ -1,0 +1,16 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "pangbit/moonipmi/cmd/moonipmi"
+
+// Values
+
+// Errors
+type CliError
+
+// Types and methods
+type Invocation
+
+type Options
+
+// Type aliases
+
+// Traits
