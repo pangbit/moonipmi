@@ -94,7 +94,9 @@ for record in records {
 }
 ```
 
-SEL info accepts the reference-recognized version bytes `0x51` and `0x02`; other versions are rejected.
+SEL info retains any version byte in the complete 14-byte layout, matching the
+reference's acceptance of unknown versions. `0x51` and `0x02` are recognized by
+the reference formatter; other values are metadata, not a claim of supported semantics.
 
 Defaults are 256 records and a 10-second overall deadline; allowed limits are
 1..4096 records (16 bytes each) and 1..60000 ms. Repository count is checked before
@@ -115,7 +117,8 @@ including OEM types and unknown types, retains its complete 16 bytes.
 (relative/pre-initialisation), and Unix seconds. No timezone or fabricated date.
 FRU identifiers and SEL event data can be private; do not log raw results by default.
 
-SEL 信息接受参考已识别的版本字节 `0x51`/`0x02`，其他版本拒绝。
+SEL 信息在完整 14 字节布局中保留任意版本字节，与参考接受未知版本的行为一致。
+参考格式化器识别 `0x51`/`0x02`；其他数值仅作元数据，不表示相应语义已支持。
 
 默认最多 256 条、整体 10 秒；范围为 1..4096 条（每条 16 字节）与 1..60000 毫秒。
 读取前先检查记录数。完整记录使用零预留 ID，不执行预留、清除、删除、添加、修复或改时间。
@@ -154,6 +157,40 @@ No real BMC, hardware compatibility certification or security audit is implied.
 运行上述只读命令，包括字节/字 FRU 对照。另验证有效短读、坏计数/校验和、总量限额、
 SEL 循环/身份/数量/变化/完成码、空仓库与慢速分批响应下的整体超时，并断言无部分输出和命令白名单。
 当前 CI 流程在 Linux/macOS 均构建固定参考并执行诊断对照。先按 [P1 说明](IPMITOOL_REFERENCE.md)构建 profile；其中区分 24 项差分映射与 62 次总执行。不代表真实 BMC 兼容认证或安全审计。
+
+The field checker covers **31 direct projections across 41 executions**. Cases
+include five- and six-byte capabilities, reserved bits, restart cause and
+channel nibbles, unfamiliar SEL versions, unsigned limits and high-byte
+record IDs. It compares all 16 standard or OEM record bytes and checks
+the verbose generator, revision, sensor number, direction, event data and one
+threshold description. Percentage and time formatting, reserved-cause text,
+allocation information, full event interpretation and hardware remain open.
+
+字段检查器覆盖 **41 次执行、31 项直接映射**。用例包括五或六字节能力、保留位、重启原因及
+通道半字节、未知 SEL 版本、无符号边界和高字节记录 ID。对照标准或 OEM 记录的全部 16 字节及
+详细输出中的生成器、修订、传感器号、方向、事件数据和一项阈值描述。百分比与时间格式、保留原因文字、
+分配信息、完整事件解释及实机仍待验证。
+
+The field checker requires the fixed fixture's record `0x1234` to report
+`Upper Non-recoverable going high`; a missing description fails instead of skipping
+the comparison. It also checks the exact set of 31 leaf IDs, including that
+threshold leaf. Two small regression cases cover a missing description and a
+missing leaf, without running a client or contacting any peer:
+
+```sh
+python3 -m unittest discover -s tools -p test_diagnostics_fields_check.py
+```
+
+字段检查器要求固定 fixture 的 `0x1234` 记录必须报告上述描述；缺失即失败，不会跳过对照。
+还核对准确的 31 个叶 ID（包括阈值叶）。两个小型回归用例分别验证缺失描述和遗漏叶项会被捕获，
+无需运行客户端或访问任何对端。
+
+To bind a report to a commit, build and run the checker from a clean source
+checkout. The report includes the commit, tree and archive SHA-256, the executed
+binary SHA-256 and the working tree status.
+
+在干净的源码检出中构建并运行检查器，报告会记录提交、树、归档 SHA-256、实际执行的二进制
+SHA-256 及工作区状态。
 
 References: IPMI v2.0 §§28 (chassis), 31 (SEL), 34 (FRU) and the IPMI FRU
 Information Storage Definition; [ipmitool 1.8.19 source](https://github.com/ipmitool/ipmitool/tree/IPMITOOL_1_8_19/lib).

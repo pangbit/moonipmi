@@ -34,8 +34,24 @@ Use only on explicitly authorised systems and isolated management networks.
   LAN/serial layouts and retained reference differences. See [session reads](docs/SESSIONS.md).
 - Channel authentication capability queries and non-clearing LAN statistics,
   without changing session security. See [network status](docs/NETWORK_STATUS.md).
+- Selected IPv4 address/source, mask, MAC, gateway and VLAN reads, with per-parameter
+  revision/error data and bounded combined reads. See [LAN IPv4 reads](docs/LAN_IPV4.md).
+- Read stored IPv4 header and ARP settings with exact interval milliseconds and
+  complete raw fields. [LAN IPv4 header and ARP reads](docs/LAN_IPV4_HEADER_ARP.md).
+- Single or bounded combined acquisition of all 21 `lan print` parameter blocks,
+  retaining raw values, including SNMP/ARP/authentication/cipher policy. See
+  [LAN configuration acquisition](docs/LAN_CONFIGURATION.md) for remaining semantic/CLI gaps.
+- [Typed LAN cipher/lockout policy reads](docs/LAN_POLICY.md) decode counted IDs,
+  fifteen fixed-suite privilege nibbles and threshold/intervals, retaining raw
+  fields. These independent reads do not access SNMP or implement `lan print`.
+- LAN alert destination count, single reads and bounded enumeration, with typed
+  acknowledgement/retry and IPv4/MAC fields plus retained failed entries. See
+  [LAN alert reads](docs/LAN_ALERTS.md).
+- Automatic LAN channel selection within the connected BMC, linked to complete
+  parameter acquisition, alert enumeration and non-clearing statistics. See
+  [LAN channel discovery](docs/LAN_DISCOVERY.md).
 - Chassis capabilities/restart cause, bounded basic FRU inventory and SEL records,
-  SEL info accepts reference version bytes `0x51` and `0x02`; known restart descriptions match ipmitool 1.8.19.
+  SEL info preserves all version bytes; known restart descriptions match ipmitool 1.8.19.
   Reads have total size/count and whole-operation deadlines. See [diagnostics](docs/DIAGNOSTICS.md).
 - Bounded SDR repository traversal, Full/Compact Sensor records, common linear
   engineering values, threshold/discrete states and units. See [SDR support](docs/SDR.md).
@@ -83,6 +99,37 @@ our tested toolchain. Both default build and an independent downstream module
 have been checked. The native target is required; this is not a zero-C library.
 
 ## Use
+
+The unreleased checkout also builds a [read-only CLI](docs/CLI.md) with
+`moon build cmd/moonipmi --target native`. It supports `lan stats get [channel]`
+and `lan alert print [channel [destination]]`, plus `mc getenables`,
+`mc watchdog get` and `mc selftest` (also via `bmc`), and `chassis selftest`.
+[`mc info` / `bmc info`](docs/MC_INFO_CLI.md) print complete normal Device ID
+fields, manufacturer names from the selected IANA source and the fixed
+reference's OEM product names. The 831-record product table retains its BSD
+[notice and license](licenses/ipmitool-BSD.txt); full default IANA data remains absent.
+Self-test commands read stored results with their distinct reference text/exits.
+`chassis status`, `chassis power status` and `power status` expose complete normal
+status text through one existing read; power controls remain absent.
+`chassis policy list` and its [typed query API](docs/POWER_RESTORE_POLICIES.md)
+list supported restore policies using the fixed NO_CHANGE request.
+`chassis restart_cause` [prints the stored cause](docs/RESTART_CAUSE_CLI.md),
+including reserved-value text, without initiating a restart.
+The library also provides [boot-parameter reads and complete Boot Flags decoding](docs/BOOT_OPTIONS.md);
+the [parameter-5 Boot Flags CLI](docs/BOOT_FLAGS_CLI.md) is available through
+`chassis bootparam get 5 [set-selector]`, and [boot state parameters 0..4](docs/BOOT_STATE_CLI.md)
+use the same read-only command. [Parameter 6 Boot Initiator Info](docs/BOOT_INITIATOR_CLI.md)
+adds channel/session/time output. The [mailbox block SDK](docs/BOOT_MAILBOX.md)
+reads parameter 7 as binary data, including block-zero IANA numbers. The
+[explicit mailbox hex CLI](docs/BOOT_MAILBOX_CLI.md) adds `bootparam get 7` and
+`bootmbox get block n`. [IANA names](docs/IANA_NAMES.md) use the user then configured
+system registry, with an optional `IPMI_IANA_FILE` override. Full registry supply,
+failure behavior, mailbox text and enumeration remain incomplete.
+It includes automatic LAN channel
+selection, reference status text and environment
+credentials (`-E`). Other commands/options and full CLI parity remain incomplete.
+Numeric options accept reference decimal/octal/hex forms; underscores and repeated
+base prefixes are rejected.
 
 Import `pangbit/moonipmi` with alias `ipmi`. Inside an async function, with an
 explicitly authorised peer address and credentials supplied by your application:

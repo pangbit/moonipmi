@@ -38,12 +38,12 @@ G1 includes help, empty invocation and argument-error behavior for every entry. 
 | C01 `raw` [source][raw] | Arbitrary netfn/cmd/data, target LUN/address, response/completion | P: offline encoder only; no generic send API/CLI | Byte and length boundaries, response hex, command-specific timeout/attempts; separate read/write leaves | R/W; P2/P4; K03–K05 |
 | C02 `i2c` [source][raw] | Master Write-Read, bus/channel/public/address/read count/write bytes | N | Bus selection, mixed read/write, length/NACK/errors/output; a read with a write prefix is not effect-free | R/W, I2C target; P3/P4 |
 | C03 `spd` [source][raw] | I2C SPD read and memory interpretation | N | Each reference-recognized SPD type/field, missing/truncated data, output and bus errors | R, SPD fixture/hardware; P3/P7 |
-| C04 `lan` [source][lanp] | print/printconf; set IP/netmask/MAC/gateway/ARP/VLAN/auth/access/user/password/SNMP/alert/cipher_privs/bad_pass_thresh; alert print/set; stats get/clear | P/D: explicit-channel non-clearing statistics; length tolerance differs; configuration/alerts/discovery/clearing/CLI missing | Every parameter/default channel, readback, set/commit order, disconnected state and counter clearing | R/W, channel policy; P3/P4 |
-| C05 `chassis` [source][chassis] | status/power/selftest/identify/poh/restart_cause/policy; bootparam get/set, bootdev, bootmbox | P/D: status/capabilities/restart/self-test/POH APIs; POH precision differs; other reads, controls and CLI missing | Optional bits, power aliases, boot/mailbox blocks/persistence, identify durations, policy and interrupted failures | R/W, general BMC; P3/P4 |
-| C06 `power` [source][chassis] | chassis power shortcut: status, on/up, off/down, cycle/reset/diag/soft/acpi | P: state through chassis API only | Match corresponding C05 output/status/requests; sharing a success return is insufficient | R/W; P2/P4 |
+| C04 `lan` [source][lanp] | print/printconf; set IP/netmask/MAC/gateway/ARP/VLAN/auth/access/user/password/SNMP/alert/cipher_privs/bad_pass_thresh; alert print/set; stats get/clear | P/D: non-clearing statistics, typed IPv4 subset, all 21 print blocks, alert reads/enumeration, discovery and restricted stats get/alert print CLI; short-response/partial-output/selected-scope differences retained; full interpretation/other LAN CLI/writes/clearing missing; [normal cipher/lockout policy SDK](LAN_POLICY.md), [IPv4 header and ARP SDK](LAN_IPV4_HEADER_ARP.md) | Every parameter/default channel, readback, set/commit order, disconnected state and counter clearing | R/W, channel policy; P3/P4 |
+| C05 `chassis` [source][chassis] | status/power/selftest/identify/poh/restart_cause/policy; bootparam get/set, bootdev, bootmbox | P/D: status/capabilities/restart/self-test/POH/supported-restore-policy APIs, raw boot parameter reads/full Boot Flags decode/binary mailbox block SDK, and restricted status/power status/selftest/policy list/restart_cause/parameter-0..7 bootparam get plus explicit bootmbox hex CLI; names use user/system search or explicit file; POH precision and length/layout/error/cleanup differ; full registry supply/failure behavior, mailbox text/enumeration and other boot interpretation/CLI, reads and controls missing | Optional bits, power aliases, boot/mailbox blocks/persistence, identify durations, policy and interrupted failures | R/W, general BMC; P3/P4 |
+| C06 `power` [source][chassis] | chassis power shortcut: status, on/up, off/down, cycle/reset/diag/soft/acpi | P/D: restricted status CLI; complete 3/4-byte decoder differs from reference prefix/extra acceptance; controls and wider CLI missing | Match corresponding C05 output/status/requests; sharing a success return is insufficient | R/W; P2/P4 |
 | C07 `event` [source][event] | Predefined events, sensor/event states, event files | N | Every send mode, assertion/deassertion, file syntax, record side effects, invalid states and duplicates | W/F; P4 |
-| C08 `mc` [source][mc] | info; guid auto/ipmi/smbios/rfc/dump; getenables/setenables/selftest; reset cold/warm; watchdog get/set/off/reset; getsysinfo/setsysinfo | P/D: Device ID/self-test/global-enables/watchdog/GUID and six System Info reads; display/validation differences; controls and CLI missing | GUID modes/manual alias discrepancies, system-info chunks/encoding, enables/watchdog state, post-reset session | R/W; P3/P4 |
-| C09 `bmc` [source][mc] | Compatibility alias of mc | N: no CLI alias | Repeat every C08 leaf through alias, including error text/exit codes | R/W; P2/P4 |
+| C08 `mc` [source][mc] | info; guid auto/ipmi/smbios/rfc/dump; getenables/setenables/selftest; reset cold/warm; watchdog get/set/off/reset; getsysinfo/setsysinfo | P/D: Device ID/self-test/global-enables/watchdog/GUID and six System Info reads; restricted info/getenables/watchdog get/selftest CLI; info has the fixed product table and selected-source manufacturer names, default IANA data/failure and display/validation differences remain; controls and other CLI missing | GUID modes/manual alias discrepancies, system-info chunks/encoding, enables/watchdog state, post-reset session | R/W; P3/P4 |
+| C09 `bmc` [source][mc] | Compatibility alias of mc | P/D: info/getenables/watchdog get/selftest CLI aliases only; other commands absent, common error/default differences retained | Repeat every C08 leaf through alias, including error text/exit codes | R/W; P2/P4 |
 | C10 `sdr` [source][sdr] | list/elist all/full/compact/event/mcloc/fru/generic; type/entity/info/get/dump; fill sensors/nosat/file/range | P: repository and partial Full/Compact; Device SDR/shared/bridged/full encodings/types/CLI/cache/dump/fill missing | Every type/route/shared expansion, reservation/retry, cache/files, fill/mutation; single/multiple/empty/changing records | R/W/F; P3/P4 |
 | C11 `sensor` [source][sensor] | list/get/reading; thresh individual/lower/upper groups | P: raw and partial linear values/state; complete threshold reads, accuracy, nonlinear/dynamic factors and writes missing | Actual reference conversion branches, units/precision, unavailable/discrete readings, SDR lookup, threshold request order/errors | R/W; P3/P4 |
 | C12 `fru` [source][fru] | Default discovery, print/list/read/write; internaluse info/print/read/write; get/edit OEM multirecord and edit field; upgEkey | P: explicit ID, byte/word/basic validation/limited text; discovery/full encodings/multirecord/OEM/files/writes missing | Access units/short reads/reference chunk retries, discovery/bridging, all areas/types/languages, bad checksum/partial output, edited layout/checksum/export | R/W/F/V; P3/P4/P6; K08 |
@@ -102,15 +102,15 @@ Compare CLI/environment/file/default/repeated-option precedence. Requiring a lib
 
 | ID | Options | Specific acceptance and current gap | Stage / conflict |
 |---|---|---|---|
-| O01 | `-h -V` | N: help/version/program identity/exit and full/restricted lists | P2; K10 |
-| O02 | `-I -d -D` | N: interfaces/default/device index/tty/baud/system mode/dependency errors | P2/P7; K09 |
-| O03 | `-H -p -4 -6` | P: explicit Addr only; DNS, IP-family selection/default port/invalid and special addresses missing | P2; K07 |
-| O04 | `-U -P -a -E -f` | N/P: no CLI credential sources; empty/length/prompt/environment precedence/files/argv hiding | P2; K01/K06 |
+| O01 | `-h -V` | P: local CLI help/moonipmi version; reference help/identity/full lists incomplete | P2; K10 |
+| O02 | `-I -d -D` | P/D: restricted CLI accepts lanplus only; reference defaults/other interfaces/device/tty/baud/system mode missing | P2/P7; K09 |
+| O03 | `-H -p -4 -6` | P: single-host resolver and port/default 623 now wired into CLI; only localhost IPv4 exercised; full DNS/IP-family/invalid/special-address acceptance open | P2; K07 |
+| O04 | `-U -P -a -E -f` | P/D: CLI `-U/-E` with environment precedence/nonempty UTF-8 bounds; prompts/files/argv source and hiding absent | P2; K01/K06 |
 | O05 | `-L -A` | P/D: fixed User; other roles/default Administrator, lookup + and IPMI 1.5 auth types missing | P2; K01/K02 |
 | O06 | `-C -k -K -y -Y` | P/D: suite 17 only; explicit/automatic selection, text/hex/env/prompt Kg and invalid input | P2; K01 |
 | O07 | `-t -T -b -B -l -m` | N: single/dual bridges, destination/transit channel/address/LUN/defaults/forced privileges | P2; K02/K07 |
-| O08 | `-N -R -z` | P/D: different timeout semantics; retries/zero/defaults/command-specific overrides/communication size limits/probing | P2; K04 |
-| O09 | `-v -c` | N: per-command verbosity/CSV support, error routing/format/precision/packet logs | P2/P3; K06/K10 |
+| O08 | `-N -R -z` | P/D: CLI exchange seconds 1..60 and `-R 1` only; existing overall bounds/no retry; reference zero/defaults/retry/override/size behavior open | P2; K04 |
+| O09 | `-v -c` | P: statistics CLI ignores `-c` like reference; other command CSV, verbosity, errors, precision and packet logs incomplete | P2/P3; K06/K10 |
 | O10 | `-S` | N: SDR cache load/validation, online missing/stale cache, lookup/read effects | P3; K08/K09 |
 | O11 | `-O` | N: OEM SEL descriptions, syntax/lookup/precedence/parse errors | P3/P6; K08/K09 |
 | O12 | `-o -g -s` | N: eight OEM profiles/list/help/deprecated shortcuts/protocol changes | P2/P6; K01/K09 |
@@ -130,7 +130,7 @@ Compare CLI/environment/file/default/repeated-option precedence. Requiring a lib
 | X04 | Completion codes/errors/exit/partial output/missing capabilities | P/D: System Info zero-exit errors, channel-info partial text and cipher-list parsed prefixes; typed errors are not CLI error parity; every command's output/status/continuation, including unknown/OEM codes | P2–P6 |
 | X05 | Text/numbers/time/binary exports | P/D: cipher record-count/unknown-label display, GUID time and System Info text/length differ; exact POH API minutes differ from reference float display; add encodings/vendor names/units/precision/order/empty/locale/DST; do not skip differences | P3; K08/K10 |
 | X06 | Automatic OEM detection/profiles [source][oem] | N: supermicro/intelwv2/intelplus/icts/ibm/i82571spt/kontron/quanta; manufacturer/product branches, IBM data, PICMG/VITA probes | V; P2/P6 |
-| X07 | Files/scripts/install [directory][contrib] | N: enterprise-numbers, OEM maps, manuals, services, bmclanconf, bmc-snmp-proxy, exchange-bmc-os-info, collect/log/RRD/web examples; call contracts/paths/permissions/dependencies | F/R/W, isolated shell/SNMP/RRD; P3–P7 |
+| X07 | Files/scripts/install [directory][contrib] | P/D: enterprise-numbers parser/lookup and configured user/system search for mailbox CLI, synthetic data only; complete registry supply/redistribution/install and failure behavior, OEM maps, manuals, services, bmclanconf, bmc-snmp-proxy, exchange-bmc-os-info, collect/log/RRD/web contracts remain missing | F/R/W, isolated shell/SNMP/RRD; P3–P7 |
 | X08 | Crypto/driver/runtime dependencies/build variants [configure][configure] | P/U: native/OpenSSL 3 does not cover libcrypto/internal MD5/readline/FreeIPMI/libsystemd combinations; pin supported/failing profiles | P1/P2/P7; K09 |
 | X09 | CLI signals/TTY/pipes/redirection/batches | N: SIGINT/EOF/broken pipe/exit, prompts/history/terminal recovery/session closure | T/F; P2/P5; K06 |
 | X10 | File security/permissions/symlinks/overwrite | N: both ENABLE_FILE_SECURITY builds, missing/unreadable/length/format errors, cache/script/image import/export; separate defect blockers | F; P1/P3/P6; K09/K10 |
@@ -164,7 +164,38 @@ See [reference profiles and leaf evidence](IPMITOOL_REFERENCE.md): 71 reference 
 
 ## Implemented network status reads
 
-[Authentication capabilities and non-clearing LAN statistics](NETWORK_STATUS.md) add 291 executions / 158 leaves: 105 output projections, 6 raw projections, 18 rejection projections, 17 moon-only boundaries, 8 differences and 4 short-response observations. Capability masks, unchanged authenticated role, explicit query modes, LAN preflight sequence, counters, malformed responses and deadlines are exercised. Query fallback and length acceptance remain open; C04/C20 stay partial/divergent. Automatic channel discovery, LAN configuration/alerts, controls, full CLI and real-device semantics remain missing.
+[Authentication capabilities and non-clearing LAN statistics](NETWORK_STATUS.md) add 291 executions / 158 leaves: 105 output projections, 6 raw projections, 18 rejection projections, 17 moon-only boundaries, 8 differences and 4 short-response observations. Capability masks, unchanged authenticated role, explicit query modes, LAN preflight sequence, counters, malformed responses and deadlines are exercised. Query fallback and length acceptance remain open; C04/C20 stay partial/divergent. Automatic channel discovery, full LAN configuration/alerts, controls, full CLI and real-device semantics remain missing.
+
+## Synthetic coverage for LAN and the read-only CLI
+
+| Scope | Synthetic coverage |
+|---|---|
+| [LAN IPv4](LAN_IPV4.md) | Individual fields and a bounded address, gateway and VLAN read |
+| [LAN acquisition](LAN_CONFIGURATION.md) | Ordered acquisition of 21 raw parameter blocks |
+| [Chassis and SEL fields](DIAGNOSTICS.md) | Capabilities, restart cause, SEL headers and raw records |
+| [LAN alerts](LAN_ALERTS.md) | Destination count, targeted reads and bounded enumeration |
+| [LAN discovery](LAN_DISCOVERY.md) | First-LAN discovery and automatic configuration, alert and statistics reads |
+| [LAN and MC status CLI](CLI.md) | LAN statistics and alerts, MC enables and watchdog, and numeric argument checks |
+| [Stored self-test CLI](SELFTEST_CLI.md) | Chassis and MC output, completion and exit behavior |
+| [Chassis status CLI](CHASSIS_CLI.md) | Chassis status and the two power-status aliases |
+| [Restore policy query](POWER_RESTORE_POLICIES.md) | Supported policies from the fixed NO_CHANGE query |
+| [Restart cause CLI](RESTART_CAUSE_CLI.md) | Stored cause, including known and reserved labels |
+| [Boot parameter API](BOOT_OPTIONS.md) | Raw parameter reads and five-byte Boot Flags decoding |
+| [Boot Flags CLI](BOOT_FLAGS_CLI.md) | Parameter 5 and the optional set selector |
+| [Boot state CLI](BOOT_STATE_CLI.md) | Parameters 0 through 4, including state, partition, clearing and acknowledgement fields |
+| [Boot Initiator Info CLI](BOOT_INITIATOR_CLI.md) | Parameter 6 channel, unsigned session ID and time display |
+| [Boot mailbox API](BOOT_MAILBOX.md) | Explicit block reads with raw content and the block-zero IANA number |
+| [Boot mailbox hex CLI](BOOT_MAILBOX_CLI.md) | Parameter 7 and explicit mailbox block output |
+| [IANA names](IANA_NAMES.md) | Configured path lookup and synthetic registry variants |
+| [MC identity CLI](MC_INFO_CLI.md) | Device ID output, IANA name lookup and the fixed licensed OEM product table |
+| [LAN cipher and lockout policy](LAN_POLICY.md) | Counted IDs, fixed-suite privilege nibbles and threshold intervals |
+| [LAN IPv4 header and ARP](LAN_IPV4_HEADER_ARP.md) | Parameters 7, 10 and 11, exact intervals and selected text |
+
+The linked pages identify reproduction commands or checkers and retained
+differences. Full `lan print` still needs configuration-state and authentication
+interpretation, an SNMP byte policy, and layout, partial-output, exit and cleanup
+behavior. Complete IANA data supply and failure handling, Operator hardware
+permission, platform reference profiles and command-family parity remain open.
 
 ## Example leaf records for review
 

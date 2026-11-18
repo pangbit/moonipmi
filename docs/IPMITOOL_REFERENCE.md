@@ -4,6 +4,10 @@ P1 is **in progress**. The source/configuration below and each measured executab
 
 P1 **进行中**。下列源码、配置及每次实际使用的二进制均有身份记录；全平台和依赖矩阵尚未冻结。没有任何功能族通过完整一致验收。本轮仅用本机模拟器，不授权真实设备操作、有状态控制开发或发布。
 
+The reference build and comparison scripts run from the Git source checkout.
+
+参考构建与对照脚本从 Git 源码检出运行。
+
 ## Build contract / 构建合同
 
 `tools/reference_build.py` exports Git object `19d78782d795d0cf4ceefe655f616210c9143e62` from the supplied upstream checkout, ignoring working-tree edits. It builds both `ipmitool` and `ipmievd` without source patches or installation. It does not download IANA data. `lanplus-readonly-v1` enables `lan`, `lanplus`, `serial-basic` and `serial-terminal`, defaults to `lan`, enables all CLI options and SHA256, and disables readline, file-security and other interfaces. The name describes the test scope: the reference executable still contains upstream control commands.
@@ -18,9 +22,9 @@ On macOS the build uses `-Wl,-no_fixup_chains`: the unmodified upstream packed D
 
 macOS 显式使用该链接选项：测试中的 Apple 链接器无法直接处理上游 Dell 紧凑结构表内未对齐的指针。该选项有记录，不是源码补丁，也不证明 Dell 功能通过。Linux 不使用该选项。
 
-`profile.json` records source-archive, binary, daemon, config and data SHA-256; OS/architecture, compiler/autotools, OpenSSL version, configure/environment, enabled features and readable linked-library hashes. `reference_profile.py` checks these files before execution. An explicit `--ipmitool` or PATH fallback is labelled `UNFROZEN_VERSION_ONLY`, never silently promoted. Implementation reports include the binary hash, Git commit and dirty-tree flag; dirty local runs are not exact-commit evidence. CI artifacts bind clean checkout runs to their workflow commit.
+`profile.json` records source-archive, binary, daemon, config and data SHA-256; OS/architecture, compiler/autotools, OpenSSL version, configure/environment, enabled features and readable linked-library hashes. `reference_profile.py` checks these files before execution. An explicit `--ipmitool` or PATH fallback is labelled `UNFROZEN_VERSION_ONLY`, never silently promoted. Implementation reports include the binary hash, Git commit, tree ID, committed source archive SHA-256 and dirty-tree flag. The archive hash identifies committed files, not uncommitted edits; dirty local runs are not exact-commit evidence. CI artifacts bind clean checkout runs to their workflow commit.
 
-profile 记录源码归档、两个程序、配置、数据的哈希，以及系统/架构、工具链、OpenSSL、编译参数、特性和可读取动态库哈希；运行前逐项核对。未提供 profile 的对照明确标记为仅版本号证据。实现端也记录二进制哈希、提交与工作区状态；本地未提交运行不能冒充精确提交证据，CI 产物绑定干净检出提交。
+profile 记录源码归档、两个程序、配置、数据的哈希，以及系统/架构、工具链、OpenSSL、编译参数、特性和可读取动态库哈希；运行前逐项核对。未提供 profile 的对照明确标记为仅版本号证据。实现端也记录二进制哈希、提交、树 ID、已提交源码归档 SHA-256 与工作区状态；归档哈希不标识未提交修改，本地未提交运行不能冒充精确提交证据，CI 产物绑定干净检出提交。
 
 Toolchain packages and OS libraries are fingerprinted, not provided as a hermetic lock or guaranteed bit-for-bit rebuild. Build paths affect the binary/config hashes. Each CI platform produces its own profile; preserve artifacts instead of comparing its binary hash to a different machine's. Other interfaces, readline builds, restricted options, file-security, crypto variants and full data snapshots remain P1 work.
 
@@ -78,9 +82,9 @@ Also passed locally with this reference: 41 native tests, offline/independent lo
 
 ## Corrections and decisions / 修正与待决定项
 
-Restart descriptions 1 and 4 now exactly match the known reference strings (`chassis power control command`, `watchdog expired`). SEL info now accepts both reference-recognized version bytes `0x51` and `0x02`, while unknown versions remain errors. These read-only corrections do not change authentication or packet validation.
+Restart descriptions 1 and 4 exactly match the known reference strings (`chassis power control command`, `watchdog expired`). SEL info initially added both recognized version bytes `0x51` and `0x02`; the [field checker](DIAGNOSTICS.md) also corrects unknown-version rejection and preserves every version byte in the complete layout. These read-only corrections do not change authentication or packet validation.
 
-已修正两个已知重启原因字符串，并接受参考已识别的两种 SEL 版本编码；未知版本仍报错。均为只读修正，不改变认证或报文校验。
+已修正两个已知重启原因字符串，并先接受参考已识别的两种 SEL 版本编码；[字段检查器](DIAGNOSTICS.md)进一步修正未知版本拒绝，在完整布局中保留所有版本字节。均为只读修正，不改变认证或报文校验。
 
 For K01–K03, the recommendation for review is to keep suite 17, explicit User privilege and strict authenticated-packet checks as the library defaults. If a reference-compatible mode is required, design it explicitly with synthetic downgrade/default-privilege tests first; do not introduce silent fallback or relax validation now. Keeping the defaults necessarily retains observable differences and cannot satisfy an unqualified “no differences” claim. In particular, accepting a bad IPMI checksum solely because the outer HMAC is valid should remain a recorded divergence unless a concrete compatibility policy is approved.
 

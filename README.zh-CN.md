@@ -24,7 +24,14 @@
 - 逐用户权限/计数、无损 16 字节名字及支持两种参考扫描规则的有界枚举，见 [用户读取](docs/USERS.md)。
 - 当前/ID/句柄/槽位会话信息及有界枚举，解释 LAN/串口布局并保留参考差异，见 [会话读取](docs/SESSIONS.md)。
 - 通道认证能力查询及不清零的 LAN 统计，不改变会话安全策略，见 [网络状态读取](docs/NETWORK_STATUS.md)。
-- 机箱能力/重启原因、有界基础 FRU 清单与 SEL 记录，限制总量与整体时长。SEL 信息接受参考版本字节 `0x51`/`0x02`，已知重启原因文字与 ipmitool 1.8.19 一致，见 [只读诊断](docs/DIAGNOSTICS.md)。
+- 选定 IPv4 地址/来源、掩码、MAC、网关及 VLAN 读取，保留各参数修订/错误及组合时限，见 [LAN IPv4 读取](docs/LAN_IPV4.md)。
+- 读取已配置的 IPv4 头和 ARP 设置，保留精确的毫秒间隔和原始字段。[LAN IPv4 头和 ARP 读取](docs/LAN_IPV4_HEADER_ARP.md)。
+- [类型化 LAN 套件/锁定策略读取](docs/LAN_POLICY.md)解码计数 ID、15 项固定套件权限及阈值/时间，
+  保留原始字段；独立读取不访问 SNMP，尚无完整 `lan print`。
+- 单项或有界组合采集 `lan print` 的全部 21 项参数，保留 SNMP/ARP/认证/套件策略等原始值；语义和 CLI 未完成项见 [LAN 配置采集](docs/LAN_CONFIGURATION.md)。
+- LAN 告警目的地编号范围、单项读取和有界枚举，解释确认/重试及 IPv4/MAC 字段，保留失败项，见 [LAN 告警读取](docs/LAN_ALERTS.md)。
+- 在已连接 BMC 内自动选择 LAN 通道，衔接完整参数采集、告警枚举和不清零统计，见 [LAN 通道发现](docs/LAN_DISCOVERY.md)。
+- 机箱能力/重启原因、有界基础 FRU 清单与 SEL 记录，限制总量与整体时长。SEL 信息保留所有版本字节，已知重启原因文字与 ipmitool 1.8.19 一致，见 [只读诊断](docs/DIAGNOSTICS.md)。
 - 有界 SDR 仓库遍历、Full/Compact 记录、常见线性工程值、阈值/离散状态及单位，见 [SDR 支持](docs/SDR.md)。
 
 不包含硬件控制写操作、通用网络命令入口、通用 OEM 命令族/SOL、FRU 写入或 SEL 修改、Device SDR、桥接、IPMI 1.5、
@@ -62,6 +69,28 @@ python3 tools/interop.py _build/native/debug/build/examples/loopback/loopback.ex
 仅支持 native，不能称为完全不依赖 C 的库。
 
 ## 使用
+
+未发布源码也可用 `moon build cmd/moonipmi --target native` 构建[只读 CLI](docs/CLI.md)，
+支持 `lan stats get [channel]` 和 `lan alert print [channel [destination]]`，以及
+`mc getenables`、`mc watchdog get`、`mc selftest`（也接受 `bmc` 别名）及 `chassis selftest`。
+[`mc info` / `bmc info`](docs/MC_INFO_CLI.md)输出完整正常 Device ID 字段、选定 IANA 来源的
+制造商名称及固定参考的 OEM 产品名。831 条产品记录保留 BSD [版权与许可](licenses/ipmitool-BSD.txt)，
+完整默认 IANA 表仍未附带。
+自检命令读取已有结果，保留各自参考文本/退出码；含 LAN 自动通道选择、参考状态文本及环境凭据（`-E`）。
+`chassis status`、`chassis power status` 和 `power status` 通过一次既有读取输出完整正常状态文本，
+仍无电源控制操作。
+`chassis policy list` 及其[类型化查询 API](docs/POWER_RESTORE_POLICIES.md)通过固定 NO_CHANGE
+请求列出支持的电源恢复策略。
+`chassis restart_cause` [输出已存重启原因](docs/RESTART_CAUSE_CLI.md)，包含保留值文本，不发起重启。
+库还提供[启动参数读取与完整 Boot Flags 解码](docs/BOOT_OPTIONS.md)，[参数 5 CLI](docs/BOOT_FLAGS_CLI.md)
+入口为 `chassis bootparam get 5 [set-selector]`；[启动状态参数 0–4](docs/BOOT_STATE_CLI.md)也可通过相同只读命令读取。
+[参数 6 启动发起者信息](docs/BOOT_INITIATOR_CLI.md)新增通道/会话号/时间输出。
+[邮箱块 SDK](docs/BOOT_MAILBOX.md)以二进制读取参数 7，含零号块 IANA 数值；
+[显式邮箱十六进制 CLI](docs/BOOT_MAILBOX_CLI.md)接入 `bootparam get 7` 和 `bootmbox get block n`，
+[IANA 名称](docs/IANA_NAMES.md)先查用户路径再查构建配置的系统路径，`IPMI_IANA_FILE` 可显式覆盖。
+完整表供应、失败行为、文本/枚举仍待完成。
+其他命令/选项与完整 CLI 对齐仍未完成。
+数值选项接受参考的十进制/八进制/十六进制形式，拒绝下划线及重复进制前缀。
 
 将 `pangbit/moonipmi` 以 `ipmi` 别名导入。在 async 函数中，由应用提供明确授权的对端地址与凭据：
 

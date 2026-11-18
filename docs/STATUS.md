@@ -106,33 +106,63 @@ controls, authentication changes or real-device evidence are introduced.
 ## Network status reads / 网络状态读取
 
 Current source adds `channel_auth_capabilities` and non-clearing `lan_statistics`.
-Local native tests total 64 groups. [291 executions / 158 leaves](NETWORK_STATUS.md)
+That batch passed 64 native test groups. [291 executions / 158 leaves](NETWORK_STATUS.md)
 record 105 output, 6 raw, 18 rejection, 17 moon-only boundaries, 8 differences and
 4 short-response observations. Query fallback and response-length tolerance stay
 open in the [decision register](PARITY_DECISIONS.md). The query's version/privilege
-parameters do not alter the existing suite-17/User session. LAN configuration,
-automatic discovery, controls, compatible CLI and real-device semantics remain absent.
+parameters do not alter the existing suite-17/User session. The later acquisition
+API below covers all print parameter blocks; full interpretation, automatic
+discovery, controls, compatible CLI and real-device semantics remain absent.
 
-当前新增通道认证能力查询及不清零的 LAN 统计，本地原生测试共 64 组。
+当前新增通道认证能力查询及不清零的 LAN 统计，该批次原生测试共 64 组。
 [291 次执行、158 个叶项](NETWORK_STATUS.md)包含 105 项输出、6 项 raw、18 项拒绝、17 项本库
 边界、8 项差异及 4 项短响应观察。查询回退和长度接受继续列入[裁决汇总](PARITY_DECISIONS.md)。
-查询的版本/权限参数不改变既有 suite 17/User 会话；LAN 配置、自动发现、控制、兼容 CLI
-及实机语义仍缺失。
+查询的版本/权限参数不改变既有 suite 17/User 会话；下述后续采集 API 已覆盖全部 print 参数块，
+完整解释、自动发现、控制、兼容 CLI 及实机语义仍缺失。
+
+## Selected LAN IPv4 reads / 选定 LAN IPv4 读取
+
+The selected LAN IPv4 API provides ten individual parameter reads and a
+bounded combined read for addresses, gateways and VLANs. It retains request
+revisions, raw bytes and optional field errors. [Selected IPv4 scope](LAN_IPV4.md).
+
+选定 IPv4 API 提供十项独立读取及有界组合读取，覆盖地址、网关和 VLAN，并保留响应修订、
+原始字节和可选字段错误。[选定 IPv4 范围](LAN_IPV4.md)。
+
+## LAN acquisition and field corrections / LAN 采集与字段修正
+
+The library acquires all 21 reference print parameter blocks and discovers the
+first supported LAN channel. Typed reads cover alert destinations, cipher and
+lockout policy, IPv4 headers and ARP. Full print interpretation and CLI behavior
+remain open.
+[Acquisition](LAN_CONFIGURATION.md), [discovery](LAN_DISCOVERY.md),
+[alerts](LAN_ALERTS.md), [policy](LAN_POLICY.md), [headers and ARP](LAN_IPV4_HEADER_ARP.md).
+
+The diagnostic field checker covers unknown SEL versions and standard or OEM
+records. The read-only CLI supports selected LAN, management, chassis and boot
+queries. Device ID product names and IANA registry lookup have dedicated
+coverage. [Diagnostics](DIAGNOSTICS.md), [CLI scope](CLI.md), [IANA names](IANA_NAMES.md).
+
+库支持参考 print 的 21 项参数采集和首个受支持的 LAN 通道发现，并提供告警目的地、套件与锁定策略、
+IPv4 头部与 ARP 的类型化读取。完整 print 解释和 CLI 行为仍待完成。
+[采集](LAN_CONFIGURATION.md)、[发现](LAN_DISCOVERY.md)、[告警](LAN_ALERTS.md)、
+[策略](LAN_POLICY.md)、[头部与 ARP](LAN_IPV4_HEADER_ARP.md)。
+
+诊断字段检查器覆盖未知 SEL 版本及标准或 OEM 记录。只读 CLI 支持选定的 LAN、管理、机箱和
+启动查询。Device ID 产品名和 IANA 注册表查找有独立的测试范围。
+[诊断](DIAGNOSTICS.md)、[CLI 范围](CLI.md)、[IANA 名称](IANA_NAMES.md)。
 
 ## Full-parity work / 完整对齐工作
 
-P1 now identifies an unpatched reference build and per-platform CI artifacts,
-records 71 reference leaf states (70 observations, one build blocker), and checks
-24 diagnostic projections across 62 executions. Known restart text and SEL version
-encoding gaps are corrected. See [reference evidence and remaining decisions](IPMITOOL_REFERENCE.md)
-and the [full acceptance matrix](IPMITOOL_PARITY_MATRIX.en.md). No family has passed
-full parity; there is no compatible CLI or real-BMC evidence. Authentication and
-packet-validation differences remain recorded, without relaxing the current policy.
+P1 defines an unpatched reference build and per-platform evidence. Full command
+family parity, hardware behavior and platform profiles remain open. The existing
+authentication and packet-validation policy is documented in the decision register.
+[Reference build](IPMITOOL_REFERENCE.md), [acceptance matrix](IPMITOOL_PARITY_MATRIX.en.md),
+[decisions](PARITY_DECISIONS.md).
 
-P1 已固定首个无补丁参考构建及各平台 CI 产物，记录 71 个参考叶项状态（70 已观察、1 构建阻塞），
-并验证 62 次执行中的 24 项诊断映射，修正已知重启描述和 SEL 版本编码缺口。
-详见 [P1 证据与待决定事项](IPMITOOL_REFERENCE.md)和[完整矩阵](IPMITOOL_PARITY_MATRIX.md)。
-没有功能族通过完整一致验收，尚无兼容 CLI 或实机证据，认证及报文校验差异保留，未放宽策略。
+P1 定义固定无补丁参考构建和各平台证据。完整命令族兼容性、实机行为及平台 profile 仍待验收。
+现有认证与报文校验策略详见裁决汇总。[参考构建](IPMITOOL_REFERENCE.md)、
+[验收矩阵](IPMITOOL_PARITY_MATRIX.md)、[裁决](PARITY_DECISIONS.md)。
 
 ## Earlier verified evidence / 早期已验证证据
 
@@ -227,12 +257,10 @@ strict checks. Neither comparison proves hardware compatibility.
 
 Pass the Linux/macOS CI, inspect package contents and privacy/secret checks,
 confirm native downstream-consumer support and registry requirements.
-Hackathon acceptance is separate and is not claimed by this package release.
 Describe the release as an experimental read-only subset. Hardware access, if
 needed later, requires a separately authorised target and account.
 
 发布前需要 Linux/macOS CI、打包内容与敏感信息检查、原生消费方兼容性验证，以及包仓库要求确认。
-本次包发布不表示赛事资格已通过或已完成活动报名。
 发布描述应准确写明实验性只读子集。后续真实硬件验证必须另有明确授权的目标与账号。
 
 ## Explicit exclusions / 明确不含

@@ -39,12 +39,12 @@
 | C01 `raw` [源码][raw] | 任意 netfn/cmd/data，目标 LUN/地址，响应与完成码 | P：离线 `encode_request`，无通用发送 API/CLI | 全字节输入、边界长度、响应 hex、专用超时/尝试次数；读取与写入分别建例 | R/W；P2/P4；K03–K05 |
 | C02 `i2c` [源码][raw] | bus/channel、public、地址、读长度和写数据的 Master Write-Read | N | 总线选择、读写组合、长度、NACK/错误、输出；不能把带写前缀的读取当成无副作用 | R/W、I2C 目标；P3/P4 |
 | C03 `spd` [源码][raw] | I2C SPD 读取及内存信息解释 | N | 各被参考识别的 SPD 类型/字段、缺失/截断、输出和总线失败 | R、SPD fixture/硬件；P3/P7 |
-| C04 `lan` [源码][lanp] | print/printconf；set 的 IP/netmask/MAC/gateway/ARP/VLAN/auth/access/user/password/SNMP/alert/cipher_privs/bad_pass_thresh；alert print/set；stats get/clear | P/D：已有显式通道不清零统计，长度接受有差异；配置/告警/发现/清零/CLI 缺失 | 每个参数值/默认 channel、读回、设置顺序/提交、掉线后的状态、统计清除 | R/W、channel 策略；P3/P4 |
-| C05 `chassis` [源码][chassis] | status/power/selftest/identify/poh/restart_cause/policy；bootparam get/set、bootdev、bootmbox | P/D：已有状态/能力/重启原因/自检/通电计数 API；计数显示精度有差异，其他读取、控制及 CLI 未完成 | 位字段和可选字段；每个 power 别名；启动参数/邮箱块/持久标志、identify 时长、策略、失败中断 | R/W、通用 BMC；P3/P4 |
-| C06 `power` [源码][chassis] | chassis power 快捷入口；status、on/up、off/down、cycle/reset/diag/soft/acpi | P：仅能通过 chassis API 得知状态，无此入口 | 与 C05 对应调用的输出/退出/实际命令一致；不能只复用成功返回 | R/W；P2/P4 |
+| C04 `lan` [源码][lanp] | print/printconf；set 的 IP/netmask/MAC/gateway/ARP/VLAN/auth/access/user/password/SNMP/alert/cipher_privs/bad_pass_thresh；alert print/set；stats get/clear | P/D：已有不清零统计、类型化 IPv4 子集、print 全部 21 参数块、告警读取/枚举、发现及受限 stats get/alert print CLI；保留短响应/部分输出/选定范围差异；完整解释/其他 LAN CLI/写入/清零缺失；[正常套件/锁定策略 SDK](LAN_POLICY.md)、[IPv4 头和 ARP SDK](LAN_IPV4_HEADER_ARP.md) | 每个参数值/默认 channel、读回、设置顺序/提交、掉线后的状态、统计清除 | R/W、channel 策略；P3/P4 |
+| C05 `chassis` [源码][chassis] | status/power/selftest/identify/poh/restart_cause/policy；bootparam get/set、bootdev、bootmbox | P/D：已有状态/能力/重启原因/自检/通电计数/恢复策略支持 API、启动参数原始读取/完整 Boot Flags 解码/二进制邮箱块 SDK 及受限 status/power status/selftest/policy list/restart_cause/参数 0–7 bootparam get 和显式 bootmbox 十六进制 CLI；名称支持用户/系统搜索和指定表，计数精度和长度/布局/错误/清理有差异，完整表供应/失败行为、邮箱文本/枚举及其他启动解释/CLI、读取和控制未完成 | 位字段和可选字段；每个 power 别名；启动参数/邮箱块/持久标志、identify 时长、策略、失败中断 | R/W、通用 BMC；P3/P4 |
+| C06 `power` [源码][chassis] | chassis power 快捷入口；status、on/up、off/down、cycle/reset/diag/soft/acpi | P/D：受限 status CLI，完整 3/4 字节解码与参考前缀/多余字节接受不同；控制及其他 CLI 未完成 | 与 C05 对应调用的输出/退出/实际命令一致；不能只复用成功返回 | R/W；P2/P4 |
 | C07 `event` [源码][event] | 预定义事件、sensor/event state、事件文件 | N | 所有发送模式、断言/撤销、文件语法、记录副作用、非法状态和重复发送 | W/F；P4 |
-| C08 `mc` [源码][mc] | info、guid（auto/ipmi/smbios/rfc/dump）、getenables/setenables、selftest、reset cold/warm、watchdog get/set/off/reset、getsysinfo/setsysinfo | P/D：已有 Device ID/自检/全局使能/看门狗/GUID 及六项系统信息读取；显示/校验有差异，控制及 CLI 缺失 | GUID 模式和手册别名差异、系统信息分块/编码、全局 enables、watchdog 状态机、复位后会话 | R/W；P3/P4 |
-| C09 `bmc` [源码][mc] | `mc` 的兼容别名 | N：库无命令别名 | C08 每个叶用例以别名重跑，比较错误文本与退出码 | R/W；P2/P4 |
+| C08 `mc` [源码][mc] | info、guid（auto/ipmi/smbios/rfc/dump）、getenables/setenables、selftest、reset cold/warm、watchdog get/set/off/reset、getsysinfo/setsysinfo | P/D：已有 Device ID/自检/全局使能/看门狗/GUID 及六项系统信息读取，受限 info/getenables/watchdog get/selftest CLI；info 已有固定产品表及选定来源的制造商名称，默认 IANA 数据/失败与显示/校验差异保留，控制及其他 CLI 缺失 | GUID 模式和手册别名差异、系统信息分块/编码、全局 enables、watchdog 状态机、复位后会话 | R/W；P3/P4 |
+| C09 `bmc` [源码][mc] | `mc` 的兼容别名 | P/D：仅 info/getenables/watchdog get/selftest CLI 别名，其他命令缺失，保留共用错误/默认值差异 | C08 每个叶用例以别名重跑，比较错误文本与退出码 | R/W；P2/P4 |
 | C10 `sdr` [源码][sdr] | list/elist 的 all/full/compact/event/mcloc/fru/generic；type/entity/info/get/dump；fill sensors/nosat/file/range | P：仓库遍历、部分 Full/Compact；Device SDR、共享/桥接、完整编码/记录类型、CLI/cache/dump/fill 缺失 | 所有记录类型/路由/共享展开、动态保留与重试、缓存/文件、填充/仓库修改；分别覆盖单条/多条/空/变化 | R/W/F；P3/P4 |
 | C11 `sensor` [源码][sensor] | list/get/reading；thresh 单阈值与 lower/upper 组 | P：原始读数、部分线性工程值/状态；完整动态阈值读取、精度、非线性/动态因子与设置缺失 | 每个上游换算分支、单位/精度、不可用与离散值、SDR 查找、阈值 get/set 顺序/错误；支持范围按实际参考测定 | R/W；P3/P4 |
 | C12 `fru` [源码][fru] | 无参数扫描、print/list/read/write；internaluse info/print/read/write；get/edit 的 OEM 多记录及 edit field；upgEkey | P：显式 ID、byte/word、基础区域/校验、有限文本；自动定位、全部编码、多记录/OEM 解释、文件和写入缺失 | byte/word/短读及上游分块重试；自动发现/桥接；全部区域/类型/语言；坏校验/部分结果；编辑后布局/校验和/导出 | R/W/F/V；P3/P4/P6；K08 |
@@ -103,15 +103,15 @@
 
 | ID | 选项集合 | 专项验收及当前差距 | 阶段 / 冲突 |
 |---|---|---|---|
-| O01 | `-h -V` | N：帮助、版本、程序身份、退出；全/受限构建目录 | P2；K10 |
-| O02 | `-I -d -D` | N：接口/默认接口、device index、串口 tty/baud/system 参数、缺少依赖错误 | P2/P7；K09 |
-| O03 | `-H -p -4 -6` | P：只有显式 Addr；补 DNS、IPv4/IPv6 选择、默认端口、无效/特殊地址行为 | P2；K07 |
-| O04 | `-U -P -a -E -f` | N/P：无 CLI 凭据源；空值/长度、prompt、环境变量优先级、密码文件、argv 隐藏 | P2；K01/K06 |
+| O01 | `-h -V` | P：已有本地 CLI 帮助/moonipmi 版本；参考帮助/身份/完整目录未完成 | P2；K10 |
+| O02 | `-I -d -D` | P/D：受限 CLI 仅接受 lanplus；参考默认值/其他接口/device/tty/baud/system 缺失 | P2/P7；K09 |
+| O03 | `-H -p -4 -6` | P：CLI 已接单主机解析及端口/默认 623；仅实测 localhost IPv4，完整 DNS/IP 家族/无效/特殊地址验收仍缺 | P2；K07 |
+| O04 | `-U -P -a -E -f` | P/D：CLI 已有 `-U/-E`、环境优先级及非空 UTF-8 长度限制；prompt/文件/argv 源及隐藏缺失 | P2；K01/K06 |
 | O05 | `-L -A` | P/D：固定 User，补各角色/默认 Administrator、`+` lookup、IPMI 1.5 auth 类型 | P2；K01/K02 |
 | O06 | `-C -k -K -y -Y` | P/D：只有 suite 17；套件显式/自动选择、Kg 文本/hex/环境/prompt、无效输入 | P2；K01 |
 | O07 | `-t -T -b -B -l -m` | N：单/双桥接、目标/中继 channel/地址/LUN、默认值及强制权限 | P2；K02/K07 |
-| O08 | `-N -R -z` | P/D：超时语义不同；补重试、0/缺省、命令专有覆盖、通信大小限制/探测 | P2；K04 |
-| O09 | `-v -c` | N：逐命令 verbose 层级、CSV 支持范围、错误分流/格式/精度、报文日志 | P2/P3；K06/K10 |
+| O08 | `-N -R -z` | P/D：CLI 单次交换 1..60 秒、只接受 `-R 1`；保留整体限制/不重试；参考零/默认值/重试/覆盖/大小行为未完成 | P2；K04 |
+| O09 | `-v -c` | P：统计 CLI 按参考忽略 `-c`；其他命令 CSV、详细程度、错误、精度及报文日志未完成 | P2/P3；K06/K10 |
 | O10 | `-S` | N：SDR cache 文件加载/验证、在线缺失/陈旧缓存、查找及读数影响 | P3；K08/K09 |
 | O11 | `-O` | N：OEM SEL 描述文件、语法/查找/优先级和解析错误 | P3/P6；K08/K09 |
 | O12 | `-o -g -s` | N：8 个 OEM profiles、list/help、废弃快捷选项、厂商路径中的协议变化 | P2/P6；K01/K09 |
@@ -131,7 +131,7 @@
 | X04 | 完成码、失败退出、部分结果、缺失能力 | P/D：系统信息错误零退出、通道信息部分文本和套件列表前缀有差异；typed 错误不等于 CLI 错误；逐命令比输出/退出/继续或中止，未知/OEM 完成码也覆盖 | P2–P6 |
 | X05 | 文本、数字、时间、二进制导出 | P/D：套件数量/未知标签、GUID 时间及系统信息文本/长度有差异，通电分钟精确 API 与参考 float 显示有差异；扩展到编码、厂商名、单位/精度、排序、空记录与 locale/DST，保留差异不跳过 | P3；K08/K10 |
 | X06 | OEM 自动识别与 profiles [源码][oem] | N：supermicro/intelwv2/intelplus/icts/ibm/i82571spt/kontron/quanta；厂商/产品 ID 分支和 IBM 数据文件、PICMG/VITA 自动发现 | V；P2/P6 |
-| X07 | 配套文件/脚本与安装 [目录][contrib] | N：enterprise-numbers、OEM maps、manpages、ipmievd 服务、bmclanconf、bmc-snmp-proxy、exchange-bmc-os-info、collect/log/RRD/web 示例的调用契约；安装路径/权限/外部依赖 | F/R/W、shell/SNMP/RRD 隔离环境；P3–P7 |
+| X07 | 配套文件/脚本与安装 [目录][contrib] | P/D：邮箱 CLI 已有 enterprise-numbers 解析/查询及用户/系统路径搜索，仅合成数据验收；完整表供应/再分发/安装和失败行为、OEM maps、manpages、服务、bmclanconf、bmc-snmp-proxy、exchange-bmc-os-info、collect/log/RRD/web 契约仍缺 | F/R/W、shell/SNMP/RRD 隔离环境；P3–P7 |
 | X08 | 加密/驱动/运行依赖与构建变体 [配置][configure] | P/U：native/OpenSSL 3 不能代表 upstream 的 libcrypto/internal MD5、readline、FreeIPMI、libsystemd 组合；冻结支持/失败 profile | P1/P2/P7；K09 |
 | X09 | CLI 信号、TTY、流水线/重定向、批处理 | N：SIGINT/EOF、broken pipe、进程退出码、提示/历史/终端恢复和会话关闭 | T/F；P2/P5；K06 |
 | X10 | 文件读取安全/权限/符号链接/覆盖行为 | N：`ENABLE_FILE_SECURITY` 两种构建、缺失/不可读文件和长度/格式、缓存/脚本/镜像导入导出；上游缺陷另列阻塞 | F；P1/P3/P6；K09/K10 |
@@ -165,7 +165,36 @@
 
 ## 已实现的网络状态读取
 
-[认证能力与不清零 LAN 统计](NETWORK_STATUS.md)新增 291 次执行、158 个叶项：105 项输出映射、6 项 raw、18 项拒绝映射、17 项本库边界、8 项差异及 4 项短响应观察。已验证能力掩码、认证权限不变、显式查询模式、LAN 预检查顺序、计数、坏响应和时限。查询回退及长度接受仍待裁决，C04/C20 继续部分实现/有差异；自动通道发现、LAN 配置/告警、控制、完整 CLI 与实机语义仍缺失。
+[认证能力与不清零 LAN 统计](NETWORK_STATUS.md)新增 291 次执行、158 个叶项：105 项输出映射、6 项 raw、18 项拒绝映射、17 项本库边界、8 项差异及 4 项短响应观察。已验证能力掩码、认证权限不变、显式查询模式、LAN 预检查顺序、计数、坏响应和时限。查询回退及长度接受仍待裁决，C04/C20 继续部分实现/有差异；自动通道发现、完整 LAN 配置/告警、控制、完整 CLI 与实机语义仍缺失。
+
+## LAN 及只读 CLI 的合成验证
+
+| 范围 | 合成验证内容 |
+|---|---|
+| [选定 LAN IPv4](LAN_IPV4.md) | 独立字段及有界的地址、网关和 VLAN 读取 |
+| [LAN 参数采集](LAN_CONFIGURATION.md) | 依序采集 21 项原始参数 |
+| [机箱与 SEL 字段](DIAGNOSTICS.md) | 机箱能力、重启原因、SEL 头和原始记录 |
+| [LAN 告警](LAN_ALERTS.md) | 目的地计数、单项读取及有界枚举 |
+| [LAN 通道发现](LAN_DISCOVERY.md) | 首个 LAN 的发现及配置、告警和统计的自动读取 |
+| [LAN 与 MC 状态 CLI](CLI.md) | LAN 统计和告警、MC 使能和看门狗及数值参数检查 |
+| [已有自检结果 CLI](SELFTEST_CLI.md) | 机箱与 MC 的输出、完成码和退出行为 |
+| [机箱状态 CLI](CHASSIS_CLI.md) | 机箱状态及两种电源状态入口 |
+| [恢复策略支持查询](POWER_RESTORE_POLICIES.md) | 以固定 NO_CHANGE 查询列出支持的策略 |
+| [重启原因 CLI](RESTART_CAUSE_CLI.md) | 已存的重启原因及已知和保留值标签 |
+| [启动参数 API](BOOT_OPTIONS.md) | 启动参数原始读取和五字节 Boot Flags 解码 |
+| [Boot Flags CLI](BOOT_FLAGS_CLI.md) | 参数 5 和可选 set 选择器 |
+| [启动状态 CLI](BOOT_STATE_CLI.md) | 参数 0–4 的状态、分区、清除及确认字段 |
+| [启动发起者信息 CLI](BOOT_INITIATOR_CLI.md) | 参数 6 的通道、无符号会话号及时间显示 |
+| [启动邮箱 API](BOOT_MAILBOX.md) | 显式读取块内容及零号块 IANA 数值 |
+| [启动邮箱十六进制 CLI](BOOT_MAILBOX_CLI.md) | 参数 7 及显式邮箱块输出 |
+| [IANA 名称](IANA_NAMES.md) | 配置路径查找及合成注册表变体 |
+| [MC 身份 CLI](MC_INFO_CLI.md) | Device ID 输出、IANA 名称查找及固定的 OEM 产品表 |
+| [LAN 套件与锁定策略](LAN_POLICY.md) | 计数 ID、固定套件权限半字节及阈值和时限 |
+| [LAN IPv4 头与 ARP](LAN_IPV4_HEADER_ARP.md) | 参数 7、10、11、精确间隔及选定文本 |
+
+各页面列有复现命令或检查器以及保留差异。完整 `lan print` 仍待确定配置状态、认证、SNMP 字节、
+布局、部分输出和退出清理行为。完整 IANA 注册表供应与失败处理、Operator 实机权限、平台参考构建
+冻结及完整命令族兼容性仍待验收。
 
 ## 后续叶用例示例 / Reviewable test records
 
