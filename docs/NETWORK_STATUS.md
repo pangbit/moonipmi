@@ -61,7 +61,8 @@ decoder is also public for offline interpretation.
 
 An explicit channel is required. This entry point accepts **1..14**, including
 12/13, matching the reference LAN dispatcher; this differs from the separate
-`channel` command's argument range. There is no automatic channel discovery yet.
+`channel` command's argument range. The separate
+[`lan_statistics_auto` API](LAN_DISCOVERY.md) performs automatic channel discovery.
 Two consecutive Get Channel Info replies must each report medium 4 (802.3 LAN)
 or 6 (other LAN). This intentionally matches the reference's two checks, including
 failure if the second reply changes to a non-LAN medium. Each info response must
@@ -69,7 +70,8 @@ have the existing exact nine-byte layout. The requested channel remains the
 target even if a reply reports a different channel number.
 
 必须显式指定通道，允许 **1..14**（含 12/13），与参考 LAN 入口一致，区别于独立 `channel`
-命令的参数范围。尚无自动通道发现。连续两次通道信息都必须报告类型 4（802.3 LAN）或 6
+命令的参数范围。单独的 [`lan_statistics_auto`](LAN_DISCOVERY.md) 提供自动通道发现。
+连续两次通道信息都必须报告类型 4（802.3 LAN）或 6
 （其他 LAN），有意复现参考的两次检查；第二次改成非 LAN 类型时也失败。通道信息沿用严格
 九字节布局。即使响应报告不同通道编号，后续请求仍针对调用者指定的通道。
 
@@ -167,11 +169,18 @@ any counter-clear selector and verifies the authenticated role is unchanged.
 两个 CI 平台均执行并归档构建身份、完整调用、输出字节、退出码、请求/响应和耗时。模拟器拒绝
 任何统计清零选择器，并验证认证权限未改变。
 
-C04/C20 remain partial/divergent. LAN configuration, alerts, automatic discovery,
+C04/C20 remain partial/divergent. The later [restricted statistics CLI](CLI.md)
+connects normal `lan stats get [channel]` invocation and text output to these APIs;
+other commands/options and the decisions above remain open.
+[Selected IPv4 configuration](LAN_IPV4.md) and
+[all print parameter blocks](LAN_CONFIGURATION.md), [alert destinations](LAN_ALERTS.md)
+and [LAN channel discovery](LAN_DISCOVERY.md) are now available; full configuration interpretation,
 clearing/writes, compatible CLI, other authentication/transports and real-device
 privilege/counter semantics are missing or unverified. No full-family parity is claimed.
 
-C04/C20 仍部分实现/存在差异。LAN 配置、告警、自动发现、清零/写入、兼容 CLI、其他认证/传输
+C04/C20 仍部分实现/存在差异，后续[受限统计 CLI](CLI.md) 已衔接正常 `lan stats get [channel]`
+调用及文本输出；其他命令/选项与上述裁决仍缺。现有[选定 IPv4 配置](LAN_IPV4.md)、[全部 print 参数块](LAN_CONFIGURATION.md)采集、
+[告警目的地](LAN_ALERTS.md)及 [LAN 通道发现](LAN_DISCOVERY.md)；完整配置解释、清零/写入、兼容 CLI、其他认证/传输
 及真实设备权限/计数语义仍缺失或未验证，不宣称完整功能族一致。
 
 Pinned sources: [capability query](https://github.com/ipmitool/ipmitool/blob/19d78782d795d0cf4ceefe655f616210c9143e62/lib/ipmi_channel.c),
