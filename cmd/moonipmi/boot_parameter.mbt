@@ -14,9 +14,12 @@ fn boot_parameter_header(parameter : @ipmi.BootParameter) -> String {
 fn boot_parameter_text(
   parameter : @ipmi.BootParameter,
   requested : Byte,
-) -> String raise {
+) -> Bytes raise {
   if requested == b'\x05' {
-    return boot_flags_text(parameter)
+    return @utf8.encode(boot_flags_text(parameter))
+  }
+  if requested == b'\x06' {
+    return boot_initiator_text(parameter)
   }
   guard parameter.parameter == requested.to_int() else {
     raise CliError(
@@ -101,5 +104,5 @@ fn boot_parameter_text(
     }
     _ => raise CliError("unsupported boot parameter layout")
   }
-  output.to_string()
+  @utf8.encode(output.to_string())
 }

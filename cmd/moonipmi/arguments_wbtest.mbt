@@ -173,7 +173,7 @@ test "CLI boot parameter 5 preserves reference selectors and ignores later argum
   for
     args in [
       ["chassis", "bootparam", "get"],
-      ["chassis", "bootparam", "get", "6"],
+      ["chassis", "bootparam", "get", "8"],
       ["chassis", "bootparam", "get", "7"],
       ["chassis", "bootparam", "get", "261"],
       ["chassis", "bootparam", "get", "5", "256"],
@@ -189,9 +189,9 @@ test "CLI boot parameter 5 preserves reference selectors and ignores later argum
 }
 
 ///|
-test "CLI reads boot state parameters and masks only the parameter high bit" {
+test "CLI reads supported boot parameters and masks only the parameter high bit" {
   let prefix = ["-E", "-H127.0.0.1", "-Utester", "chassis", "bootparam", "get"]
-  for expected in 0..<5 {
+  for expected in 0..<7 {
     for supplied in [expected, expected + 128] {
       guard invocation(prefix + [supplied.to_string(), "255", "255", "set"])
         is Read(options, BootParameter(parameter, selector)) else {

@@ -133,8 +133,8 @@ fn invocation(args : Array[String]) -> Invocation raise {
     command[1] == "bootparam" &&
     command[2] == "get" {
     let parameter = number(command[3], 0, 255) & 127
-    guard parameter <= 5 else {
-      raise CliError("only boot parameters 0 through 5 are supported")
+    guard parameter <= 6 else {
+      raise CliError("only boot parameters 0 through 6 are supported")
     }
     BootParameter(
       parameter.to_byte(),

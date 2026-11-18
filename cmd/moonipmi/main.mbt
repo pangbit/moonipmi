@@ -9,7 +9,7 @@ let usage : String =
   #|       moonipmi [options] chassis power status | power status
   #|       moonipmi [options] chassis policy list
   #|       moonipmi [options] chassis restart_cause
-  #|       moonipmi [options] chassis bootparam get <0..5> [set-selector]
+  #|       moonipmi [options] chassis bootparam get <0..6> [set-selector]
   #|Read-only LAN, MC and chassis status; bmc aliases mc. Omit LAN channel to discover 1..13.
   #|  -H host       Single authorised BMC host or IP address (required)
   #|  -p port       UDP port (default 623)

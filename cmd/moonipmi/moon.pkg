@@ -11,5 +11,6 @@ import {
 pkgtype(kind: "executable")
 
 options(
+  "native-stub": [ "boot_time.c" ],
   supported_targets: "native",
 )

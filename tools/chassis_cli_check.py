@@ -2,6 +2,7 @@
 """Compare actual chassis/power status CLI text, exits and reads on loopback."""
 import argparse
 import json
+import struct
 
 from lan_alert_check import destination, expected_requests as alert_requests, projection as alert_text
 from lan_cli_check import execute_cli
@@ -63,6 +64,96 @@ class BootParameter:
             self.requests.append((netfn, command, request.hex()))
             return self.raw, self.completion
         return None
+
+
+def check_boot_initiator(run, record):
+    command = ["chassis", "bootparam", "get"]
+    stamps = [("zero", 0), ("one", 1), ("relative-day-end", 86399), ("relative-day", 86400),
+              ("relative-max", 0x1fffffff), ("epoch-boundary", 0x20000000), ("epoch-after", 0x20000001),
+              ("leap-day", 951827696), ("2020", 1577836800), ("signed-max", 0x7fffffff),
+              ("signed-high", 0x80000000), ("unsigned-max-valid", 0xfffffffe), ("unspecified", 0xffffffff)]
+    ids = (0, 1, 0x7fffffff, 0x80000000, 0xffffffff, 0x12345678, 0x89abcdef)
+    cases = [(name, bytes([1, 6, (index * 19) & 255]) + struct.pack("<II", ids[index % len(ids)], stamp),
+              ["6"], 0, None, "UTC") for index, (name, stamp) in enumerate(stamps)]
+    compact = ["-cE", "-Ilanplus", "-C17", "-LUSER+", "-Utester", "-H127.0.0.1", "-p{port}", "-N1", "-R1", "--"]
+    for selector in (127, 128, 255):
+        raw = bytes([0xfe, 0x86, 0xff]) + struct.pack("<II", 0xfedcba98, 1577836800) + b"\xaa\x55"
+        cases.append((f"selector-{selector}", raw, [" \t+0X86", f"0{selector:o}", "255", "set", "bootflag", "pxe"],
+                      selector, compact, "UTC"))
+    dst = "EST5EDT,M3.2.0/2,M11.1.0/2"
+    for name, stamp, timezone in [("relative-local-zone", 0x1fffffff, "EST5"),
+                                  ("boundary-local-zone", 0x20000000, "EST5"),
+                                  ("epoch-local-zone", 0x20000001, "EST5"),
+                                  ("positive-zone", 1577836800, "JST-9"),
+                                  ("dst-winter", 1577836800, dst), ("dst-summer", 1593561600, dst)]:
+        raw = b"\x01\x06\xf1" + struct.pack("<II", 0x80000001, stamp)
+        cases.append((name, raw, ["0206", "0x11"], 17, None, timezone))
+    for name, raw, argv, selector, options, timezone in cases:
+        models = [BootParameter(raw, selector, parameter=6), BootParameter(raw, selector, parameter=6)]
+        moon, mt, mid = run(models[0], True, command + argv, options=options, timezone=timezone)
+        ref, rt, rid = run(models[1], False, command + argv, options=options, timezone=timezone)
+        assert moon.returncode == ref.returncode == 0 and moon.stdout == ref.stdout
+        assert moon.stderr == ref.stderr == b"" and mt["closed"] and rt["closed"]
+        session, stamp = struct.unpack("<II", raw[3:11])
+        header = (f"Boot parameter version: {raw[0]}\nBoot parameter 6 is "
+                  f"{'invalid/locked' if raw[1] & 128 else 'valid/unlocked'}\nBoot parameter data: {raw[2:].hex()}\n"
+                  f" Boot Initiator Info :\n    Channel Number : {raw[2] & 15}\n    Session Id     : {session:08X}h\n"
+                  "    Timestamp      : ").encode()
+        assert moon.stdout.startswith(header) and moon.stdout.endswith(b"\n")
+        assert models[0].requests == models[1].requests == [(0, 9, bytes([6, selector, 0]).hex())]
+        record("C05.cli.boot-initiator." + name, "PASS_STDOUT_STDERR_EXIT_AND_READS", [mid, rid],
+               scope="actual parameter-6 CLI complete bytes/exit/single-read; C locale with explicit timezone, no protected hardware data")
+    for parameter, raw in [(0, b"\x01\x00\xfe"), (4, b"\x01\x04\xff\x00"),
+                            (5, bytes.fromhex("fe85a1d6bc0f90aabb"))]:
+        models = [BootParameter(raw, parameter=parameter), BootParameter(raw, parameter=parameter)]
+        moon, mt, mid = run(models[0], True, command + [str(parameter)])
+        ref, rt, rid = run(models[1], False, command + [str(parameter)])
+        assert moon.returncode == ref.returncode == 0 and moon.stdout == ref.stdout
+        assert moon.stderr == ref.stderr == b"" and mt["closed"] and rt["closed"]
+        assert models[0].requests == models[1].requests == [(0, 9, bytes([parameter, 0, 0]).hex())]
+        record(f"C05.cli.boot-initiator.regression.parameter-{parameter}", "PASS_STDOUT_STDERR_EXIT_AND_READS", [mid, rid])
+    models = [Discovery("stats"), Discovery("stats")]
+    moon, mt, mid = run(models[0], True, ["lan", "stats", "get"])
+    ref, rt, rid = run(models[1], False, ["lan", "stats", "get"])
+    assert moon.returncode == ref.returncode == 0 and mt["closed"] and rt["closed"]
+    assert moon.stdout == ref.stdout == stats_projection(stats_value(STATS)) and moon.stderr == ref.stderr == b""
+    assert models[0].requests == models[1].requests == discovery_requests(models[0])[0]
+    record("C04.cli.boot-initiator.regression.stats", "PASS_STDOUT_STDERR_EXIT_AND_READS", [mid, rid])
+
+    for name, parameter, raw, completion in [("unsupported", 6, b"", 0x80), ("denied", 6, b"", 0xd4),
+                                            ("other-reported-layout", 6, b"\x01\x00\x00", 0),
+                                            ("flags-four-data-bytes", 5, b"\x01\x05" + bytes(4), 0),
+                                            ("flags-other-layout", 5, b"\x01\x04\x00\x1f", 0)]:
+        models = [BootParameter(raw, completion=completion, parameter=parameter),
+                  BootParameter(raw, completion=completion, parameter=parameter)]
+        moon, mt, mid = run(models[0], True, command + [str(parameter)])
+        ref, rt, rid = run(models[1], False, command + [str(parameter)])
+        assert moon.returncode == 1 and not moon.stdout and moon.stderr.startswith(b"moonipmi: ") and not mt["closed"]
+        assert models[0].requests == models[1].requests == [(0, 9, bytes([parameter, 0, 0]).hex())] and rt["closed"]
+        assert ref.returncode == (1 if completion else 0)
+        assert bool(ref.stdout) == (not completion)
+        assert bool(ref.stderr) == bool(completion)
+        record("C05.cli.boot-initiator." + name, "DIFFERENCE_RETAINED", [mid, rid],
+               reason="Existing length/reported-layout checks before stdout, completion diagnostics and local abort versus reference remote close; Operator hardware permission remains unverified")
+    for name, raw in [("header-0", b""), ("header-1", b"\x01")] + [
+            (f"data-{n}", b"\x01\x06" + bytes(n)) for n in range(9)]:
+        model = BootParameter(raw, parameter=6)
+        moon, trace, mid = run(model, True, command + ["6"])
+        assert moon.returncode == 1 and not moon.stdout and moon.stderr.startswith(b"moonipmi: ") and not trace["closed"]
+        assert model.requests == [(0, 9, "060000")]
+        record("C05.cli.boot-initiator.local." + name, "PASS_MOON_LOCAL_BOUNDARY_ONLY", [mid],
+               reason="Required header/nine data bytes missing; unchecked reference reads not executed")
+    for name, argv in [("mailbox", command + ["7"]), ("reserved", command + ["8"]),
+                       ("masked-reserved", command + ["255"]), ("parameter-overflow", command + ["256"]),
+                       ("selector-overflow", command + ["6", "256"]), ("missing-parameter", command),
+                       ("case-sensitive", ["chassis", "bootparam", "GET", "6"]),
+                       ("set-control", ["chassis", "bootparam", "set", "bootflag", "pxe"]),
+                       ("bootdev-control", ["chassis", "bootdev", "pxe"])]:
+        model = BootParameter(b"\x01\x06" + bytes(9), parameter=6)
+        moon, trace, mid = run(model, True, argv)
+        assert moon.returncode == 1 and not moon.stdout and moon.stderr.startswith(b"moonipmi: ")
+        assert not trace["commands"] and not trace["authenticated"] and not model.requests
+        record("C05.cli.boot-initiator.rejected." + name, "PASS_MOON_LOCAL_BOUNDARY_ONLY", [mid])
 
 
 def check_boot_state(run, record):
@@ -145,7 +236,7 @@ def check_boot_state(run, record):
         assert model.requests == [(0, 9, bytes([parameter, 0, 0]).hex())]
         record("C05.cli.boot-state.local." + name, "PASS_MOON_LOCAL_BOUNDARY_ONLY", [mid],
                reason="Required header/data missing; no unchecked reference reads executed")
-    for name, argv in [("missing-parameter", command), ("initiator", command + ["6"]), ("mailbox", command + ["7"]),
+    for name, argv in [("missing-parameter", command), ("unsupported-parameter", command + ["8"]), ("mailbox", command + ["7"]),
                        ("reserved", command + ["127"]), ("masked-reserved", command + ["255"]),
                        ("parameter-overflow", command + ["256"]), ("selector-overflow", command + ["0", "256"]),
                        ("case-sensitive", ["chassis", "bootparam", "GET", "0"]),
@@ -243,7 +334,7 @@ def check_boot_flags(run, record):
         record("C05.cli.boot-flags.local." + name, "PASS_MOON_LOCAL_BOUNDARY_ONLY", [mid],
                reason="Required fields missing; no unchecked reference reads executed")
 
-    for name, argv in [("missing-parameter", command), ("unsupported-initiator", command + ["6"]), ("mailbox", command + ["7"]),
+    for name, argv in [("missing-parameter", command), ("unsupported-parameter", command + ["8"]), ("mailbox", command + ["7"]),
                        ("parameter-overflow", command + ["261"]), ("selector-overflow", command + ["5", "256"]),
                        ("numeric-underscore", command + ["0x8_5"]), ("selector-prefix", command + ["5", "0x0xff"]),
                        ("case-sensitive", ["chassis", "bootparam", "GET", "5"]),
@@ -466,19 +557,20 @@ def main():
     group.add_argument("--restart-cause", action="store_true", help="only the restart-cause increment and four affected regressions")
     group.add_argument("--boot-flags", action="store_true", help="only parameter-5 CLI reads and four affected regressions")
     group.add_argument("--boot-state", action="store_true", help="only parameter 0..4 CLI reads and affected regressions")
+    group.add_argument("--boot-initiator", action="store_true", help="only parameter-6 CLI reads and affected regressions")
     reference_profile.add_arguments(parser)
     args = parser.parse_args()
     ipmitool, reference = reference_profile.resolve(args)
     executions, leaves = [], []
 
-    def run(model, moon, command, *, options=None):
-        result, trace, elapsed = execute_cli(args.moon_client if moon else ipmitool, model, command, options=options)
+    def run(model, moon, command, *, options=None, timezone="UTC"):
+        result, trace, elapsed = execute_cli(args.moon_client if moon else ipmitool, model, command, options=options, timezone=timezone)
         targets = {(0, 1), (6, 4), (6, 0x42), (12, 2), (12, 4)}
         if args.policy_list or args.restart_cause:
             targets.add((0, 6))
         if args.restart_cause or args.boot_flags:
             targets.add((0, 7))
-        if args.boot_flags or args.boot_state:
+        if args.boot_flags or args.boot_state or args.boot_initiator:
             targets.add((0, 9))
         allowed = targets | {(6, 0x3b), (6, 0x3c)}
         if not moon:
@@ -495,6 +587,7 @@ def main():
         assert b"synthetic-password" not in result.stdout + result.stderr
         index = len(executions)
         executions.append({"id": index, "client": "moonipmi" if moon else "ipmitool", "argv": result.args,
+                           "environment": {"LC_ALL": "C", "TZ": timezone},
                            "stdout_hex": result.stdout.hex(), "stderr_hex": result.stderr.hex(), "exit_code": result.returncode,
                            "trace": trace, "elapsed_seconds": elapsed})
         return result, trace, index
@@ -530,6 +623,11 @@ def main():
     if args.boot_state:
         check_boot_state(run, record)
         finish("Actual chassis bootparam get parameters 0..4 complete normal CLI text/exits/read plus four regressions; synthetic suite17/User+ localhost only; no state changes or complete bootparam/Operator hardware acceptance", 108, 63)
+        return
+
+    if args.boot_initiator:
+        check_boot_initiator(run, record)
+        finish("Actual parameter-6 Boot Initiator Info CLI complete normal bytes/exits/read, C locale and explicit timezones, plus four regressions; suite17/User+ loopback only; no mailbox, controls or Operator hardware acceptance", 82, 51)
         return
 
     compact = ["-cE", "-Ilanplus", "-C17", "-LUSER+", "-Utester", "-H127.0.0.1", "-p{port}", "-N1", "-R1", "--"]
