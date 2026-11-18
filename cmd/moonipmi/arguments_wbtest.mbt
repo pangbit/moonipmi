@@ -52,6 +52,56 @@ test "CLI rejects mutations and unsupported connection policy before connecting"
 }
 
 ///|
+test "CLI parses GUID modes and reference fallback" {
+  let prefix = ["-E", "-H127.0.0.1", "-Utester"]
+  for name in ["mc", "bmc"] {
+    for
+      (args, expected) in [
+        (["guid"], "auto"),
+        (["guid", "rfc"], "rfc"),
+        (["guid", "dump"], "dump"),
+        (["guid", "unknown", "ignored"], "unknown"),
+      ] {
+      guard invocation(prefix + [name] + args)
+        is Read(options, DeviceGuid(mode)) else {
+        fail("expected GUID read")
+      }
+      assert_eq(options.channel, None)
+      assert_eq(mode, expected)
+    }
+  }
+}
+
+///|
+test "CLI parses System Info names help and missing arguments" {
+  let prefix = ["-E", "-H127.0.0.1", "-Utester"]
+  for
+    name in [
+      "system_fw_version", "system_name", "primary_os_name", "os_name", "delloem_os_version",
+      "delloem_url", "help", "invalid", "",
+    ] {
+    for command in ["mc", "bmc"] {
+      guard invocation(
+          prefix +
+          [command, "getsysinfo"] +
+          (if name.is_empty() { [] } else { [name] }),
+        )
+        is Read(options, SystemInfo(actual)) else {
+        fail("expected System Info read")
+      }
+      assert_eq(options.channel, None)
+      assert_eq(actual, name)
+    }
+  }
+  let result = Ok(
+    invocation(prefix + ["mc", "setsysinfo", "system_name", "value"]),
+  ) catch {
+    error => Err(error)
+  }
+  guard result is Err(_) else { fail("System Info write was accepted") }
+}
+
+///|
 test "CLI parses read-only management commands and reference alias" {
   let prefix = ["-E", "-H127.0.0.1", "-Utester"]
   for name in ["mc", "bmc"] {

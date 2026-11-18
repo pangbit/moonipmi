@@ -25,7 +25,8 @@ Use only on explicitly authorised systems and isolated management networks.
 - Stored self-test results, global enables, watchdog status and the power-on counter,
   with exact countdown/counter units. See [management reads](docs/MANAGEMENT.md).
 - Device GUID with explicit/automatic encoding and bounded reads of six System Info strings.
-  Raw data and known reference differences are retained; see [identity reads](docs/IDENTITY.md).
+  The `mc`/`bmc` `guid` and `getsysinfo` CLI matches reference text and defined failure behavior;
+  signed-`char` and buffer-overflow boundaries remain explicit. See [identity reads](docs/IDENTITY.md).
 - Channel information, volatile/nonvolatile channel policy and bounded IPMI/SOL cipher-list
   reads, without enabling algorithms or payloads. See [channel reads](docs/CHANNEL.md).
 - Per-user access/counts, lossless 16-byte names and bounded user enumeration with
@@ -107,7 +108,8 @@ The unreleased checkout also builds a [read-only CLI](docs/CLI.md) with
 `mc watchdog get` and `mc selftest` (also via `bmc`), and `chassis selftest`.
 [`mc info` / `bmc info`](docs/MC_INFO_CLI.md) print complete normal Device ID
 fields, manufacturer names from the selected IANA source and the fixed
-reference's OEM product names. The 831-record product table retains its BSD
+reference's OEM product names. `mc`/`bmc` `guid` and `getsysinfo` provide reference
+identity text, block handling and completion behavior. The 831-record product table retains its BSD
 [notice and license](licenses/ipmitool-BSD.txt); full default IANA data remains absent.
 Self-test commands read stored results with their distinct reference text/exits.
 `chassis status`, `chassis power status` and `power status` expose complete normal

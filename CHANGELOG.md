@@ -2,6 +2,13 @@
 
 ## Unreleased / 未发布
 
+- Add `mc`/`bmc` `guid` and `getsysinfo` with reference encoding/text, block,
+  NUL/padding and completion behavior. Keep strict SDK reads and safe length-128
+  signed-`char` and length-255 boundaries. Add response-only GUID/System Info reads.
+- 新增 `mc`/`bmc` 的 `guid` 与 `getsysinfo`，对齐参考编码、文本、分块、NUL/填充和完成码行为。
+  严格 SDK 读取保持不变，length-128 signed-char 与 length-255 保留安全边界；新增 GUID/System Info
+  response 只读入口。
+
 - Add read-only `lan print`/`printconf` with all 21 reference fields, raw SNMP
   C-string bytes, reference partial-output/completion behavior and expected close.
   Add typed LAN channel-info and parameter-response reads for command-specific

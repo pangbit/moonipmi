@@ -43,8 +43,8 @@
 | C05 `chassis` [源码][chassis] | status/power/selftest/identify/poh/restart_cause/policy；bootparam get/set、bootdev、bootmbox | P/D：已有状态/能力/重启原因/自检/通电计数/恢复策略支持 API、启动参数原始读取/完整 Boot Flags 解码/二进制邮箱块 SDK 及受限 status/power status/selftest/policy list/restart_cause/参数 0–7 bootparam get 和显式 bootmbox 十六进制 CLI；名称支持用户/系统搜索和指定表，计数精度和长度/布局/错误/清理有差异，完整表供应/失败行为、邮箱文本/枚举及其他启动解释/CLI、读取和控制未完成 | 位字段和可选字段；每个 power 别名；启动参数/邮箱块/持久标志、identify 时长、策略、失败中断 | R/W、通用 BMC；P3/P4 |
 | C06 `power` [源码][chassis] | chassis power 快捷入口；status、on/up、off/down、cycle/reset/diag/soft/acpi | P/D：受限 status CLI，完整 3/4 字节解码与参考前缀/多余字节接受不同；控制及其他 CLI 未完成 | 与 C05 对应调用的输出/退出/实际命令一致；不能只复用成功返回 | R/W；P2/P4 |
 | C07 `event` [源码][event] | 预定义事件、sensor/event state、事件文件 | N | 所有发送模式、断言/撤销、文件语法、记录副作用、非法状态和重复发送 | W/F；P4 |
-| C08 `mc` [源码][mc] | info、guid（auto/ipmi/smbios/rfc/dump）、getenables/setenables、selftest、reset cold/warm、watchdog get/set/off/reset、getsysinfo/setsysinfo | P/D：已有 Device ID/自检/全局使能/看门狗/GUID 及六项系统信息读取，受限 info/getenables/watchdog get/selftest CLI；info 已有固定产品表及选定来源的制造商名称，默认 IANA 数据/失败与显示/校验差异保留，控制及其他 CLI 缺失 | GUID 模式和手册别名差异、系统信息分块/编码、全局 enables、watchdog 状态机、复位后会话 | R/W；P3/P4 |
-| C09 `bmc` [源码][mc] | `mc` 的兼容别名 | P/D：仅 info/getenables/watchdog get/selftest CLI 别名，其他命令缺失，保留共用错误/默认值差异 | C08 每个叶用例以别名重跑，比较错误文本与退出码 | R/W；P2/P4 |
+| C08 `mc` [源码][mc] | info、guid（auto/ipmi/smbios/rfc/dump）、getenables/setenables、selftest、reset cold/warm、watchdog get/set/off/reset、getsysinfo/setsysinfo | P/D：已有 Device ID/自检/全局使能/看门狗/GUID 及六项系统信息读取，info/guid/getsysinfo/getenables/watchdog get/selftest CLI；GUID 时间、System Info 文本/分块/正完成码已对齐，signed-char 与 255 字节安全边界单列；默认 IANA 数据/失败及其他控制/CLI 缺失 | GUID 模式和手册别名差异、系统信息分块/编码、全局 enables、watchdog 状态机、复位后会话 | R/W；P3/P4 |
+| C09 `bmc` [源码][mc] | `mc` 的兼容别名 | P/D：已有 info/guid/getsysinfo/getenables/watchdog get/selftest CLI 别名，保留其他命令及共用默认值差异 | C08 每个叶用例以别名重跑，比较错误文本与退出码 | R/W；P2/P4 |
 | C10 `sdr` [源码][sdr] | list/elist 的 all/full/compact/event/mcloc/fru/generic；type/entity/info/get/dump；fill sensors/nosat/file/range | P：仓库遍历、部分 Full/Compact；Device SDR、共享/桥接、完整编码/记录类型、CLI/cache/dump/fill 缺失 | 所有记录类型/路由/共享展开、动态保留与重试、缓存/文件、填充/仓库修改；分别覆盖单条/多条/空/变化 | R/W/F；P3/P4 |
 | C11 `sensor` [源码][sensor] | list/get/reading；thresh 单阈值与 lower/upper 组 | P：原始读数、部分线性工程值/状态；完整动态阈值读取、精度、非线性/动态因子与设置缺失 | 每个上游换算分支、单位/精度、不可用与离散值、SDR 查找、阈值 get/set 顺序/错误；支持范围按实际参考测定 | R/W；P3/P4 |
 | C12 `fru` [源码][fru] | 无参数扫描、print/list/read/write；internaluse info/print/read/write；get/edit 的 OEM 多记录及 edit field；upgEkey | P：显式 ID、byte/word、基础区域/校验、有限文本；自动定位、全部编码、多记录/OEM 解释、文件和写入缺失 | byte/word/短读及上游分块重试；自动发现/桥接；全部区域/类型/语言；坏校验/部分结果；编辑后布局/校验和/导出 | R/W/F/V；P3/P4/P6；K08 |
@@ -149,7 +149,7 @@
 
 ## 已实现的 GUID 与系统信息读取
 
-[另外两个客户端 API](IDENTITY.md)覆盖 GUID 模式及六项命名字符串。本地 180 次执行形成 94 个叶项：62 项输出映射、5 项拒绝映射、8 项本库边界及 19 项明确差异。报告保留 GUID uint32/SEL 时间显示、系统信息 char 符号性/编码/零字节/填充、坏块接受、完成码错误零退出及部分输出差异。C08 和 X04/X05/X11 仍为部分实现/有差异，K08/K10 待裁决；现有 POH 精度及认证默认值不变。
+[身份 API](IDENTITY.md)保留 180 次 SDK 执行、94 个叶项；实际 `mc`/`bmc` 身份 CLI 每平台新增 197 次执行、99 个叶项：97 项完整 stdout/stderr/退出/读取一致，1 项 signed-char length-128 差异及 1 项 length-255 安全边界。GUID uint32/SEL 时间与 System Info 分块/文本/正完成码已有直接 CLI 对照。C08 和其他功能族仍为部分实现，其他 K08/K10 工作及 POH 精度、认证默认值不变。
 
 ## 已实现的通道读取
 

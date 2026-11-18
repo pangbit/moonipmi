@@ -5,6 +5,8 @@ let usage : String =
   #|       moonipmi [options] lan alert print [channel [destination]]
   #|       moonipmi [options] mc getenables
   #|       moonipmi [options] mc info
+  #|       moonipmi [options] mc guid [auto|smbios|ipmi|rfc|dump]
+  #|       moonipmi [options] mc getsysinfo <argument>
   #|       moonipmi [options] mc watchdog get
   #|       moonipmi [options] mc selftest | chassis selftest
   #|       moonipmi [options] chassis status
@@ -81,6 +83,8 @@ async fn run_cli() -> Int32 {
       let mut exit_code = 0
       match (command, options.channel) {
         (LanPrint, channel) => exit_code = run_lan_print(client, channel)
+        (DeviceGuid(mode), _) => exit_code = run_guid(client, mode)
+        (SystemInfo(name), _) => exit_code = run_system_info(client, name)
         (DeviceInfo, _) =>
           @stdio.stdout.write(
             device_info_text(client.read(GetDeviceId).device_id(), names),

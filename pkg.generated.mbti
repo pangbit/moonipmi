@@ -245,6 +245,7 @@ pub async fn Client::chassis_capabilities(Self) -> ChassisCapabilities
 pub async fn Client::close(Self) -> Unit
 pub async fn Client::connect(@socket.Addr, Bytes, Bytes, timeout_ms? : Int32) -> Self
 pub async fn Client::device_guid(Self) -> DeviceGuid
+pub async fn Client::device_guid_response(Self) -> Response
 pub async fn Client::find_lan_channel(Self, start? : Byte, timeout_ms? : Int32) -> Int32?
 pub async fn Client::fru_info(Self, Byte) -> FruInfo
 pub async fn Client::fru_inventory(Self, Byte, max_bytes? : Int32, timeout_ms? : Int32) -> FruInventory
@@ -278,6 +279,7 @@ pub async fn Client::self_test(Self) -> SelfTestResult
 pub async fn Client::session_info(Self, selector? : SessionSelector) -> SessionInfo
 pub async fn Client::sessions(Self, max_slots? : Int32, timeout_ms? : Int32) -> Array[SessionEntry]
 pub async fn Client::system_info(Self, SystemInfoParameter, max_bytes? : Int32, timeout_ms? : Int32) -> SystemInfoString
+pub async fn Client::system_info_block_response(Self, SystemInfoParameter, Byte) -> Response
 pub async fn Client::user_access(Self, Int32, channel? : Int32) -> UserAccess
 pub async fn Client::user_name(Self, Int32) -> UserName
 pub async fn Client::user_record(Self, Int32, channel? : Int32, timeout_ms? : Int32) -> UserRecord

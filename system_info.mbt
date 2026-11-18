@@ -68,6 +68,20 @@ pub fn SystemInfoString::ascii_text(self : SystemInfoString) -> String? {
 }
 
 ///|
+/// Read one System Info block without interpreting its completion or metadata.
+///
+/// ```mbt nocheck
+/// let response = client.system_info_block_response(SystemName, 0)
+/// ```
+pub async fn Client::system_info_block_response(
+  self : Client,
+  parameter : SystemInfoParameter,
+  block : Byte,
+) -> Response {
+  self.exchange(6, 0x59, Bytes::from_array([0, parameter.selector(), block, 0]))
+}
+
+///|
 /// Read one of the six named string parameters, in 14-byte then 16-byte chunks.
 /// Bounded to the advertised length (0..255) and one overall deadline. This does
 /// not lock configuration or provide an atomic snapshot. No partial result is

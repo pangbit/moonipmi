@@ -25,6 +25,8 @@ enum ReadCommand {
   Statistics
   Alerts(Int32?)
   Enables
+  DeviceGuid(String)
+  SystemInfo(String)
   DeviceInfo
   Watchdog
   SelfTest(chassis~ : Bool)
@@ -182,6 +184,14 @@ fn invocation(args : Array[String]) -> Invocation raise {
     SelfTest(chassis=command[0] == "chassis")
   } else if command.length() >= 2 &&
     (command[0] == "mc" || command[0] == "bmc") &&
+    command[1] == "getsysinfo" {
+    SystemInfo(if command.length() >= 3 { command[2] } else { "" })
+  } else if command.length() >= 2 &&
+    (command[0] == "mc" || command[0] == "bmc") &&
+    command[1] == "guid" {
+    DeviceGuid(if command.length() >= 3 { command[2] } else { "auto" })
+  } else if command.length() >= 2 &&
+    (command[0] == "mc" || command[0] == "bmc") &&
     command[1] == "info" {
     DeviceInfo
   } else if command.length() >= 2 &&
@@ -232,6 +242,8 @@ fn invocation(args : Array[String]) -> Invocation raise {
       }
     // Reference MC/chassis dispatchers ignore trailing arguments to these reads.
     DeviceInfo
+    | DeviceGuid(_)
+    | SystemInfo(_)
     | Enables
     | Watchdog
     | SelfTest(_)

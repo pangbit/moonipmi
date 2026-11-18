@@ -3,7 +3,7 @@
 The unreleased checkout now builds `cmd/moonipmi`, a native command-line client
 for `lan print`/`printconf`, `lan stats get [channel]` and
 `lan alert print [channel [destination]]`, `mc getenables`, `mc watchdog get`,
-`mc selftest`, [`mc info`](MC_INFO_CLI.md) (also via `bmc`), `chassis selftest`, `chassis status`,
+`mc selftest`, `mc guid`, `mc getsysinfo`, [`mc info`](MC_INFO_CLI.md) (also via `bmc`), `chassis selftest`, `chassis status`,
 `chassis power status`, `power status`, `chassis policy list`, `chassis restart_cause`
 and `chassis bootparam get <0..7> [set-selector]` plus explicit hex
 `chassis bootmbox get block n` (parameter 7 with the selected IANA data)
@@ -12,7 +12,7 @@ increment toward ipmitool 1.8.19, not full CLI or C04/C05/C06/C08/C09 acceptance
 
 未发布源码可构建原生命令行客户端 `cmd/moonipmi`，接入 `lan print`/`printconf`、
 `lan stats get [channel]`、`lan alert print [channel [destination]]`、`mc getenables`、`mc watchdog get`、
-`mc selftest`、[`mc info`](MC_INFO_CLI.md)（也接受 `bmc`）、`chassis selftest`、`chassis status`、`chassis power status` 和
+`mc selftest`、`mc guid`、`mc getsysinfo`、[`mc info`](MC_INFO_CLI.md)（也接受 `bmc`）、`chassis selftest`、`chassis status`、`chassis power status` 和
 `power status`、`chassis policy list`、`chassis restart_cause` 和启动参数读取
 `chassis bootparam get <0..7> [set-selector]` 及显式十六进制 `chassis bootmbox get block n`
 （参数 7 名称取决于指定 IANA 数据），使用类型化 LAN、管理状态和机箱 API。
@@ -48,6 +48,8 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `lan alert print <channel> [destination]` | Explicit channel 1..14; destination 0..255 must fit the advertised maximum; omit destination to enumerate / 显式通道 1..14，目的地 0..255 仍须落在声明范围内，省略目的地则枚举 |
 | `mc getenables` / `bmc getenables` | One empty-payload `06/2f` read; seven reference enable lines, omitting reserved bit 4 / 一次无参数读取，输出参考七行使能状态，不显示第 4 保留位 |
 | `mc info` / `bmc info` | One empty-payload `06/01` read; complete normal Device ID text, selected-source manufacturer bytes and fixed OEM product names / 一次无参数身份读取，完整正常字段、选定来源的制造商名称字节及固定产品名；默认 IANA 数据仍缺 |
+| `mc guid [mode]` / `bmc guid [mode]` | Default/unknown mode auto, explicit rfc/smbios/ipmi/auto/dump; reference GUID text, encoding warning and uint32 timestamp / 默认及未知模式为 auto，保留参考 GUID 文本、编码警告和 uint32 时间 |
+| `mc getsysinfo <name>` / `bmc getsysinfo <name>` | Six named strings with reference block/text/NUL/padding behavior and positive-completion exit zero / 六项字符串，保留参考分块、文本、NUL、填充及正完成码零退出 |
 | `mc watchdog get` / `bmc watchdog get` | One empty-payload `06/25` read; complete watchdog status and one-decimal countdown text / 一次无参数读取，输出完整看门狗状态和一位小数倒计时 |
 | `mc selftest` / `bmc selftest` | One empty-payload `06/04` stored-result read; reference text and exit 1 for result codes `56/57/58/ff`, exit 0 otherwise / 无参数读取已有自检结果；结果码 `56/57/58/ff` 退出 1，其余退出 0 |
 | `chassis selftest` | The same read with chassis-specific text and exit 0 for every complete valid result / 同一读取采用机箱专用文本，完整合法结果均退出 0 |
@@ -117,6 +119,27 @@ or anonymous fallback. Credentials are not included in CLI diagnostics.
 role 为 `0x02`，`-L USER` 时本库仍为 `0x02`、参考为 `0x12`。未改变权限/默认值或添加降级。
 不支持 `-P/-f/-a`、详细报文日志、其他接口/套件/权限、配置写入和统计清零；缺失/空凭据在连接前
 失败，不提示输入或回退匿名认证，CLI 诊断不含凭据。
+
+## MC identity reads / MC 身份读取
+
+`mc/bmc guid` supports explicit and automatic encodings, including the reference's
+unknown-mode auto fallback. Version text, encoding warnings, dump hex and uint32
+SEL timestamps match the fixed reference. `mc/bmc getsysinfo` covers all six named
+strings, including short-block zero filling, extra truncation, NUL termination,
+nonzero encoding block counts and positive-completion partial text with exit zero.
+The strict SDK methods remain separate. See [identity API and boundaries](IDENTITY.md).
+
+`mc/bmc guid` 支持显式及自动编码，包括参考的未知模式 auto 回退；版本文本、编码警告、Dump 十六进制
+及 uint32 SEL 时间与固定参考一致。`mc/bmc getsysinfo` 覆盖六项字符串，保留短块补零、额外块截断、
+NUL 终止、非零编码块数及正完成码部分文本零退出。严格 SDK 方法保持独立，详见[身份 API 与边界](IDENTITY.md)。
+
+The direct CLI checker records **197 executions / 99 leaves per platform**: 97
+complete matches, one signed-`char` length-128 difference and one safe length-255
+boundary. It includes unknown modes, both aliases, a non-UTC timezone, all six
+parameters and completion/metadata failures.
+
+直接 CLI 检查器每平台执行 197 次、形成 99 个叶项：97 项完整一致，1 项 signed-char length-128
+差异及 1 项 length-255 安全边界，覆盖未知模式、两个别名、非 UTC 时区、六参数和完成码/元数据失败。
 
 ## Management status / 管理状态
 
@@ -278,6 +301,10 @@ python3 tools/lan_alert_cli_check.py \
   --reference-profile _build/ipmitool-reference/profile.json \
   --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
   --output _build/lan-alert-cli-comparison.json
+python3 tools/mc_identity_cli_check.py \
+  --reference-profile _build/ipmitool-reference/profile.json \
+  --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
+  --output _build/mc-identity-cli-comparison.json
 python3 tools/mc_cli_check.py \
   --reference-profile _build/ipmitool-reference/profile.json \
   --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \

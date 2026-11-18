@@ -19,7 +19,8 @@
   IPv4 对端使用普通 IPv4 地址，不接受 IPv4-mapped IPv6 表示。
 - 类型化设备标识、机箱状态和传感器原始读数。
 - 已有自检结果、全局使能、看门狗状态及累计通电计数读取，保留准确计数单位，见 [管理状态读取](docs/MANAGEMENT.md)。
-- 设备 GUID 显式/自动编码及六项系统信息字符串有界读取，保留原始数据和已知参考差异，见 [身份信息读取](docs/IDENTITY.md)。
+- 设备 GUID 显式/自动编码及六项系统信息字符串有界读取；`mc`/`bmc` 的 `guid` 和 `getsysinfo`
+  对齐参考文本及已定义失败行为，signed-char 与缓冲区溢出边界单独保留，见 [身份信息读取](docs/IDENTITY.md)。
 - 通道信息、活动/持久通道策略及有界 IPMI/SOL 套件列表读取，不启用算法或载荷，见 [通道读取](docs/CHANNEL.md)。
 - 逐用户权限/计数、无损 16 字节名字及支持两种参考扫描规则的有界枚举，见 [用户读取](docs/USERS.md)。
 - 当前/ID/句柄/槽位会话信息及有界枚举，解释 LAN/串口布局并保留参考差异，见 [会话读取](docs/SESSIONS.md)。
@@ -77,8 +78,8 @@ python3 tools/interop.py _build/native/debug/build/examples/loopback/loopback.ex
 `lan alert print [channel [destination]]`，以及
 `mc getenables`、`mc watchdog get`、`mc selftest`（也接受 `bmc` 别名）及 `chassis selftest`。
 [`mc info` / `bmc info`](docs/MC_INFO_CLI.md)输出完整正常 Device ID 字段、选定 IANA 来源的
-制造商名称及固定参考的 OEM 产品名。831 条产品记录保留 BSD [版权与许可](licenses/ipmitool-BSD.txt)，
-完整默认 IANA 表仍未附带。
+制造商名称及固定参考的 OEM 产品名。`mc`/`bmc` 的 `guid` 和 `getsysinfo` 提供参考身份文本、
+分块及完成码行为。831 条产品记录保留 BSD [版权与许可](licenses/ipmitool-BSD.txt)，完整默认 IANA 表仍未附带。
 自检命令读取已有结果，保留各自参考文本/退出码；含 LAN 自动通道选择、参考状态文本及环境凭据（`-E`）。
 `chassis status`、`chassis power status` 和 `power status` 通过一次既有读取输出完整正常状态文本，
 仍无电源控制操作。

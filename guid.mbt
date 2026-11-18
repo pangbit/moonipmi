@@ -137,8 +137,18 @@ pub fn DeviceGuid::detect(
 }
 
 ///|
+/// Read the Device GUID response without interpreting its completion code.
+///
+/// ```mbt nocheck
+/// let response = client.device_guid_response()
+/// ```
+pub async fn Client::device_guid_response(self : Client) -> Response {
+  self.exchange(6, 0x37, b"")
+}
+
+///|
 pub async fn Client::device_guid(self : Client) -> DeviceGuid {
-  self.exchange(6, 0x37, b"").device_guid()
+  self.device_guid_response().device_guid()
 }
 
 ///|

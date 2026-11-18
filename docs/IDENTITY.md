@@ -1,13 +1,15 @@
 # GUID and System Info reads / GUID 与系统信息读取
 
-The unreleased library now provides `Client.device_guid()` (`06/37`) and
+The unreleased library provides `Client.device_guid()` (`06/37`) and
 `Client.system_info(parameter)` (`06/59`) over the existing suite-17/User session.
-They are actual read operations, with public offline response decoders. They do
-not change authentication, implement configuration writes, or add a compatible
-CLI. No real device was contacted; Mooncakes 0.1.0 is unchanged.
+The read-only CLI now also implements `mc/bmc guid` and `mc/bmc getsysinfo`.
+Response-level entries let the CLI reproduce reference behavior without weakening
+the strict SDK decoders. No configuration write or real device was used;
+Mooncakes 0.1.0 is unchanged.
 
-未发布库新增两个实际客户端读取操作及公开离线响应解码器，沿用套件 17/User 会话。
-不改变认证、不实现配置写入或兼容 CLI；未连接真实设备，Mooncakes 0.1.0 不变。
+未发布库提供上述两个实际客户端读取及公开离线响应解码器，沿用套件 17/User 会话；
+只读 CLI 现已实现 `mc/bmc guid` 与 `mc/bmc getsysinfo`。response 入口用于复现参考 CLI 行为，
+严格 SDK 解码保持不变；未实现配置写入、未连接真实设备，Mooncakes 0.1.0 不变。
 
 ```moonbit
 // An already authenticated client for an explicitly authorised peer.
@@ -17,6 +19,13 @@ let detected = guid.detect(2026) // Supply the current UTC year, or a frozen tes
 let info = client.system_info(SystemName, max_bytes=255, timeout_ms=10000)
 let ascii = info.ascii_text()
 ```
+
+`device_guid_response()` and `system_info_block_response(parameter, block)` expose
+the corresponding read-only `Response` values for command-specific completion and
+metadata handling. The existing strict methods are unchanged.
+
+`device_guid_response()` 与 `system_info_block_response(parameter, block)` 提供相应只读
+`Response`，供命令按自身规则处理完成码和元数据；既有严格方法不变。
 
 ## GUID interpretation / GUID 解释
 
@@ -47,13 +56,13 @@ proof of the device's intended encoding. Callers can select an encoding directly
 
 The reference formats GUID time through its uint32 SEL timestamp formatter.
 Pre-epoch and post-2106 values wrap; early values can appear as relative BMC time.
-The API retains full signed seconds. Six exercised leaves are explicitly marked
-`DIVERGENT_TIMESTAMP_DISPLAY`; reconstructing that CLI presentation in the checker
-does not turn them into parity passes. K10 CLI/time policy remains open.
+The API retains full signed seconds. The CLI applies the same uint32 conversion
+and formatter, including `0xffffffff` as `Unspecified`, and matches reference
+output in UTC and a tested non-UTC timezone.
 
 参考通过 uint32 SEL 时间格式化函数显示 GUID 时间，纪元前及 2106 年后的值会回绕，
-较早值可能显示为 BMC 相对时间；库保留完整有符号秒数。六个已执行叶项明确记为时间显示差异，
-检查器重建参考显示不等于对齐通过。K10 的 CLI/时间规则仍待裁决。
+较早值可能显示为 BMC 相对时间；库保留完整有符号秒数，CLI 使用相同 uint32 转换及格式，
+包括将 `0xffffffff` 显示为 `Unspecified`，并在 UTC 和一个非 UTC 时区对照一致。
 
 ## Named System Info strings / 命名系统信息字符串
 
@@ -94,7 +103,7 @@ snapshot. It never sends Set System Info (`06/58`).
 本地会话中止且不返回部分数据。调用参数越界在发起读取前失败。
 不加参数锁，也无法发现修订号不变的并发修改，因此不保证原子快照；从不调用设置命令。
 
-## Retained reference differences / 保留的参考差异
+## Library boundaries and CLI compatibility / 库边界与 CLI 兼容性
 
 | Case / 情形 | Actual reference behavior / 参考实测行为 | Library / 库行为 |
 |---|---|---|
@@ -106,18 +115,18 @@ snapshot. It never sends Set System Info (`06/58`).
 | Failure in block 2 / 第二块失败 | Prints first 14 bytes, error, **exit 0** / 输出首块、错误并零退出 | No partial return / 无部分结果 |
 | Wrong selector/revision, short/extra block / 选择值、修订号、块长度错误 | Ignores metadata, zero-fills short data or truncates extras / 忽略元数据、补零或截去多余数据 | Rejects / 拒绝 |
 
-These are `DIVERGENT_*` leaves, not accepted exceptions to the full-parity goal.
-Recommendation for K08/K10 review: preserve raw data, explicit decoding and bounded
-failure behavior in the library; decide reference display/exit emulation together
-for the future CLI. Reproducing unchecked buffer behavior is not recommended.
-The 255-byte boundary is tested only on moonipmi because the reference's chunk
-copy can exceed its fixed output buffer on an unsigned-`char` build. No authentication
-or security defaults have been changed. The existing exact POH counter is untouched.
+These remain library-versus-reference differences, not CLI limitations. The CLI
+uses response blocks to match reference C-string text, block counts, metadata
+handling, partial output and positive-completion exit zero. Length 128 is recorded
+as `DIFFERENCE_REFERENCE_CHAR_LENGTH` when the reference's signed-`char` build
+reads only the first block. Length 255 is a `PASS_SAFE_LOCAL_BOUNDARY`: moonipmi
+reads and prints all bytes safely, while no reference overflow is attempted.
+Authentication and the exact POH counter are unchanged.
 
-这些叶项标为差异，不是完整对齐目标的已批准例外。K08/K10 建议：库保留原始值、显式解码及
-有界失败行为，未来 CLI 的参考显示与退出码模拟统一裁决；不建议复现未检查的缓冲区行为。
-255 字节边界只在 moonipmi 执行，因为参考在无符号 char 构建中可能超出固定输出缓冲区。
-未改变认证或安全默认值，现有累计通电大计数精度保持不变。
+这些仍是库与参考的实现差异，不是 CLI 限制。CLI 通过响应块复现参考 C 字符串、块数、元数据处理、
+部分输出及正完成码零退出。length 128 在参考 signed-char 构建仅读首块时记为
+`DIFFERENCE_REFERENCE_CHAR_LENGTH`；length 255 记为 `PASS_SAFE_LOCAL_BOUNDARY`，本库安全完整读取，
+不执行参考溢出。认证及累计通电大计数精度保持不变。
 
 ## Validation / 验证
 
@@ -150,6 +159,18 @@ it explicitly; counts can therefore differ with the reference build.
 完整调用、输出、退出码、类型化结果、报文 trace 和构建身份。覆盖 GUID 各版本/编码/检测顺序
 与时间边界，以及六个字符串参数、分块和长度边界、编码/零字节/填充、完成码、元数据/长度错误、
 上限及整体超时。长度 128 用例显式记录两种 char 符号性结果，因此其他构建的状态计数可能不同。
+
+The actual CLI checker runs `tools/mc_identity_cli_check.py` on both platforms:
+**197 executions / 99 leaves**, with 97 complete stdout/stderr/exit/read matches,
+one retained signed-`char` difference and one safe 255-byte boundary. It covers
+`mc` and `bmc`, unknown GUID modes, UTC/non-UTC time, all six string parameters,
+completion and metadata failures. The older 180/94 results above remain the SDK
+comparison, not a count of the new CLI coverage.
+
+实际 CLI 检查器 `tools/mc_identity_cli_check.py` 在两个平台分别执行 197 次、形成 99 个叶项：
+97 项完整 stdout/stderr/退出/读取一致，1 项 signed-char 差异和 1 项 255 字节安全边界。
+覆盖 `mc`/`bmc`、未知 GUID 模式、UTC/非 UTC 时间、六个字符串参数及完成码/元数据失败。
+上述 180/94 仍是 SDK 对照，不改写为新 CLI 的通过数量。
 
 Both CI platforms run this checker and retain its report. Every trace is restricted
 to the requested reads and session/discovery housekeeping; success requires a closed

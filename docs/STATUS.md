@@ -43,18 +43,18 @@ not add a compatible CLI, controls or real-device evidence.
 
 ## GUID and System Info reads / GUID 与系统信息读取
 
-The next batch implements `device_guid` and `system_info` for six named strings.
-That batch passed 50 native test groups; 180 actual-client executions record 94 leaves:
-62 output projections, 5 rejection projections, 8 moon-only boundaries and 19
-retained differences. See [identity API semantics and evidence](IDENTITY.md).
-GUID time display and System Info length/text/validation/error-exit behavior
-remain divergent. Authentication defaults and exact POH values are unchanged;
-CLI policy remains open. No full-family parity or real-device evidence is claimed.
+The identity APIs cover `device_guid` and six named System Info strings. Their
+SDK comparison retains 180 executions / 94 leaves. The new `mc/bmc guid` and
+`mc/bmc getsysinfo` CLI adds 197 executions / 99 leaves per platform: 97 complete
+matches, one signed-`char` length-128 difference and one safe length-255 boundary.
+See [identity API semantics and evidence](IDENTITY.md). Authentication defaults
+and exact POH values are unchanged; no full-family parity or hardware evidence
+is claimed.
 
-本批新增 GUID 与六项系统信息实际客户端读取，原生测试共 50 组；180 次实际客户端执行记录
-94 个叶项：62 项输出映射、5 项拒绝映射、8 项本库边界及 19 项保留差异。
-详见[身份信息 API 与证据](IDENTITY.md)。GUID 时间显示和系统信息长度/文本/校验/错误退出
-仍有差异；认证默认值及通电计数精度不变，CLI 规则待统一裁决，不宣称完整功能族或实机一致。
+身份 API 覆盖 GUID 与六项系统信息字符串，SDK 对照保留 180 次执行、94 个叶项；新增
+`mc/bmc guid` 与 `mc/bmc getsysinfo` CLI 每平台执行 197 次、形成 99 个叶项：97 项完整一致、
+1 项 signed-char length-128 差异和 1 项 length-255 安全边界。详见[身份信息 API 与证据](IDENTITY.md)。
+认证默认值及通电计数精度不变，不宣称完整功能族或实机一致。
 
 ## Channel reads / 通道读取
 
