@@ -253,6 +253,8 @@ pub async fn Client::lan_alert_count(Self, channel? : Int32) -> LanAlertCount
 pub async fn Client::lan_alert_destination(Self, Int32, Int32, timeout_ms? : Int32) -> LanAlertDestination
 pub async fn Client::lan_alerts(Self, Int32, timeout_ms? : Int32) -> LanAlerts
 pub async fn Client::lan_alerts_auto(Self, timeout_ms? : Int32) -> (Int32, LanAlerts)
+pub async fn Client::lan_bad_password_policy(Self, channel? : Int32) -> LanBadPasswordPolicy
+pub async fn Client::lan_cipher_configuration(Self, Int32, timeout_ms? : Int32) -> LanCipherConfiguration
 pub async fn Client::lan_configuration(Self, Int32, timeout_ms? : Int32) -> Array[LanParameterResult]
 pub async fn Client::lan_configuration_auto(Self, timeout_ms? : Int32) -> (Int32, Array[LanParameterResult])
 pub async fn Client::lan_ipv4_configuration(Self, Int32, timeout_ms? : Int32) -> LanIpv4Configuration
@@ -477,6 +479,51 @@ pub fn LanAlerts::not_equal(Self, Self) -> Bool
 pub fn LanAlerts::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
+pub struct LanBadPasswordPolicy {
+  threshold : Int32
+  disable_on_invalid_password : Bool
+  attempt_count_reset_seconds : Int32
+  user_lockout_seconds : Int32
+  field : LanParameterField
+}
+pub fn LanBadPasswordPolicy::equal(Self, Self) -> Bool
+pub fn LanBadPasswordPolicy::not_equal(Self, Self) -> Bool
+pub fn LanBadPasswordPolicy::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct LanCipherConfiguration {
+  count_field : LanParameterField
+  suites : LanCipherSuiteIds
+  privileges : LanCipherPrivileges
+}
+pub fn LanCipherConfiguration::equal(Self, Self) -> Bool
+pub fn LanCipherConfiguration::not_equal(Self, Self) -> Bool
+pub fn LanCipherConfiguration::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct LanCipherPrivileges {
+  reserved : Int32
+  maximum_privileges : Array[Int32]
+  unused_high_nibble : Int32
+  field : LanParameterField
+}
+pub fn LanCipherPrivileges::equal(Self, Self) -> Bool
+pub fn LanCipherPrivileges::not_equal(Self, Self) -> Bool
+pub fn LanCipherPrivileges::symbols(Self) -> String
+pub fn LanCipherPrivileges::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct LanCipherSuiteIds {
+  advertised_count : Int32
+  reserved : Int32
+  ids : Array[Int32]
+  field : LanParameterField
+}
+pub fn LanCipherSuiteIds::equal(Self, Self) -> Bool
+pub fn LanCipherSuiteIds::not_equal(Self, Self) -> Bool
+pub fn LanCipherSuiteIds::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
 pub struct LanIpv4Configuration {
   address_source : Int32
   address : Bytes
@@ -570,6 +617,9 @@ pub struct LanParameterField {
   data : Bytes
   raw : Bytes
 }
+pub fn LanParameterField::bad_password_policy(Self) -> LanBadPasswordPolicy raise ProtocolError
+pub fn LanParameterField::cipher_privileges(Self) -> LanCipherPrivileges raise ProtocolError
+pub fn LanParameterField::cipher_suite_ids(Self, Self) -> LanCipherSuiteIds raise ProtocolError
 pub fn LanParameterField::equal(Self, Self) -> Bool
 pub fn LanParameterField::not_equal(Self, Self) -> Bool
 pub fn LanParameterField::to_repr(Self) -> @debug.Repr
