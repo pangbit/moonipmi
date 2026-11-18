@@ -306,6 +306,7 @@ pub extend SensorState with @debug.Debug::{to_repr}
 ///|
 /// Threshold bits 0..5 are LNC/LCR/LNR/UNC/UCR/UNR. Discrete bits 0..14
 /// remain an event-type-specific mask, not a generic healthy/fault boolean.
+/// A missing optional high discrete byte defaults to zero.
 pub fn SdrSensor::state(
   self : SdrSensor,
   reading : SensorReading,
@@ -323,10 +324,11 @@ pub fn SdrSensor::state(
     } else {
       Threshold(d[0].to_int() & 63)
     }
-  } else if d.length() < 2 {
+  } else if d.length() == 0 {
     MissingStatus
   } else {
-    Discrete(u16(d, 0) & 0x7fff)
+    let high = if d.length() == 1 { 0 } else { d[1].to_int() << 8 }
+    Discrete((d[0].to_int() | high) & 0x7fff)
   }
 }
 

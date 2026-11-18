@@ -198,12 +198,10 @@ test "threshold masks retain severity and missing status is not healthy" {
   assert_eq(s.state(reading_test(42, flags=0xe0)), Unavailable)
   assert_eq(s.state(reading_test(42, flags=0x80)), ScanningDisabled)
   assert_eq(SensorState::MissingStatus.threshold_status(), None)
-  assert_eq(
-    SdrSensor::{ ..s, event_type: 0x6f, }.state(
-      reading_test(42, status=b"\x01"),
-    ),
-    MissingStatus,
-  )
+  let discrete = SdrSensor::{ ..s, event_type: 0x6f, }
+  assert_eq(discrete.state(reading_test(42, status=b"")), MissingStatus)
+  assert_eq(discrete.state(reading_test(42, status=b"\x01")), Discrete(1))
+  assert_eq(discrete.state(reading_test(42, status=b"\x01\x80")), Discrete(1))
 }
 
 ///|
