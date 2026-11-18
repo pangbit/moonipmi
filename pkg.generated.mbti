@@ -46,6 +46,44 @@ pub fn ProtocolError::to_repr(Self) -> @debug.Repr
 
 // Types and methods
 #derive(Eq, @debug.Debug)
+pub struct BootFlags {
+  valid : Bool
+  persistent : Bool
+  efi : Bool
+  clear_cmos : Bool
+  keyboard_locked : Bool
+  boot_device : Int32
+  screen_blank : Bool
+  reset_locked : Bool
+  power_button_locked : Bool
+  bios_verbosity : Int32
+  force_progress_event_traps : Bool
+  bypass_user_password : Bool
+  sleep_button_locked : Bool
+  console_redirection : Int32
+  bios_shared_mode : Bool
+  bios_mux_override : Int32
+  device_instance : Int32
+  raw : Bytes
+}
+pub fn BootFlags::equal(Self, Self) -> Bool
+pub fn BootFlags::not_equal(Self, Self) -> Bool
+pub fn BootFlags::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct BootParameter {
+  version : Int32
+  parameter : Int32
+  invalid : Bool
+  data : Bytes
+  raw : Bytes
+}
+pub fn BootParameter::boot_flags(Self) -> BootFlags raise ProtocolError
+pub fn BootParameter::equal(Self, Self) -> Bool
+pub fn BootParameter::not_equal(Self, Self) -> Bool
+pub fn BootParameter::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
 pub struct ChannelAccess {
   access_mode : Int32
   alerting_enabled : Bool
@@ -183,6 +221,7 @@ pub struct Client {
   // private fields
 }
 pub fn Client::abort(Self) -> Unit
+pub async fn Client::boot_parameter(Self, Byte, set_selector? : Byte, block_selector? : Byte) -> BootParameter
 pub async fn Client::channel_access(Self, ChannelSettings, channel? : Int32) -> ChannelAccess
 pub async fn Client::channel_auth_capabilities(Self, Int32, channel? : Int32, version2? : Bool) -> ChannelAuthCapabilities
 pub async fn Client::channel_cipher_suites(Self, CipherPayload, channel? : Int32, max_bytes? : Int32, timeout_ms? : Int32) -> ChannelCipherSuites
@@ -609,6 +648,7 @@ pub struct Response {
   completion_code : Int32
   data : Bytes
 }
+pub fn Response::boot_parameter(Self) -> BootParameter raise ProtocolError
 pub fn Response::channel_access(Self) -> ChannelAccess raise ProtocolError
 pub fn Response::channel_auth_capabilities(Self) -> ChannelAuthCapabilities raise ProtocolError
 pub fn Response::channel_cipher_page(Self) -> ChannelCipherPage raise ProtocolError

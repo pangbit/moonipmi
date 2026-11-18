@@ -7,6 +7,7 @@ import struct
 from diagnostics_check import execute, fields, parsed
 import diagnostics_fixture as fixture
 import reference_profile
+from management_check import Management, selftest_projection
 
 
 EXPECTED_THRESHOLDS = {0x1234: "Upper Non-recoverable going high"}
@@ -77,13 +78,179 @@ def verbose_records(output):
     return records
 
 
+class BootOptions:
+    def __init__(self, request, raw, completion=0):
+        self.request, self.raw, self.completion = request, raw, completion
+
+    def command(self, netfn, command, request):
+        if (netfn, command) == (0, 9):
+            assert request == self.request
+            return self.raw, self.completion
+        return None
+
+
+def boot_flags_projection(value):
+    """Render library fields as the complete reference parameter-5 output."""
+    f = value["flags"]
+    data = bytes(value["data"])
+    assert bytes(value["raw"]) == bytes([value["version"], value["parameter"] | (128 if value["invalid"] else 0)]) + data
+    assert f["raw"] == value["data"] and f["device_instance"] == data[4] & 31
+    text = (f"Boot parameter version: {value['version']}\n"
+            f"Boot parameter {value['parameter']} is {'invalid/locked' if value['invalid'] else 'valid/unlocked'}\n"
+            f"Boot parameter data: {data.hex()}\n Boot Flags :\n")
+    text += f"   - Boot Flag {'Valid' if f['valid'] else 'Invalid'}\n"
+    text += "   - Options apply to " + ("all future boots\n" if f["persistent"] else "only next boot\n")
+    text += "   - BIOS " + ("EFI boot \n" if f["efi"] else "PC Compatible (legacy) boot \n")
+    for key, label in [("clear_cmos", "CMOS Clear"), ("keyboard_locked", "Lock Keyboard")]:
+        if f[key]:
+            text += f"   - {label}\n"
+    devices = {0: "No override", 1: "Force PXE", 2: "Force Boot from default Hard-Drive",
+               3: "Force Boot from default Hard-Drive, request Safe-Mode", 4: "Force Boot from Diagnostic Partition",
+               5: "Force Boot from CD/DVD", 6: "Force Boot into BIOS Setup",
+               7: "Force Boot from remotely connected Floppy/primary removable media",
+               8: "Force Boot from remotely connected CD/DVD", 9: "Force Boot from primary remote media",
+               11: "Force Boot from remotely connected Hard-Drive", 15: "Force Boot from Floppy/primary removable media"}
+    text += "   - Boot Device Selector : " + devices.get(f["boot_device"], "Flag error") + "\n"
+    for key, label in [("screen_blank", "Screen blank"), ("reset_locked", "Lock out Reset buttons"),
+                       ("power_button_locked", "Lock out (power off/sleep request) via Power Button")]:
+        if f[key]:
+            text += f"   - {label}\n"
+    text += "   - BIOS verbosity : " + ["System Default", "Request Quiet Display", "Request Verbose Display", "Flag error"][f["bios_verbosity"]] + "\n"
+    for key, label in [("force_progress_event_traps", "Force progress event traps"),
+                       ("bypass_user_password", "User password bypass"), ("sleep_button_locked", "Lock Out Sleep Button")]:
+        if f[key]:
+            text += f"   - {label}\n"
+    text += "   - Console Redirection control : " + [
+        "Console redirection occurs per BIOS configuration setting (default)",
+        "Suppress (skip) console redirection if enabled", "Request console redirection be enabled", "Flag error"][f["console_redirection"]] + "\n"
+    if f["bios_shared_mode"]:
+        text += "   - BIOS Shared Mode Override\n"
+    text += "   - BIOS Mux Control Override : " + {
+        0: "BIOS uses recommended setting of the mux at the end of POST",
+        1: "Requests BIOS to force mux to BMC at conclusion of POST/start of OS boot",
+        2: "Requests BIOS to force mux to system at conclusion of POST/start of OS boot"}.get(f["bios_mux_override"], "Flag error") + "\n"
+    return text
+
+
+def check_boot_options(args, ipmitool, reference):
+    executions, leaves = [], []
+
+    def run(mode, moon, model):
+        result, trace, elapsed = execute(args.moon_client if moon else ipmitool, mode, moon=moon, model=model)
+        target = (0, 9) if isinstance(model, BootOptions) else model.command_id
+        allowed = {target, (6, 0x3b), (6, 0x3c)}
+        if not moon:
+            allowed |= {(6, 1), (0x2c, 0), (0x2c, 0x3e)}
+        assert all((c["netfn"], c["command"]) in allowed for c in trace["commands"])
+        reads = [c for c in trace["commands"] if (c["netfn"], c["command"]) == target]
+        assert len(reads) == 1
+        assert reads[0]["request_data"] == (model.request.hex() if isinstance(model, BootOptions) else "")
+        assert trace["open_privilege"] == 2 and trace["rakp_role"] == (2 if moon else 0x12)
+        index = len(executions)
+        executions.append({"id": index, "client": "moonipmi" if moon else "ipmitool", "argv": result.args,
+                           "stdout_hex": result.stdout.encode().hex(), "stderr_hex": result.stderr.encode().hex(),
+                           "exit_code": result.returncode, "trace": trace, "elapsed_seconds": elapsed})
+        return result, trace, index
+
+    def record(name, status, ids, scope):
+        leaves.append({"id": name, "status": status, "executions": ids, "scope": scope})
+        print(status, name, flush=True)
+
+    cases = [(f"device-{device:02x}", bytes([1, 5, 0xe0, device << 2,
+              ((device % 4) << 5) | (device % 4), (device % 8) | 8, device]), 5, 0)
+             for device in range(16)]
+    cases += [("zero", b"\x01\x05" + bytes(5), 5, 0),
+              ("all-bits-locked", b"\xff\x85" + bytes([255]) * 5, 5, 0),
+              ("extra-reserved", bytes.fromhex("fe85e0c7dc0a9faabb"), 5, 0),
+              ("masked-selector", bytes.fromhex("00058004000100"), 0x85, 255)]
+    for name, raw, parameter, selector in cases:
+        request = bytes([parameter & 127, selector, 0])
+        moon, mt, mid = run(f"boot-flags:{parameter}:{selector}:0", True, BootOptions(request, raw))
+        ref, rt, rid = run(f"chassis bootparam get {parameter} {selector}", False, BootOptions(request, raw))
+        assert moon.returncode == ref.returncode == 0 and mt["closed"] and rt["closed"]
+        assert not moon.stderr and not ref.stderr
+        value, = parsed(moon)
+        assert bytes(value["raw"]) == raw and value["parameter"] == 5
+        assert boot_flags_projection(value) == ref.stdout, (name, boot_flags_projection(value), ref.stdout)
+        record("C05.boot.flags." + name, "PASS_BOOT_FLAGS_PROJECTION", [mid, rid],
+               "complete reference stdout projected from library fields, headers/raw preserved; fifth-byte instance decoded but reference displays only its raw byte; not a compatible CLI")
+
+    for name, parameter, selector, block, raw in [
+        ("set-progress", 0, 0, 0, bytes.fromhex("010000")),
+        ("masked-locked", 128, 255, 0, bytes.fromhex("f180a500")),
+        ("mailbox-uninterpreted", 7, 254, 255, bytes.fromhex("ff87aabbccddeeff")),
+        ("unknown-header-only", 255, 253, 254, bytes.fromhex("007f")),
+    ]:
+        request = bytes([parameter & 127, selector, block])
+        moon, mt, mid = run(f"boot-parameter:{parameter}:{selector}:{block}", True, BootOptions(request, raw))
+        ref, rt, rid = run("raw 0 9 " + " ".join(str(n) for n in request), False, BootOptions(request, raw))
+        assert moon.returncode == ref.returncode == 0 and not moon.stderr and not ref.stderr and mt["closed"] and rt["closed"]
+        value, = parsed(moon)
+        wire = bytes.fromhex(ref.stdout)
+        assert wire == raw == bytes(value["raw"]) and value["data"] == list(wire[2:]) and value["flags"] is None
+        assert [value["version"], value["parameter"], value["invalid"]] == [wire[0], wire[1] & 127, bool(wire[1] & 128)]
+        record("C05.boot.raw." + name, "PASS_RAW_PARAMETER_READS", [mid, rid],
+               "single read; all request/response bytes and header fields; parameter-specific interpretation outside Boot Flags remains absent")
+
+    for mode, raw, command in [("self-test", b"\x55\x00", "mc selftest"), ("enables", b"\xa5", "mc getenables")]:
+        moon, mt, mid = run(mode, True, Management(mode, raw))
+        ref, rt, rid = run(command, False, Management(mode, raw))
+        assert moon.returncode == ref.returncode == 0 and not moon.stderr and not ref.stderr and mt["closed"] and rt["closed"]
+        value, = parsed(moon)
+        if mode == "self-test":
+            text, code = selftest_projection(value)
+            assert code == 0 and text == ref.stdout
+        else:
+            from management_check import ENABLE_FIELDS
+            assert value["flags"] == raw[0]
+            assert ref.stdout == "".join(f"{label:<40} : {'enabled' if value[key] else 'disabled'}\n" for _, key, label in ENABLE_FIELDS)
+        record("C08.boot-regression." + mode, "PASS_AFFECTED_REGRESSION", [mid, rid], "existing SDK fields projected to complete normal reference output")
+
+    for name, raw, completion in [("unsupported", b"", 0x80), ("denied", b"", 0xd4),
+                                  ("four-data-bytes", b"\x01\x05" + bytes(4), 0)]:
+        moon, mt, mid = run("boot-flags:5:0:0", True, BootOptions(b"\x05\x00\x00", raw, completion))
+        ref, rt, rid = run("chassis bootparam get 5", False, BootOptions(b"\x05\x00\x00", raw, completion))
+        assert moon.returncode != 0 and not any(line.startswith("{") for line in moon.stdout.splitlines()) and not mt["closed"]
+        assert rt["closed"]
+        if completion:
+            assert ref.returncode == 1 and not ref.stdout and ref.stderr
+            assert f"completion code {completion}" in moon.stdout + moon.stderr
+        else:
+            assert ref.returncode == 0 and ref.stdout.startswith("Boot parameter version: 1\n") and not ref.stderr
+            assert "at least 5 bytes" in moon.stdout + moon.stderr
+        record("C05.boot." + name, "DIFFERENCE_RETAINED", [mid, rid],
+               "existing SDK exception diagnostics/local abort differ from reference CLI/remote close; five required flag bytes versus unchecked four-byte reference interpretation; Operator hardware permission is unverified")
+
+    local = [("header-0", "boot-parameter", b""), ("header-1", "boot-parameter", b"\x01")]
+    local += [(f"flags-{n}", "boot-flags", b"\x01\x05" + bytes(n)) for n in range(4)]
+    local += [("wrong-layout", "boot-flags", b"\x01\x04" + bytes(5))]
+    for name, mode, raw in local:
+        moon, trace, mid = run(mode + ":5:0:0", True, BootOptions(b"\x05\x00\x00", raw))
+        assert moon.returncode != 0 and not trace["closed"] and not any(line.startswith("{") for line in moon.stdout.splitlines())
+        record("C05.boot.local." + name, "PASS_MOON_LOCAL_BOUNDARY_ONLY", [mid],
+               "missing header/flag fields or wrong layout rejected; no unchecked reference reads executed")
+
+    assert len(executions) == 65 and len(leaves) == len({r["id"] for r in leaves}) == 36
+    summary = {status: sum(row["status"] == status for row in leaves) for status in sorted({row["status"] for row in leaves})}
+    with open(args.output, "w") as out:
+        json.dump({"scope": "Get System Boot Options raw API and Boot Flags projection; Operator command at existing User mock privilege; reference lookup-bit difference retained; no compatible bootparam CLI or hardware claim",
+                   "reference": reference, "implementation": reference_profile.implementation(args.moon_client),
+                   "summary": summary, "leaves": leaves, "executions": executions}, out, indent=2)
+        out.write("\n")
+    print(f"PASS: {len(executions)} executions / {len(leaves)} leaves; {summary}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--moon-client", required=True)
     parser.add_argument("--output", required=True)
+    parser.add_argument("--boot-options", action="store_true", help="only boot parameter/flag reads and two affected SDK regressions")
     reference_profile.add_arguments(parser)
     args = parser.parse_args()
     ipmitool, reference = reference_profile.resolve(args)
+    if args.boot_options:
+        check_boot_options(args, ipmitool, reference)
+        return
     executions, leaves = [], []
 
     def run(mode, moon, **kwargs):

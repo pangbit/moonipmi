@@ -301,6 +301,8 @@ async fn run_case() -> Unit {
         run_lan_alert_case(client, parts)
       } else if parts[0] == "lan-ipv4" || parts[0] == "lan-ipv4-parameter" {
         run_lan_ipv4_case(client, parts)
+      } else if parts[0] == "boot-parameter" || parts[0] == "boot-flags" {
+        run_boot_options_case(client, parts)
       } else {
         fail("unknown read-only scenario")
       }
