@@ -55,6 +55,11 @@ test "CLI rejects mutations and unsupported connection policy before connecting"
 test "CLI parses read-only management commands and reference alias" {
   let prefix = ["-E", "-H127.0.0.1", "-Utester"]
   for name in ["mc", "bmc"] {
+    guard invocation(prefix + [name, "info", "ignored", "not-a-channel"])
+      is Read(info, DeviceInfo) else {
+      fail("expected device identity read")
+    }
+    assert_eq(info.channel, None)
     guard invocation(prefix + [name, "getenables", "ignored", "not-a-channel"])
       is Read(enables, Enables) else {
       fail("expected global enables read")

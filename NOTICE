@@ -22,5 +22,16 @@ Runtime dependencies / 运行时依赖:
 Optional validation tool / 可选验证工具:
   ipmitool: https://github.com/ipmitool/ipmitool
   Invoked as an independently installed client to cross-check the synthetic BMC.
-  No ipmitool source files are distributed here; it is not a runtime dependency.
-  使用独立安装的客户端交叉检查合成 BMC，不分发其源码，也不是运行时依赖。
+  The executable is not a runtime dependency.
+  使用独立安装的客户端交叉检查合成 BMC，其可执行程序不是运行时依赖。
+
+Adapted OEM product-name data / 改编的 OEM 产品名数据:
+  cmd/moonipmi/oem_products.mbt adapts ipmi_oem_product_info from ipmitool
+  lib/ipmi_strings.c at commit 19d78782d795d0cf4ceefe655f616210c9143e62 (1.8.19).
+  Copyright (c) 2003 Sun Microsystems, Inc. All Rights Reserved.
+  BSD license conditions and full disclaimer: licenses/ipmitool-BSD.txt.
+  Retain that notice and license with source and binary distributions.
+  This software table is separate from the external IANA registry, which is
+  not included. No affiliation or endorsement is implied.
+  产品名表来自上述固定源码，保留 BSD 版权、条件及免责声明；分发源码或二进制时均需附带。
+  它与未附带的外部 IANA 注册表分开，不表示关联或背书。

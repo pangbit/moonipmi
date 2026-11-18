@@ -3,6 +3,7 @@ let usage : String =
   #|Usage: moonipmi [options] lan stats get [channel]
   #|       moonipmi [options] lan alert print [channel [destination]]
   #|       moonipmi [options] mc getenables
+  #|       moonipmi [options] mc info
   #|       moonipmi [options] mc watchdog get
   #|       moonipmi [options] mc selftest | chassis selftest
   #|       moonipmi [options] chassis status
@@ -60,7 +61,7 @@ async fn run_cli() -> Int32 {
     }
     Read(options, command) => {
       let names = match command {
-        BootParameter(b'\x07', _) => load_iana_names()
+        BootParameter(b'\x07', _) | DeviceInfo => load_iana_names()
         _ => Map([])
       }
       let password = password_from_environment()
@@ -78,6 +79,10 @@ async fn run_cli() -> Int32 {
       defer client.abort()
       let mut exit_code = 0
       match (command, options.channel) {
+        (DeviceInfo, _) =>
+          @stdio.stdout.write(
+            device_info_text(client.read(GetDeviceId).device_id(), names),
+          )
         (BootParameter(parameter, selector), _) =>
           @stdio.stdout.write(
             boot_parameter_text(
