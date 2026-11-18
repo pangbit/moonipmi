@@ -2,7 +2,10 @@
 let usage : String =
   #|Usage: moonipmi [options] lan stats get [channel]
   #|       moonipmi [options] lan alert print [channel [destination]]
-  #|Read-only LAN statistics and configured alerts; omit channel to discover 1..13.
+  #|       moonipmi [options] mc getenables
+  #|       moonipmi [options] mc watchdog get
+  #|       moonipmi [options] mc selftest | chassis selftest
+  #|Read-only LAN and MC status; bmc aliases mc. Omit LAN channel to discover 1..13.
   #|  -H host       Single authorised BMC host or IP address (required)
   #|  -p port       UDP port (default 623)
   #|  -U username   User name (required, 1..16 UTF-8 bytes)
@@ -10,12 +13,12 @@ let usage : String =
   #|  -I lanplus    Only supported interface (default lanplus)
   #|  -C 17         Only supported cipher suite (default 17)
   #|  -L USER[+]    Fixed User privilege; RAKP role remains 0x02
-  #|  -N seconds    Per-exchange timeout, 1..60 (default 2); read total 10 seconds
+  #|  -N seconds    Per-exchange timeout, 1..60 (default 2); LAN read total 10 seconds
   #|  -R 1          One attempt; no automatic retry
-  #|  -c            Accepted; statistics and alerts retain reference text output
+  #|  -c            Accepted; reads retain reference text output
   #|  -h / -V       This help / moonipmi version
   #|Options precede the command. Attached values and short flag clusters work.
-  #|Other commands/options, argv/file/prompt passwords, alert writes and clearing are absent.
+  #|Other commands/options, argv/file/prompt passwords and writes/controls are absent.
   #|Defaults, error text, packet validation and cleanup are not full ipmitool parity.
   #|
 
@@ -37,12 +40,17 @@ fn password_from_environment() -> Bytes raise CliError {
 }
 
 ///|
-async fn run_cli() -> Unit {
+async fn run_cli() -> Int32 {
   let args = @env.args()
   match invocation(args[1:].to_owned()) {
-    Help => @stdio.stdout.write(usage)
-    Version =>
+    Help => {
+      @stdio.stdout.write(usage)
+      0
+    }
+    Version => {
       @stdio.stdout.write("moonipmi 0.1.0 (unreleased read-only CLI)\n")
+      0
+    }
     Read(options, command) => {
       let password = password_from_environment()
       let username = @utf8.encode(options.username)
@@ -57,7 +65,17 @@ async fn run_cli() -> Unit {
         timeout_ms=options.exchange_timeout_ms,
       )
       defer client.abort()
+      let mut exit_code = 0
       match (command, options.channel) {
+        (SelfTest(chassis~), _) => {
+          let (text, status) = selftest_text(client.self_test(), chassis~)
+          @stdio.stdout.write(text)
+          exit_code = status
+        }
+        (Enables, _) =>
+          @stdio.stdout.write(enables_text(client.global_enables()))
+        (Watchdog, _) =>
+          @stdio.stdout.write(watchdog_text(client.watchdog_timer()))
         (Statistics, Some(channel)) =>
           @stdio.stdout.write(statistics_text(client.lan_statistics(channel)))
         (Statistics, None) => {
@@ -82,6 +100,7 @@ async fn run_cli() -> Unit {
         }
       }
       client.close()
+      exit_code
     }
   }
 }
@@ -89,12 +108,15 @@ async fn run_cli() -> Unit {
 ///|
 async fn main {
   let result = Ok(run_cli()) catch { error => Err(error) }
-  if result is Err(error) {
-    let message = match error {
-      CliError(message) | @ipmi.ProtocolError(message) => message
-      _ => "operation did not complete"
+  match result {
+    Ok(code) => if code != 0 { @env.exit(code) }
+    Err(error) => {
+      let message = match error {
+        CliError(message) | @ipmi.ProtocolError(message) => message
+        _ => "operation did not complete"
+      }
+      @stdio.stderr.write("moonipmi: \{message}\n")
+      @env.exit(1)
     }
-    @stdio.stderr.write("moonipmi: \{message}\n")
-    @env.exit(1)
   }
 }

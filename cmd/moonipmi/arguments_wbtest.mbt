@@ -34,6 +34,11 @@ test "CLI rejects mutations and unsupported connection policy before connecting"
       ["lan", "alert", "print", "0"],
       ["lan", "alert", "print", "1", "256"],
       ["lan", "alert", "print", "1", "0", "extra"],
+      ["mc", "setenables", "event_msg=on"],
+      ["mc", "watchdog", "set", "timeout=60"],
+      ["mc", "watchdog", "reset"],
+      ["bmc", "watchdog", "off"],
+      ["mc", "reset", "cold"],
       ["-C3", "lan", "stats", "get"],
       ["-LADMINISTRATOR", "lan", "stats", "get"],
       ["-R2", "lan", "stats", "get"],
@@ -43,6 +48,36 @@ test "CLI rejects mutations and unsupported connection policy before connecting"
     ] {
     let result = Ok(invocation(prefix + args)) catch { error => Err(error) }
     guard result is Err(_) else { fail("unsupported invocation was accepted") }
+  }
+}
+
+///|
+test "CLI parses read-only management commands and reference alias" {
+  let prefix = ["-E", "-H127.0.0.1", "-Utester"]
+  for name in ["mc", "bmc"] {
+    guard invocation(prefix + [name, "getenables", "ignored", "not-a-channel"])
+      is Read(enables, Enables) else {
+      fail("expected global enables read")
+    }
+    assert_eq(enables.channel, None)
+    guard invocation(prefix + [name, "watchdog", "get", "ignored"])
+      is Read(watchdog, Watchdog) else {
+      fail("expected watchdog read")
+    }
+    assert_eq(watchdog.channel, None)
+  }
+}
+
+///|
+test "CLI distinguishes MC and chassis stored self-test reads" {
+  let prefix = ["-E", "-H127.0.0.1", "-Utester"]
+  for name in ["mc", "bmc", "chassis"] {
+    guard invocation(prefix + [name, "selftest", "ignored", "not-a-channel"])
+      is Read(options, SelfTest(chassis~)) else {
+      fail("expected stored self-test read")
+    }
+    assert_eq(chassis, name == "chassis")
+    assert_eq(options.channel, None)
   }
 }
 

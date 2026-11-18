@@ -23,6 +23,9 @@ enum Invocation {
 enum ReadCommand {
   Statistics
   Alerts(Int32?)
+  Enables
+  Watchdog
+  SelfTest(chassis~ : Bool)
 }
 
 ///|
@@ -75,7 +78,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
       match flag {
         "h" => return Help
         "V" => return Version
-        "c" => () // Reference statistics and alert output ignore CSV mode.
+        "c" => () // These reference read commands ignore CSV mode.
         "E" => environment_password = true
         "H" | "p" | "U" | "I" | "C" | "L" | "N" | "R" => {
           let value = if cursor < token.length() {
@@ -121,7 +124,20 @@ fn invocation(args : Array[String]) -> Invocation raise {
     }
   }
   let command = args[index:]
-  let read_command = if (command.length() == 3 || command.length() == 4) &&
+  let read_command = if command.length() >= 2 &&
+    command[1] == "selftest" &&
+    (command[0] == "mc" || command[0] == "bmc" || command[0] == "chassis") {
+    SelfTest(chassis=command[0] == "chassis")
+  } else if command.length() >= 2 &&
+    (command[0] == "mc" || command[0] == "bmc") &&
+    command[1] == "getenables" {
+    Enables
+  } else if command.length() >= 3 &&
+    (command[0] == "mc" || command[0] == "bmc") &&
+    command[1] == "watchdog" &&
+    command[2] == "get" {
+    Watchdog
+  } else if (command.length() == 3 || command.length() == 4) &&
     command[0] == "lan" &&
     command[1] == "stats" &&
     command[2] == "get" {
@@ -139,14 +155,17 @@ fn invocation(args : Array[String]) -> Invocation raise {
       },
     )
   } else {
-    raise CliError(
-      "only lan stats get and lan alert print are supported; see -h",
-    )
+    raise CliError("unsupported read command; see -h")
   }
-  let channel = if command.length() >= 4 {
-    Some(number(command[3], 1, 14))
-  } else {
-    None
+  let channel = match read_command {
+    Statistics | Alerts(_) =>
+      if command.length() >= 4 {
+        Some(number(command[3], 1, 14))
+      } else {
+        None
+      }
+    // Reference MC/chassis dispatchers ignore trailing arguments to these reads.
+    Enables | Watchdog | SelfTest(_) => None
   }
   guard !host.is_empty() && !username.is_empty() && environment_password else {
     raise CliError("-H, -U and -E are required; see -h")
