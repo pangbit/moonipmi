@@ -29,6 +29,7 @@ enum ReadCommand {
   ChassisStatus(power_only~ : Bool)
   PowerPolicies
   RestartCause
+  BootParameter(Byte, Byte)
 }
 
 ///|
@@ -127,7 +128,23 @@ fn invocation(args : Array[String]) -> Invocation raise {
     }
   }
   let command = args[index:]
-  let read_command = if command.length() >= 2 &&
+  let read_command = if command.length() >= 4 &&
+    command[0] == "chassis" &&
+    command[1] == "bootparam" &&
+    command[2] == "get" {
+    let parameter = number(command[3], 0, 255) & 127
+    guard parameter <= 5 else {
+      raise CliError("only boot parameters 0 through 5 are supported")
+    }
+    BootParameter(
+      parameter.to_byte(),
+      if command.length() >= 5 {
+        number(command[4], 0, 255).to_byte()
+      } else {
+        b'\x00'
+      },
+    )
+  } else if command.length() >= 2 &&
     command[0] == "chassis" &&
     command[1] == "restart_cause" {
     RestartCause
@@ -196,7 +213,8 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | SelfTest(_)
     | ChassisStatus(_)
     | PowerPolicies
-    | RestartCause => None
+    | RestartCause
+    | BootParameter(_, _) => None
   }
   guard !host.is_empty() && !username.is_empty() && environment_password else {
     raise CliError("-H, -U and -E are required; see -h")

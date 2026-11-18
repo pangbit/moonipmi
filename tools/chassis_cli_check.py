@@ -51,6 +51,211 @@ class Restart:
         return None
 
 
+class BootParameter:
+    def __init__(self, raw, selector=0, completion=0, parameter=5):
+        self.raw, self.selector, self.completion = raw, selector, completion
+        self.parameter = parameter
+        self.requests = []
+
+    def command(self, netfn, command, request):
+        if (netfn, command) == (0, 9):
+            assert request == bytes([self.parameter, self.selector, 0])
+            self.requests.append((netfn, command, request.hex()))
+            return self.raw, self.completion
+        return None
+
+
+def check_boot_state(run, record):
+    command = ["chassis", "bootparam", "get"]
+    compact = ["-cE", "-Ilanplus", "-C17", "-LUSER+", "-Utester", "-H127.0.0.1", "-p{port}", "-N1", "-R1", "--"]
+    values = {0: [bytes([0xfc | value]) for value in range(4)],
+              1: [bytes([value]) for value in (0, 1, 127, 128, 255)],
+              2: [bytes([0xfc | value]) for value in range(4)],
+              3: [bytes([value]) for value in (0, 1, 2, 4, 8, 16, 31, 0xe0, 0xff)],
+              4: [bytes(pair) for pair in ((255, 0), (0, 1), (31, 2), (255, 4), (170, 8),
+                                           (85, 16), (0, 31), (255, 0xe0), (18, 255))]}
+    cases = [(f"parameter-{parameter}.{data.hex()}", parameter, bytes([1, parameter]) + data,
+              [str(parameter)], 0, None) for parameter, rows in values.items() for data in rows]
+    for parameter, selector in enumerate((0, 1, 127, 128, 255)):
+        cases.append((f"parameter-{parameter}.masked-extra", parameter,
+                      bytes([0xfe, 0x80 | parameter, 0xff, 0x15, 0xaa, 0x55]),
+                      [f" \t+0X{parameter + 128:02X}", f"0{selector:o}", "255", "set", "bootflag", "pxe"], selector, compact))
+    for name, parameter, raw, argv, selector, options in cases:
+        models = [BootParameter(raw, selector, parameter=parameter), BootParameter(raw, selector, parameter=parameter)]
+        moon, mt, mid = run(models[0], True, command + argv, options=options)
+        ref, rt, rid = run(models[1], False, command + argv, options=options)
+        assert moon.returncode == ref.returncode == 0 and moon.stdout == ref.stdout
+        assert moon.stderr == ref.stderr == b"" and mt["closed"] and rt["closed"]
+        header = (f"Boot parameter version: {raw[0]}\nBoot parameter {parameter} is "
+                  f"{'invalid/locked' if raw[1] & 128 else 'valid/unlocked'}\nBoot parameter data: {raw[2:].hex()}\n").encode()
+        assert moon.stdout.startswith(header) and moon.stdout.endswith(b"\n")
+        assert models[0].requests == models[1].requests == [(0, 9, bytes([parameter, selector, 0]).hex())]
+        record("C05.cli.boot-state." + name, "PASS_STDOUT_STDERR_EXIT_AND_READS", [mid, rid],
+               scope="actual parameter 0..4 CLI, complete stdout/stderr/exit and one read; no state changes")
+
+    for name, raw in [("zero", b"\x01\x05" + bytes(5)), ("extra", bytes.fromhex("fe85a1d6bc0f90aabb"))]:
+        models = [BootParameter(raw), BootParameter(raw)]
+        moon, mt, mid = run(models[0], True, command + ["5"])
+        ref, rt, rid = run(models[1], False, command + ["5"])
+        assert moon.returncode == ref.returncode == 0 and moon.stdout == ref.stdout
+        assert moon.stderr == ref.stderr == b"" and mt["closed"] and rt["closed"]
+        assert models[0].requests == models[1].requests == [(0, 9, "050000")]
+        record("C05.cli.boot-state.regression.flags-" + name, "PASS_STDOUT_STDERR_EXIT_AND_READS", [mid, rid])
+    raw = b"\x6b\x06\x09\x5a"
+    models = [Chassis(raw), Chassis(raw)]
+    moon, mt, mid = run(models[0], True, ["chassis", "status"])
+    ref, rt, rid = run(models[1], False, ["chassis", "status"])
+    assert moon.returncode == ref.returncode == 0 and moon.stdout == ref.stdout == expected(raw)
+    assert moon.stderr == ref.stderr == b"" and mt["closed"] and rt["closed"]
+    assert models[0].requests == models[1].requests == [(0, 1, "")]
+    record("C05.cli.boot-state.regression.status", "PASS_STDOUT_STDERR_EXIT_AND_READS", [mid, rid])
+    models = [Discovery("stats"), Discovery("stats")]
+    moon, mt, mid = run(models[0], True, ["lan", "stats", "get"])
+    ref, rt, rid = run(models[1], False, ["lan", "stats", "get"])
+    assert moon.returncode == ref.returncode == 0 and mt["closed"] and rt["closed"]
+    assert moon.stdout == ref.stdout == stats_projection(stats_value(STATS)) and moon.stderr == ref.stderr == b""
+    assert models[0].requests == models[1].requests == discovery_requests(models[0])[0]
+    record("C04.cli.boot-state.regression.stats", "PASS_STDOUT_STDERR_EXIT_AND_READS", [mid, rid])
+
+    for name, parameter, raw, completion in [("unsupported", 0, b"", 0x80), ("denied", 4, b"", 0xd4),
+                                            ("flags-four-data-bytes", 5, b"\x01\x05" + bytes(4), 0),
+                                            ("flags-other-layout", 5, b"\x01\x04\x00\x1f", 0),
+                                            ("state-other-layout", 0, b"\x01\x01\x05", 0)]:
+        models = [BootParameter(raw, completion=completion, parameter=parameter),
+                  BootParameter(raw, completion=completion, parameter=parameter)]
+        moon, mt, mid = run(models[0], True, command + [str(parameter)])
+        ref, rt, rid = run(models[1], False, command + [str(parameter)])
+        assert moon.returncode == 1 and not moon.stdout and moon.stderr.startswith(b"moonipmi: ") and not mt["closed"]
+        assert models[0].requests == models[1].requests == [(0, 9, bytes([parameter, 0, 0]).hex())] and rt["closed"]
+        if completion:
+            assert ref.returncode == 1 and not ref.stdout and ref.stderr
+            reason = "Existing completion diagnostics/local abort versus reference remote close; Operator hardware privilege remains unverified"
+        else:
+            assert ref.returncode == 0 and ref.stdout and not ref.stderr
+            reason = "Required five-byte flags/requested layout differs from reference prefix/reported-layout interpretation; no partial-output/cleanup parity"
+        record("C05.cli.boot-state." + name, "DIFFERENCE_RETAINED", [mid, rid], reason=reason)
+
+    short = [("header-0", 0, b""), ("header-1", 0, b"\x01")]
+    short += [(f"parameter-{parameter}.empty", parameter, bytes([1, parameter])) for parameter in range(5)]
+    short.append(("parameter-4.one-byte", 4, b"\x01\x04\x1f"))
+    for name, parameter, raw in short:
+        model = BootParameter(raw, parameter=parameter)
+        moon, trace, mid = run(model, True, command + [str(parameter)])
+        assert moon.returncode == 1 and not moon.stdout and moon.stderr.startswith(b"moonipmi: ") and not trace["closed"]
+        assert model.requests == [(0, 9, bytes([parameter, 0, 0]).hex())]
+        record("C05.cli.boot-state.local." + name, "PASS_MOON_LOCAL_BOUNDARY_ONLY", [mid],
+               reason="Required header/data missing; no unchecked reference reads executed")
+    for name, argv in [("missing-parameter", command), ("initiator", command + ["6"]), ("mailbox", command + ["7"]),
+                       ("reserved", command + ["127"]), ("masked-reserved", command + ["255"]),
+                       ("parameter-overflow", command + ["256"]), ("selector-overflow", command + ["0", "256"]),
+                       ("case-sensitive", ["chassis", "bootparam", "GET", "0"]),
+                       ("set-control", ["chassis", "bootparam", "set", "bootflag", "pxe"]),
+                       ("bootdev-control", ["chassis", "bootdev", "pxe"])]:
+        model = BootParameter(b"\x01\x00\x00", parameter=0)
+        moon, trace, mid = run(model, True, argv)
+        assert moon.returncode == 1 and not moon.stdout and moon.stderr.startswith(b"moonipmi: ")
+        assert not trace["commands"] and not trace["authenticated"] and not model.requests
+        record("C05.cli.boot-state.rejected." + name, "PASS_MOON_LOCAL_BOUNDARY_ONLY", [mid])
+
+
+def check_boot_flags(run, record):
+    command = ["chassis", "bootparam", "get"]
+    compact = ["-cE", "-Ilanplus", "-C17", "-LUSER+", "-Utester", "-H127.0.0.1", "-p{port}", "-N1", "-R1", "--"]
+    cases = [(f"device-{device:02x}", bytes([1, 5, 0xe0, device << 2,
+              ((device % 4) << 5) | (device % 4), (device % 8) | 8, device]), ["5"], 0, None)
+             for device in range(16)]
+    cases += [("zero", b"\x01\x05" + bytes(5), ["5"], 0, None),
+              ("all-bits-locked", b"\xff\x85" + bytes([255]) * 5, ["5"], 0, None),
+              ("extra-reserved", bytes.fromhex("fe85e0c7dc0a9faabb"), ["5"], 0, None),
+              ("csv-masked-trailing", bytes.fromhex("00058004000100"), ["0x85", "0xff", "255", "power", "reset"], 255, compact),
+              ("octal-selectors", b"\x01\x05" + bytes(5), ["0205", "0377"], 255, None),
+              ("signed-space-selectors", bytes.fromhex("0105a1d6bc0f90"), [" \t+0x85", " \t+0XFF"], 255, None)]
+    for name, raw, argv, selector, options in cases:
+        models = [BootParameter(raw, selector), BootParameter(raw, selector)]
+        moon, mt, mid = run(models[0], True, command + argv, options=options)
+        ref, rt, rid = run(models[1], False, command + argv, options=options)
+        assert moon.returncode == ref.returncode == 0 and moon.stdout == ref.stdout
+        assert moon.stderr == ref.stderr == b"" and mt["closed"] and rt["closed"]
+        header = (f"Boot parameter version: {raw[0]}\nBoot parameter 5 is "
+                  f"{'invalid/locked' if raw[1] & 128 else 'valid/unlocked'}\nBoot parameter data: {raw[2:].hex()}\n Boot Flags :\n").encode()
+        assert moon.stdout.startswith(header) and moon.stdout.endswith(b"\n")
+        assert models[0].requests == models[1].requests == [(0, 9, bytes([5, selector, 0]).hex())]
+        record("C05.cli.boot-flags." + name, "PASS_STDOUT_STDERR_EXIT_AND_READS", [mid, rid],
+               scope="actual parameter-5 CLI, complete stdout/stderr/exit and single read; not the earlier library text projection")
+
+    raw = b"\x6b\x06\x09\x5a"
+    models = [Chassis(raw), Chassis(raw)]
+    moon, mt, mid = run(models[0], True, ["chassis", "status"])
+    ref, rt, rid = run(models[1], False, ["chassis", "status"])
+    assert moon.returncode == ref.returncode == 0 and moon.stdout == ref.stdout == expected(raw)
+    assert moon.stderr == ref.stderr == b"" and mt["closed"] and rt["closed"]
+    assert models[0].requests == models[1].requests == [(0, 1, "")]
+    record("C05.cli.boot-regression.status", "PASS_STDOUT_STDERR_EXIT_AND_READS", [mid, rid])
+
+    models = [Restart(b"\xfc\xff"), Restart(b"\xfc\xff")]
+    moon, mt, mid = run(models[0], True, ["chassis", "restart_cause"])
+    ref, rt, rid = run(models[1], False, ["chassis", "restart_cause"])
+    assert moon.returncode == ref.returncode == 0 and moon.stdout == ref.stdout == restart_expected(b"\xfc\xff")
+    assert moon.stderr == ref.stderr == b"" and mt["closed"] and rt["closed"]
+    assert models[0].requests == models[1].requests == [(0, 7, "")]
+    record("C05.cli.boot-regression.restart-cause", "PASS_STDOUT_STDERR_EXIT_AND_READS", [mid, rid])
+
+    models = [Status("self-test", b"\x57\xa5"), Status("self-test", b"\x57\xa5")]
+    moon, mt, mid = run(models[0], True, ["mc", "selftest"])
+    ref, rt, rid = run(models[1], False, ["mc", "selftest"])
+    text, code = selftest_projection({"code": 0x57, "detail": 0xa5, "status": "corrupted", "corruption_flags": 0xa5})
+    assert moon.returncode == ref.returncode == code == 1 and mt["closed"] and rt["closed"]
+    assert moon.stdout == ref.stdout == text.encode() and moon.stderr == ref.stderr == b""
+    assert models[0].requests == models[1].requests == [(6, 4, "")]
+    record("C08.cli.boot-regression.selftest", "PASS_STDOUT_STDERR_EXIT_AND_READS", [mid, rid])
+
+    models = [Discovery("stats"), Discovery("stats")]
+    moon, mt, mid = run(models[0], True, ["lan", "stats", "get"])
+    ref, rt, rid = run(models[1], False, ["lan", "stats", "get"])
+    assert moon.returncode == ref.returncode == 0 and mt["closed"] and rt["closed"]
+    assert moon.stdout == ref.stdout == stats_projection(stats_value(STATS)) and moon.stderr == ref.stderr == b""
+    assert models[0].requests == models[1].requests == discovery_requests(models[0])[0]
+    record("C04.cli.boot-regression.stats", "PASS_STDOUT_STDERR_EXIT_AND_READS", [mid, rid])
+
+    for name, raw, completion in [("unsupported", b"", 0x80), ("denied", b"", 0xd4),
+                                  ("four-data-bytes", b"\x01\x05" + bytes(4), 0),
+                                  ("other-reported-layout", b"\x01\x04\x00\x1f", 0)]:
+        models = [BootParameter(raw, completion=completion), BootParameter(raw, completion=completion)]
+        moon, mt, mid = run(models[0], True, command + ["5"])
+        ref, rt, rid = run(models[1], False, command + ["5"])
+        assert moon.returncode == 1 and not moon.stdout and moon.stderr.startswith(b"moonipmi: ") and not mt["closed"]
+        assert models[0].requests == models[1].requests == [(0, 9, "050000")] and rt["closed"]
+        if completion:
+            assert ref.returncode == 1 and not ref.stdout and ref.stderr
+            reason = "Existing completion diagnostics and local abort differ from reference remote close; Operator hardware permission unverified"
+        else:
+            assert ref.returncode == 0 and ref.stdout.startswith(b"Boot parameter version: 1\n") and not ref.stderr
+            reason = "Existing parameter-5/five-byte decoder rejects before stdout; reference prints four-byte flags or another reported layout; no partial output/cleanup parity"
+        record("C05.cli.boot-flags." + name, "DIFFERENCE_RETAINED", [mid, rid], reason=reason)
+
+    local = [("header-0", b""), ("header-1", b"\x01")]
+    local += [(f"flags-{n}", b"\x01\x05" + bytes(n)) for n in range(4)]
+    for name, raw in local:
+        model = BootParameter(raw)
+        moon, trace, mid = run(model, True, command + ["5"])
+        assert moon.returncode == 1 and not moon.stdout and moon.stderr.startswith(b"moonipmi: ") and not trace["closed"]
+        assert model.requests == [(0, 9, "050000")]
+        record("C05.cli.boot-flags.local." + name, "PASS_MOON_LOCAL_BOUNDARY_ONLY", [mid],
+               reason="Required fields missing; no unchecked reference reads executed")
+
+    for name, argv in [("missing-parameter", command), ("unsupported-initiator", command + ["6"]), ("mailbox", command + ["7"]),
+                       ("parameter-overflow", command + ["261"]), ("selector-overflow", command + ["5", "256"]),
+                       ("numeric-underscore", command + ["0x8_5"]), ("selector-prefix", command + ["5", "0x0xff"]),
+                       ("case-sensitive", ["chassis", "bootparam", "GET", "5"]),
+                       ("set-control", ["chassis", "bootparam", "set", "bootflag", "pxe"]),
+                       ("bootdev-control", ["chassis", "bootdev", "pxe"])]:
+        model = BootParameter(b"\x01\x05" + bytes(5))
+        moon, trace, mid = run(model, True, argv)
+        assert moon.returncode == 1 and not moon.stdout and moon.stderr.startswith(b"moonipmi: ")
+        assert not trace["commands"] and not trace["authenticated"] and not model.requests
+        record("C05.cli.boot-flags.rejected." + name, "PASS_MOON_LOCAL_BOUNDARY_ONLY", [mid])
+
+
 def restart_expected(raw):
     labels = ["unknown", "chassis power control command", "reset via pushbutton", "power-up via pushbutton",
               "watchdog expired", "OEM", "power-up due to always-restore power policy",
@@ -259,6 +464,8 @@ def main():
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--policy-list", action="store_true", help="only the policy-list increment and four affected regressions")
     group.add_argument("--restart-cause", action="store_true", help="only the restart-cause increment and four affected regressions")
+    group.add_argument("--boot-flags", action="store_true", help="only parameter-5 CLI reads and four affected regressions")
+    group.add_argument("--boot-state", action="store_true", help="only parameter 0..4 CLI reads and affected regressions")
     reference_profile.add_arguments(parser)
     args = parser.parse_args()
     ipmitool, reference = reference_profile.resolve(args)
@@ -269,8 +476,10 @@ def main():
         targets = {(0, 1), (6, 4), (6, 0x42), (12, 2), (12, 4)}
         if args.policy_list or args.restart_cause:
             targets.add((0, 6))
-        if args.restart_cause:
+        if args.restart_cause or args.boot_flags:
             targets.add((0, 7))
+        if args.boot_flags or args.boot_state:
+            targets.add((0, 9))
         allowed = targets | {(6, 0x3b), (6, 0x3c)}
         if not moon:
             allowed |= {(6, 1), (0x2c, 0), (0x2c, 0x3e)}
@@ -311,6 +520,16 @@ def main():
     if args.restart_cause:
         check_restart_cause(run, record)
         finish("Actual chassis restart_cause full normal text/exits/read plus four affected regressions; synthetic suite17/User+ localhost only; not complete chassis/power/CLI parity or Operator permission evidence", 62, 34)
+        return
+
+    if args.boot_flags:
+        check_boot_flags(run, record)
+        finish("Actual chassis bootparam get parameter-5 CLI complete normal text/exits/read plus four affected regressions; synthetic suite17/User+ localhost only; not the earlier API projection or complete bootparam/Operator hardware acceptance", 76, 46)
+        return
+
+    if args.boot_state:
+        check_boot_state(run, record)
+        finish("Actual chassis bootparam get parameters 0..4 complete normal CLI text/exits/read plus four regressions; synthetic suite17/User+ localhost only; no state changes or complete bootparam/Operator hardware acceptance", 108, 63)
         return
 
     compact = ["-cE", "-Ilanplus", "-C17", "-LUSER+", "-Utester", "-H127.0.0.1", "-p{port}", "-N1", "-R1", "--"]

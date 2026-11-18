@@ -153,6 +153,58 @@ test "CLI restart cause is a read and ignores reference trailing arguments" {
 }
 
 ///|
+test "CLI boot parameter 5 preserves reference selectors and ignores later arguments" {
+  let prefix = ["-E", "-H127.0.0.1", "-Utester"]
+  for
+    (args, expected) in [
+      (["5"], 0),
+      (["0x85", "0xff", "255", "power", "reset"], 255),
+      (["0205", "0377"], 255),
+      ([" \t+0x85", " \t+0XFF"], 255),
+    ] {
+    guard invocation(prefix + ["chassis", "bootparam", "get"] + args)
+      is Read(options, BootParameter(parameter, selector)) else {
+      fail("expected parameter 5 read")
+    }
+    assert_eq(options.channel, None)
+    assert_eq(parameter.to_int(), 5)
+    assert_eq(selector.to_int(), expected)
+  }
+  for
+    args in [
+      ["chassis", "bootparam", "get"],
+      ["chassis", "bootparam", "get", "6"],
+      ["chassis", "bootparam", "get", "7"],
+      ["chassis", "bootparam", "get", "261"],
+      ["chassis", "bootparam", "get", "5", "256"],
+      ["chassis", "bootparam", "get", "0x8_5"],
+      ["chassis", "bootparam", "get", "5", "0x0xff"],
+      ["chassis", "bootparam", "GET", "5"],
+      ["chassis", "bootparam", "set", "bootflag", "pxe"],
+      ["chassis", "bootdev", "pxe"],
+    ] {
+    let result = Ok(invocation(prefix + args)) catch { error => Err(error) }
+    guard result is Err(_) else { fail("unsupported boot invocation accepted") }
+  }
+}
+
+///|
+test "CLI reads boot state parameters and masks only the parameter high bit" {
+  let prefix = ["-E", "-H127.0.0.1", "-Utester", "chassis", "bootparam", "get"]
+  for expected in 0..<5 {
+    for supplied in [expected, expected + 128] {
+      guard invocation(prefix + [supplied.to_string(), "255", "255", "set"])
+        is Read(options, BootParameter(parameter, selector)) else {
+        fail("expected boot state parameter read")
+      }
+      assert_eq(options.channel, None)
+      assert_eq(parameter.to_int(), expected)
+      assert_eq(selector.to_int(), 255)
+    }
+  }
+}
+
+///|
 test "CLI parses alert enumeration and explicit destinations" {
   let prefix = ["-E", "-H127.0.0.1", "-Utester"]
   guard invocation(prefix + ["lan", "alert", "print"])
