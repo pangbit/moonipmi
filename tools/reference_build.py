@@ -8,6 +8,8 @@ import os
 from pathlib import Path
 import platform
 import re
+import shlex
+import shutil
 import subprocess
 import tarfile
 
@@ -19,11 +21,75 @@ def sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def iana_variant(source, output, directory, user_directory):
+    """Relink only the registry-path configuration, preserving the base build."""
+    source, output = source.resolve(), output.resolve()
+    assert sha256(source / "lib/ipmi_strings.c") == "b1ae9ac52c19877e3aa507dbf17d25304eceb530b4446653f4606cb0d6d01e5f"
+    output.mkdir(parents=True, exist_ok=False)
+    config = (source / "config.h").read_text()
+    for key, value in [("IANADIR", directory), ("IANAUSERDIR", user_directory)]:
+        config, count = re.subn(r"^#define " + key + r" .*$",
+                               lambda _: "#define " + key + " " + json.dumps(value), config, flags=re.MULTILINE)
+        assert count == 1
+    (output / "config.h").write_text(config)
+    (output / "COPYING").write_bytes((source / "COPYING").read_bytes())
+    env = {"PATH": os.environ["PATH"], "LC_ALL": "C", "TZ": "UTC"}
+    flags = shlex.split(subprocess.check_output(["pkg-config", "--cflags", "libcrypto"], env=env, text=True))
+    libs = shlex.split(subprocess.check_output(["pkg-config", "--libs", "libcrypto"], env=env, text=True))
+    if platform.system() == "Linux":
+        libs.append("-lm")
+    objects = [source / "src/ipmitool.o", source / "src/ipmishell.o",
+               source / "lib/.libs/libipmitool.a", source / "src/plugins/.libs/libintf.a"]
+    archives = []
+    for original in objects[2:]:
+        copy = output / original.name
+        shutil.copyfile(original, copy)
+        members = subprocess.check_output(["ar", "t", str(copy)], env=env, text=True).splitlines()
+        removed = [name for name in members if name.endswith("ipmi_strings.o")]
+        subprocess.run(["ar", "d", str(copy), *removed], env=env, check=True)
+        archives.append({"path": str(copy), "sha256": sha256(copy), "removed_registry_members": removed})
+    commands = [
+        ["cc", "-O2", "-g0", "-DHAVE_CONFIG_H", "-I" + str(output), "-I" + str(source / "include"),
+         *flags, "-c", str(source / "lib/ipmi_strings.c"), "-o", str(output / "ipmi_strings.o")],
+        ["cc", "-o", str(output / "ipmitool"), str(output / "ipmi_strings.o"),
+         *map(str, objects[:2]), *[row["path"] for row in archives], *libs,
+         *(["-Wl,-no_fixup_chains"] if platform.system() == "Darwin" else [])],
+    ]
+    for index, command in enumerate(commands):
+        with (output / f"build-{index}.log").open("w") as log:
+            subprocess.run(command, env=env, stdout=log, stderr=subprocess.STDOUT, check=True)
+    manifest = {
+        "status": "IANA_PATH_CONFIGURATION_VARIANT", "source_commit": COMMIT,
+        "base_source": str(source), "base_config_sha256": sha256(source / "config.h"),
+        "source_file_sha256": sha256(source / "lib/ipmi_strings.c"),
+        "config_sha256": sha256(output / "config.h"), "binary_sha256": sha256(output / "ipmitool"),
+        "registry_object_sha256": sha256(output / "ipmi_strings.o"),
+        "base_objects": [{"path": str(path), "sha256": sha256(path)} for path in objects],
+        "variant_archives": archives,
+        "IANADIR": directory, "IANAUSERDIR": user_directory, "commands": commands,
+        "compiler": subprocess.check_output(["cc", "--version"], env=env, text=True).splitlines()[0],
+        "version": subprocess.check_output([str(output / "ipmitool"), "-V"], env=env, text=True).strip(),
+        "scope": "Only IANA directory macros changed; not a new frozen profile or a source patch. Base profile status remains separate.",
+    }
+    (output / "variant.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    print("PASS: IANA path configuration variant", manifest["binary_sha256"])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", required=True, type=Path, help="upstream Git checkout containing the pinned commit")
+    parser.add_argument("--source", type=Path, help="upstream Git checkout containing the pinned commit")
     parser.add_argument("--output", required=True, type=Path, help="new, empty build directory")
+    parser.add_argument("--iana-variant-from", type=Path, help="existing pinned build source; relink only registry directories")
+    parser.add_argument("--iana-directory", help="system registry directory for that configuration variant")
+    parser.add_argument("--iana-user-directory", help="registry subdirectory within the unchanged real HOME")
     args = parser.parse_args()
+    if args.iana_variant_from:
+        if not args.iana_directory or not args.iana_user_directory:
+            parser.error("IANA variant needs both registry directories")
+        iana_variant(args.iana_variant_from, args.output, args.iana_directory, args.iana_user_directory)
+        return
+    if args.source is None:
+        parser.error("--source is required for a full reference build")
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     if any(output.iterdir()):

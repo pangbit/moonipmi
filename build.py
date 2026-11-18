@@ -33,7 +33,13 @@ include, library = query("--variable=includedir"), query("--variable=libdir")
 if not (Path(include) / "openssl/evp.h").is_file():
     raise SystemExit("OpenSSL development headers are missing")
 print(json.dumps({
-    "vars": {"OPENSSL_CFLAGS": shlex.join(["-I" + include])},
+    "vars": {
+        "OPENSSL_CFLAGS": shlex.join(["-I" + include]),
+        "IANA_CFLAGS": shlex.join([
+            "-DMOONIPMI_IANADIR=" + json.dumps(env.get("IANADIR") or "/usr/local/share/misc", ensure_ascii=False),
+            "-DMOONIPMI_IANAUSERDIR=" + json.dumps(env.get("IANAUSERDIR") or ".local/usr/share/misc", ensure_ascii=False),
+        ]),
+    },
     "link_configs": [{
         "package": "pangbit/moonipmi/native_crypto",
         "link_libs": ["crypto"],

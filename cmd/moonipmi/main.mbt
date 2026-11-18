@@ -23,7 +23,7 @@ let usage : String =
   #|  -R 1          One attempt; no automatic retry
   #|  -c            Accepted; reads retain reference text output
   #|  -h / -V       This help / moonipmi version
-  #|  IPMI_IANA_FILE  Optional enterprise-numbers file for mailbox names
+  #|  IPMI_IANA_FILE  Optional override; otherwise user then configured system registry
   #|Options precede the command. Attached values and short flag clusters work.
   #|Other commands/options, argv/file/prompt passwords and writes/controls are absent.
   #|Defaults, error text, packet validation and cleanup are not full ipmitool parity.

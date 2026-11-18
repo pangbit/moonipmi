@@ -2,6 +2,7 @@
 """Compare actual chassis/power status CLI text, exits and reads on loopback."""
 import argparse
 import json
+import os
 from pathlib import Path
 import struct
 
@@ -65,6 +66,97 @@ class BootParameter:
             self.requests.append((netfn, command, request.hex()))
             return self.raw, self.completion
         return None
+
+
+def check_iana_defaults(run, record, root):
+    root.mkdir(parents=True, exist_ok=False)
+    user = root / "user"
+    user.mkdir()
+    system = root / "system"
+    system.mkdir()
+    user_file, system_file = user / "enterprise-numbers", system / "enterprise-numbers"
+    explicit = root / "explicit"
+    system_data = b"343\n  System fixture vendor\n66051\n  System-only fixture\n"
+    user_data = (b"header\n343\n  User fixture vendor\n343\n  Later duplicate\n"
+                 b"66051 suffix\n  Byte \xff\x80\x00ignored\n8\n   Wrong indentation\n9\n Wrong indentation\n"
+                 b"10\n  CR fixture\r\n11\n  \n0\n  Replaced zero\n1048575\n  Replaced reserved\n"
+                 b"16777214\n  Registry debug fixture\n16777215\n  Max fixture vendor\n")
+    system_file.write_bytes(system_data)
+    user_file.write_bytes(user_data)
+    explicit.write_bytes(system_data)
+
+    def files():
+        return {str(p): {"sha256": reference_profile.sha256(p), "bytes_hex": p.read_bytes().hex()}
+                for p in (user_file, system_file, explicit) if p.is_file()}
+
+    def pair(name, number, label, *, inherit=True, selected=None):
+        raw = b"\xfe\x87\x00" + number.to_bytes(3, "little") + b"\x00\xff\x80fixture\x00!"
+        command = ["chassis", "bootmbox", "get", "block", "0"]
+        models = [BootParameter(raw, parameter=7), BootParameter(raw, parameter=7)]
+        moon, mt, mid = run(models[0], True, command, iana_file=selected, inherit_user_home=inherit)
+        # For the extension-priority case the reference deliberately uses its
+        # system file, containing exactly the same supplied bytes as explicit.
+        ref, rt, rid = run(models[1], False, command, inherit_user_home=inherit and selected is None)
+        expected = (b"Boot parameter version: 254\nBoot parameter 7 is invalid/locked\nBoot parameter data: "
+                    + raw[2:].hex().encode() + b"\n Selector       : 0\n IANA PEN       : "
+                    + str(number).encode() + b" [" + label + b"]\n Block Data     : "
+                    + raw[6:].hex().encode() + b"\n")
+        assert moon.returncode == ref.returncode == 0 and moon.stderr == ref.stderr == b""
+        assert moon.stdout == ref.stdout == expected and mt["closed"] and rt["closed"]
+        assert models[0].requests == models[1].requests == [(0, 9, "070000")]
+        record("X07.iana." + name, "PASS_STDOUT_STDERR_EXIT_AND_READS", [mid, rid], fixture_files=files())
+
+    pair("system-known-without-home", 343, b"System fixture vendor", inherit=False)
+    pair("system-unknown-without-home", 0x800001, b"Unknown (0x800001)", inherit=False)
+    for number, label in [(343, b"User fixture vendor"), (66051, b"Byte \xff\x80"),
+                          (8, b"Unknown (0x08)"), (9, b"Unknown (0x09)"), (10, b"CR fixture\r"),
+                          (11, b""), (0, b"Unknown"), (0x0fffff, b"Unspecified"),
+                          (0xfffffe, b"Registry debug fixture"), (0xffffff, b"Max fixture vendor")]:
+        pair(f"user-{number:06x}", number, label)
+    pair("explicit-extension-over-user", 343, b"System fixture vendor", selected=explicit)
+    user_file.unlink()
+    pair("missing-user-falls-back", 343, b"System fixture vendor")
+    user.rmdir()
+    user.write_bytes(b"not a directory")
+    pair("user-enotdir-falls-back", 343, b"System fixture vendor")
+    user.unlink()
+    user.mkdir()
+    for name, data in [("empty-user", b""), ("malformed-user", b"no numeric registry entries\n")]:
+        user_file.write_bytes(data)
+        models = [BootParameter(b"\x01\x07\x00\x57\x01\x00", parameter=7) for _ in range(2)]
+        command = ["chassis", "bootparam", "get", "7"]
+        moon, mt, mid = run(models[0], True, command, inherit_user_home=True)
+        ref, rt, rid = run(models[1], False, command, inherit_user_home=True)
+        assert moon.returncode == 0 and not moon.stderr and mt["closed"]
+        assert b"343 [Unknown (0x157)]" in moon.stdout and models[0].requests == [(0, 9, "070000")]
+        assert ref.returncode == 1 and not ref.stdout and b"Failed to initialize the OEM info dictionary" in ref.stderr
+        assert not rt["authenticated"] and not rt["commands"] and not models[1].requests
+        record("X07.iana." + name, "DIFFERENCE_RETAINED", [mid, rid], fixture_files=files(),
+               reason="opened empty/malformed user table does not fall back; reference fails initialization, Moon keeps fixed/unknown fallback")
+    user_file.unlink()
+    system_file.unlink()
+    model = BootParameter(b"\x01\x07\x00\x57\x01\x00", parameter=7)
+    moon, trace, mid = run(model, True, ["chassis", "bootparam", "get", "7"], inherit_user_home=True)
+    assert moon.returncode == 0 and b"343 [Unknown (0x157)]" in moon.stdout and trace["closed"]
+    record("X07.iana.no-files", "PASS_MOON_LOCAL_BOUNDARY_ONLY", [mid], fixture_files=files(),
+           reason="missing-file diagnostics/failure behavior not aligned; do not invoke upstream's unchecked missing-registry allocation path")
+    system_file.write_bytes(system_data)
+    user_file.write_bytes(user_data)
+    for name, command, selected in [
+            ("explicit-unreadable", ["chassis", "bootparam", "get", "7"], root / "missing-explicit"),
+            ("write-rejected", ["chassis", "bootmbox", "set", "block", "0"], None)]:
+        model = BootParameter(b"\x01\x07\x01", parameter=7)
+        moon, trace, mid = run(model, True, command, iana_file=selected, inherit_user_home=True)
+        assert moon.returncode == 1 and not moon.stdout and not trace["commands"] and not trace["authenticated"]
+        record("X07.iana." + name, "PASS_MOON_LOCAL_BOUNDARY_ONLY", [mid], fixture_files=files())
+    for parameter, raw in [(0, b"\x01\x00\xfe"), (6, bytes.fromhex("ff86feefcdab89ffffffffaa"))]:
+        models = [BootParameter(raw, parameter=parameter), BootParameter(raw, parameter=parameter)]
+        command = ["chassis", "bootparam", "get", str(parameter)]
+        moon, mt, mid = run(models[0], True, command)
+        ref, rt, rid = run(models[1], False, command)
+        assert moon.returncode == ref.returncode == 0 and moon.stdout == ref.stdout and moon.stderr == ref.stderr == b""
+        assert mt["closed"] and rt["closed"] and models[0].requests == models[1].requests == [(0, 9, bytes([parameter, 0, 0]).hex())]
+        record(f"X07.iana.regression-{parameter}", "PASS_STDOUT_STDERR_EXIT_AND_READS", [mid, rid], fixture_files=files())
 
 
 def check_boot_mailbox(run, record, iana_file):
@@ -658,23 +750,50 @@ def main():
     group.add_argument("--boot-state", action="store_true", help="only parameter 0..4 CLI reads and affected regressions")
     group.add_argument("--boot-initiator", action="store_true", help="only parameter-6 CLI reads and affected regressions")
     group.add_argument("--boot-mailbox", action="store_true", help="only explicit-single-block parameter-7 hex CLI reads and affected regressions")
+    group.add_argument("--iana-defaults", action="store_true", help="only configured user/system IANA lookup and affected regressions")
     parser.add_argument("--iana-file", type=Path, help="pinned synthetic enterprise-numbers file for the mailbox CLI")
+    parser.add_argument("--iana-fixtures", type=Path, help="new project-local fixture directory, matching both compiled registry paths")
+    parser.add_argument("--iana-reference-variant", type=Path, help="variant.json produced by reference_build.py")
     reference_profile.add_arguments(parser)
     args = parser.parse_args()
     if args.boot_mailbox and args.iana_file is None:
         parser.error("--boot-mailbox requires --iana-file")
     ipmitool, reference = reference_profile.resolve(args)
+    if args.iana_defaults:
+        if args.iana_fixtures is None or args.iana_reference_variant is None:
+            parser.error("--iana-defaults requires fixture directory and reference variant")
+        args.iana_fixtures = args.iana_fixtures.resolve()
+        variant_path = args.iana_reference_variant.resolve()
+        variant = json.loads(variant_path.read_text())
+        assert variant["source_commit"] == reference_profile.COMMIT
+        assert variant["status"] == "IANA_PATH_CONFIGURATION_VARIANT"
+        assert variant["IANADIR"] == str(args.iana_fixtures / "system")
+        assert variant["IANAUSERDIR"] == str((args.iana_fixtures / "user").relative_to(Path(os.environ["HOME"])))
+        ipmitool = str(variant_path.parent / "ipmitool")
+        assert reference_profile.sha256(ipmitool) == variant["binary_sha256"]
+        assert reference_profile.sha256(variant_path.parent / "config.h") == variant["config_sha256"]
+        assert reference_profile.sha256(variant_path.parent / "ipmi_strings.o") == variant["registry_object_sha256"]
+        source = Path(variant["base_source"])
+        assert reference_profile.sha256(source / "config.h") == variant["base_config_sha256"]
+        assert reference_profile.sha256(source / "lib/ipmi_strings.c") == variant["source_file_sha256"]
+        for row in variant["base_objects"]:
+            assert reference_profile.sha256(row["path"]) == row["sha256"]
+        for row in variant["variant_archives"]:
+            assert reference_profile.sha256(row["path"]) == row["sha256"]
+        reference = {"status": variant["status"], "base_reference": reference,
+                     "binary_sha256": variant["binary_sha256"], "variant_manifest_sha256": reference_profile.sha256(variant_path),
+                     "variant": variant}
     executions, leaves = [], []
 
-    def run(model, moon, command, *, options=None, timezone="UTC", iana_file=None):
+    def run(model, moon, command, *, options=None, timezone="UTC", iana_file=None, inherit_user_home=False):
         result, trace, elapsed = execute_cli(args.moon_client if moon else ipmitool, model, command, options=options,
-                                           timezone=timezone, iana_file=iana_file)
+                                           timezone=timezone, iana_file=iana_file, inherit_user_home=inherit_user_home)
         targets = {(0, 1), (6, 4), (6, 0x42), (12, 2), (12, 4)}
         if args.policy_list or args.restart_cause:
             targets.add((0, 6))
         if args.restart_cause or args.boot_flags:
             targets.add((0, 7))
-        if args.boot_flags or args.boot_state or args.boot_initiator or args.boot_mailbox:
+        if args.boot_flags or args.boot_state or args.boot_initiator or args.boot_mailbox or args.iana_defaults:
             targets.add((0, 9))
         allowed = targets | {(6, 0x3b), (6, 0x3c)}
         if not moon:
@@ -691,6 +810,8 @@ def main():
         assert b"synthetic-password" not in result.stdout + result.stderr
         index = len(executions)
         environment = {"LC_ALL": "C", "TZ": timezone}
+        if inherit_user_home:
+            environment["HOME"] = os.environ["HOME"]
         if iana_file is not None:
             environment["IPMI_IANA_FILE"] = str(iana_file)
         executions.append({"id": index, "client": "moonipmi" if moon else "ipmitool", "argv": result.args,
@@ -715,6 +836,11 @@ def main():
             json.dump(report, output, indent=2)
             output.write("\n")
         print(f"PASS: {len(executions)} executions / {len(leaves)} leaves; {summary}")
+
+    if args.iana_defaults:
+        check_iana_defaults(run, record, args.iana_fixtures)
+        finish("Actual mailbox CLI default IANA user/system search and names using synthetic files under the unchanged real HOME; configured-directory reference variant, not a new frozen profile; data supply and failure differences remain", 41, 22)
+        return
 
     if args.boot_mailbox:
         check_boot_mailbox(run, record, args.iana_file)

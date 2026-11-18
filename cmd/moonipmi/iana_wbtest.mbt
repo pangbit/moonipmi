@@ -44,3 +44,57 @@ test "mailbox output uses the reported selector and complete raw binary content"
     b"Boot parameter version: 255\nBoot parameter 7 is valid/unlocked\nBoot parameter data: ff\n Selector       : 255\n Block Data     : \n",
   )
 }
+
+///|
+test "IANA default candidates preserve HOME and configured directory semantics" {
+  assert_eq(
+    iana_paths(
+      Some("/fixture/user"),
+      ".local/usr/share/misc",
+      "/usr/local/share/misc",
+    ),
+    [
+      "/fixture/user/.local/usr/share/misc/enterprise-numbers", "/usr/local/share/misc/enterprise-numbers",
+    ],
+  )
+  assert_eq(iana_paths(None, "unused", "/fixture/system"), [
+    "/fixture/system/enterprise-numbers",
+  ])
+  assert_eq(iana_paths(Some(""), "relative", "system"), [
+    "/relative/enterprise-numbers", "system/enterprise-numbers",
+  ])
+}
+
+///|
+async test "IANA default loading uses the first opened file without merging" {
+  let fixture = @fs.tmpdir(prefix="moonipmi-iana")
+  defer @fs.rmdir(fixture, recursive=true)
+  let user = "\{fixture}/user"
+  let system = "\{fixture}/system"
+  @fs.write_file(user, b"343\n  User fixture\n")
+  @fs.write_file(system, b"343\n  System fixture\n66051\n  System only\n")
+  let names = read_iana_paths([user, system])
+  assert_eq(iana_name(names, 343), b"User fixture")
+  assert_eq(iana_name(names, 66051), b"Unknown (0x10203)")
+  @fs.write_file(user, b"")
+  assert_eq(read_iana_paths([user, system]).length(), 0)
+  @fs.write_file(user, b"not a registry entry\n")
+  assert_eq(read_iana_paths([user, system]).length(), 0)
+}
+
+///|
+async test "IANA default loading falls back only after open failure" {
+  let fixture = @fs.tmpdir(prefix="moonipmi-iana-fallback")
+  defer @fs.rmdir(fixture, recursive=true)
+  let system = "\{fixture}/system"
+  @fs.write_file(system, b"343\n  System fixture\n")
+  assert_eq(
+    iana_name(read_iana_paths(["\{fixture}/missing", system]), 343),
+    b"System fixture",
+  )
+  assert_eq(
+    iana_name(read_iana_paths(["\{system}/not-a-directory", system]), 343),
+    b"System fixture",
+  )
+  assert_eq(read_iana_paths(["\{fixture}/missing"]).length(), 0)
+}

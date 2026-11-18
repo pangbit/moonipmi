@@ -3,6 +3,7 @@ import {
   "moonbitlang/async",
   "moonbitlang/async/socket",
   "moonbitlang/async/fs",
+  "moonbitlang/async/os_error",
   "moonbitlang/async/stdio",
   "moonbitlang/core/env",
   "moonbitlang/core/string",
@@ -12,6 +13,7 @@ import {
 pkgtype(kind: "executable")
 
 options(
-  "native-stub": [ "boot_time.c" ],
+  "native-stub": [ "boot_time.c", "iana_paths.c" ],
+  link: { "native": { "stub-cc-flags": "${build.IANA_CFLAGS}" } },
   supported_targets: "native",
 )

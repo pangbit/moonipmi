@@ -2,6 +2,7 @@
 """Compare the real read-only LAN statistics CLI with ipmitool on localhost."""
 import argparse
 import json
+import os
 import socket
 import subprocess
 import threading
@@ -13,7 +14,7 @@ import reference_profile
 import shared_bmc
 
 
-def execute_cli(executable, model, command, *, options=None, password="primary", timezone="UTC", iana_file=None):
+def execute_cli(executable, model, command, *, options=None, password="primary", timezone="UTC", iana_file=None, inherit_user_home=False):
     """Run the actual CLI against one isolated synthetic loopback BMC."""
     trace = {"authenticated": False, "closed": False, "commands": []}
     stop, errors = threading.Event(), []
@@ -37,6 +38,9 @@ def execute_cli(executable, model, command, *, options=None, password="primary",
         argv = [executable] + [v.replace("{port}", str(server.getsockname()[1])) for v in options] + command
         environment = reference_profile.environment()
         environment["TZ"] = timezone
+        if inherit_user_home:
+            # Preserve the real caller's value; fixtures live inside the project.
+            environment["HOME"] = os.environ["HOME"]
         if iana_file is not None:
             environment["IPMI_IANA_FILE"] = str(iana_file)
         if password in ("primary", "precedence"):

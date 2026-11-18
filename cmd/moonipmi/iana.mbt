@@ -72,10 +72,50 @@ fn iana_name(names : Map[UInt32, Bytes], id : Int32) -> Bytes {
 }
 
 ///|
-// Explicit data file only. Default path discovery/install rules remain open.
+extern "C" fn iana_directory(user : Bool) -> Bytes = "moonipmi_iana_directory"
+
+///|
+fn iana_paths(
+  user_root : String?,
+  user_directory : String,
+  system_directory : String,
+) -> Array[String] {
+  let paths = []
+  if user_root is Some(root) {
+    paths.push("\{root}/\{user_directory}/enterprise-numbers")
+  }
+  paths.push("\{system_directory}/enterprise-numbers")
+  paths
+}
+
+///|
+// Only failure to open the user file selects the system file. An opened empty
+// or malformed file is authoritative; do not merge tables or retry on contents.
+async fn read_iana_paths(paths : Array[String]) -> Map[UInt32, Bytes] {
+  for path in paths {
+    let file = @fs.open(path, mode=ReadOnly) catch {
+      @os_error.OSError(_) => continue
+      error => raise error
+    }
+    defer file.close()
+    return iana_names(file.read_all().binary())
+  }
+  // Keep the existing fixed/unknown fallback. Upstream missing-file diagnostics
+  // and empty-registry behavior remain separate compatibility differences.
+  Map([])
+}
+
+///|
 async fn load_iana_names() -> Map[UInt32, Bytes] {
   match @env.get_env_var("IPMI_IANA_FILE") {
     Some(path) => iana_names(@fs.read_file(path).binary())
-    None => Map([])
+    None =>
+      read_iana_paths(
+        iana_paths(
+          @env.get_env_var("HOME"),
+          @utf8.decode(iana_directory(true)),
+          @utf8.decode(iana_directory(false)),
+        ),
+      )
   }
 }
