@@ -288,6 +288,8 @@ async fn run_case() -> Unit {
         run_session_case(client, parts)
       } else if parts[0] == "authcap" || parts[0] == "lan-stats" {
         run_network_status_case(client, parts)
+      } else if parts[0] == "lan-configuration" || parts[0] == "lan-parameter" {
+        run_lan_configuration_case(client, parts)
       } else if parts[0] == "lan-ipv4" || parts[0] == "lan-ipv4-parameter" {
         run_lan_ipv4_case(client, parts)
       } else {

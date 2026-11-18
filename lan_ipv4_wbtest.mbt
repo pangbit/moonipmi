@@ -2,7 +2,7 @@
 test "LAN IPv4 selectors lengths revisions and raw values are preserved" {
   for
     (p, code, size) in [
-      (AddressSource, 4, 1),
+      (LanIpv4Parameter::AddressSource, 4, 1),
       (Address, 3, 4),
       (SubnetMask, 6, 4),
       (MacAddress, 5, 6),
@@ -37,10 +37,10 @@ test "LAN IPv4 selectors lengths revisions and raw values are preserved" {
 }
 
 ///|
-test "LAN IPv4 decoders reject incomplete extra and failed parameter responses" {
+test "LAN IPv4 decoders preserve extra bytes and reject incomplete or failed responses" {
   for
     p in [
-      AddressSource,
+      LanIpv4Parameter::AddressSource,
       Address,
       SubnetMask,
       MacAddress,
@@ -51,7 +51,7 @@ test "LAN IPv4 decoders reject incomplete extra and failed parameter responses" 
       VlanId,
       VlanPriority,
     ] {
-    for n in [0, p.data_size(), p.data_size() + 2] {
+    for n in [0, p.data_size()] {
       rejected(() => {
         ignore(
           Response::{ completion_code: 0, data: Bytes::make(n, 0), }.lan_ipv4_parameter(
@@ -60,6 +60,12 @@ test "LAN IPv4 decoders reject incomplete extra and failed parameter responses" 
         )
       })
     }
+    let raw = Bytes::make(p.data_size() + 2, 0xaa)
+    let field = Response::{ completion_code: 0, data: raw, }.lan_ipv4_parameter(
+      p,
+    )
+    assert_eq(field.data, Bytes::make(p.data_size(), 0xaa))
+    assert_eq(field.raw, raw)
     for code in [0x80, 0xc9, 0xcc, 0xd4] {
       rejected(() => {
         ignore(

@@ -54,13 +54,13 @@ pub fn Response::lan_ipv4_parameter(
   parameter : LanIpv4Parameter,
 ) -> LanIpv4Field raise ProtocolError {
   let raw = command_data(self, "Get LAN Configuration Parameters")
-  guard raw.length() == parameter.data_size() + 1 else {
+  guard raw.length() >= parameter.data_size() + 1 else {
     raise invalid("LAN IPv4 parameter has an invalid response length")
   }
   {
     parameter,
     revision: raw[0].to_int(),
-    data: slice(raw, 1, raw.length()),
+    data: slice(raw, 1, parameter.data_size() + 1),
     raw,
   }
 }
@@ -154,7 +154,7 @@ pub async fn Client::lan_ipv4_configuration(
     let mut vlan_priority : Int32? = None
     for
       parameter in [
-        AddressSource,
+        LanIpv4Parameter::AddressSource,
         Address,
         SubnetMask,
         MacAddress,

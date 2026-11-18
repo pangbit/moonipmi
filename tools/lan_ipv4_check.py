@@ -46,7 +46,7 @@ class LanIpv4:
 
 
 def field(p, raw):
-    return {"parameter": p, "revision": raw[0], "data": list(raw[1:]), "raw": list(raw)}
+    return {"parameter": p, "revision": raw[0], "data": list(raw[1:1+len(DATA[p])]), "raw": list(raw)}
 
 
 def config_value(model):
@@ -200,11 +200,13 @@ def main():
             kwargs = {"responses": {p: (raw, 0)}}
             moon, mid = run(LanIpv4(**kwargs), True)
             ref, rid = run(LanIpv4(**kwargs), False)
-            assert moon.returncode > 0 and b"invalid response length" in moon.stdout + moon.stderr
             assert ref.returncode == 0
             if size > len(normal):
-                assert selected_output(ref.stdout) == projection(config_value(LanIpv4()))
-            record(f"configuration.parameter-{p}.length-{size}", "DIVERGENT_EXTRA_RESPONSE_BYTES" if size > len(normal) else "OBSERVED_REFERENCE_SHORT_RESPONSE", [mid, rid],
+                assert moon.returncode == 0 and json.loads(moon.stdout) == config_value(LanIpv4(**kwargs))
+                assert selected_output(ref.stdout) == projection(json.loads(moon.stdout))
+            else:
+                assert moon.returncode > 0 and b"invalid response length" in moon.stdout + moon.stderr
+            record(f"configuration.parameter-{p}.length-{size}", "PASS_SELECTED_FIELD_PROJECTION" if size > len(normal) else "OBSERVED_REFERENCE_SHORT_RESPONSE", [mid, rid],
                    scope="short-response values beyond supplied bytes are recorded without assuming stability")
 
     # A full print has additional failure points that the explicitly selected API

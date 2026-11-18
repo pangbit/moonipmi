@@ -194,8 +194,10 @@ pub async fn Client::device_guid(Self) -> DeviceGuid
 pub async fn Client::fru_info(Self, Byte) -> FruInfo
 pub async fn Client::fru_inventory(Self, Byte, max_bytes? : Int32, timeout_ms? : Int32) -> FruInventory
 pub async fn Client::global_enables(Self) -> GlobalEnables
+pub async fn Client::lan_configuration(Self, Int32, timeout_ms? : Int32) -> Array[LanParameterResult]
 pub async fn Client::lan_ipv4_configuration(Self, Int32, timeout_ms? : Int32) -> LanIpv4Configuration
 pub async fn Client::lan_ipv4_parameter(Self, LanIpv4Parameter, channel? : Int32) -> LanIpv4Field
+pub async fn Client::lan_parameter(Self, LanParameter, channel? : Int32) -> LanParameterField
 pub async fn Client::lan_statistics(Self, Int32, timeout_ms? : Int32) -> LanStatistics
 pub async fn Client::power_on_hours(Self) -> PowerOnHours
 pub async fn Client::read(Self, ReadCommand) -> Response
@@ -394,6 +396,57 @@ pub fn LanIpv4ParameterResult::not_equal(Self, Self) -> Bool
 pub fn LanIpv4ParameterResult::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
+pub(all) enum LanParameter {
+  SetInProgress
+  AuthenticationSupport
+  AuthenticationEnables
+  AddressSource
+  Address
+  SubnetMask
+  MacAddress
+  SnmpCommunity
+  IpHeader
+  ArpControl
+  GratuitousArpInterval
+  DefaultGatewayAddress
+  DefaultGatewayMac
+  BackupGatewayAddress
+  BackupGatewayMac
+  VlanId
+  VlanPriority
+  CipherSuiteCount
+  CipherSuites
+  CipherPrivileges
+  BadPasswordThreshold
+}
+pub fn LanParameter::equal(Self, Self) -> Bool
+pub fn LanParameter::not_equal(Self, Self) -> Bool
+pub fn LanParameter::selector(Self) -> Byte
+pub fn LanParameter::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct LanParameterField {
+  parameter : LanParameter
+  revision : Int32
+  data : Bytes
+  raw : Bytes
+}
+pub fn LanParameterField::equal(Self, Self) -> Bool
+pub fn LanParameterField::not_equal(Self, Self) -> Bool
+pub fn LanParameterField::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct LanParameterResult {
+  parameter : LanParameter
+  completion_code : Int32
+  field : LanParameterField?
+  raw : Bytes
+}
+pub fn LanParameterResult::equal(Self, Self) -> Bool
+pub fn LanParameterResult::not_equal(Self, Self) -> Bool
+pub fn LanParameterResult::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
 pub struct LanStatistics {
   ip_received : Int32
   ip_header_errors : Int32
@@ -472,6 +525,7 @@ pub fn Response::equal(Self, Self) -> Bool
 pub fn Response::fru_info(Self) -> FruInfo raise ProtocolError
 pub fn Response::global_enables(Self) -> GlobalEnables raise ProtocolError
 pub fn Response::lan_ipv4_parameter(Self, LanIpv4Parameter) -> LanIpv4Field raise ProtocolError
+pub fn Response::lan_parameter(Self, LanParameter) -> LanParameterField raise ProtocolError
 pub fn Response::lan_statistics(Self) -> LanStatistics raise ProtocolError
 pub fn Response::not_equal(Self, Self) -> Bool
 pub fn Response::power_on_hours(Self) -> PowerOnHours raise ProtocolError
