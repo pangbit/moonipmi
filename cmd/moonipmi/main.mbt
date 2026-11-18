@@ -1,7 +1,8 @@
 ///|
 let usage : String =
   #|Usage: moonipmi [options] lan stats get [channel]
-  #|Read-only LAN statistics; omit channel to discover the first LAN in 1..13.
+  #|       moonipmi [options] lan alert print [channel [destination]]
+  #|Read-only LAN statistics and configured alerts; omit channel to discover 1..13.
   #|  -H host       Single authorised BMC host or IP address (required)
   #|  -p port       UDP port (default 623)
   #|  -U username   User name (required, 1..16 UTF-8 bytes)
@@ -11,10 +12,10 @@ let usage : String =
   #|  -L USER[+]    Fixed User privilege; RAKP role remains 0x02
   #|  -N seconds    Per-exchange timeout, 1..60 (default 2); read total 10 seconds
   #|  -R 1          One attempt; no automatic retry
-  #|  -c            Accepted; statistics retain reference text output
+  #|  -c            Accepted; statistics and alerts retain reference text output
   #|  -h / -V       This help / moonipmi version
   #|Options precede the command. Attached values and short flag clusters work.
-  #|Other commands/options, argv/file/prompt passwords and counter clearing are absent.
+  #|Other commands/options, argv/file/prompt passwords, alert writes and clearing are absent.
   #|Defaults, error text, packet validation and cleanup are not full ipmitool parity.
   #|
 
@@ -42,7 +43,7 @@ async fn run_cli() -> Unit {
     Help => @stdio.stdout.write(usage)
     Version =>
       @stdio.stdout.write("moonipmi 0.1.0 (unreleased read-only CLI)\n")
-    Statistics(options) => {
+    Read(options, command) => {
       let password = password_from_environment()
       let username = @utf8.encode(options.username)
       guard username.length() >= 1 && username.length() <= 16 else {
@@ -56,14 +57,30 @@ async fn run_cli() -> Unit {
         timeout_ms=options.exchange_timeout_ms,
       )
       defer client.abort()
-      let statistics = match options.channel {
-        Some(channel) => client.lan_statistics(channel)
-        None => {
+      match (command, options.channel) {
+        (Statistics, Some(channel)) =>
+          @stdio.stdout.write(statistics_text(client.lan_statistics(channel)))
+        (Statistics, None) => {
           let (_, result) = client.lan_statistics_auto()
-          result
+          @stdio.stdout.write(statistics_text(result))
+        }
+        (Alerts(Some(destination)), Some(channel)) =>
+          @stdio.stdout.write(
+            alert_text(client.lan_alert_destination(channel, destination)),
+          )
+        (Alerts(_), channel) => {
+          let alerts = match channel {
+            Some(channel) => client.lan_alerts(channel)
+            None => {
+              let (_, result) = client.lan_alerts_auto()
+              result
+            }
+          }
+          let (output, errors) = alerts_text(alerts)
+          @stdio.stdout.write(output)
+          @stdio.stderr.write(errors)
         }
       }
-      @stdio.stdout.write(statistics_text(statistics))
       client.close()
     }
   }

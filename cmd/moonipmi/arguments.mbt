@@ -16,7 +16,13 @@ struct Options {
 enum Invocation {
   Help
   Version
-  Statistics(Options)
+  Read(Options, ReadCommand)
+}
+
+///|
+enum ReadCommand {
+  Statistics
+  Alerts(Int32?)
 }
 
 ///|
@@ -69,7 +75,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
       match flag {
         "h" => return Help
         "V" => return Version
-        "c" => () // Reference statistics output ignores CSV mode.
+        "c" => () // Reference statistics and alert output ignore CSV mode.
         "E" => environment_password = true
         "H" | "p" | "U" | "I" | "C" | "L" | "N" | "R" => {
           let value = if cursor < token.length() {
@@ -115,13 +121,29 @@ fn invocation(args : Array[String]) -> Invocation raise {
     }
   }
   let command = args[index:]
-  guard command.length() == 3 || command.length() == 4 else {
-    raise CliError("usage: moonipmi [options] lan stats get [channel]")
+  let read_command = if (command.length() == 3 || command.length() == 4) &&
+    command[0] == "lan" &&
+    command[1] == "stats" &&
+    command[2] == "get" {
+    Statistics
+  } else if command.length() >= 3 &&
+    command.length() <= 5 &&
+    command[0] == "lan" &&
+    command[1] == "alert" &&
+    command[2].to_lower() == "print" {
+    Alerts(
+      if command.length() == 5 {
+        Some(number(command[4], 0, 255))
+      } else {
+        None
+      },
+    )
+  } else {
+    raise CliError(
+      "only lan stats get and lan alert print are supported; see -h",
+    )
   }
-  guard command[0] == "lan" && command[1] == "stats" && command[2] == "get" else {
-    raise CliError("only the read-only lan stats get command is supported")
-  }
-  let channel = if command.length() == 4 {
+  let channel = if command.length() >= 4 {
     Some(number(command[3], 1, 14))
   } else {
     None
@@ -129,5 +151,5 @@ fn invocation(args : Array[String]) -> Invocation raise {
   guard !host.is_empty() && !username.is_empty() && environment_password else {
     raise CliError("-H, -U and -E are required; see -h")
   }
-  Statistics({ host, port, username, exchange_timeout_ms, channel, })
+  Read({ host, port, username, exchange_timeout_ms, channel, }, read_command)
 }

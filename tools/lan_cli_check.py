@@ -13,6 +13,46 @@ import reference_profile
 import shared_bmc
 
 
+def execute_cli(executable, model, command, *, options=None, password="primary"):
+    """Run the actual CLI against one isolated synthetic loopback BMC."""
+    trace = {"authenticated": False, "closed": False, "commands": []}
+    stop, errors = threading.Event(), []
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as server:
+        server.bind(("127.0.0.1", 0))
+        server.settimeout(0.1)
+
+        def worker():
+            try:
+                shared_bmc.serve(server, stop, trace, command_handler=model.command, max_exchanges=96)
+            except shared_bmc.Stopped:
+                pass
+            except Exception as error:
+                errors.append(type(error).__name__)
+
+        thread = threading.Thread(target=worker, daemon=True)
+        thread.start()
+        defaults = ["-I", "lanplus", "-C", "17", "-L", "USER+", "-U", "tester", "-E",
+                    "-H", "127.0.0.1", "-p", "{port}", "-N", "1", "-R", "1"]
+        options = defaults if options is None else options
+        argv = [executable] + [v.replace("{port}", str(server.getsockname()[1])) for v in options] + command
+        environment = reference_profile.environment()
+        if password in ("primary", "precedence"):
+            environment["IPMITOOL_PASSWORD"] = "synthetic-password"
+        if password in ("fallback", "precedence"):
+            environment["IPMI_PASSWORD"] = "synthetic-password" if password == "fallback" else "deliberately-not-the-password"
+        if password == "empty-primary":
+            environment.update(IPMITOOL_PASSWORD="", IPMI_PASSWORD="synthetic-password")
+        started = time.monotonic()
+        try:
+            result = subprocess.run(argv, capture_output=True, stdin=subprocess.DEVNULL, env=environment, timeout=15)
+        finally:
+            stop.set()
+            thread.join(timeout=2)
+        elapsed = time.monotonic() - started
+        assert not thread.is_alive() and not errors, errors
+    return result, trace, elapsed
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--moon-client", required=True)
@@ -23,41 +63,8 @@ def main():
     executions, leaves = [], []
 
     def run(model, moon, command, *, options=None, password="primary"):
-        trace = {"authenticated": False, "closed": False, "commands": []}
-        stop, errors = threading.Event(), []
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as server:
-            server.bind(("127.0.0.1", 0))
-            server.settimeout(0.1)
-
-            def worker():
-                try:
-                    shared_bmc.serve(server, stop, trace, command_handler=model.command, max_exchanges=96)
-                except shared_bmc.Stopped:
-                    pass
-                except Exception as error:
-                    errors.append(type(error).__name__)
-
-            thread = threading.Thread(target=worker, daemon=True)
-            thread.start()
-            defaults = ["-I", "lanplus", "-C", "17", "-L", "USER+", "-U", "tester", "-E",
-                        "-H", "127.0.0.1", "-p", "{port}", "-N", "1", "-R", "1"]
-            options = defaults if options is None else options
-            argv = [args.moon_client if moon else ipmitool] + [v.replace("{port}", str(server.getsockname()[1])) for v in options] + command
-            environment = reference_profile.environment()
-            if password in ("primary", "precedence"):
-                environment["IPMITOOL_PASSWORD"] = "synthetic-password"
-            if password in ("fallback", "precedence"):
-                environment["IPMI_PASSWORD"] = "synthetic-password" if password == "fallback" else "deliberately-not-the-password"
-            if password == "empty-primary":
-                environment.update(IPMITOOL_PASSWORD="", IPMI_PASSWORD="synthetic-password")
-            started = time.monotonic()
-            try:
-                result = subprocess.run(argv, capture_output=True, stdin=subprocess.DEVNULL, env=environment, timeout=15)
-            finally:
-                stop.set()
-                thread.join(timeout=2)
-            elapsed = time.monotonic() - started
-            assert not thread.is_alive() and not errors, errors
+        result, trace, elapsed = execute_cli(args.moon_client if moon else ipmitool, model, command,
+                                           options=options, password=password)
         allowed = {(6, 0x3b), (6, 0x3c), (6, 0x42), (12, 4)}
         if not moon:
             allowed |= {(6, 1), (0x2c, 0), (0x2c, 0x3e)}
@@ -67,7 +74,7 @@ def main():
                  if (r["netfn"], r["command"]) in ((6, 0x42), (12, 4))]
         assert reads == model.requests
         index = len(executions)
-        executions.append({"id": index, "client": "moonipmi" if moon else "ipmitool", "argv": argv,
+        executions.append({"id": index, "client": "moonipmi" if moon else "ipmitool", "argv": result.args,
                            "environment_case": password, "stdout_hex": result.stdout.hex(), "stderr_hex": result.stderr.hex(),
                            "exit_code": result.returncode, "trace": trace, "elapsed_seconds": elapsed})
         return result, index

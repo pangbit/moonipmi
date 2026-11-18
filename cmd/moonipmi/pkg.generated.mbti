@@ -11,6 +11,8 @@ type Invocation
 
 type Options
 
+type ReadCommand
+
 // Type aliases
 
 // Traits
