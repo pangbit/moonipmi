@@ -56,6 +56,8 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `mc selftest` / `bmc selftest` | One empty-payload `06/04` stored-result read; reference text and exit 1 for result codes `56/57/58/ff`, exit 0 otherwise / 无参数读取已有自检结果；结果码 `56/57/58/ff` 退出 1，其余退出 0 |
 | `chassis selftest` | The same read with chassis-specific text and exit 0 for every complete valid result / 同一读取采用机箱专用文本，完整合法结果均退出 0 |
 | `chassis status` | One empty-payload `00/01` read; complete status text including optional front-panel controls / 一次无参数读取，输出完整状态文本及可选前面板控制状态 |
+| `chassis poh` | Reference single-precision POH text; exact SDK counter retained / 参考单精度通电计数文本，SDK 仍保留精确计数 |
+| `chassis identify [interval|force]` | Default 15s, timed/off and force via `00/04`, including force warning and reference help/exit behavior / 默认 15 秒、定时关闭及强制识别，保留 force 警告和参考帮助/退出行为 |
 | `chassis power status` / `power status` | The same read and complete-layout decoder; one reference power-state line / 同一读取和完整布局解码器，输出参考单行电源状态 |
 | `chassis power <action>` / `power <action>` | Explicit on/up/off/down/cycle/reset/diag/soft/acpi through `00/02`; reference text, state, completion and close behavior / 通过 `00/02` 执行显式电源操作，保留参考文本、状态、完成码和关闭行为 |
 | `-H`, `-p` | Required single hostname/address; UDP port defaults to 623, accepts 1..65535; dependency resolver selects one address / 必填单个主机名或地址，端口默认 623、允许 1..65535，由依赖解析一个地址 |
@@ -310,6 +312,19 @@ All cases compare stdout/stderr/exit/state/read order against the fixed referenc
 合成电源状态变化、帮助/无效输入、多余参数/数据、完成码错误、响应迟到和关闭失败；
 全部对照固定参考的 stdout/stderr/退出/状态/读取顺序。
 
+## POH and identify / 通电计数与识别
+
+`chassis poh` matches the reference's single-precision day/hour/minute text while
+preserving exact API arithmetic. `chassis identify` supports default, numeric
+interval and force requests, including reference numeric syntax, force warning,
+late-response uncertainty and close diagnostics. The aux checker runs
+**66 executions / 34 leaves per platform**, comparing output, exit, request bytes
+and close behavior for normal and failure cases.
+
+`chassis poh` 对齐参考单精度天/小时/分钟文本，SDK 仍保留精确计算。`chassis identify`
+支持默认、数字 interval 和 force 请求，保留参考数字语法、force 警告、响应迟到的不确定性和关闭诊断。
+辅助检查器每平台执行 66 次、形成 34 个叶项，对照正常及失败场景的输出、退出码、请求字节和关闭行为。
+
 ## Focused evidence / 针对性证据
 
 ```sh
@@ -351,6 +366,10 @@ python3 tools/power_control_cli_check.py \
   --reference-profile _build/ipmitool-reference/profile.json \
   --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
   --output _build/power-control-cli-comparison.json
+python3 tools/chassis_aux_cli_check.py \
+  --reference-profile _build/ipmitool-reference/profile.json \
+  --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
+  --output _build/chassis-aux-cli-comparison.json
 python3 tools/chassis_cli_check.py --policy-list \
   --reference-profile _build/ipmitool-reference/profile.json \
   --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \

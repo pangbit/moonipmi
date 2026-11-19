@@ -38,7 +38,7 @@
 - 机箱能力/重启原因、有界基础 FRU 清单与 SEL 记录，限制总量与整体时长。SEL 信息保留所有版本字节，已知重启原因文字与 ipmitool 1.8.19 一致，见 [只读诊断](docs/DIAGNOSTICS.md)。
 - 有界 SDR 仓库遍历、Full/Compact 记录、常见线性工程值、阈值/离散状态及单位，见 [SDR 支持](docs/SDR.md)。
 
-仅 Chassis Power Control（`00/02`）作为有状态命令实现，不包含其他硬件控制写操作、
+仅 Chassis Power Control（`00/02`）与 Identify（`00/04`）作为有状态命令实现，不包含其他硬件控制写操作、
 通用网络命令入口、通用 OEM 命令族/SOL、FRU 写入或 SEL 修改、Device SDR、桥接、IPMI 1.5、
 密码套件协商、Kg 覆盖或自动重连。会话管理与 SDR 预留不修改硬件配置。
 非线性/OEM 换算和共享 Compact 展开明确标记为不支持。用户名/密码长度分别为 1..16 / 1..20 字节。
@@ -85,6 +85,7 @@ python3 tools/interop.py _build/native/debug/build/examples/loopback/loopback.ex
 自检命令读取已有结果，保留各自参考文本/退出码；含 LAN 自动通道选择、参考状态文本及环境凭据（`-E`）。
 `chassis status`、`chassis power status` 和 `power status` 通过一次既有读取输出完整正常状态文本；
 显式 `chassis power` 与 `power` 支持 on/off/cycle/reset/diag/soft，并保留参考输出和关闭行为。
+`chassis poh` 提供参考通电计数文本和单精度舍入；`chassis identify` 支持默认、定时关闭和强制识别。
 `chassis policy list` 及其[类型化查询 API](docs/POWER_RESTORE_POLICIES.md)通过固定 NO_CHANGE
 请求列出支持的电源恢复策略。
 `chassis restart_cause` [输出已存重启原因](docs/RESTART_CAUSE_CLI.md)，包含保留值文本，不发起重启。

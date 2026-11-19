@@ -930,15 +930,14 @@ def main():
             assert model.requests == [(0, 1, "")] and not trace["closed"]
             record(f"C05.cli.{name}.short-{size}", "PASS_MOON_LOCAL_BOUNDARY_ONLY", [mid], reason="No unchecked reference tail reads assumed")
 
-    for name, command in [("identify", ["chassis", "identify"]),
-                          ("bootdev", ["chassis", "bootdev", "pxe"]), ("case-sensitive", ["chassis", "STATUS"])]:
+    for name, command in [("bootdev", ["chassis", "bootdev", "pxe"]), ("case-sensitive", ["chassis", "STATUS"])]:
         model = Chassis(bytes(3))
         moon, trace, mid = run(model, True, command)
         assert moon.returncode == 1 and not moon.stdout and moon.stderr.startswith(b"moonipmi: ")
         assert not trace["commands"] and not trace["authenticated"] and not model.requests
         record("chassis.cli.rejected." + name, "PASS_MOON_LOCAL_BOUNDARY_ONLY", [mid])
 
-    finish("Actual chassis status/chassis power status/power status full normal text/exits/reads plus three MC/LAN regressions; synthetic suite17/User+ localhost only; not complete chassis/power/CLI parity", 73, 40)
+    finish("Actual chassis status/chassis power status/power status full normal text/exits/reads plus three MC/LAN regressions; synthetic suite17/User+ localhost only; not complete chassis/power/CLI parity", 72, 39)
 
 
 if __name__ == "__main__":

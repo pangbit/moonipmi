@@ -86,6 +86,23 @@ including actual power-state transitions and close failures.
 
 `tools/power_control_cli_check.py` 每平台覆盖 64 次执行、32 个叶项，包括实际合成电源状态变化和关闭失败。
 
+## POH and identify / 通电计数与识别
+
+`chassis poh` uses the reference's single-precision `float` computation for
+`POH Counter` output; the SDK retains exact `UInt64` minutes. `chassis identify`
+supports zero data (default 15 seconds), one-byte interval and two-byte force.
+Interval text uses reference numeric parsing, while `chassis identify help`
+keeps the reference's extended help and exit 1. Force completion failures include
+the reference warning and trailing blank line. `tools/chassis_aux_cli_check.py`
+covers **66 executions / 34 leaves per platform**, including max-value rounding,
+request lengths, interval forms, completion errors and late/close responses.
+
+`chassis poh` 使用参考单精度 `float` 计算 `POH Counter` 文本，SDK 仍保留精确 `UInt64` 分钟。
+`chassis identify` 支持零数据默认 15 秒、单字节 interval 和双字节 force。interval 使用参考数字语法；
+`chassis identify help` 保留扩展帮助和退出 1，force 失败包含参考警告及尾随空行。
+`tools/chassis_aux_cli_check.py` 每平台执行 66 次、形成 34 个叶项，覆盖最大值舍入、请求长度、
+interval 形式、完成码及迟到/关闭响应。
+
 ## Focused evidence / 针对性证据
 
 ```sh
@@ -97,7 +114,7 @@ python3 tools/chassis_cli_check.py \
 ```
 
 The checker uses real CLI binaries and synthetic environment credentials against
-separately reset loopback peers. Its 73 executions / 40 leaves include 24 complete
+separately reset loopback peers. Its 72 executions / 39 leaves include 24 complete
 chassis/power text/exit/request matches, three affected regressions (nonzero MC
 self-test result, automatic LAN statistics, explicit LAN alert), six retained
 length/completion/cleanup differences, and ten local boundaries (four short layouts

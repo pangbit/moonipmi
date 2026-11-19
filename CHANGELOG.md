@@ -2,6 +2,12 @@
 
 ## Unreleased / 未发布
 
+- Add `chassis poh` with reference single-precision day/hour/minute formatting,
+  and `chassis identify` with default, interval/off and force modes, including
+  force warnings and reference help/error behavior.
+- 新增 `chassis poh` 的参考单精度天/小时/分钟显示，以及 `chassis identify` 的默认、
+  定时关闭和强制识别模式，包含 force 警告和参考帮助/错误行为。
+
 - Add typed Chassis Power Control (`00/02`) and `chassis power`/`power` actions
   for on/up/off/down/cycle/reset/diag/soft/acpi. Match reference output, state,
   completion and close behavior; late responses are uncertain and never retried.

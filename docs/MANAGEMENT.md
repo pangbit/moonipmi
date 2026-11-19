@@ -28,12 +28,13 @@ The [native status CLI](CLI.md) now connects `mc getenables` and `mc watchdog ge
 reference text and exits. Its CLI checker defines 52 executions across 30 leaves.
 The later [stored self-test CLI](SELFTEST_CLI.md) also exposes `mc/bmc selftest`
 and `chassis selftest`, retaining their different complete text and result exits.
-POH and other management CLI commands remain absent; strict lengths,
+The POH CLI is now implemented with reference display rounding; other management
+CLI commands remain absent. Strict lengths,
 diagnostics, authentication and cleanup differences remain open.
 
 [原生状态 CLI](CLI.md)现已将 `mc getenables`、`mc watchdog get`（含参考 `bmc` 别名）接到
 已有 API，输出完整正常参考文本及退出码；独立检查器含 52 次执行、30 个叶项。后续[已有自检结果 CLI](SELFTEST_CLI.md)也接入 `mc/bmc selftest`
-和 `chassis selftest`，保留各自完整文本与结果退出码。POH 和其他管理 CLI 仍缺失，严格长度、
+和 `chassis selftest`，保留各自完整文本与结果退出码。POH CLI 已按参考显示舍入实现，其他管理 CLI 仍缺失，严格长度、
 诊断、认证及清理差异保留。
 
 The later [`mc info` / `bmc info` CLI](MC_INFO_CLI.md) uses the existing Device ID
@@ -83,7 +84,9 @@ Reading stored self-test results does not initiate a test/reset. A valid result 
 
 ## Known behavior differences / 已知行为差异
 
-The reference computes POH display values using `float`. For a synthetic multiplier of 1 and count **16,777,217**, both clients read the same bytes, but the reference prints **11,650 days, 20 hours, 16 minutes**; the exact API value corresponds to **17 minutes**. The differential leaf is `DIVERGENT_DISPLAY_PRECISION`, not PASS. Recommendation for K10 review: preserve exact raw/API values, and decide separately whether a future compatibility CLI must reproduce reference display rounding. No existing API/default was changed to hide this difference.
+The reference computes POH display values using `float`. For a synthetic multiplier of 1 and count **16,777,217**, both clients read the same bytes and the CLI prints **11,650 days, 20 hours, 16 minutes**; the exact API value corresponds to **17 minutes**. The differential leaf was `DIVERGENT_DISPLAY_PRECISION`. The CLI now reproduces
+reference display rounding, including max-value behavior, while preserving exact
+raw/API values. See `tools/chassis_aux_cli_check.py` for 66 executions / 34 leaves.
 
 参考使用单精度浮点计算显示值。上述合成输入中，两客户端原始值一致，但参考显示少一分钟。该叶项明确标记显示精度差异，未记通过。K10 建议供审核：库继续保留无损原始值及精确值，未来兼容 CLI 是否复现参考舍入另行裁决；本轮未改动既有 API 或默认值来掩盖差异。
 

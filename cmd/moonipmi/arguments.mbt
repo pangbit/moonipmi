@@ -32,6 +32,8 @@ enum ReadCommand {
   SelfTest(chassis~ : Bool)
   ChassisStatus(power_only~ : Bool)
   PowerControl(String)
+  PowerOnHours
+  Identify(String)
   PowerPolicies
   RestartCause
   BootParameter(Byte, Byte)
@@ -181,6 +183,14 @@ fn invocation(args : Array[String]) -> Invocation raise {
     ChassisStatus(power_only=true)
   } else if command.length() >= 2 &&
     command[0] == "chassis" &&
+    command[1] == "identify" {
+    Identify(if command.length() >= 3 { command[2] } else { "" })
+  } else if command.length() >= 2 &&
+    command[0] == "chassis" &&
+    command[1] == "poh" {
+    PowerOnHours
+  } else if command.length() >= 2 &&
+    command[0] == "chassis" &&
     command[1] == "power" {
     PowerControl(if command.length() >= 3 { command[2] } else { "help" })
   } else if command.length() >= 1 && command[0] == "power" {
@@ -256,6 +266,8 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | SelfTest(_)
     | ChassisStatus(_)
     | PowerControl(_)
+    | PowerOnHours
+    | Identify(_)
     | PowerPolicies
     | RestartCause
     | BootParameter(_, _) => None

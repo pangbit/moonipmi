@@ -190,6 +190,39 @@ pub extend PowerControlAction with Eq::{equal, not_equal}
 pub extend PowerControlAction with @debug.Debug::{to_repr}
 
 ///|
+/// Chassis Identify (`00/04`) request variants.
+#derive(Eq, @debug.Debug)
+pub(all) enum IdentifyRequest {
+  Default
+  Interval(Byte)
+  Force
+}
+
+///|
+/// Execute one Chassis Identify request. The response retains the completion code.
+///
+/// ```mbt nocheck
+/// let response = client.identify(Interval(10))
+/// ```
+pub async fn Client::identify(
+  self : Client,
+  request : IdentifyRequest,
+) -> Response {
+  let data = match request {
+    Default => b""
+    Interval(value) => Bytes::from_array([value])
+    Force => b"\x00\x01"
+  }
+  self.exchange(0, 4, data)
+}
+
+///|
+pub extend IdentifyRequest with Eq::{equal, not_equal}
+
+///|
+pub extend IdentifyRequest with @debug.Debug::{to_repr}
+
+///|
 /// Get Power-On Hours Counter. Preserve the reported unit, including zero.
 #derive(Eq, @debug.Debug)
 pub struct PowerOnHours {
@@ -215,8 +248,18 @@ pub fn Response::power_on_hours(
 }
 
 ///|
+/// Read the Get Power-On Hours Counter response without interpreting it.
+///
+/// ```mbt nocheck
+/// let response = client.power_on_hours_response()
+/// ```
+pub async fn Client::power_on_hours_response(self : Client) -> Response {
+  self.exchange(0, 0x0f, b"")
+}
+
+///|
 pub async fn Client::power_on_hours(self : Client) -> PowerOnHours {
-  self.exchange(0, 0x0f, b"").power_on_hours()
+  self.power_on_hours_response().power_on_hours()
 }
 
 ///|

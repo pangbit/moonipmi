@@ -170,6 +170,39 @@ test "CLI accepts chassis status and explicit power controls" {
 }
 
 ///|
+test "CLI parses identify requests and preserves interval text" {
+  let prefix = ["-E", "-H127.0.0.1", "-Utester"]
+  for
+    (args, expected) in [
+      (["chassis", "identify"], ""),
+      (["chassis", "identify", "force"], "force"),
+      (["chassis", "identify", "010"], "010"),
+      (["chassis", "identify", "help"], "help"),
+      (["chassis", "identify", "invalid", "ignored"], "invalid"),
+    ] {
+    guard invocation(prefix + args) is Read(options, Identify(argument)) else {
+      fail("expected identify request")
+    }
+    assert_eq(options.channel, None)
+    assert_eq(argument, expected)
+  }
+}
+
+///|
+test "CLI parses POH and ignores reference trailing arguments" {
+  let prefix = ["-E", "-H127.0.0.1", "-Utester"]
+  guard invocation(prefix + ["chassis", "poh", "ignored"])
+    is Read(options, PowerOnHours) else {
+    fail("expected POH read")
+  }
+  assert_eq(options.channel, None)
+  let result = Ok(invocation(prefix + ["chassis", "POH"])) catch {
+    error => Err(error)
+  }
+  guard result is Err(_) else { fail("case-sensitive POH alias was accepted") }
+}
+
+///|
 test "CLI policy list ignores reference trailing words and rejects policy changes" {
   let prefix = ["-E", "-H127.0.0.1", "-Utester"]
   guard invocation(prefix + ["chassis", "policy", "list", "always-on", "15"])

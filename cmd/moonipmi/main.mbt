@@ -12,6 +12,8 @@ let usage : String =
   #|       moonipmi [options] chassis status
   #|       moonipmi [options] chassis power status | power status
   #|       moonipmi [options] chassis power <action> | power <action>
+  #|       moonipmi [options] chassis poh
+  #|       moonipmi [options] chassis identify [interval|force]
   #|       moonipmi [options] chassis policy list
   #|       moonipmi [options] chassis restart_cause
   #|       moonipmi [options] chassis bootparam get <0..7> [set-selector]
@@ -106,6 +108,8 @@ async fn run_cli() -> Int32 {
           )
         (PowerControl(action), _) =>
           exit_code = run_power_control(client, action)
+        (PowerOnHours, _) => exit_code = run_poh(client)
+        (Identify(argument), _) => exit_code = run_identify(client, argument)
         (ChassisStatus(power_only~), _) =>
           @stdio.stdout.write(
             chassis_text(

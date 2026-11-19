@@ -1,6 +1,7 @@
 #include <moonbit.h>
 #include <locale.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 #include <time.h>
 
@@ -33,4 +34,19 @@ MOONBIT_FFI_EXPORT int moonipmi_utc_year(void) {
   struct tm calendar;
   if (gmtime_r(&now, &calendar) == NULL) return 0;
   return calendar.tm_year + 1900;
+}
+
+#pragma STDC FP_CONTRACT ON
+MOONBIT_FFI_EXPORT int moonipmi_poh_text(int minutes_per_count,
+    uint32_t count, uint8_t *out, int capacity) {
+  float minutes = (float)count * minutes_per_count;
+  uint32_t days = minutes / 1440;
+  minutes -= (float)days * 1440;
+  uint32_t hours = minutes / 60;
+  minutes -= hours * 60;
+  if (minutes_per_count < 60) {
+    return snprintf((char *)out, (size_t)capacity, "%i days, %i hours, %li minutes",
+        days, hours, (long)minutes);
+  }
+  return snprintf((char *)out, (size_t)capacity, "%i days, %i hours", days, hours);
 }
