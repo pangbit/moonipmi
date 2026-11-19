@@ -132,13 +132,186 @@ def check_deadline(model, result, elapsed):
     assert 0.15 <= elapsed < 2, elapsed
 
 
+def cli_main(args, ipmitool, reference):
+    from lan_cli_check import execute_cli
+    from lan_print_cli_check import COMPACT
+
+    executions, leaves = [], []
+
+    def run(model, moon, command, *, options=None):
+        result, trace, elapsed = execute_cli(args.moon_client if moon else ipmitool, model, command,
+                                             options=options, max_exchanges=192)
+        allowed = {(6, 0x3b), (6, 0x3c), (6, 0x44), (6, 0x46)}
+        if not moon:
+            allowed |= {(6, 1), (0x2c, 0), (0x2c, 0x3e)}
+        assert all((row["netfn"], row["command"]) in allowed for row in trace["commands"])
+        assert trace["open_privilege"] == 2 and trace["rakp_role"] == 2
+        requests = [(row["command"], bytes.fromhex(row["request_data"])[-1])
+                    for row in trace["commands"] if row["netfn"] == 6 and row["command"] in (0x44, 0x46)]
+        assert requests == model.requests
+        index = len(executions)
+        executions.append({"id": index, "client": "moonipmi" if moon else "ipmitool", "argv": result.args,
+                           "stdout_hex": result.stdout.hex(), "stderr_hex": result.stderr.hex(),
+                           "exit_code": result.returncode, "trace": trace, "elapsed_seconds": elapsed})
+        return result, index, requests
+
+    def record(name, status, ids, **details):
+        leaves.append({"id": name, "status": status, "executions": ids, **details})
+        print(status, name, flush=True)
+
+    def compare(name, command, factory, *, options=None, expected=None):
+        models = factory()
+        moon, mid, moon_requests = run(models[0], True, command, options=options)
+        ref, rid, ref_requests = run(models[1], False, command, options=options)
+        assert moon.returncode == ref.returncode == 0
+        assert moon.stdout == ref.stdout and moon.stderr == ref.stderr == b"", (moon.stdout, ref.stdout, moon.stderr, ref.stderr)
+        assert moon_requests == ref_requests
+        if expected is not None:
+            assert moon.stdout == expected
+        record(name, "PASS_STDOUT_STDERR_EXIT_AND_READS", [mid, rid])
+
+    for count in (0, 1, 63):
+        for csv in (False, True):
+            options = COMPACT if csv else None
+            compare(f"C19.summary.count-{count}.{'csv' if csv else 'text'}", ["user", "summary"],
+                    lambda count=count: [Users(count=count), Users(count=count)], options=options,
+                    expected=summary_projection(access_value(Users(count=count).access(1)), csv))
+    for channel in (0, 1, 11, 15):
+        compare(f"C19.summary.channel-{channel}", ["user", "summary", str(channel)],
+                lambda channel=channel: [Users(channel=channel), Users(channel=channel)])
+    compare("C19.summary.channel-14", ["user", "summary", "14"],
+            lambda: [Users(channel=14), Users(channel=14)])
+
+    def user_list_case(name, kwargs, *, csv=False, channel=None):
+        model = Users(**kwargs)
+        expected = list_projection(expected_records(model, "follow"), csv)
+        command = ["user", "list"] + ([] if channel is None else [str(channel)])
+        compare("C19.list." + name + ("-csv" if csv else ""), command,
+                lambda: [Users(**kwargs), Users(**kwargs)],
+                options=COMPACT if csv else None, expected=expected)
+
+    user_list_case("basic", {})
+    user_list_case("basic", {}, csv=True)
+    user_list_case("zero-maximum", {"count": 0})
+    user_list_case("maximum-63", {"count": 63})
+    user_list_case("channel-0", {"channel": 0}, channel=0)
+    user_list_case("channel-15", {"channel": 15}, channel=15)
+    user_list_case("full-name", {"names": {1: b"1234567890abcdef"}})
+    user_list_case("empty-name", {"names": {1: bytes(16)}})
+    user_list_case("missing-name", {"names": {1: None}})
+    user_list_case("comma-quote", {"names": {1: b'a,b"c'.ljust(16, b"\0")}})
+    user_list_case("comma-quote", {"names": {1: b'a,b"c'.ljust(16, b"\0")}}, csv=True)
+    user_list_case("growing-maximum", {"count": 4, "accesses": {1: b"\x02\x42\x01\x32"}})
+    user_list_case("shrinking-maximum", {"count": 4, "accesses": {2: b"\x01\x81\x00\x42"}})
+    user_list_case("changing-counts", {"count": 3, "accesses": {2: b"\x03\x00\x03\x03", 3: b"\x03\xc3\x02\x7f"}})
+
+    for name, raw in [("nonascii", b"\xff\x80x".ljust(16, b"\0")),
+                      ("control", b"line\nname".ljust(16, b"\0"))]:
+        model = Users(names={1: raw})
+        result, mid, _ = run(model, True, ["user", "list"])
+        assert result.returncode != 0 and not result.stdout
+        assert b"unsupported user name encoding" in result.stderr
+        record("C19.list." + name + "-name", "PASS_SAFE_LOCAL_BOUNDARY", [mid])
+
+    for name, fault in [("access-error", (0x44, 2, 0xd4)), ("name-error", (0x46, 2, 0xc1))]:
+        models = [Users(fault=fault), Users(fault=fault)]
+        moon, mid, _ = run(models[0], True, ["user", "list"])
+        ref, rid, _ = run(models[1], False, ["user", "list"])
+        assert moon.returncode != 0 and ref.returncode != 0 and not moon.stdout
+        prefix = [record_value(Users(), 1)]
+        assert ref.stdout == list_projection(prefix)
+        record("C19.list." + name, "DIVERGENT_PARTIAL_OUTPUT", [mid, rid],
+               reference_prefix_hex=list_projection(prefix).hex())
+
+    def getaccess_single(name, uid, kwargs, *, csv=False):
+        model = Users(**kwargs)
+        expected = detail_projection([record_value(model, uid)])
+        compare("C20.getaccess." + name + ("-csv" if csv else ""),
+                ["channel", "getaccess", str(model.channel), str(uid)],
+                lambda: [Users(**kwargs), Users(**kwargs)],
+                options=COMPACT if csv else None, expected=expected)
+
+    getaccess_single("basic", 1, {})
+    getaccess_single("basic", 1, {}, csv=True)
+    for bits in range(16):
+        uid = [1, 2, 63][bits % 3]
+        raw = bytes([0xc0 | [0, 1, 63][bits % 3], (bits % 4) * 64 + (63 - bits), 0xff,
+                     0x80 | ((bits % 8) << 4) | bits])
+        getaccess_single(f"fields-{bits}", uid, {"channel": [0, 1, 11, 14, 15][bits % 5],
+                                                  "accesses": {uid: raw}})
+    getaccess_single("empty-name", 63, {"names": {63: bytes(16)}})
+    getaccess_single("missing-name", 63, {"names": {63: None}})
+    getaccess_single("full-name", 1, {"names": {1: b"1234567890abcdef"}})
+
+    def getaccess_all(name, kwargs):
+        model = Users(**kwargs)
+        expected = detail_projection(expected_records(model, "initial"))
+        compare("C20.getaccess.all." + name, ["channel", "getaccess", str(model.channel)],
+                lambda: [Users(**kwargs), Users(**kwargs)], expected=expected)
+
+    getaccess_all("basic", {})
+    getaccess_all("zero-maximum", {"count": 0})
+    getaccess_all("maximum-63", {"count": 63})
+    getaccess_all("growing-maximum", {"count": 4, "accesses": {1: b"\x02\x42\x01\x32"}})
+    getaccess_all("shrinking-maximum", {"count": 4, "accesses": {2: b"\x01\x81\x00\x42"}})
+    getaccess_all("changing-counts", {"count": 3, "accesses": {2: b"\x03\x00\x03\x03", 3: b"\x03\xc3\x02\x7f"}})
+    getaccess_all("empty-name", {"names": {1: bytes(16)}})
+    getaccess_all("missing-name", {"names": {1: None}})
+    getaccess_all("comma-quote", {"names": {1: b'a,b"c'.ljust(16, b"\0")}})
+
+    for name, kwargs in [
+        ("access-length", {"accesses": {1: bytes(3)}}),
+        ("name-length", {"names": {1: bytes(15)}}),
+        ("access-completion", {"fault": (0x44, 1, 0xd4)}),
+        ("name-completion", {"fault": (0x46, 1, 0xc1)}),
+    ]:
+        models = [Users(**kwargs), Users(**kwargs)]
+        moon, mid, _ = run(models[0], True, ["channel", "getaccess", "14", "1"])
+        ref, rid, _ = run(models[1], False, ["channel", "getaccess", "14", "1"])
+        assert moon.returncode != 0 and ref.returncode != 0
+        assert not moon.stdout and not ref.stdout
+        record("C20.getaccess." + name, "PASS_REJECTION", [mid, rid])
+
+    for name, fault in [("access-error", (0x44, 2, 0xd4)), ("name-error", (0x46, 2, 0xc1))]:
+        models = [Users(fault=fault), Users(fault=fault)]
+        moon, mid, _ = run(models[0], True, ["channel", "getaccess", "14"])
+        ref, rid, _ = run(models[1], False, ["channel", "getaccess", "14"])
+        assert moon.returncode != 0 and ref.returncode != 0 and not moon.stdout
+        prefix = [record_value(Users(), 1)]
+        assert ref.stdout == detail_projection(prefix)
+        record("C20.getaccess.all." + name, "DIVERGENT_PARTIAL_OUTPUT", [mid, rid],
+               reference_prefix_hex=detail_projection(prefix).hex())
+
+    for command in (["channel", "getaccess", "14", "1"], ["channel", "getaccess", "14"]):
+        model = Users(names={1: b"line\nname".ljust(16, b"\0")})
+        result, mid, _ = run(model, True, command)
+        assert result.returncode != 0 and not result.stdout
+        assert b"unsupported user name encoding" in result.stderr
+        record("C20.getaccess.control-name-" + ("single" if len(command) == 4 else "all"),
+               "PASS_SAFE_LOCAL_BOUNDARY", [mid])
+
+    assert len({leaf["id"] for leaf in leaves}) == len(leaves)
+    summary = {status: sum(leaf["status"] == status for leaf in leaves) for status in sorted({leaf["status"] for leaf in leaves})}
+    if args.output:
+        with open(args.output, "w") as output:
+            json.dump({"scope": "Actual user/access CLIs against fixed ipmitool; printable-ASCII names and read-only requests; no hardware contacted",
+                       "reference": reference, "implementation": reference_profile.implementation(args.moon_client),
+                       "summary": summary, "leaves": leaves, "executions": executions}, output, indent=2)
+            output.write("\n")
+    print(f"PASS: {len(executions)} executions / {len(leaves)} leaves; {summary}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cli", action="store_true", help="compare cmd/moonipmi user/access CLIs instead of the SDK example")
     parser.add_argument("--moon-client", required=True)
     parser.add_argument("--output", required=True)
     reference_profile.add_arguments(parser)
     args = parser.parse_args()
     ipmitool, reference = reference_profile.resolve(args)
+    if args.cli:
+        cli_main(args, ipmitool, reference)
+        return
     leaves, executions = [], []
 
     def run(model, moon, *, operation="list", uid=1, mode="follow", csv=False, limit=63, timeout=10000):

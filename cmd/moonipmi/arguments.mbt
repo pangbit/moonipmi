@@ -42,6 +42,9 @@ enum ReadCommand {
   FruPrint(String)
   SelInfo
   SelList
+  UserSummary(Int32)
+  UserList(Int32)
+  ChannelGetAccess(Int32, Int32?)
   PowerPolicies
   RestartCause
   BootParameter(Byte, Byte)
@@ -190,6 +193,31 @@ fn invocation(args : Array[String]) -> Invocation raise {
       command[2] == "status"
     ) {
     ChassisStatus(power_only=true)
+  } else if (command.length() == 3 || command.length() == 4) &&
+    command[0] == "channel" &&
+    command[1] == "getaccess" {
+    ChannelGetAccess(
+      user_channel(command[2]),
+      if command.length() == 4 {
+        Some(number(command[3], 1, 63))
+      } else {
+        None
+      },
+    )
+  } else if (command.length() == 2 || command.length() == 3) &&
+    command[0] == "user" &&
+    command[1] == "list" {
+    UserList(if command.length() >= 3 { user_channel(command[2]) } else { 14 })
+  } else if (command.length() == 2 || command.length() == 3) &&
+    command[0] == "user" &&
+    command[1] == "summary" {
+    UserSummary(
+      if command.length() >= 3 {
+        user_channel(command[2])
+      } else {
+        14
+      },
+    )
   } else if command.length() == 2 && command[0] == "sel" && command[1] == "list" {
     SelList
   } else if command.length() >= 1 &&
@@ -312,6 +340,9 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | FruPrint(_)
     | SelInfo
     | SelList
+    | UserSummary(_)
+    | UserList(_)
+    | ChannelGetAccess(_, _)
     | PowerPolicies
     | RestartCause
     | BootParameter(_, _) => None

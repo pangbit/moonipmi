@@ -289,6 +289,83 @@ test "CLI parses SEL information and rejects mutations" {
 }
 
 ///|
+test "CLI parses user read channels and rejects account changes" {
+  let prefix = ["-E", "-H127.0.0.1", "-Utester"]
+  for
+    (args, expected) in [
+      (["user", "summary"], 14),
+      (["user", "summary", "0"], 0),
+      (["user", "summary", "11"], 11),
+      (["user", "summary", "14"], 14),
+      (["user", "summary", "15"], 15),
+    ] {
+    guard invocation(prefix + args) is Read(options, UserSummary(channel)) else {
+      fail("expected user summary")
+    }
+    assert_eq(channel, expected)
+    assert_eq(options.channel, None)
+  }
+  for
+    (args, expected) in [
+      (["user", "list"], 14),
+      (["user", "list", "0"], 0),
+      (["user", "list", "15"], 15),
+    ] {
+    guard invocation(prefix + args) is Read(options, UserList(channel)) else {
+      fail("expected user list")
+    }
+    assert_eq(channel, expected)
+    assert_eq(options.channel, None)
+  }
+  guard invocation(prefix + ["-c", "user", "list", "1"])
+    is Read(options, UserList(channel)) else {
+    fail("expected CSV user list")
+  }
+  assert_eq(channel, 1)
+  assert_eq(options.csv, true)
+  for
+    (args, expected_channel, expected_id) in [
+      (["channel", "getaccess", "1"], 1, None),
+      (["channel", "getaccess", "0x0e", "63"], 14, Some(63)),
+      (["channel", "getaccess", "15", "1"], 15, Some(1)),
+    ] {
+    guard invocation(prefix + args)
+      is Read(options, ChannelGetAccess(channel, user_id)) else {
+      fail("expected channel getaccess")
+    }
+    assert_eq(channel, expected_channel)
+    assert_eq(user_id, expected_id)
+    assert_eq(options.channel, None)
+  }
+  for
+    args in [
+      ["user"],
+      ["user", "summary", "12"],
+      ["user", "summary", "13"],
+      ["user", "summary", "16"],
+      ["user", "summary", "14", "ignored"],
+      ["user", "list", "12"],
+      ["user", "list", "14", "ignored"],
+      ["channel", "getaccess"],
+      ["channel", "getaccess", "12"],
+      ["channel", "getaccess", "16"],
+      ["channel", "getaccess", "1", "0"],
+      ["channel", "getaccess", "1", "64"],
+      ["channel", "getaccess", "1", "2", "ignored"],
+      ["channel", "setaccess", "1", "2"],
+      ["user", "test", "1", "password"],
+      ["user", "set", "name", "1", "name"],
+      ["user", "enable", "1"],
+      ["user", "disable", "1"],
+    ] {
+    let result = Ok(invocation(prefix + args)) catch { error => Err(error) }
+    guard result is Err(_) else {
+      fail("unsupported user invocation was accepted")
+    }
+  }
+}
+
+///|
 test "CLI parses identify requests and preserves interval text" {
   let prefix = ["-E", "-H127.0.0.1", "-Utester"]
   for

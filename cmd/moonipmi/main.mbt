@@ -21,11 +21,14 @@ let usage : String =
   #|       moonipmi [options] fru print|list <id>
   #|       moonipmi [options] sel [info]
   #|       moonipmi [options] sel list
+  #|       moonipmi [options] user summary [channel]
+  #|       moonipmi [options] user list [channel]
+  #|       moonipmi [options] channel getaccess <channel> [id]
   #|       moonipmi [options] chassis policy list
   #|       moonipmi [options] chassis restart_cause
   #|       moonipmi [options] chassis bootparam get <0..7> [set-selector]
   #|       moonipmi [options] chassis bootmbox get block <nonnegative-short>
-  #|LAN, MC, chassis, SDR/sensor and FRU/SEL reads plus explicit chassis power control; bmc aliases mc. Omit LAN channel to discover 1..13.
+  #|LAN, MC, chassis, SDR/sensor, FRU/SEL and user/access reads plus explicit chassis power control; bmc aliases mc. Omit LAN channel to discover 1..13.
   #|  -H host       Single authorised BMC host or IP address (required)
   #|  -p port       UDP port (default 623)
   #|  -U username   User name (required, 1..16 UTF-8 bytes)
@@ -33,9 +36,9 @@ let usage : String =
   #|  -I lanplus    Only supported interface (default lanplus)
   #|  -C 17         Only supported cipher suite (default 17)
   #|  -L USER[+]    Fixed User privilege; RAKP role remains 0x02
-  #|  -N seconds    Per-exchange timeout, 1..60 (default 2); multi-read LAN, SDR/sensor, FRU and SEL-list acquisitions have a 10-second total
+  #|  -N seconds    Per-exchange timeout, 1..60 (default 2); multi-read LAN, SDR/sensor, FRU, SEL-list and user acquisitions have a 10-second total
   #|  -R 1          One attempt; no automatic retry
-  #|  -c            Accepted; sensor reading and sel list use CSV, other reads retain current output
+  #|  -c            Accepted; sensor reading, sel list and user summary/list use CSV, other reads retain current output
   #|  -h / -V       This help / moonipmi version
   #|  IPMI_IANA_FILE  Optional override; otherwise user then configured system registry
   #|Options precede the command. Attached values and short flag clusters work.
@@ -126,6 +129,11 @@ async fn run_cli() -> Int32 {
         (FruPrint(argument), _) => exit_code = run_fru_print(client, argument)
         (SelInfo, _) => run_sel_info(client)
         (SelList, _) => run_sel_list(client, options.csv)
+        (UserSummary(channel), _) =>
+          run_user_summary(client, channel, options.csv)
+        (UserList(channel), _) => run_user_list(client, channel, options.csv)
+        (ChannelGetAccess(channel, user_id), _) =>
+          run_channel_getaccess(client, channel, user_id)
         (ChassisStatus(power_only~), _) =>
           @stdio.stdout.write(
             chassis_text(

@@ -203,6 +203,23 @@ for that exact revision, not a claim about untested future commits.
 在 **Linux 任务**中通过；macOS CI 跳过这些可选步骤，其本地 macOS 证据见上。
 该结果对应这一确切版本，不替代后续提交的验证。
 
+## User and access reads / 用户与访问读取
+
+The direct CLI now supports `user summary`, `user list` and `channel getaccess`
+using the existing typed access/name reads and both enumeration rules. Its checker
+passed **130 executions / 67 leaves** on local macOS and Linux and runs on both CI
+platforms: 55 complete stdout/stderr/exit/read-sequence matches, four partial-output
+differences, four rejection cases and four safe local name boundaries. Printable
+ASCII names, including spaces, commas and quotes, match the reference; control
+and non-ASCII names fail before output. Later access/name failures produce no
+partial MoonBit output, unlike the reference prefix. See [scope and evidence](USERS.md).
+
+直接 CLI 现已支持 `user summary`、`user list` 与 `channel getaccess`，复用类型化权限/名字读取和
+两种枚举规则。检查器在本地 macOS/Linux 均通过 **130 次执行、67 个叶项**，并接入双平台 CI：
+55 项完整输出/退出/读取序列对照、四项部分输出差异、四项拒绝及四项本地名字安全边界。
+含空格、逗号和引号的可打印 ASCII 名字与参考一致；控制字符和非 ASCII 在输出前失败。
+后续 access/name 失败时本库不输出部分结果，与参考前缀不同。范围及证据见 [USERS](USERS.md)。
+
 ## SDR subset / SDR 子集
 
 The original SDR stage passed 32 native test groups on local macOS, 33 output comparisons

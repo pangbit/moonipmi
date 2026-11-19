@@ -122,17 +122,46 @@ decisions in the [decision register](PARITY_DECISIONS.md).
 JSON 适配器不输出成功结果。十二个文本/CSV/详情叶项保持部分输出差异，与此前事项一并纳入
 [统一裁决汇总](PARITY_DECISIONS.md)。
 
-The reference prints name bytes directly. Commas, quotes and newlines are not
-escaped, including in CSV. Three leaves are marked `OBSERVED_REFERENCE_UNESCAPED_NAME`,
-not ordinary parity passes: a byte projection can reproduce the output, but the
-library has no compatible CLI renderer. Its JSON example escapes control characters.
-Raw/text display, CSV quoting and logging rules remain pending; raw-byte preservation
-alone does not settle that policy. No real account information is used in fixtures.
+The reference prints name bytes directly, including commas, quotes and newlines
+in CSV. Three original leaves remain `OBSERVED_REFERENCE_UNESCAPED_NAME`. The new
+CLI deliberately supports **printable ASCII only**, including spaces, commas and
+quotes, and emits those bytes without additional quoting. Control characters,
+newlines and non-ASCII names fail before output. The SDK still preserves every
+raw byte and the JSON example retains its own escaping. No real account names are
+used in fixtures.
 
-参考直接打印名字字节，包含 CSV 在内均不转义逗号、引号和换行。三项叶用例标为参考未转义名字的
-观察记录，不记普通对齐通过：字节映射可重建输出，但库尚无兼容 CLI 渲染器，JSON 示例会转义
-控制字符。原始/文本显示、CSV 引用与日志规则仍待裁决，保留原始字节本身不解决该策略。
-模拟器不使用真实账户信息。
+参考直接打印名字字节，包含 CSV 在内均不转义逗号、引号和换行；原三项观察继续保留。
+新 CLI 明确仅支持**可打印 ASCII**（含空格、逗号和引号），这些字节不额外转义；
+控制字符、换行和非 ASCII 在输出前失败。SDK 仍保留全部原始字节，JSON 示例保留自身转义规则。
+模拟器不使用真实账户名字。
+
+## Direct user/access CLI / 直接用户与访问 CLI
+
+`user summary [channel]` performs one `06/44` read and prints reference text or
+`-c` CSV. `user list [channel]` uses `FollowMaximum` and prints the reference
+table or CSV. `channel getaccess <channel> [id]` uses one `user_record` or an
+`InitialMaximum` enumeration and prints maximum/enabled counts plus per-user
+details. Channels accept 0..11, 14 and 15; IDs accept 1..63. The commands do not
+read channel-wide policy, test passwords or modify accounts.
+
+Normal stdout, stderr, exits and `06/44`/`06/46` request sequences match the
+reference, including complete 63-user scans. Later failures retain the existing
+whole-acquisition difference: the CLI emits no partial output while the reference
+keeps its earlier rows or detail sections. The checker records **130 executions /
+67 leaves per platform**: 55 complete output/read-sequence matches, four
+`DIVERGENT_PARTIAL_OUTPUT` cases, four rejection cases and four safe local name
+boundaries. CI runs it on both Linux and macOS.
+
+`user summary [channel]` 单次执行 `06/44` 并输出参考文本或 `-c` CSV；
+`user list [channel]` 使用 `FollowMaximum` 输出参考表格或 CSV；
+`channel getaccess <channel> [id]` 读取单个 `user_record` 或执行 `InitialMaximum` 枚举，
+输出最大/启用计数及逐用户详情。通道接受 0..11、14、15，ID 接受 1..63；
+不读取通道级策略、不测试密码、不修改账户。
+
+正常 stdout、stderr、退出码和 `06/44`/`06/46` 请求序列与参考一致，包括完整 63 用户扫描。
+后续失败仍保留整体采集差异：本 CLI 不输出部分结果，参考保留此前行或详情段落。
+检查器每平台记录 **130 次执行、67 个叶项**：55 项完整输出/读取序列对照、四项部分输出差异、
+四项拒绝和四项本地名字安全边界。CI 在 Linux/macOS 均运行。
 
 ## Validation / 验证
 
@@ -147,6 +176,10 @@ python3 tools/user_check.py \
   --reference-profile _build/ipmitool-reference/profile.json \
   --moon-client _build/native/debug/build/examples/diagnostics/diagnostics.exe \
   --output _build/user-comparison.json
+python3 tools/user_check.py --cli \
+  --reference-profile _build/ipmitool-reference/profile.json \
+  --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
+  --output _build/user-cli-comparison.json
 ```
 
 Local checks pass **58 native test groups**. The new fixture records **174 actual
@@ -173,12 +206,14 @@ bounded elapsed time remain required.
 仍必须失败、不返回部分结果并满足总耗时限制。
 
 C19/C20 remain partial/divergent. [Capability queries](NETWORK_STATUS.md) are now
-available with fallback/length differences. Password testing, account writes, the complete CLI, other authentication/transports and real-device privilege policies
-remain missing or unverified. No local simulation establishes full ipmitool parity.
+available with fallback/length differences. Password testing, account writes,
+other channel commands, the complete CLI, other authentication/transports and
+real-device privilege policies remain missing or unverified. No local simulation
+establishes full ipmitool parity.
 
 C19/C20 仍为部分实现/存在差异；现有[认证能力查询](NETWORK_STATUS.md)保留回退/长度差异。
-密码测试、账户写入、完整 CLI、其他认证/传输
-及真实设备权限策略仍缺失或未验证。本地模拟不能证明完整 ipmitool 一致。
+密码测试、账户写入、其他通道命令、完整 CLI、其他认证/传输及真实设备权限策略仍缺失或未验证。
+本地模拟不能证明完整 ipmitool 一致。
 
 Pinned sources: [user operations](https://github.com/ipmitool/ipmitool/blob/19d78782d795d0cf4ceefe655f616210c9143e62/lib/ipmi_user.c),
 [channel getaccess](https://github.com/ipmitool/ipmitool/blob/19d78782d795d0cf4ceefe655f616210c9143e62/lib/ipmi_channel.c),

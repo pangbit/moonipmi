@@ -8,10 +8,11 @@ for `lan print`/`printconf`, `lan stats get [channel]` and
 and `chassis bootparam get <0..7> [set-selector]` plus explicit hex
 `chassis bootmbox get block n` (parameter 7 with the selected IANA data),
 `sdr info`, `sdr list [all]`, `sensor list` and `sensor reading <id>...`,
-`fru print/list <id>`, `sel [info]` and `sel list` read flows, and explicitly
-selected `chassis power` / `power` control actions. It uses typed LAN, management,
-chassis, SDR, FRU and SEL APIs. This is a restricted CLI increment toward ipmitool
-1.8.19, not full CLI or C04/C05/C06/C08/C09/C10/C11/C12/C14 acceptance.
+`fru print/list <id>`, `sel [info]`, `sel list`, `user summary`, `user list` and
+`channel getaccess` read flows, and explicitly selected `chassis power` / `power`
+control actions. It uses typed LAN, management, chassis, SDR, FRU, SEL and
+user/access APIs. This is a restricted CLI increment toward ipmitool 1.8.19, not
+full CLI or C04/C05/C06/C08/C09/C10/C11/C12/C14/C19/C20 acceptance.
 
 未发布源码可构建原生命令行客户端 `cmd/moonipmi`，接入 `lan print`/`printconf`、
 `lan stats get [channel]`、`lan alert print [channel [destination]]`、`mc getenables`、`mc watchdog get`、
@@ -19,9 +20,10 @@ chassis, SDR, FRU and SEL APIs. This is a restricted CLI increment toward ipmito
 `power status`、`chassis policy list`、`chassis restart_cause` 和启动参数读取
 `chassis bootparam get <0..7> [set-selector]` 及显式十六进制 `chassis bootmbox get block n`
 （参数 7 名称取决于指定 IANA 数据），并接入 `sdr info`、`sdr list [all]`、`sensor list`、
-`sensor reading <id>...`、`fru print/list <id>`、`sel [info]` 与 `sel list` 只读流程及显式
-`chassis power` / `power` 电源控制，使用类型化 LAN、管理状态、机箱、SDR、FRU 和 SEL API。
-这是向 ipmitool 1.8.19 对齐的受限 CLI 增量，尚未通过完整 CLI 或 C04/C05/C06/C08/C09/C10/C11/C12/C14 验收。
+`sensor reading <id>...`、`fru print/list <id>`、`sel [info]`、`sel list`、
+`user summary`、`user list` 与 `channel getaccess` 只读流程及显式 `chassis power` / `power`
+电源控制，使用类型化 LAN、管理状态、机箱、SDR、FRU、SEL 和用户访问 API。
+这是向 ipmitool 1.8.19 对齐的受限 CLI 增量，尚未通过完整 CLI 或 C04/C05/C06/C08/C09/C10/C11/C12/C14/C19/C20 验收。
 
 ```sh
 moon build cmd/moonipmi --target native --deny-warn --frozen
@@ -68,13 +70,16 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `fru print/list <id>` | Explicit-ID byte/word basic ASCII areas, Extra fields and manufacturing time; bounded whole-inventory validation, no discovery or writes / 显式 ID 的 byte/word 基础 ASCII 区域、Extra 和制造时间，有界整仓校验，不支持发现或写入 |
 | `sel` / `sel info` | Complete base information and optional read-only `0a/41` allocation metadata / 完整基础信息及可选只读 `0a/41` 分配信息 |
 | `sel list` | Bounded threshold/Physical Security/raw OEM output in text or CSV; empty repositories print the reference diagnostic / 有界阈值/Physical Security/原始 OEM 文本或 CSV 输出，空仓库输出参考诊断 |
+| `user summary [channel]` | One `06/44` read; maximum/enabled/fixed counts in reference text or CSV / 单次 `06/44` 读取，输出最大/启用/固定名字计数的参考文本或 CSV |
+| `user list [channel]` | Bounded `FollowMaximum` enumeration with reference table, access flags, privileges and CSV / 有界 `FollowMaximum` 枚举，输出参考表格、访问标志、权限和 CSV |
+| `channel getaccess <channel> [id]` | Single-user or bounded `InitialMaximum` detail, not channel-wide policy / 单用户或有界 `InitialMaximum` 详情，不读取通道级策略 |
 | `chassis power status` / `power status` | The same read and complete-layout decoder; one reference power-state line / 同一读取和完整布局解码器，输出参考单行电源状态 |
 | `chassis power <action>` / `power <action>` | Explicit on/up/off/down/cycle/reset/diag/soft/acpi through `00/02`; reference text, state, completion and close behavior / 通过 `00/02` 执行显式电源操作，保留参考文本、状态、完成码和关闭行为 |
 | `-H`, `-p` | Required single hostname/address; UDP port defaults to 623, accepts 1..65535; dependency resolver selects one address / 必填单个主机名或地址，端口默认 623、允许 1..65535，由依赖解析一个地址 |
 | `-U`, `-E` | Required username and environment-password flag; UTF-8 1..16 / 1..20 bytes; `IPMITOOL_PASSWORD` takes precedence over `IPMI_PASSWORD`, including an empty primary value that is rejected / 用户名及环境凭据开关必填，UTF-8 长度分别为 1..16 / 1..20 字节，首个变量优先，即使其为空也不改用后备值 |
 | `-I lanplus`, `-C 17`, `-L USER[+]` | Only supported interface/suite/privilege; current SDK defaults and RAKP role `0x02` retained / 仅支持该接口/套件/权限，保留当前 SDK 默认值与 RAKP role `0x02` |
-| `-N`, `-R` | Exchange seconds 1..60 (default 2); only `-R 1`; no retry; multi-read LAN, SDR/sensor, FRU and SEL-list acquisitions also have a 10-second overall limit, excluding resolution/login/close; other commands use their documented request flows / 单次交换时限 1..60 秒（默认 2），只接受 `-R 1`、不重试；多次读取的 LAN、SDR/sensor、FRU 和 SEL 清单另有 10 秒整体采集时限，不含解析/登录/关闭；其他命令使用各自文档定义的请求流程 |
-| `-c` | `sensor reading` and `sel list` select reference CSV; other implemented reads retain their current reference-scoped output, including existing list CSV / `sensor reading` 与 `sel list` 选择参考 CSV；其他已实现读取保留当前限定范围输出，既有清单仍输出 CSV |
+| `-N`, `-R` | Exchange seconds 1..60 (default 2); only `-R 1`; no retry; multi-read LAN, SDR/sensor, FRU, SEL-list and user acquisitions also have a 10-second overall limit, excluding resolution/login/close; other commands use their documented request flows / 单次交换时限 1..60 秒（默认 2），只接受 `-R 1`、不重试；多次读取的 LAN、SDR/sensor、FRU、SEL 清单和用户采集另有 10 秒整体采集时限，不含解析/登录/关闭；其他命令使用各自文档定义的请求流程 |
+| `-c` | `sensor reading`, `sel list` and `user summary`/`user list` select reference CSV; other implemented reads retain their current reference-scoped output, including existing list CSV / `sensor reading`、`sel list` 与 `user summary`/`user list` 选择参考 CSV；其他已实现读取保留当前限定范围输出，既有清单仍输出 CSV |
 | `-h`, `-V` | Local help and moonipmi identity, with no connection; not ipmitool help/version equivalence / 本地帮助及 moonipmi 身份，不连接；尚非参考帮助/版本一致 |
 
 Options precede the command. Separate/attached values, short flag clusters, `--`
@@ -391,6 +396,34 @@ consistency check. These are not claimed as request-sequence matches. See
 参考则报 offset 错误并保留部分输出；SEL 分配失败时本库不输出基本信息，与参考不同；SEL 遍历后另有
 一致性检查。这些均不宣称请求序列一致，详见 [诊断范围与证据](DIAGNOSTICS.md)。
 
+## User and access reads / 用户与访问读取
+
+`user summary` uses one access read and supports text/CSV. `user list` follows
+each latest maximum; `channel getaccess` uses an explicit user ID or freezes the
+initial maximum for enumeration. Their normal request sequences match the
+reference, including full 63-user scans. Printable ASCII names, including spaces,
+commas and quotes, are emitted without extra escaping; control and non-ASCII
+names fail before output. Empty names and name completion `0xcc` remain distinct
+in the SDK but print as empty like the reference.
+
+The checker records **130 executions / 67 leaves per platform**: 55 complete
+stdout/stderr/exit/read-sequence matches, four partial-output differences, four
+rejection cases and four safe local name boundaries. Later access/name failures
+return no MoonBit partial output, while the reference retains earlier rows or
+sections. Password tests, account changes, other channel commands and full CLI
+parity remain outside this batch. See [user scope and evidence](USERS.md).
+
+`user summary` 单次读取权限并支持文本/CSV；`user list` 跟随每次最新最大 ID；
+`channel getaccess` 支持显式用户 ID 或固定首次最大 ID 的枚举。正常请求序列与参考一致，
+包括完整 63 用户扫描。可打印 ASCII 名字（含空格、逗号和引号）不额外转义；
+控制字符和非 ASCII 在输出前失败。成功空名字与名字完成码 `0xcc` 在 SDK 中保持区别，
+显示时均按参考为空。
+
+检查器每平台记录 **130 次执行、67 个叶项**：55 项完整 stdout/stderr/退出/读取序列对照、
+四项部分输出差异、四项拒绝及四项本地名字安全边界。后续 access/name 失败时本库不输出部分结果，
+参考保留此前行或段落。密码测试、账户修改、其他通道命令和完整 CLI 对齐仍不在本批范围，
+详见 [用户范围与证据](USERS.md)。
+
 ## Focused evidence / 针对性证据
 
 ```sh
@@ -464,6 +497,10 @@ python3 tools/diagnostics_check.py --cli \
   --reference-profile _build/ipmitool-reference/profile.json \
   --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
   --output _build/diagnostics-cli-comparison.json
+python3 tools/user_check.py --cli \
+  --reference-profile _build/ipmitool-reference/profile.json \
+  --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
+  --output _build/user-cli-comparison.json
 ```
 
 The `lan print` checker runs 42 executions across 22 leaves. Twenty leaves compare

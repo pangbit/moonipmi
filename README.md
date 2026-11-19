@@ -31,7 +31,9 @@ Use only on explicitly authorised systems and isolated management networks.
 - Channel information, volatile/nonvolatile channel policy and bounded IPMI/SOL cipher-list
   reads, without enabling algorithms or payloads. See [channel reads](docs/CHANNEL.md).
 - Per-user access/counts, lossless 16-byte names and bounded user enumeration with
-  both reference scan rules. See [user reads](docs/USERS.md).
+  both reference scan rules. `user summary`, `user list` and `channel getaccess`
+  CLIs provide reference text/CSV and matching read sequences for printable-ASCII
+  names. See [user reads](docs/USERS.md).
 - Current/ID/handle/slot session information and bounded enumeration, including
   LAN/serial layouts and retained reference differences. See [session reads](docs/SESSIONS.md).
 - Channel authentication capability queries and non-clearing LAN statistics,
@@ -133,7 +135,9 @@ types, `sensor get`/threshold writes and wider SDR/sensor commands remain
 unsupported. `fru print/list <id>` renders basic ASCII inventory, while `sel info`
 and `sel list` provide allocation metadata and restricted threshold/discrete/OEM
 output. Discovery, full encodings/event tables and all FRU/SEL writes remain
-unsupported.
+unsupported. `user summary`, `user list` and `channel getaccess` add reference
+user/access output, both enumeration modes and matching read sequences for
+printable-ASCII names; control/non-ASCII names and account changes are excluded.
 `chassis policy list` and its [typed query API](docs/POWER_RESTORE_POLICIES.md)
 list supported restore policies using the fixed NO_CHANGE request.
 `chassis restart_cause` [prints the stored cause](docs/RESTART_CAUSE_CLI.md),

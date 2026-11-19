@@ -14,7 +14,7 @@ import reference_profile
 import shared_bmc
 
 
-def execute_cli(executable, model, command, *, options=None, password="primary", timezone="UTC", iana_file=None, inherit_user_home=False):
+def execute_cli(executable, model, command, *, options=None, password="primary", timezone="UTC", iana_file=None, inherit_user_home=False, max_exchanges=96):
     """Run the actual CLI against one isolated synthetic loopback BMC."""
     trace = {"authenticated": False, "closed": False, "commands": []}
     stop, errors = threading.Event(), []
@@ -24,7 +24,7 @@ def execute_cli(executable, model, command, *, options=None, password="primary",
 
         def worker():
             try:
-                shared_bmc.serve(server, stop, trace, command_handler=model.command, max_exchanges=96)
+                shared_bmc.serve(server, stop, trace, command_handler=model.command, max_exchanges=max_exchanges)
             except shared_bmc.Stopped:
                 pass
             except Exception as error:

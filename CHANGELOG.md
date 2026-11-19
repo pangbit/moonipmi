@@ -2,6 +2,14 @@
 
 ## Unreleased / 未发布
 
+- Add `user summary`, `user list` and `channel getaccess` CLIs with reference
+  text/CSV, both enumeration rules and matching read sequences. Support printable
+  ASCII names, empty/missing names and all access fields; retain explicit
+  control/non-ASCII boundaries and partial-output differences on later failures.
+- 新增 `user summary`、`user list` 与 `channel getaccess` CLI，对齐参考文本/CSV、
+  两种枚举规则和读取序列。支持可打印 ASCII、空/缺失名字及全部访问字段；
+  控制字符/非 ASCII 保留明确边界，后续读取失败的部分输出差异单列。
+
 - Add restricted `fru print/list <id>`, `sel info` and `sel list` CLIs with
   reference basic-ASCII FRU fields, manufacturing timestamps, SEL allocation
   metadata, threshold/Physical Security events and raw OEM layouts. Preserve
