@@ -90,6 +90,36 @@ Do not silently rerun an inconsistent snapshot.
 请另加外层 async 超时。预留不写硬件配置，但属于临时仓库状态，可能被其他客户端取消；
 不应静默重跑不一致的快照。
 
+## Restricted list CLI / 受限清单 CLI
+
+`cmd/moonipmi` supports `sdr list`, `sdr list all` and `sensor list`. It validates
+the complete repository, acquires all readings and only then emits CSV, within a
+10-second overall acquisition limit. Repository, routing or conversion failures
+produce no partial inventory. The supported inputs are local owner `0x20`,
+channel 0/LUN 0, non-shared Full/Compact records with printable ASCII names and
+known units; analog Full records must use linear conversion.
+
+`sdr list all` uses the reference integer/three-decimal analog format and includes
+sensor number, entity and event text for readable Compact discrete records.
+`sensor list` always prints three decimals for analog values and preserves the
+reference raw/discrete/status-byte representation. Its six threshold-setting
+columns are `na`: dynamic threshold settings are not read or changed, so a device
+that exposes readable settings is not yet aligned. Other record types, Device
+SDRs, bridging, shared expansion, non-ASCII names and nonlinear/OEM conversion
+remain unsupported. Empty repositories return no rows and are never rebuilt;
+this deliberately avoids ipmitool 1.8.19's empty-repository rebuild attempt.
+
+`cmd/moonipmi` 支持 `sdr list`、`sdr list all` 与 `sensor list`。在 10 秒整体采集时限内，
+先验证完整仓库并读取全部传感器，再输出 CSV；仓库、路由或换算失败时不输出半份清单。
+仅支持 owner=`0x20`、channel=0、LUN=0 的本地非共享 Full/Compact 记录，名称须为可打印 ASCII、
+单位须已知，模拟量 Full 记录还须使用线性换算。
+
+`sdr list all` 对齐参考整数/三位小数格式，Compact 离散读数包含编号、实体和事件文字；
+`sensor list` 的模拟量固定三位小数，并保留参考原始值/离散单位/状态字节表示。六个阈值设置列
+固定为 `na`，不读取或修改动态阈值设置值，因此设备提供可读设置值时尚未对齐。其他记录类型、
+Device SDR、桥接、共享展开、非 ASCII 名称及非线性/OEM 换算仍不支持。空仓库不输出记录且绝不重建，
+有意不执行 ipmitool 1.8.19 的空仓库重建路径。
+
 ## Actual ipmitool comparison / 实际 ipmitool 对照
 
 Install the README dependencies and **ipmitool 1.8.19**, then run:
@@ -100,6 +130,9 @@ moon build --target native --deny-warn
 python3 tools/sdr_check.py \
   --moon-client _build/native/debug/build/examples/sdr/sdr.exe \
   --output _build/sdr-comparison.json
+python3 tools/sdr_cli_check.py \
+  --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
+  --output _build/sdr-cli-comparison.json
 ```
 
 The runner opens a fresh loopback BMC/session for each client/command. All receive
@@ -111,6 +144,19 @@ and uses public synthetic credentials; no real BMC is contacted.
 每个客户端/命令使用新的本机 BMC/会话，收到完全相同的合成 SDR 和读数字节，模拟器不识别客户端。
 实际执行上述两个 ipmitool 命令，不把 raw 读数包装成 SDR 对照。示例仅支持 loopback，
 使用公开合成凭据，不接触真实 BMC。
+
+The direct CLI checker separately compares complete stdout/stderr/exit behavior
+for `sdr list all` and `sensor list`, including non-integer values. It records
+**22 executions / 18 leaves per platform**: four byte-for-byte output matches,
+two empty cases without the reference rebuild, eight repository failures without
+partial output and four safe local unsupported boundaries. The empty and local
+boundary cases are not claimed as reference output matches. CI runs this direct
+checker on both Linux and macOS; the original SDK comparison remains Linux-only.
+
+直接 CLI 检查器另行对照 `sdr list all` 与 `sensor list` 的完整 stdout/stderr/退出行为，
+包含非整数值。每平台记录 **22 次执行、18 个叶项**：四项逐字节输出一致、两项不执行参考重建的空仓库、
+八项仓库故障无部分输出及四项本地安全不支持边界。空仓库和本地边界不宣称与参考输出一致。
+CI 在 Linux/macOS 均运行直接 CLI 检查器，原 SDK 对照仍仅由 Linux 执行。
 
 | Synthetic sensor / 合成传感器 | Compared result / 对照结果 |
 |---|---|

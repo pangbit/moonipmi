@@ -34,6 +34,8 @@ enum ReadCommand {
   PowerControl(String)
   PowerOnHours
   Identify(String)
+  SdrList
+  SensorList
   PowerPolicies
   RestartCause
   BootParameter(Byte, Byte)
@@ -181,6 +183,15 @@ fn invocation(args : Array[String]) -> Invocation raise {
       command[2] == "status"
     ) {
     ChassisStatus(power_only=true)
+  } else if command.length() == 2 &&
+    command[0] == "sensor" &&
+    command[1] == "list" {
+    SensorList
+  } else if (command.length() == 2 || command.length() == 3) &&
+    command[0] == "sdr" &&
+    command[1] == "list" &&
+    (command.length() == 2 || command[2] == "all") {
+    SdrList
   } else if command.length() >= 2 &&
     command[0] == "chassis" &&
     command[1] == "identify" {
@@ -268,6 +279,8 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | PowerControl(_)
     | PowerOnHours
     | Identify(_)
+    | SdrList
+    | SensorList
     | PowerPolicies
     | RestartCause
     | BootParameter(_, _) => None

@@ -8,12 +8,13 @@ import struct
 import shared_bmc
 
 
-def full(record_id, number, name, unit=1, sensor_type=1, m=1, b=0, exp=0, fmt=0):
+def full(record_id, number, name, unit=1, sensor_type=1, m=1, b=0, exp=0, fmt=0, linear=0):
     body = bytearray(43)
     body[0:5] = bytes([0x20, 0, number, 7, 1])
     body[5:9] = bytes([0x67, 0x68, sensor_type, 1])
     body[9:15] = bytes.fromhex("ff7fff7f3f00")
     body[15:18] = bytes([fmt << 6, unit, 0])
+    body[18] = linear
     body[19:25] = bytes([m & 255, (m >> 2) & 0xc0, b & 255, (b >> 2) & 0xc0, 0, exp])
     body[29:31] = bytes([255, 0])
     body[42] = 0xc0 | len(name)
@@ -61,6 +62,7 @@ class Repository:
         self.fault = fault
         self.records = {int.from_bytes(record[:2], "little"): record for record in RECORDS}
         self.ids = list(self.records)
+        self.readings = dict(READINGS)
         self.partial_reads = 0
 
     def command(self, netfn, command, data):
@@ -105,10 +107,10 @@ class Repository:
                 chunk = b"\x66\x00" + chunk[2:]
             return struct.pack("<H", next_id) + chunk, 0
         if (netfn, command) == (4, 0x2d):
-            assert len(data) == 1 and data[0] in READINGS
-            return READINGS[data[0]], 0
+            assert len(data) == 1 and data[0] in self.readings
+            return self.readings[data[0]], 0
         if (netfn, command) == (4, 0x27):
-            assert len(data) == 1 and data[0] in READINGS
+            assert len(data) == 1 and data[0] in self.readings
             # No dynamic thresholds advertised. Comparisons do not claim threshold
             # settings support; threshold *status* comes from Get Sensor Reading.
             return bytes(7), 0

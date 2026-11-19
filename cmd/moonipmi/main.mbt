@@ -14,11 +14,13 @@ let usage : String =
   #|       moonipmi [options] chassis power <action> | power <action>
   #|       moonipmi [options] chassis poh
   #|       moonipmi [options] chassis identify [interval|force]
+  #|       moonipmi [options] sdr list [all]
+  #|       moonipmi [options] sensor list
   #|       moonipmi [options] chassis policy list
   #|       moonipmi [options] chassis restart_cause
   #|       moonipmi [options] chassis bootparam get <0..7> [set-selector]
   #|       moonipmi [options] chassis bootmbox get block <nonnegative-short>
-  #|LAN, MC and chassis reads plus explicit chassis power control; bmc aliases mc. Omit LAN channel to discover 1..13.
+  #|LAN, MC, chassis and SDR/sensor reads plus explicit chassis power control; bmc aliases mc. Omit LAN channel to discover 1..13.
   #|  -H host       Single authorised BMC host or IP address (required)
   #|  -p port       UDP port (default 623)
   #|  -U username   User name (required, 1..16 UTF-8 bytes)
@@ -26,7 +28,7 @@ let usage : String =
   #|  -I lanplus    Only supported interface (default lanplus)
   #|  -C 17         Only supported cipher suite (default 17)
   #|  -L USER[+]    Fixed User privilege; RAKP role remains 0x02
-  #|  -N seconds    Per-exchange timeout, 1..60 (default 2); LAN read total 10 seconds
+  #|  -N seconds    Per-exchange timeout, 1..60 (default 2); LAN and SDR/sensor reads have a 10-second total
   #|  -R 1          One attempt; no automatic retry
   #|  -c            Accepted; reads retain reference text output
   #|  -h / -V       This help / moonipmi version
@@ -110,6 +112,8 @@ async fn run_cli() -> Int32 {
           exit_code = run_power_control(client, action)
         (PowerOnHours, _) => exit_code = run_poh(client)
         (Identify(argument), _) => exit_code = run_identify(client, argument)
+        (SdrList, _) => run_sdr_list(client)
+        (SensorList, _) => run_sensor_list(client)
         (ChassisStatus(power_only~), _) =>
           @stdio.stdout.write(
             chassis_text(

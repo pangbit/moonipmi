@@ -2,6 +2,15 @@
 
 ## Unreleased / 未发布
 
+- Add restricted `sdr list [all]` and `sensor list` CLIs for local, unshared,
+  linear Full/Compact sensors. Match reference analog/discrete CSV formatting,
+  validate the complete inventory before output, and never rebuild an empty
+  repository. Dynamic threshold settings and other SDR/sensor commands remain
+  unsupported.
+- 新增面向本地非共享线性 Full/Compact 传感器的受限 `sdr list [all]` 与
+  `sensor list` CLI，对齐参考模拟量/离散 CSV 格式，输出前验证完整清单，且绝不重建空仓库。
+  动态阈值设置值及其他 SDR/sensor 命令仍不支持。
+
 - Add `chassis poh` with reference single-precision day/hour/minute formatting,
   and `chassis identify` with default, interval/off and force modes, including
   force warnings and reference help/error behavior.

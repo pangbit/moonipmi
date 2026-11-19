@@ -50,3 +50,8 @@ MOONBIT_FFI_EXPORT int moonipmi_poh_text(int minutes_per_count,
   }
   return snprintf((char *)out, (size_t)capacity, "%i days, %i hours", days, hours);
 }
+
+MOONBIT_FFI_EXPORT int moonipmi_double_text(double value, int decimals,
+    uint8_t *out, int capacity) {
+  return snprintf((char *)out, (size_t)capacity, "%.*f", decimals, value);
+}

@@ -6,19 +6,20 @@ for `lan print`/`printconf`, `lan stats get [channel]` and
 `mc selftest`, `mc guid`, `mc getsysinfo`, [`mc info`](MC_INFO_CLI.md) (also via `bmc`), `chassis selftest`, `chassis status`,
 `chassis power status`, `power status`, `chassis policy list`, `chassis restart_cause`
 and `chassis bootparam get <0..7> [set-selector]` plus explicit hex
-`chassis bootmbox get block n` (parameter 7 with the selected IANA data)
-read flows, and explicitly selected `chassis power` / `power` control actions.
-It uses typed LAN, management and chassis APIs. This is a restricted CLI
-increment toward ipmitool 1.8.19, not full CLI or C04/C05/C06/C08/C09 acceptance.
+`chassis bootmbox get block n` (parameter 7 with the selected IANA data),
+`sdr list [all]` and `sensor list` read flows, and explicitly selected
+`chassis power` / `power` control actions. It uses typed LAN, management, chassis
+and SDR APIs. This is a restricted CLI increment toward ipmitool 1.8.19, not full
+CLI or C04/C05/C06/C08/C09/C10/C11 acceptance.
 
 未发布源码可构建原生命令行客户端 `cmd/moonipmi`，接入 `lan print`/`printconf`、
 `lan stats get [channel]`、`lan alert print [channel [destination]]`、`mc getenables`、`mc watchdog get`、
 `mc selftest`、`mc guid`、`mc getsysinfo`、[`mc info`](MC_INFO_CLI.md)（也接受 `bmc`）、`chassis selftest`、`chassis status`、`chassis power status` 和
 `power status`、`chassis policy list`、`chassis restart_cause` 和启动参数读取
 `chassis bootparam get <0..7> [set-selector]` 及显式十六进制 `chassis bootmbox get block n`
-（参数 7 名称取决于指定 IANA 数据），并支持显式 `chassis power` / `power` 电源控制，
-使用类型化 LAN、管理状态和机箱 API。
-这是向 ipmitool 1.8.19 对齐的受限 CLI 增量，尚未通过完整 CLI 或 C04/C05/C06/C08/C09 验收。
+（参数 7 名称取决于指定 IANA 数据），并接入 `sdr list [all]`、`sensor list` 只读清单及显式
+`chassis power` / `power` 电源控制，使用类型化 LAN、管理状态、机箱和 SDR API。
+这是向 ipmitool 1.8.19 对齐的受限 CLI 增量，尚未通过完整 CLI 或 C04/C05/C06/C08/C09/C10/C11 验收。
 
 ```sh
 moon build cmd/moonipmi --target native --deny-warn --frozen
@@ -58,12 +59,14 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `chassis status` | One empty-payload `00/01` read; complete status text including optional front-panel controls / 一次无参数读取，输出完整状态文本及可选前面板控制状态 |
 | `chassis poh` | Reference single-precision POH text; exact SDK counter retained / 参考单精度通电计数文本，SDK 仍保留精确计数 |
 | `chassis identify [interval|force]` | Default 15s, timed/off and force via `00/04`, including force warning and reference help/exit behavior / 默认 15 秒、定时关闭及强制识别，保留 force 警告和参考帮助/退出行为 |
+| `sdr list [all]` | Complete validated traversal, then reference CSV for local unshared linear Full/Compact sensors; no partial output or empty-repository rebuild / 完整验证遍历后输出本地非共享线性 Full/Compact 传感器的参考 CSV，不输出部分结果或重建空仓库 |
+| `sensor list` | The same supported inventory with three-decimal analog values and six `na` threshold-setting columns; `get`/`thresh` remain unsupported / 同一支持范围，模拟量固定三位小数，六个阈值设置列为 `na`；仍不支持 `get`/`thresh` |
 | `chassis power status` / `power status` | The same read and complete-layout decoder; one reference power-state line / 同一读取和完整布局解码器，输出参考单行电源状态 |
 | `chassis power <action>` / `power <action>` | Explicit on/up/off/down/cycle/reset/diag/soft/acpi through `00/02`; reference text, state, completion and close behavior / 通过 `00/02` 执行显式电源操作，保留参考文本、状态、完成码和关闭行为 |
 | `-H`, `-p` | Required single hostname/address; UDP port defaults to 623, accepts 1..65535; dependency resolver selects one address / 必填单个主机名或地址，端口默认 623、允许 1..65535，由依赖解析一个地址 |
 | `-U`, `-E` | Required username and environment-password flag; UTF-8 1..16 / 1..20 bytes; `IPMITOOL_PASSWORD` takes precedence over `IPMI_PASSWORD`, including an empty primary value that is rejected / 用户名及环境凭据开关必填，UTF-8 长度分别为 1..16 / 1..20 字节，首个变量优先，即使其为空也不改用后备值 |
 | `-I lanplus`, `-C 17`, `-L USER[+]` | Only supported interface/suite/privilege; current SDK defaults and RAKP role `0x02` retained / 仅支持该接口/套件/权限，保留当前 SDK 默认值与 RAKP role `0x02` |
-| `-N`, `-R` | Exchange seconds 1..60 (default 2); only `-R 1`; no retry; LAN reads also have a 10-second overall acquisition limit, excluding resolution/login/close; other listed reads use one exchange / 单次交换时限 1..60 秒（默认 2），只接受 `-R 1`、不重试；LAN 另有 10 秒整体采集时限，不含解析/登录/关闭；其他所列读取使用一次交换 |
+| `-N`, `-R` | Exchange seconds 1..60 (default 2); only `-R 1`; no retry; LAN and SDR/sensor list reads also have a 10-second overall acquisition limit, excluding resolution/login/close; other listed reads use one exchange / 单次交换时限 1..60 秒（默认 2），只接受 `-R 1`、不重试；LAN 及 SDR/sensor 清单另有 10 秒整体采集时限，不含解析/登录/关闭；其他所列读取使用一次交换 |
 | `-c` | Accepted and ignored for these reads, as in the reference / 按参考行为接受，所列读取仍输出文本 |
 | `-h`, `-V` | Local help and moonipmi identity, with no connection; not ipmitool help/version equivalence / 本地帮助及 moonipmi 身份，不连接；尚非参考帮助/版本一致 |
 
@@ -325,6 +328,22 @@ and close behavior for normal and failure cases.
 支持默认、数字 interval 和 force 请求，保留参考数字语法、force 警告、响应迟到的不确定性和关闭诊断。
 辅助检查器每平台执行 66 次、形成 34 个叶项，对照正常及失败场景的输出、退出码、请求字节和关闭行为。
 
+## SDR and sensor list / SDR 与传感器清单
+
+`sdr list` and `sdr list all` share one implementation; `sensor list` uses the
+same validated inventory. Only local, non-shared, linear Full/Compact sensors
+are accepted, with no partial output on failure and no empty-repository rebuild.
+Analog/discrete formatting matches the fixed reference for the tested inputs.
+The six `sensor list` threshold-setting columns remain `na` because settings are
+not read or changed. Other records, routes, encodings and SDR/sensor subcommands
+remain unsupported. See [SDR scope and evidence](SDR.md) for exact formatting,
+the empty-repository reference difference and the 22-execution/18-leaf checker.
+
+`sdr list` 与 `sdr list all` 共用实现，`sensor list` 使用同一份已验证清单。仅接受本地非共享线性
+Full/Compact 传感器，失败不输出部分结果，空仓库不重建；测试输入的模拟量/离散格式与固定参考一致。
+六个 `sensor list` 阈值设置列保持 `na`，不读取或修改设置值。其他记录、路由、编码及 SDR/sensor
+子命令仍不支持。精确格式、空仓库参考差异及 22 次执行/18 叶项检查见 [SDR 范围与证据](SDR.md)。
+
 ## Focused evidence / 针对性证据
 
 ```sh
@@ -390,6 +409,10 @@ python3 tools/chassis_cli_check.py --boot-initiator \
   --reference-profile _build/ipmitool-reference/profile.json \
   --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
   --output _build/boot-initiator-cli-comparison.json
+python3 tools/sdr_cli_check.py \
+  --reference-profile _build/ipmitool-reference/profile.json \
+  --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
+  --output _build/sdr-cli-comparison.json
 ```
 
 The `lan print` checker runs 42 executions across 22 leaves. Twenty leaves compare
