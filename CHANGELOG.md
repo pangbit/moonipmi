@@ -2,6 +2,15 @@
 
 ## Unreleased / 未发布
 
+- Add restricted `fru print/list <id>`, `sel info` and `sel list` CLIs with
+  reference basic-ASCII FRU fields, manufacturing timestamps, SEL allocation
+  metadata, threshold/Physical Security events and raw OEM layouts. Preserve
+  bounded acquisition, strict malformed-input errors and explicit differences
+  for short FRU reads, allocation failures and final consistency checks.
+- 新增受限 `fru print/list <id>`、`sel info` 与 `sel list` CLI，对齐参考基础 ASCII
+  FRU 字段、制造时间、SEL 分配信息、阈值/Physical Security 事件及原始 OEM 布局。
+  保留有界采集、严格畸形输入错误，并单列短 FRU 读取、分配失败和最终一致性检查的差异。
+
 - Add restricted `sdr info`, `sdr list [all]`, `sensor list` and `sensor reading`
   CLIs for local, unshared, linear Full/Compact sensors. Match reference info,
   analog/discrete, threshold-setting and named-reading output, validate complete

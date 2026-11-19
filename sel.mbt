@@ -42,6 +42,22 @@ pub extend SelInfo with Eq::{equal, not_equal}
 pub extend SelInfo with @debug.Debug::{to_repr}
 
 ///|
+#derive(Eq, @debug.Debug)
+pub struct SelAllocationInfo {
+  alloc_units : Int32
+  alloc_unit_size : Int32
+  free_units : Int32
+  largest_free_block : Int32
+  max_record_size : Int32
+}
+
+///|
+pub extend SelAllocationInfo with Eq::{equal, not_equal}
+
+///|
+pub extend SelAllocationInfo with @debug.Debug::{to_repr}
+
+///|
 pub fn Response::sel_info(self : Response) -> SelInfo raise ProtocolError {
   let d = command_data(self, "Get SEL Info")
   guard d.length() == 14 else {
@@ -54,6 +70,23 @@ pub fn Response::sel_info(self : Response) -> SelInfo raise ProtocolError {
     last_addition: u32(d, 5),
     last_erase: u32(d, 9),
     operations: d[13].to_int(),
+  }
+}
+
+///|
+pub fn Response::sel_allocation_info(
+  self : Response,
+) -> SelAllocationInfo raise ProtocolError {
+  let d = command_data(self, "Get SEL Allocation Info")
+  guard d.length() == 9 else {
+    raise invalid("SEL Allocation Info must contain 9 bytes")
+  }
+  {
+    alloc_units: u16(d, 0),
+    alloc_unit_size: u16(d, 2),
+    free_units: u16(d, 4),
+    largest_free_block: u16(d, 6),
+    max_record_size: d[8].to_int(),
   }
 }
 
@@ -146,8 +179,37 @@ pub fn SelEvent::threshold_description(self : SelEvent) -> String? {
 }
 
 ///|
+/// Describe defined Physical Security generic-discrete offsets. Other sensor
+/// types, revisions, event types and offsets remain uninterpreted.
+pub fn SelEvent::discrete_description(self : SelEvent) -> String? {
+  if self.revision != 4 ||
+    self.event_type != 0x6f ||
+    self.sensor_type != 5 ||
+    self.event_data.length() != 3 {
+    return None
+  }
+  let names = [
+    "General Chassis intrusion", "Drive Bay intrusion", "I/O Card area intrusion",
+    "Processor area intrusion", "System unplugged from LAN", "Unauthorized dock",
+    "FAN area intrusion",
+  ]
+  let offset = self.event_data[0].to_int() & 15
+  if offset < names.length() {
+    Some(names[offset])
+  } else {
+    None
+  }
+}
+
+///|
 pub async fn Client::sel_info(self : Client) -> SelInfo {
   self.exchange(0x0a, 0x40, b"").sel_info()
+}
+
+///|
+/// Read allocation metadata only when the caller selects this read-only command.
+pub async fn Client::sel_allocation_info(self : Client) -> SelAllocationInfo {
+  self.exchange(0x0a, 0x41, b"").sel_allocation_info()
 }
 
 ///|

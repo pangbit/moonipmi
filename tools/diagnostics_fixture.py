@@ -29,6 +29,33 @@ HEADER = bytearray([1, 0, 1, (8 + len(CHASSIS_AREA)) // 8,
                     (8 + len(CHASSIS_AREA) + len(BOARD_AREA)) // 8, 0, 0, 0])
 HEADER[-1] = -sum(HEADER) % 256
 FRU = bytes(HEADER) + CHASSIS_AREA + BOARD_AREA + PRODUCT_AREA
+
+
+def make_fru(chassis_fields=None, board_fields=None, product_fields=None,
+             chassis_type=23, manufacturing_minutes=0):
+    chassis = area([1, 0, chassis_type], CHASSIS_FIELDS if chassis_fields is None else chassis_fields)
+    board = area([1, 0, 0] + list(manufacturing_minutes.to_bytes(3, "little")),
+                 BOARD_FIELDS if board_fields is None else board_fields)
+    product = area([1, 0, 0], PRODUCT_FIELDS if product_fields is None else product_fields)
+    header = bytearray([1, 0, 1, (8 + len(chassis)) // 8,
+                        (8 + len(chassis) + len(board)) // 8, 0, 0, 0])
+    header[-1] = -sum(header) % 256
+    return bytes(header) + chassis + board + product
+
+
+def update_area(fru, header_index, update):
+    data = bytearray(fru)
+    start = data[header_index] * 8
+    assert start >= 8
+    length = data[start + 1] * 8
+    selected = bytearray(data[start:start + length])
+    update(selected)
+    selected[-1] = 0
+    selected[-1] = -sum(selected) % 256
+    data[start:start + length] = selected
+    return bytes(data)
+
+
 SEL_RECORDS = [
     struct.pack("<HBIHBBBBBBB", 1, 2, 1700000000, 0x20, 4, 1, 0x30, 1, 9, 0, 0),
     struct.pack("<HBIHBBBBBBB", 3, 2, 0xffffffff, 0x20, 4, 5, 0x3a, 0xef, 0, 0, 0),
@@ -48,6 +75,9 @@ class Diagnostics:
         self.fault = fault
         self.word = word
         self.info_reads = 0
+        self.sel_info_response = None
+        self.sel_allocation_response = None
+        self.sel_records = list(SEL_RECORDS)
         self.fru = FRU
         if fault == "fru-checksum":
             self.fru = FRU[:-1] + bytes([FRU[-1] ^ 1])
@@ -70,7 +100,7 @@ class Diagnostics:
             return b"\x04\x01", 0
         if (netfn, command) == (0x0a, 0x10):
             assert data == b"\x00"
-            size = 2048 if self.fault == "fru-limit" else len(self.fru)
+            size = 9000 if self.fault == "fru-cli-limit" else 2048 if self.fault == "fru-limit" else len(self.fru)
             return struct.pack("<HB", size, self.word), 0
         if (netfn, command) == (0x0a, 0x11):
             assert len(data) == 4 and data[0] == 0
@@ -91,10 +121,17 @@ class Diagnostics:
         if (netfn, command) == (0x0a, 0x40):
             assert not data
             self.info_reads += 1
-            count = 0 if self.fault == "sel-empty" else 9 if self.fault == "sel-limit" else len(SEL_RECORDS)
+            if self.sel_info_response is not None:
+                return self.sel_info_response, 0
+            count = 0 if self.fault == "sel-empty" else 300 if self.fault == "sel-cli-limit" else 9 if self.fault == "sel-limit" else len(self.sel_records)
             added = 1700000000 + (self.fault == "sel-changed" and self.info_reads > 1)
             version = 0x02 if self.fault == "sel-version-2" else 0x51
             return struct.pack("<BHHIIB", version, count, 0xffff, added, 0xffffffff, 2), 0
+        if (netfn, command) == (0x0a, 0x41):
+            assert not data
+            if self.sel_allocation_response is not None:
+                return self.sel_allocation_response
+            return struct.pack("<HHHHB", 512, 16, 256, 128, 255), 0
         if (netfn, command) == (0x0a, 0x42):
             assert not data
             return b"\x34\x12", 0
@@ -105,11 +142,11 @@ class Diagnostics:
                 time.sleep(0.12)
             if self.fault == "sel-completion":
                 return b"", 0xcb
-            ids = [1, 3, 5]
+            ids = [int.from_bytes(record[:2], "little") for record in self.sel_records]
             record_id = ids[0] if record_id == 0 else record_id
             index = ids.index(record_id)
             next_id = ids[index + 1] if index + 1 < len(ids) else 0xffff
-            record = SEL_RECORDS[index]
+            record = self.sel_records[index]
             if self.fault == "sel-cycle":
                 next_id = record_id
             if self.fault == "sel-early":

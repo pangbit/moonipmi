@@ -18,11 +18,14 @@ let usage : String =
   #|       moonipmi [options] sdr list [all]
   #|       moonipmi [options] sensor list
   #|       moonipmi [options] sensor reading <id>...
+  #|       moonipmi [options] fru print|list <id>
+  #|       moonipmi [options] sel [info]
+  #|       moonipmi [options] sel list
   #|       moonipmi [options] chassis policy list
   #|       moonipmi [options] chassis restart_cause
   #|       moonipmi [options] chassis bootparam get <0..7> [set-selector]
   #|       moonipmi [options] chassis bootmbox get block <nonnegative-short>
-  #|LAN, MC, chassis and SDR/sensor reads plus explicit chassis power control; bmc aliases mc. Omit LAN channel to discover 1..13.
+  #|LAN, MC, chassis, SDR/sensor and FRU/SEL reads plus explicit chassis power control; bmc aliases mc. Omit LAN channel to discover 1..13.
   #|  -H host       Single authorised BMC host or IP address (required)
   #|  -p port       UDP port (default 623)
   #|  -U username   User name (required, 1..16 UTF-8 bytes)
@@ -30,9 +33,9 @@ let usage : String =
   #|  -I lanplus    Only supported interface (default lanplus)
   #|  -C 17         Only supported cipher suite (default 17)
   #|  -L USER[+]    Fixed User privilege; RAKP role remains 0x02
-  #|  -N seconds    Per-exchange timeout, 1..60 (default 2); LAN and SDR/sensor reads have a 10-second total
+  #|  -N seconds    Per-exchange timeout, 1..60 (default 2); multi-read LAN, SDR/sensor, FRU and SEL-list acquisitions have a 10-second total
   #|  -R 1          One attempt; no automatic retry
-  #|  -c            Accepted; sensor reading uses CSV, other reads retain current output
+  #|  -c            Accepted; sensor reading and sel list use CSV, other reads retain current output
   #|  -h / -V       This help / moonipmi version
   #|  IPMI_IANA_FILE  Optional override; otherwise user then configured system registry
   #|Options precede the command. Attached values and short flag clusters work.
@@ -120,6 +123,9 @@ async fn run_cli() -> Int32 {
         (SensorList, _) => run_sensor_list(client)
         (SensorReading(names), _) =>
           exit_code = run_sensor_reading(client, names, csv=options.csv)
+        (FruPrint(argument), _) => exit_code = run_fru_print(client, argument)
+        (SelInfo, _) => run_sel_info(client)
+        (SelList, _) => run_sel_list(client, options.csv)
         (ChassisStatus(power_only~), _) =>
           @stdio.stdout.write(
             chassis_text(

@@ -35,7 +35,9 @@
   见 [LAN 配置采集](docs/LAN_CONFIGURATION.md)。
 - LAN 告警目的地编号范围、单项读取和有界枚举，解释确认/重试及 IPv4/MAC 字段，保留失败项，见 [LAN 告警读取](docs/LAN_ALERTS.md)。
 - 在已连接 BMC 内自动选择 LAN 通道，衔接完整参数采集、告警枚举和不清零统计，见 [LAN 通道发现](docs/LAN_DISCOVERY.md)。
-- 机箱能力/重启原因、有界基础 FRU 清单与 SEL 记录，限制总量与整体时长。SEL 信息保留所有版本字节，已知重启原因文字与 ipmitool 1.8.19 一致，见 [只读诊断](docs/DIAGNOSTICS.md)。
+- 机箱能力/重启原因、有界基础 FRU 清单与 SEL 记录，限制总量与整体时长。SEL 信息保留所有版本字节，
+  已知重启原因文字与 ipmitool 1.8.19 一致；受限 `fru print/list <id>`、`sel info` 与 `sel list`
+  CLI 提供参考文本/CSV 和只读分配信息，见 [只读诊断](docs/DIAGNOSTICS.md)。
 - 有界 SDR 仓库遍历、Full/Compact 记录、常见线性工程值、阈值/离散状态及单位，
   并提供面向本地非共享线性传感器的受限 `sdr info`、`sdr list [all]`、`sensor list` 与
   `sensor reading` CLI；`sensor list` 读取可用阈值设置值，`sensor reading` 支持按名称读取模拟量，
@@ -92,7 +94,8 @@ python3 tools/interop.py _build/native/debug/build/examples/loopback/loopback.ex
 `sdr info` 输出仓库元数据；`sdr list [all]` 与 `sensor list` 为本地非共享线性
 Full/Compact 传感器提供参考 CSV 格式及可读阈值设置值；`sensor reading <id>...`
 按名称输出参考文本或 CSV 模拟读数。其他记录类型、`sensor get`/阈值写入及更完整的
-SDR/sensor 命令仍不支持。
+SDR/sensor 命令仍不支持。`fru print/list <id>` 输出基础 ASCII 清单，`sel info` 与 `sel list`
+提供分配信息及受限阈值/离散/OEM 输出；自动发现、完整编码/事件表和所有 FRU/SEL 写入仍不支持。
 `chassis policy list` 及其[类型化查询 API](docs/POWER_RESTORE_POLICIES.md)通过固定 NO_CHANGE
 请求列出支持的电源恢复策略。
 `chassis restart_cause` [输出已存重启原因](docs/RESTART_CAUSE_CLI.md)，包含保留值文本，不发起重启。

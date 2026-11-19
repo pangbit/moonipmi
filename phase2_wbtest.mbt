@@ -113,3 +113,65 @@ test "SEL info preserves unknown versions and validates length and completion co
     ignore(Response::{ completion_code: 0xc1, data: b"", }.sel_info())
   })
 }
+
+///|
+test "SEL allocation info retains units and validates the complete response" {
+  let allocation = Response::{
+    completion_code: 0,
+    data: b"\x01\x02\x03\x00\x04\x00\x05\x00\x06",
+  }.sel_allocation_info()
+  assert_eq(allocation.alloc_units, 513)
+  assert_eq(allocation.alloc_unit_size, 3)
+  assert_eq(allocation.free_units, 4)
+  assert_eq(allocation.largest_free_block, 5)
+  assert_eq(allocation.max_record_size, 6)
+  for size in [0, 8, 10] {
+    rejected(() => {
+      ignore(
+        Response::{ completion_code: 0, data: Bytes::make(size, 0), }.sel_allocation_info(),
+      )
+    })
+  }
+  rejected(() => {
+    ignore(
+      Response::{ completion_code: 0xc1, data: Bytes::make(9, 0), }.sel_allocation_info(),
+    )
+  })
+}
+
+///|
+test "SEL generic discrete descriptions stay within defined Physical Security offsets" {
+  let event : SelEvent = {
+    timestamp: 0,
+    generator_id: 0x20,
+    revision: 4,
+    sensor_type: 5,
+    sensor_number: 0x3a,
+    event_type: 0x6f,
+    deassertion: false,
+    event_data: b"\x00\x00\x00",
+  }
+  for
+    (offset, name) in [
+      (0, "General Chassis intrusion"),
+      (1, "Drive Bay intrusion"),
+      (2, "I/O Card area intrusion"),
+      (3, "Processor area intrusion"),
+      (4, "System unplugged from LAN"),
+      (5, "Unauthorized dock"),
+      (6, "FAN area intrusion"),
+    ] {
+    let current = SelEvent::{
+      ..event,
+      event_data: Bytes::from_array([byte(offset), 0, 0]),
+    }
+    assert_eq(current.discrete_description(), Some(name))
+  }
+  assert_eq(SelEvent::{ ..event, revision: 3, }.discrete_description(), None)
+  assert_eq(SelEvent::{ ..event, sensor_type: 8, }.discrete_description(), None)
+  assert_eq(SelEvent::{ ..event, event_type: 1, }.discrete_description(), None)
+  assert_eq(
+    SelEvent::{ ..event, event_data: b"\x07\x00\x00", }.discrete_description(),
+    None,
+  )
+}

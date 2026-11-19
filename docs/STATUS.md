@@ -18,15 +18,20 @@ MoonBit 负责协议和会话，薄 C 适配调用 OpenSSL 3 密码学原语。
 Current unreleased source also provides chassis capabilities/restart cause,
 validated basic FRU inventory (byte/word access), and bounded SEL enumeration with
 raw OEM retention and standard event metadata. FRU/SEL enforce total size/count
-and overall deadlines. See [scope and reproduction](DIAGNOSTICS.md). Local macOS
-verification passes 41 native test groups and the focused ipmitool 1.8.19
-comparison/boundary checker. Exact-commit CI is separate evidence; no real BMC
-validation or publication is claimed.
+and overall deadlines. The original stage passed 41 native test groups and its
+focused checker. The direct CLI now adds `fru print/list <id>`, `sel info` and
+`sel list`, including read-only allocation metadata. Its checker passed **88
+executions / 53 leaves** on local macOS and Linux and runs on both CI platforms:
+33 complete output/exit matches, two acquisition differences, 11 no-partial-output
+faults and seven safe local boundaries. See [scope and reproduction](DIAGNOSTICS.md).
+Exact-commit CI is separate evidence; no real BMC validation or publication is claimed.
 
 当前未发布源码新增机箱能力/重启原因、经校验的基础 FRU（字节/字访问）和有界 SEL 枚举，
-保留 OEM 原始记录，解析标准事件元数据。FRU/SEL 限制总量及整体时长。
-本地 macOS 已通过 41 组原生测试和聚焦 ipmitool 1.8.19 对照/边界检查；确切提交的 CI
-是独立证据，不宣称实机验证或已发布。
+保留 OEM 原始记录，解析标准事件元数据。FRU/SEL 限制总量及整体时长；原阶段通过 41 组原生测试及聚焦检查。
+直接 CLI 新增 `fru print/list <id>`、`sel info` 与 `sel list`，包含只读分配信息。
+检查器在本地 macOS/Linux 均通过 **88 次执行、53 个叶项**，并接入双平台 CI：33 项完整输出/退出对照、
+两项采集差异、11 项故障无部分输出及七项本地安全边界。范围及复现见 [诊断文档](DIAGNOSTICS.md)。
+确切提交的 CI 是独立证据，不宣称实机验证或已发布。
 
 ## Management reads / 管理状态读取
 

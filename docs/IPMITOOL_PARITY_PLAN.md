@@ -64,7 +64,7 @@ ipmitool 中不可复现的未定义行为、崩溃或对环境偶然依赖的�
 | native/OpenSSL 3，RMCP+ suite 17，User 权限，认证/完整性/防重放，单在途 UDP 请求 | 原生测试、独立 Python 合成握手/交互、既有 Linux/macOS CI | 不覆盖其他认证、接口、权限、重试和默认行为 |
 | Device ID、Chassis Status、raw Sensor Reading | 同一 Python 模拟器上 30 项三客户端对照，记录在 [COMPARISON](COMPARISON.md) | 这 30 项不是全部命令，也不验证 CLI 全输出 |
 | SDR 仓库与 Full/Compact 部分解释 | 原 SDK 33 项输出对照、9 项仓库边界；直接 CLI 85 次执行/52 叶项，含 `sdr info`、阈值设置值及命名读数；[SDR](SDR.md) | 非线性/动态因子、Device SDR、共享/桥接记录、`sensor get`、非 CSV list 与阈值写入等仍缺失 |
-| 机箱能力/重启原因、基础 FRU、SEL | 历史阶段 41 组原生测试总数；另有 30 项混合诊断执行/边界检查，并非 30 项直接客户端对照；[DIAGNOSTICS](DIAGNOSTICS.md) | 历史文本仅有限断言；[P1](IPMITOOL_REFERENCE.md)新增 62 次执行中的 24 项字段/描述/raw 映射；仍不覆盖全语义、CLI、写入或真实硬件，不合并为覆盖率 |
+| 机箱能力/重启原因、基础 FRU、SEL | 历史阶段 41 组原生测试总数；原诊断 62 次执行/24 项映射；直接 FRU/SEL CLI 88 次执行/53 叶项，含分配信息、阈值/离散及 OEM 输出；[DIAGNOSTICS](DIAGNOSTICS.md) | 完整编码/事件语义、自动发现、其他 CLI、写入及实机仍缺失；FRU 读取策略、分配失败与一致性检查保留差异，不合并为覆盖率 |
 | 自检/全局使能/看门狗/通电计数读取 | 共 46 组原生测试；[管理状态 127 次执行](MANAGEMENT.md)，含 56 项输出、8 项完成码错误映射、11 项本库边界及 1 项显示差异 | 仅类型化 API；CLI、控制、硬件仍缺失；通电计数 float 显示有差异 |
 | GUID 与六项系统信息字符串读取 | 共 50 组原生测试；[身份信息 180 次执行 / 94 叶项](IDENTITY.md)；新增身份 CLI 197 次执行 / 99 叶项：97 项全等、1 项 signed-char 差异、1 项安全边界 | 严格 SDK 保留边界；GUID 时间及 System Info 文本/分块/正完成码 CLI 已对齐，其他构建/权限/OEM 与实机仍待验收 |
 | 通道信息/访问策略/套件列表读取 | 共 55 组原生测试；[通道 178 次执行 / 108 叶项](CHANNEL.md)：61 项输出、2 项 raw、9 项拒绝、10 项本库边界、26 项差异 | C20 部分实现；控制/CLI/实机仍缺失，记录数、未知标签和部分结果有差异，后续 authcap 进展见下行 |

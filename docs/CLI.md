@@ -7,10 +7,11 @@ for `lan print`/`printconf`, `lan stats get [channel]` and
 `chassis power status`, `power status`, `chassis policy list`, `chassis restart_cause`
 and `chassis bootparam get <0..7> [set-selector]` plus explicit hex
 `chassis bootmbox get block n` (parameter 7 with the selected IANA data),
-`sdr info`, `sdr list [all]`, `sensor list` and `sensor reading <id>...`
-read flows, and explicitly selected `chassis power` / `power` control actions. It uses typed LAN, management, chassis
-and SDR APIs. This is a restricted CLI increment toward ipmitool 1.8.19, not full
-CLI or C04/C05/C06/C08/C09/C10/C11 acceptance.
+`sdr info`, `sdr list [all]`, `sensor list` and `sensor reading <id>...`,
+`fru print/list <id>`, `sel [info]` and `sel list` read flows, and explicitly
+selected `chassis power` / `power` control actions. It uses typed LAN, management,
+chassis, SDR, FRU and SEL APIs. This is a restricted CLI increment toward ipmitool
+1.8.19, not full CLI or C04/C05/C06/C08/C09/C10/C11/C12/C14 acceptance.
 
 未发布源码可构建原生命令行客户端 `cmd/moonipmi`，接入 `lan print`/`printconf`、
 `lan stats get [channel]`、`lan alert print [channel [destination]]`、`mc getenables`、`mc watchdog get`、
@@ -18,9 +19,9 @@ CLI or C04/C05/C06/C08/C09/C10/C11 acceptance.
 `power status`、`chassis policy list`、`chassis restart_cause` 和启动参数读取
 `chassis bootparam get <0..7> [set-selector]` 及显式十六进制 `chassis bootmbox get block n`
 （参数 7 名称取决于指定 IANA 数据），并接入 `sdr info`、`sdr list [all]`、`sensor list`、
-`sensor reading <id>...` 只读流程及显式 `chassis power` / `power` 电源控制，
-使用类型化 LAN、管理状态、机箱和 SDR API。
-这是向 ipmitool 1.8.19 对齐的受限 CLI 增量，尚未通过完整 CLI 或 C04/C05/C06/C08/C09/C10/C11 验收。
+`sensor reading <id>...`、`fru print/list <id>`、`sel [info]` 与 `sel list` 只读流程及显式
+`chassis power` / `power` 电源控制，使用类型化 LAN、管理状态、机箱、SDR、FRU 和 SEL API。
+这是向 ipmitool 1.8.19 对齐的受限 CLI 增量，尚未通过完整 CLI 或 C04/C05/C06/C08/C09/C10/C11/C12/C14 验收。
 
 ```sh
 moon build cmd/moonipmi --target native --deny-warn --frozen
@@ -64,13 +65,16 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `sdr list [all]` | Complete validated traversal, then reference CSV for local unshared linear Full/Compact sensors; no partial output or empty-repository rebuild / 完整验证遍历后输出本地非共享线性 Full/Compact 传感器的参考 CSV，不输出部分结果或重建空仓库 |
 | `sensor list` | Three-decimal analog values plus six threshold-setting columns from read-only `04/27`; unavailable settings remain `na`, `get`/`thresh` unsupported / 模拟量固定三位小数，通过只读 `04/27` 输出六项阈值设置值；不可用设置为 `na`，不支持 `get`/`thresh` |
 | `sensor reading <id>...` | Case-sensitive named analog readings, one repository traversal and only selected reads; reference text/CSV, multiple-name continuation and exits / 大小写敏感的命名模拟读数，一次仓库遍历且仅读取所选项，保留参考文本/CSV、多名称继续处理和退出行为 |
+| `fru print/list <id>` | Explicit-ID byte/word basic ASCII areas, Extra fields and manufacturing time; bounded whole-inventory validation, no discovery or writes / 显式 ID 的 byte/word 基础 ASCII 区域、Extra 和制造时间，有界整仓校验，不支持发现或写入 |
+| `sel` / `sel info` | Complete base information and optional read-only `0a/41` allocation metadata / 完整基础信息及可选只读 `0a/41` 分配信息 |
+| `sel list` | Bounded threshold/Physical Security/raw OEM output in text or CSV; empty repositories print the reference diagnostic / 有界阈值/Physical Security/原始 OEM 文本或 CSV 输出，空仓库输出参考诊断 |
 | `chassis power status` / `power status` | The same read and complete-layout decoder; one reference power-state line / 同一读取和完整布局解码器，输出参考单行电源状态 |
 | `chassis power <action>` / `power <action>` | Explicit on/up/off/down/cycle/reset/diag/soft/acpi through `00/02`; reference text, state, completion and close behavior / 通过 `00/02` 执行显式电源操作，保留参考文本、状态、完成码和关闭行为 |
 | `-H`, `-p` | Required single hostname/address; UDP port defaults to 623, accepts 1..65535; dependency resolver selects one address / 必填单个主机名或地址，端口默认 623、允许 1..65535，由依赖解析一个地址 |
 | `-U`, `-E` | Required username and environment-password flag; UTF-8 1..16 / 1..20 bytes; `IPMITOOL_PASSWORD` takes precedence over `IPMI_PASSWORD`, including an empty primary value that is rejected / 用户名及环境凭据开关必填，UTF-8 长度分别为 1..16 / 1..20 字节，首个变量优先，即使其为空也不改用后备值 |
 | `-I lanplus`, `-C 17`, `-L USER[+]` | Only supported interface/suite/privilege; current SDK defaults and RAKP role `0x02` retained / 仅支持该接口/套件/权限，保留当前 SDK 默认值与 RAKP role `0x02` |
-| `-N`, `-R` | Exchange seconds 1..60 (default 2); only `-R 1`; no retry; LAN and SDR/sensor list or named-reading acquisitions also have a 10-second overall limit, excluding resolution/login/close; other listed reads use one exchange / 单次交换时限 1..60 秒（默认 2），只接受 `-R 1`、不重试；LAN 及 SDR/sensor 清单或命名读取另有 10 秒整体采集时限，不含解析/登录/关闭；其他所列读取使用一次交换 |
-| `-c` | `sensor reading` emits reference CSV; other implemented reads retain their current reference-scoped output, including existing list CSV / `sensor reading` 输出参考 CSV；其他已实现读取保留当前限定范围输出，既有清单仍输出 CSV |
+| `-N`, `-R` | Exchange seconds 1..60 (default 2); only `-R 1`; no retry; multi-read LAN, SDR/sensor, FRU and SEL-list acquisitions also have a 10-second overall limit, excluding resolution/login/close; other commands use their documented request flows / 单次交换时限 1..60 秒（默认 2），只接受 `-R 1`、不重试；多次读取的 LAN、SDR/sensor、FRU 和 SEL 清单另有 10 秒整体采集时限，不含解析/登录/关闭；其他命令使用各自文档定义的请求流程 |
+| `-c` | `sensor reading` and `sel list` select reference CSV; other implemented reads retain their current reference-scoped output, including existing list CSV / `sensor reading` 与 `sel list` 选择参考 CSV；其他已实现读取保留当前限定范围输出，既有清单仍输出 CSV |
 | `-h`, `-V` | Local help and moonipmi identity, with no connection; not ipmitool help/version equivalence / 本地帮助及 moonipmi 身份，不连接；尚非参考帮助/版本一致 |
 
 Options precede the command. Separate/attached values, short flag clusters, `--`
@@ -358,6 +362,35 @@ Compact/离散/不可用分支及可恢复退出行为；传输失败仍中止�
 其他记录、路由、编码、非 CSV 清单、`sensor get` 和阈值写入仍不支持。精确格式及每平台
 **85 次执行、52 个叶项**的检查见 [SDR 范围与证据](SDR.md)。
 
+## FRU and SEL diagnostics / FRU 与 SEL 诊断
+
+`fru print/list <id>` requires an explicit local ID and renders validated basic
+ASCII areas, Extra fields and reference manufacturing timestamps. It never
+performs discovery, bridging or writes. `sel`/`sel info` prints all base fields
+and optionally reads allocation metadata through `0a/41`. `sel list` supports
+revision-4 threshold transitions without auxiliary threshold data, all defined
+Physical Security offsets and raw OEM layouts in text or CSV. Unsupported events
+fail before output. Empty SEL repositories print `SEL has no entries` to stderr.
+
+The direct checker records **88 executions / 53 leaves per platform**: 33 complete
+stdout/stderr/exit matches, two acquisition differences, 11 no-partial-output
+faults and seven safe local boundaries. FRU whole-inventory reads differ from
+reference area reads. Valid short FRU reads succeed here but produce a reference
+offset error and partial output. SEL allocation failures are buffered without
+base-info stdout, unlike the reference. SEL list adds a final repository
+consistency check. These are not claimed as request-sequence matches. See
+[diagnostic scope and evidence](DIAGNOSTICS.md).
+
+`fru print/list <id>` 必须显式指定本地 ID，输出已校验的基础 ASCII 区域、Extra 和参考制造时间，
+不支持发现、桥接或写入。`sel`/`sel info` 输出全部基础字段，并可通过 `0a/41` 读取分配信息。
+`sel list` 支持无附加阈值数据的 revision-4 阈值转换、全部已定义 Physical Security 偏移和
+原始 OEM 布局的文本/CSV；不支持事件在输出前失败，空 SEL 在 stderr 输出 `SEL has no entries`。
+
+直接检查器每平台记录 **88 次执行、53 个叶项**：33 项完整 stdout/stderr/退出对照、两项采集差异、
+11 项故障无部分输出及七项本地安全边界。FRU 整仓读取不同于参考按区域读取；有效短读在本库成功，
+参考则报 offset 错误并保留部分输出；SEL 分配失败时本库不输出基本信息，与参考不同；SEL 遍历后另有
+一致性检查。这些均不宣称请求序列一致，详见 [诊断范围与证据](DIAGNOSTICS.md)。
+
 ## Focused evidence / 针对性证据
 
 ```sh
@@ -427,6 +460,10 @@ python3 tools/sdr_cli_check.py \
   --reference-profile _build/ipmitool-reference/profile.json \
   --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
   --output _build/sdr-cli-comparison.json
+python3 tools/diagnostics_check.py --cli \
+  --reference-profile _build/ipmitool-reference/profile.json \
+  --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
+  --output _build/diagnostics-cli-comparison.json
 ```
 
 The `lan print` checker runs 42 executions across 22 leaves. Twenty leaves compare

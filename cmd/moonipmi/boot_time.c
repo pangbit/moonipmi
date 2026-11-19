@@ -55,3 +55,32 @@ MOONBIT_FFI_EXPORT int moonipmi_double_text(double value, int decimals,
     uint8_t *out, int capacity) {
   return snprintf((char *)out, (size_t)capacity, "%.*f", decimals, value);
 }
+
+MOONBIT_FFI_EXPORT int moonipmi_fru_timestamp(uint32_t minutes,
+    uint8_t *out, int capacity) {
+  if (minutes == 0) {
+    if (capacity < 11) return 0;
+    memcpy(out, "Unspecified", 11);
+    return 11;
+  }
+  time_t value = (time_t)(820454400u + minutes * 60u);
+  struct tm calendar;
+  if (localtime_r(&value, &calendar) == NULL) return 0;
+  (void)setlocale(LC_TIME, "");
+  return (int)strftime((char *)out, (size_t)capacity, "%c %Z", &calendar);
+}
+
+MOONBIT_FFI_EXPORT int moonipmi_sel_time_part(uint32_t stamp, int date,
+    uint8_t *out, int capacity) {
+  if (stamp == 0xffffffffu) {
+    if (capacity < 11) return 0;
+    memcpy(out, "Unspecified", 11);
+    return 11;
+  }
+  time_t value = (time_t)stamp;
+  struct tm calendar;
+  if (localtime_r(&value, &calendar) == NULL) return 0;
+  (void)setlocale(LC_TIME, "");
+  return (int)strftime((char *)out, (size_t)capacity,
+      date ? "%x" : "%X %Z", &calendar);
+}

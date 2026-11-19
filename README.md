@@ -55,7 +55,9 @@ Use only on explicitly authorised systems and isolated management networks.
   [LAN channel discovery](docs/LAN_DISCOVERY.md).
 - Chassis capabilities/restart cause, bounded basic FRU inventory and SEL records,
   SEL info preserves all version bytes; known restart descriptions match ipmitool 1.8.19.
-  Reads have total size/count and whole-operation deadlines. See [diagnostics](docs/DIAGNOSTICS.md).
+  Restricted `fru print/list <id>`, `sel info` and `sel list` CLIs add reference
+  text/CSV output and read-only allocation metadata. Reads have total size/count
+  and whole-operation deadlines. See [diagnostics](docs/DIAGNOSTICS.md).
 - Bounded SDR repository traversal, Full/Compact Sensor records, common linear
   engineering values, threshold/discrete states and units, plus restricted
   `sdr info`, `sdr list [all]`, `sensor list` and `sensor reading` CLIs for local
@@ -128,6 +130,9 @@ provide reference CSV formatting for local, non-shared linear Full/Compact
 sensors, including readable threshold settings. `sensor reading <id>...`
 provides named analog readings in reference text or CSV form. Other record
 types, `sensor get`/threshold writes and wider SDR/sensor commands remain
+unsupported. `fru print/list <id>` renders basic ASCII inventory, while `sel info`
+and `sel list` provide allocation metadata and restricted threshold/discrete/OEM
+output. Discovery, full encodings/event tables and all FRU/SEL writes remain
 unsupported.
 `chassis policy list` and its [typed query API](docs/POWER_RESTORE_POLICIES.md)
 list supported restore policies using the fixed NO_CHANGE request.

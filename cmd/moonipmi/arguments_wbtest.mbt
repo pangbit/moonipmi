@@ -225,6 +225,70 @@ test "CLI parses SDR info and sensor list reads" {
 }
 
 ///|
+test "CLI parses explicit FRU reads and rejects discovery or writes" {
+  let prefix = ["-E", "-H127.0.0.1", "-Utester"]
+  for name in ["print", "list"] {
+    guard invocation(prefix + ["fru", name, "0x0", "ignored"])
+      is Read(options, FruPrint(argument)) else {
+      fail("expected explicit FRU read")
+    }
+    assert_eq(argument, "0x0")
+    assert_eq(options.channel, None)
+  }
+  guard invocation(prefix + ["fru", "print", "help"])
+    is Read(_, FruPrint(argument)) else {
+    fail("expected FRU help")
+  }
+  assert_eq(argument, "help")
+  for
+    args in [
+      ["fru"],
+      ["fru", "print"],
+      ["fru", "list"],
+      ["fru", "read", "0", "inventory.bin"],
+      ["fru", "write", "0", "inventory.bin"],
+      ["fru", "internaluse", "info", "0"],
+    ] {
+    let result = Ok(invocation(prefix + args)) catch { error => Err(error) }
+    guard result is Err(_) else {
+      fail("unsupported FRU invocation was accepted")
+    }
+  }
+}
+
+///|
+test "CLI parses SEL information and rejects mutations" {
+  let prefix = ["-E", "-H127.0.0.1", "-Utester"]
+  for args in [["sel"], ["sel", "info"], ["sel", "info", "ignored"]] {
+    guard invocation(prefix + args) is Read(options, SelInfo) else {
+      fail("expected SEL information")
+    }
+    assert_eq(options.channel, None)
+  }
+  guard invocation(prefix + ["-c", "sel", "list"]) is Read(options, SelList) else {
+    fail("expected SEL list")
+  }
+  assert_eq(options.channel, None)
+  assert_eq(options.csv, true)
+  for
+    args in [
+      ["sel", "clear"],
+      ["sel", "delete", "1"],
+      ["sel", "time", "set", "01/01/24"],
+      ["sel", "add", "events.txt"],
+      ["sel", "writeraw", "records.bin"],
+      ["sel", "list", "first", "2"],
+      ["sel", "elist"],
+      ["sel", "get", "1"],
+    ] {
+    let result = Ok(invocation(prefix + args)) catch { error => Err(error) }
+    guard result is Err(_) else {
+      fail("unsupported SEL invocation was accepted")
+    }
+  }
+}
+
+///|
 test "CLI parses identify requests and preserves interval text" {
   let prefix = ["-E", "-H127.0.0.1", "-Utester"]
   for

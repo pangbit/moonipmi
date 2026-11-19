@@ -278,6 +278,7 @@ pub async fn Client::read_sensor_thresholds(Self, SdrSensor) -> SensorThresholds
 pub async fn Client::restart_cause(Self) -> RestartCause
 pub async fn Client::sdr_records(Self, max_records? : Int32) -> Array[SdrRecord]
 pub async fn Client::sdr_repository_info(Self) -> SdrRepositoryInfo
+pub async fn Client::sel_allocation_info(Self) -> SelAllocationInfo
 pub async fn Client::sel_info(Self) -> SelInfo
 pub async fn Client::sel_records(Self, max_records? : Int32, timeout_ms? : Int32) -> Array[SelRecord]
 pub async fn Client::self_test(Self) -> SelfTestResult
@@ -816,6 +817,7 @@ pub fn Response::power_on_hours(Self) -> PowerOnHours raise ProtocolError
 pub fn Response::power_restore_policies(Self) -> PowerRestorePolicies raise ProtocolError
 pub fn Response::restart_cause(Self) -> RestartCause raise ProtocolError
 pub fn Response::sdr_repository_info(Self) -> SdrRepositoryInfo raise ProtocolError
+pub fn Response::sel_allocation_info(Self) -> SelAllocationInfo raise ProtocolError
 pub fn Response::sel_info(Self) -> SelInfo raise ProtocolError
 pub fn Response::self_test(Self) -> SelfTestResult raise ProtocolError
 pub fn Response::sensor_reading(Self) -> SensorReading raise ProtocolError
@@ -894,6 +896,18 @@ pub fn SdrSensor::unit(Self) -> String?
 pub fn SdrSensor::value(Self, SensorReading) -> SensorValue
 
 #derive(Eq, @debug.Debug)
+pub struct SelAllocationInfo {
+  alloc_units : Int32
+  alloc_unit_size : Int32
+  free_units : Int32
+  largest_free_block : Int32
+  max_record_size : Int32
+}
+pub fn SelAllocationInfo::equal(Self, Self) -> Bool
+pub fn SelAllocationInfo::not_equal(Self, Self) -> Bool
+pub fn SelAllocationInfo::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
 pub struct SelEvent {
   timestamp : UInt32
   generator_id : Int32
@@ -904,6 +918,7 @@ pub struct SelEvent {
   deassertion : Bool
   event_data : Bytes
 }
+pub fn SelEvent::discrete_description(Self) -> String?
 pub fn SelEvent::equal(Self, Self) -> Bool
 pub fn SelEvent::not_equal(Self, Self) -> Bool
 pub fn SelEvent::threshold_description(Self) -> String?

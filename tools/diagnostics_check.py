@@ -84,13 +84,242 @@ def chassis_fields(value):
     return result
 
 
+def cli_main(args, ipmitool, reference):
+    from lan_cli_check import execute_cli
+    from lan_print_cli_check import COMPACT
+
+    executions, leaves = [], []
+
+    def run(model, moon, command, *, options=None, timezone="UTC"):
+        result, trace, elapsed = execute_cli(args.moon_client if moon else ipmitool, model, command,
+                                             options=options, timezone=timezone)
+        allowed = {(6, 0x3b), (6, 0x3c), (0x0a, 0x10), (0x0a, 0x11),
+                   (0x0a, 0x40), (0x0a, 0x41), (0x0a, 0x42), (0x0a, 0x43)}
+        if not moon:
+            allowed |= {(6, 1), (0x2c, 0), (0x2c, 0x3e)}
+        assert all((row["netfn"], row["command"]) in allowed for row in trace["commands"])
+        assert trace["open_privilege"] == 2 and trace["rakp_role"] == 2
+        index = len(executions)
+        executions.append({"id": index, "client": "moonipmi" if moon else "ipmitool", "argv": result.args,
+                           "stdout_hex": result.stdout.hex(), "stderr_hex": result.stderr.hex(),
+                           "exit_code": result.returncode, "trace": trace, "elapsed_seconds": elapsed})
+        return result, index
+
+    def record(name, status, ids, **details):
+        leaves.append({"id": name, "status": status, "executions": ids, **details})
+        print(status, name, flush=True)
+
+    def compare(name, command, *, word=False, fault=None, configure=None, options=None,
+                timezone="UTC", exit_code=0, family="C12.fru-cli.",
+                acquisition="bounded whole-inventory and strict validation; reference area reads are not claimed identical"):
+        models = [fixture.Diagnostics(fault, word), fixture.Diagnostics(fault, word)]
+        if configure is not None:
+            for model in models:
+                configure(model)
+        moon, mid = run(models[0], True, command, options=options, timezone=timezone)
+        ref, rid = run(models[1], False, command, options=options, timezone=timezone)
+        assert moon.returncode == ref.returncode == exit_code, (moon.returncode, ref.returncode, moon.stdout, moon.stderr, ref.stdout, ref.stderr)
+        assert moon.stdout == ref.stdout and moon.stderr == ref.stderr, (moon.stdout, ref.stdout, moon.stderr, ref.stderr)
+        assert executions[mid]["trace"]["closed"] and executions[rid]["trace"]["closed"]
+        record(family + name, "PASS_STDOUT_STDERR_EXIT", [mid, rid], acquisition=acquisition)
+
+    for word in (False, True):
+        for alias in ("print", "list"):
+            compare(("word" if word else "byte") + "." + alias, ["fru", alias, "0"], word=word)
+    compare("csv-and-trailing", ["fru", "print", "0", "ignored"], options=COMPACT)
+
+    def extra_fields(model):
+        model.fru = fixture.make_fru(
+            chassis_fields=fixture.CHASSIS_FIELDS + ["C-EXTRA"],
+            board_fields=fixture.BOARD_FIELDS + ["B-EXTRA"],
+            product_fields=fixture.PRODUCT_FIELDS + ["P-EXTRA"])
+
+    compare("extra-fields", ["fru", "print", "0"], configure=extra_fields)
+    compare("unknown-chassis", ["fru", "print", "0"],
+            configure=lambda model: setattr(model, "fru", fixture.make_fru(chassis_type=255)))
+    compare("manufacturing-non-utc", ["fru", "print", "0"],
+            configure=lambda model: setattr(model, "fru", fixture.make_fru(manufacturing_minutes=14000000)),
+            timezone="America/New_York")
+    short_models = [fixture.Diagnostics("fru-short"), fixture.Diagnostics("fru-short")]
+    short_moon, mid = run(short_models[0], True, ["fru", "print", "0"])
+    short_ref, rid = run(short_models[1], False, ["fru", "print", "0"])
+    assert short_moon.returncode == short_ref.returncode == 0
+    assert b"Product Asset Tag     : LAB\n" in short_moon.stdout
+    assert b"Product Manufacturer" not in short_ref.stdout
+    assert b"Read FRU Area offset incorrect" in short_ref.stderr
+    record("C12.fru-cli.short-positive-progress", "PASS_ACQUISITION_DIFFERENCE", [mid, rid],
+           reason="MoonBit advances by valid short reads; the reference reports an offset error and retains partial output")
+
+    for alias in ("print", "list"):
+        compare("help." + alias, ["fru", alias, "help"])
+    compare("invalid-id", ["fru", "print", "256"], exit_code=1)
+
+    nonascii = fixture.Diagnostics()
+    nonascii.fru = fixture.update_area(nonascii.fru, 2, lambda area: area.__setitem__(4, 0x80))
+    result, mid = run(nonascii, True, ["fru", "print", "0"])
+    assert result.returncode != 0 and not result.stdout
+    assert b"unsupported FRU field encoding" in result.stderr
+    record("C12.fru-cli.nonascii", "PASS_SAFE_LOCAL_BOUNDARY", [mid])
+
+    for fault in ("fru-cli-limit", "fru-zero", "fru-count", "fru-checksum"):
+        result, mid = run(fixture.Diagnostics(fault), True, ["fru", "print", "0"])
+        assert result.returncode != 0 and not result.stdout
+        record("C12.fru-cli." + fault, "PASS_NO_PARTIAL_INVENTORY", [mid])
+
+    sel_family = "C14.sel-cli."
+    sel_acquisition = "strict metadata; allocation failures are buffered without partial stdout"
+
+    compare("info.default", ["sel"], family=sel_family, acquisition=sel_acquisition)
+    compare("info.explicit", ["sel", "info"], family=sel_family, acquisition=sel_acquisition)
+    compare("info.csv-trailing", ["sel", "info", "ignored"], options=COMPACT,
+            family=sel_family, acquisition=sel_acquisition)
+    compare("info.version-2", ["sel", "info"], fault="sel-version-2",
+            family=sel_family, acquisition=sel_acquisition)
+
+    def configure_sel_info(model, version=0x51, entries=3, free_space=0xffff,
+                           added=1700000000, erased=0xffffffff, operations=2):
+        model.sel_info_response = struct.pack("<BHHIIB", version, entries, free_space,
+                                              added, erased, operations)
+
+    compare("info.unknown-version", ["sel", "info"],
+            configure=lambda model: configure_sel_info(model, version=0x10),
+            family=sel_family, acquisition=sel_acquisition)
+    compare("info.finite-percent", ["sel", "info"],
+            configure=lambda model: configure_sel_info(model, free_space=4000, erased=0, operations=0),
+            family=sel_family, acquisition=sel_acquisition)
+    compare("info.unknown-percent", ["sel", "info"],
+            configure=lambda model: configure_sel_info(model, free_space=65500),
+            family=sel_family, acquisition=sel_acquisition)
+    compare("info.relative-times", ["sel", "info"],
+            configure=lambda model: configure_sel_info(model, added=86400, erased=42),
+            family=sel_family, acquisition=sel_acquisition)
+    compare("info.non-utc", ["sel", "info"], timezone="America/New_York",
+            family=sel_family, acquisition=sel_acquisition)
+    compare("info.allocation", ["sel", "info"],
+            configure=lambda model: configure_sel_info(model, operations=0x8f),
+            family=sel_family, acquisition=sel_acquisition)
+
+    allocation_failure = [fixture.Diagnostics(), fixture.Diagnostics()]
+    for model in allocation_failure:
+        configure_sel_info(model, operations=1)
+        model.sel_allocation_response = (b"", 0xc1)
+    moon, mid = run(allocation_failure[0], True, ["sel", "info"])
+    ref, rid = run(allocation_failure[1], False, ["sel", "info"])
+    assert moon.returncode != 0 and ref.returncode != 0 and not moon.stdout
+    assert b"SEL Information" in ref.stdout
+    assert b"Get SEL Allocation Info command failed" in ref.stderr
+    record(sel_family + "info.allocation-completion", "PASS_ACQUISITION_DIFFERENCE", [mid, rid],
+           reason="the reference prints base info before the allocation failure; MoonBit buffers all output")
+
+    short_info = fixture.Diagnostics()
+    short_info.sel_info_response = bytes(13)
+    result, mid = run(short_info, True, ["sel", "info"])
+    assert result.returncode != 0 and not result.stdout
+    assert b"SEL Info must contain 14 bytes" in result.stderr
+    record(sel_family + "info.short", "PASS_SAFE_LOCAL_BOUNDARY", [mid])
+
+    short_allocation = fixture.Diagnostics()
+    configure_sel_info(short_allocation, operations=1)
+    short_allocation.sel_allocation_response = (bytes(8), 0)
+    result, mid = run(short_allocation, True, ["sel", "info"])
+    assert result.returncode != 0 and not result.stdout
+    assert b"SEL Allocation Info must contain 9 bytes" in result.stderr
+    record(sel_family + "info.allocation-short", "PASS_SAFE_LOCAL_BOUNDARY", [mid])
+
+    list_acquisition = "bounded traversal with final repository consistency check; reference read order is not claimed identical"
+    compare("list.default", ["sel", "list"], family=sel_family, acquisition=list_acquisition)
+    compare("list.csv", ["sel", "list"], options=COMPACT,
+            family=sel_family, acquisition=list_acquisition)
+    compare("list.non-utc", ["sel", "list"], timezone="America/New_York",
+            family=sel_family, acquisition=list_acquisition)
+    compare("list.empty", ["sel", "list"], fault="sel-empty",
+            family=sel_family, acquisition=list_acquisition)
+
+    def standard_event(record_id, timestamp, offset, *, deassert=False, sensor_type=1,
+                       sensor_number=0x30, revision=4, event_type=1, data1=0, data2=0):
+        return struct.pack("<HBIHBBBBBBB", record_id, 2, timestamp, 0x20, revision,
+                           sensor_type, sensor_number, event_type | (0x80 if deassert else 0),
+                           offset, data1, data2)
+
+    def threshold_records(model):
+        model.sel_records = [standard_event(index + 1, 1700000000, offset,
+                                            deassert=offset % 2 == 1)
+                             for index, offset in enumerate(range(12))]
+
+    compare("list.threshold-transitions", ["sel", "list"], configure=threshold_records,
+            family=sel_family, acquisition=list_acquisition)
+    compare("list.threshold-transitions-csv", ["sel", "list"], configure=threshold_records,
+            options=COMPACT, family=sel_family, acquisition=list_acquisition)
+
+    def intrusion_records(model):
+        model.sel_records = [standard_event(index + 1, 0xffffffff, offset,
+                                            deassert=offset % 2 == 1, sensor_type=5,
+                                            sensor_number=0x3a, event_type=0x6f)
+                             for index, offset in enumerate(range(7))]
+
+    compare("list.physical-security-offsets", ["sel", "list"], configure=intrusion_records,
+            family=sel_family, acquisition=list_acquisition)
+    compare("list.unknown-sensor-zero-number", ["sel", "list"],
+            configure=lambda model: setattr(model, "sel_records", [
+                standard_event(1, 1700000000, 9, sensor_type=45, sensor_number=0)]),
+            family=sel_family, acquisition=list_acquisition)
+    compare("list.standard-pre-init", ["sel", "list"],
+            configure=lambda model: setattr(model, "sel_records", [standard_event(7, 42, 9)]),
+            family=sel_family, acquisition=list_acquisition)
+
+    def oem_without_timestamp(model):
+        model.sel_records = [struct.pack("<HBI", 0x1234, 0xe0, 0) + bytes(range(9))]
+
+    compare("list.oem-without-timestamp", ["sel", "list"], configure=oem_without_timestamp,
+            family=sel_family, acquisition=list_acquisition)
+    compare("list.oem-without-timestamp-csv", ["sel", "list"], configure=oem_without_timestamp,
+            options=COMPACT, family=sel_family, acquisition=list_acquisition)
+    compare("list.oem-absolute-time", ["sel", "list"],
+            configure=lambda model: setattr(model, "sel_records", [
+                struct.pack("<HBI", 0x1235, 0xc0, 1700000000) + bytes.fromhex("570100010203040506")]),
+            family=sel_family, acquisition=list_acquisition)
+
+    unsupported_records = [
+        ("threshold-auxiliary", standard_event(1, 1700000000, 9, data1=1)),
+        ("revision", standard_event(1, 1700000000, 9, revision=3)),
+        ("discrete", standard_event(1, 1700000000, 0, sensor_type=8, event_type=0x6f)),
+        ("kernel-panic", struct.pack("<HBI", 1, 0xf0, 0) + bytes(range(9))),
+    ]
+    for name, raw in unsupported_records:
+        model = fixture.Diagnostics()
+        model.sel_records = [raw]
+        result, mid = run(model, True, ["sel", "list"])
+        assert result.returncode != 0 and not result.stdout
+        record(sel_family + "list.unsupported-" + name, "PASS_SAFE_LOCAL_BOUNDARY", [mid])
+
+    for fault in ("sel-cli-limit", "sel-cycle", "sel-early", "sel-id", "sel-short",
+                  "sel-changed", "sel-completion"):
+        result, mid = run(fixture.Diagnostics(fault), True, ["sel", "list"])
+        assert result.returncode != 0 and not result.stdout
+        record(sel_family + "list." + fault, "PASS_NO_PARTIAL_INVENTORY", [mid])
+
+    assert len({leaf["id"] for leaf in leaves}) == len(leaves)
+    summary = {status: sum(leaf["status"] == status for leaf in leaves) for status in sorted({leaf["status"] for leaf in leaves})}
+    if args.output:
+        with open(args.output, "w") as output:
+            json.dump({"scope": "Actual read-only FRU/SEL CLIs against fixed ipmitool; acquisition differences separately retained; no hardware contacted",
+                       "reference": reference, "implementation": reference_profile.implementation(args.moon_client),
+                       "summary": summary, "leaves": leaves, "executions": executions}, output, indent=2)
+            output.write("\n")
+    print(f"PASS: {len(executions)} executions / {len(leaves)} leaves; {summary}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cli", action="store_true", help="compare cmd/moonipmi FRU/SEL CLIs instead of the SDK example")
     parser.add_argument("--moon-client", required=True)
     parser.add_argument("--output")
     reference_profile.add_arguments(parser)
     args = parser.parse_args()
     ipmitool, reference = reference_profile.resolve(args)
+    if args.cli:
+        cli_main(args, ipmitool, reference)
+        return
     version = reference["version"]
     results = []
     comparisons = []

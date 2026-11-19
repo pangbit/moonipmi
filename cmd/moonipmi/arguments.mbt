@@ -39,6 +39,9 @@ enum ReadCommand {
   SdrList
   SensorList
   SensorReading(Array[String])
+  FruPrint(String)
+  SelInfo
+  SelList
   PowerPolicies
   RestartCause
   BootParameter(Byte, Byte)
@@ -187,6 +190,19 @@ fn invocation(args : Array[String]) -> Invocation raise {
       command[2] == "status"
     ) {
     ChassisStatus(power_only=true)
+  } else if command.length() == 2 && command[0] == "sel" && command[1] == "list" {
+    SelList
+  } else if command.length() >= 1 &&
+    command[0] == "sel" &&
+    (command.length() == 1 || command[1] == "info") {
+    SelInfo
+  } else if command.length() >= 2 &&
+    command[0] == "fru" &&
+    (command[1] == "print" || command[1] == "list") {
+    guard command.length() >= 3 else {
+      raise CliError("only fru print/list <id> is supported")
+    }
+    FruPrint(command[2])
   } else if command.length() >= 2 && command[0] == "sdr" && command[1] == "info" {
     SdrInfo
   } else if command.length() >= 2 &&
@@ -293,6 +309,9 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | SdrList
     | SensorList
     | SensorReading(_)
+    | FruPrint(_)
+    | SelInfo
+    | SelList
     | PowerPolicies
     | RestartCause
     | BootParameter(_, _) => None

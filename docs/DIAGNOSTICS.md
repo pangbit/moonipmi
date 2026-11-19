@@ -97,6 +97,10 @@ for record in records {
 SEL info retains any version byte in the complete 14-byte layout, matching the
 reference's acceptance of unknown versions. `0x51` and `0x02` are recognized by
 the reference formatter; other values are metadata, not a claim of supported semantics.
+`client.sel_allocation_info()` reads the optional `0a/41` allocation metadata with
+a strict nine-byte response, preserving allocation units, size, free units,
+largest free block and maximum record size. It is used only when advertised by
+the SEL operation flags and never modifies the repository.
 
 Defaults are 256 records and a 10-second overall deadline; allowed limits are
 1..4096 records (16 bytes each) and 1..60000 ms. Repository count is checked before
@@ -115,10 +119,15 @@ revisions and sensor-specific/OEM meanings stay uninterpreted. Every record,
 including OEM types and unknown types, retains its complete 16 bytes.
 `sel_time` distinguishes `0xffffffff` (unspecified), values below `0x20000000`
 (relative/pre-initialisation), and Unix seconds. No timezone or fabricated date.
-FRU identifiers and SEL event data can be private; do not log raw results by default.
+`event.discrete_description()` names all seven defined Physical Security generic-
+discrete offsets; other revisions, sensor types, event types and offsets return
+`None`. FRU identifiers and SEL event data can be private; do not log raw results by default.
 
 SEL 信息在完整 14 字节布局中保留任意版本字节，与参考接受未知版本的行为一致。
 参考格式化器识别 `0x51`/`0x02`；其他数值仅作元数据，不表示相应语义已支持。
+`client.sel_allocation_info()` 通过只读 `0a/41` 获取可选分配信息，严格要求九字节响应，
+保留分配单元数、单元大小、空闲单元、最大空闲块和最大记录长度；仅在操作位声明支持时调用，
+不修改仓库。
 
 默认最多 256 条、整体 10 秒；范围为 1..4096 条（每条 16 字节）与 1..60000 毫秒。
 读取前先检查记录数。完整记录使用零预留 ID，不执行预留、清除、删除、添加、修复或改时间。
@@ -129,7 +138,53 @@ SEL 信息在完整 14 字节布局中保留任意版本字节，与参考接受
 标准 0x02 记录暴露原始时间、生成器、版本、传感器身份、方向、事件类型与三字节事件数据。
 版本 4 的阈值转换有名称，它表示历史事件而非当前健康状态。不解释其他版本或传感器专有/OEM 语义。
 OEM 和未知记录仍完整保留 16 字节。`sel_time` 区分未指定 `0xffffffff`、初始化前相对时间
-（小于 `0x20000000`）和 Unix 秒数，不编造日期或时区。FRU 标识和 SEL 数据可能敏感，默认勿记录原始内容。
+（小于 `0x20000000`）和 Unix 秒数，不编造日期或时区。`event.discrete_description()`
+命名全部七个已定义 Physical Security 通用离散偏移，其他版本、传感器类型、事件类型和偏移返回 `None`。
+FRU 标识和 SEL 数据可能敏感，默认勿记录原始内容。
+
+## Restricted diagnostic CLI / 受限诊断 CLI
+
+`fru print/list <id>` requires an explicit local FRU ID and never performs SDR
+locator discovery or bridging. It renders validated basic ASCII Chassis, Board
+and Product areas, nonempty Extra fields, the standard chassis-type table and
+reference manufacturing timestamps. Byte and word access use the existing bounded
+whole-inventory reader. Unsupported encodings and malformed areas fail before
+stdout. FRU files, internal-use/multirecord semantics and all writes remain absent.
+
+`sel` and `sel info` print every base field, including computed percentage,
+capability timestamps and supported-command text. If allocation information is
+advertised, the CLI also issues read-only `0a/41` and prints all five allocation
+fields before writing stdout. Allocation completion failures therefore produce
+no base-info output, unlike the reference's already-printed prefix. `sel list`
+buffers the bounded traversal and its final repository consistency check. It
+supports revision-4 threshold transitions without auxiliary threshold data,
+all defined Physical Security offsets, raw timestamped/non-timestamped OEM
+layouts and both text and `-c` CSV. Unsupported revisions, event meanings,
+auxiliary data and Linux panic records fail without partial output. An empty
+repository prints `SEL has no entries` to stderr and exits successfully.
+
+The CLI does not implement FRU discovery/bridging, SEL `elist/get` or filters,
+SDR-based event-name lookup, full vendor event tables, time changes, clear/delete/
+add, file export or any mutation. Acquisition differences are explicit: FRU uses
+whole-inventory reads rather than the reference's per-area reads, and valid short
+FRU progress can succeed here while the reference reports an offset error and
+retains partial output. Output matches are not marked as identical request flows.
+
+`fru print/list <id>` 必须显式指定本地 FRU ID，不执行 SDR Locator 发现或桥接。
+输出已校验的基础 ASCII Chassis/Board/Product 区域、非空 Extra、标准机箱类型表和参考制造时间。
+byte/word 访问沿用有界整仓读取；不支持的编码和畸形区域在 stdout 前失败。不支持 FRU 文件、
+内部区/多记录语义或任何写入。
+
+`sel` 与 `sel info` 输出全部基础字段，包括计算的百分比、能力时间和支持命令文本。
+声明分配能力时，还通过只读 `0a/41` 获取全部五个分配字段，然后才写 stdout；分配完成码失败时
+不输出基本信息，与参考已输出的前缀不同。`sel list` 缓存有界遍历及最终仓库一致性检查，
+支持无附加阈值数据的 revision-4 阈值转换、全部已定义 Physical Security 偏移、带/不带时间戳的
+原始 OEM 布局及文本/`-c` CSV。不支持的版本、事件语义、附加数据和 Linux panic 记录均不输出部分清单。
+空仓库在 stderr 输出 `SEL has no entries`，成功退出。
+
+本 CLI 不支持 FRU 发现/桥接、SEL `elist/get` 或筛选、SDR 事件名称联查、完整厂商事件表、
+时间修改、clear/delete/add、文件导出或任何修改。采集差异明确保留：FRU 使用整仓读取而非参考按区域读取，
+有效短读在本库可成功，而参考报告 offset 错误并保留部分输出；输出一致不标记为请求流程一致。
 
 ## Reproduction and evidence / 复现与证据
 
@@ -140,6 +195,10 @@ python3 tools/diagnostics_check.py \
   --reference-profile _build/ipmitool-reference/profile.json \
   --moon-client _build/native/debug/build/examples/diagnostics/diagnostics.exe \
   --output _build/diagnostics-comparison.json
+python3 tools/diagnostics_check.py --cli \
+  --reference-profile _build/ipmitool-reference/profile.json \
+  --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
+  --output _build/diagnostics-cli-comparison.json
 ```
 
 The loopback-only suite-17 fixture uses public synthetic credentials and fixed
@@ -158,18 +217,33 @@ No real BMC, hardware compatibility certification or security audit is implied.
 SEL 循环/身份/数量/变化/完成码、空仓库与慢速分批响应下的整体超时，并断言无部分输出和命令白名单。
 当前 CI 流程在 Linux/macOS 均构建固定参考并执行诊断对照。先按 [P1 说明](IPMITOOL_REFERENCE.md)构建 profile；其中区分 24 项差分映射与 62 次总执行。不代表真实 BMC 兼容认证或安全审计。
 
+The direct `--cli` checker records **88 executions / 53 leaves per platform**: 33
+complete stdout/stderr/exit matches, two acquisition differences, 11 failures
+without partial output and seven safe local boundaries. It covers both FRU aliases
+and access units, Extra fields, timestamps, all threshold transitions and Physical
+Security offsets, text/CSV, OEM layouts, allocation metadata, invalid arguments
+and malformed responses. The two differences are short FRU progress and SEL
+allocation completion failure. CI runs this checker on both platforms alongside
+the original SDK comparison.
+
+直接 `--cli` 检查器每平台记录 **88 次执行、53 个叶项**：33 项完整 stdout/stderr/退出对照、
+两项采集差异、11 项故障无部分输出及七项本地安全边界。覆盖 FRU 两个别名和访问单位、Extra、时间、
+全部阈值转换和 Physical Security 偏移、文本/CSV、OEM 布局、分配信息、非法参数及畸形响应。
+两项差异为 FRU 短读进展和 SEL 分配完成码失败。CI 与原 SDK 对照一起在双平台运行该检查器。
+
 The field checker covers **31 direct projections across 41 executions**. Cases
 include five- and six-byte capabilities, reserved bits, restart cause and
 channel nibbles, unfamiliar SEL versions, unsigned limits and high-byte
 record IDs. It compares all 16 standard or OEM record bytes and checks
 the verbose generator, revision, sensor number, direction, event data and one
-threshold description. Percentage and time formatting, reserved-cause text,
-allocation information, full event interpretation and hardware remain open.
+threshold description. Percentage, time and allocation are outside that field
+checker and are covered separately by the direct CLI above. Full event
+interpretation and hardware remain open.
 
 字段检查器覆盖 **41 次执行、31 项直接映射**。用例包括五或六字节能力、保留位、重启原因及
 通道半字节、未知 SEL 版本、无符号边界和高字节记录 ID。对照标准或 OEM 记录的全部 16 字节及
-详细输出中的生成器、修订、传感器号、方向、事件数据和一项阈值描述。百分比与时间格式、保留原因文字、
-分配信息、完整事件解释及实机仍待验证。
+详细输出中的生成器、修订、传感器号、方向、事件数据和一项阈值描述。百分比、时间和分配信息不在该字段
+检查器范围内，由上述直接 CLI 单独覆盖；完整事件解释及实机仍待验证。
 
 The field checker requires the fixed fixture's record `0x1234` to report
 `Upper Non-recoverable going high`; a missing description fails instead of skipping
