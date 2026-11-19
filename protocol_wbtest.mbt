@@ -27,6 +27,10 @@ test "known LAN request bytes and boundary arguments" {
     ReadCommand::GetSensorReading(0x2a).encode(63),
     b"\x20\x10\xd0\x81\xfc\x2d\x2a\x2c",
   )
+  assert_eq(
+    ReadCommand::GetSensorThresholds(0x2a).encode(63),
+    b"\x20\x10\xd0\x81\xfc\x27\x2a\x32",
+  )
   for
     (netfn, command, sequence) in [
       (-2, 1, 0),

@@ -63,6 +63,9 @@ class Repository:
         self.records = {int.from_bytes(record[:2], "little"): record for record in RECORDS}
         self.ids = list(self.records)
         self.readings = dict(READINGS)
+        self.info_response = None
+        self.reading_responses = {}
+        self.threshold_responses = {}
         self.partial_reads = 0
 
     def command(self, netfn, command, data):
@@ -72,6 +75,8 @@ class Repository:
             return bytes(device), 0
         if (netfn, command) == (0x0a, 0x20):
             assert not data
+            if self.info_response is not None:
+                return self.info_response, 0
             count = 0 if self.fault == "empty" else 65 if self.fault == "limit" else len(self.ids)
             flags = 0 if self.fault == "no-reservation" else 2
             return struct.pack("<BHHIIB", 0x51, count, 0xffff, 0, 0, flags), 0
@@ -108,10 +113,10 @@ class Repository:
             return struct.pack("<H", next_id) + chunk, 0
         if (netfn, command) == (4, 0x2d):
             assert len(data) == 1 and data[0] in self.readings
-            return self.readings[data[0]], 0
+            return self.reading_responses.get(data[0], (self.readings[data[0]], 0))
         if (netfn, command) == (4, 0x27):
             assert len(data) == 1 and data[0] in self.readings
-            # No dynamic thresholds advertised. Comparisons do not claim threshold
-            # settings support; threshold *status* comes from Get Sensor Reading.
-            return bytes(7), 0
+            # Default to no readable settings; threshold status still comes from
+            # Get Sensor Reading. Individual comparisons can override this response.
+            return self.threshold_responses.get(data[0], (bytes(7), 0))
         return None

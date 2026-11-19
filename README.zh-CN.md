@@ -37,7 +37,9 @@
 - 在已连接 BMC 内自动选择 LAN 通道，衔接完整参数采集、告警枚举和不清零统计，见 [LAN 通道发现](docs/LAN_DISCOVERY.md)。
 - 机箱能力/重启原因、有界基础 FRU 清单与 SEL 记录，限制总量与整体时长。SEL 信息保留所有版本字节，已知重启原因文字与 ipmitool 1.8.19 一致，见 [只读诊断](docs/DIAGNOSTICS.md)。
 - 有界 SDR 仓库遍历、Full/Compact 记录、常见线性工程值、阈值/离散状态及单位，
-  并提供面向本地非共享线性传感器的受限 `sdr list [all]` 与 `sensor list` CLI，见 [SDR 支持](docs/SDR.md)。
+  并提供面向本地非共享线性传感器的受限 `sdr info`、`sdr list [all]`、`sensor list` 与
+  `sensor reading` CLI；`sensor list` 读取可用阈值设置值，`sensor reading` 支持按名称读取模拟量，
+  见 [SDR 支持](docs/SDR.md)。
 
 仅 Chassis Power Control（`00/02`）与 Identify（`00/04`）作为有状态命令实现，不包含其他硬件控制写操作、
 通用网络命令入口、通用 OEM 命令族/SOL、FRU 写入或 SEL 修改、Device SDR、桥接、IPMI 1.5、
@@ -87,8 +89,10 @@ python3 tools/interop.py _build/native/debug/build/examples/loopback/loopback.ex
 `chassis status`、`chassis power status` 和 `power status` 通过一次既有读取输出完整正常状态文本；
 显式 `chassis power` 与 `power` 支持 on/off/cycle/reset/diag/soft，并保留参考输出和关闭行为。
 `chassis poh` 提供参考通电计数文本和单精度舍入；`chassis identify` 支持默认、定时关闭和强制识别。
-`sdr list [all]` 与 `sensor list` 为本地非共享线性 Full/Compact 传感器提供参考 CSV 格式；
-动态阈值设置值读取、其他记录类型及更完整的 SDR/sensor 命令仍不支持。
+`sdr info` 输出仓库元数据；`sdr list [all]` 与 `sensor list` 为本地非共享线性
+Full/Compact 传感器提供参考 CSV 格式及可读阈值设置值；`sensor reading <id>...`
+按名称输出参考文本或 CSV 模拟读数。其他记录类型、`sensor get`/阈值写入及更完整的
+SDR/sensor 命令仍不支持。
 `chassis policy list` 及其[类型化查询 API](docs/POWER_RESTORE_POLICIES.md)通过固定 NO_CHANGE
 请求列出支持的电源恢复策略。
 `chassis restart_cause` [输出已存重启原因](docs/RESTART_CAUSE_CLI.md)，包含保留值文本，不发起重启。

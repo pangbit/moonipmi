@@ -203,18 +203,21 @@ for that exact revision, not a claim about untested future commits.
 The original SDR stage passed 32 native test groups on local macOS, 33 output comparisons
 across moonipmi and actual ipmitool 1.8.19 `sdr list all`/`sensor list`, and nine
 repository boundary scenarios. The original example comparison remains Linux-only
-in CI. The restricted direct CLI now supports `sdr list [all]` and `sensor list`
-for local unshared linear Full/Compact sensors. Its checker passed 22 executions
-and 18 leaves on both local macOS and Linux, and runs on both CI platforms: four
-normal/decimal output matches, two no-rebuild empty cases, eight no-partial-output
-faults and four safe unsupported boundaries. See [scope and reproduction](SDR.md).
-These local results do not substitute for CI on a specific commit.
+in CI. The restricted direct CLI now supports `sdr info`, `sdr list [all]`,
+`sensor list` and named `sensor reading` for local unshared linear Full/Compact
+sensors, including read-only threshold settings. Its checker passed **85
+executions / 52 leaves** on both local macOS and Linux, and runs on both CI
+platforms: 33 stdout/stderr/exit/read-sequence matches, two no-rebuild empty
+cases, nine no-partial-output faults and eight safe local boundaries. See
+[scope and reproduction](SDR.md). These local results do not substitute for CI
+on a specific commit.
 
 原 SDR 阶段在本地 macOS 通过 32 组 native 测试、moonipmi 与实际 ipmitool 1.8.19
 `sdr list all`/`sensor list` 的 33 项输出对照及九项仓库边界场景；原示例对照在 CI 中仍仅由 Linux 执行。
-受限直接 CLI 现已支持本地非共享线性 Full/Compact 传感器的 `sdr list [all]` 与 `sensor list`。
-检查器在本地 macOS/Linux 均通过 22 次执行、18 个叶项，并接入双平台 CI：四项正常/小数输出对照、
-两项空仓库不重建、八项故障无部分输出及四项安全不支持边界。范围及复现见 [SDR 文档](SDR.md)。
+受限直接 CLI 现已支持本地非共享线性 Full/Compact 传感器的 `sdr info`、`sdr list [all]`、
+`sensor list` 与命名 `sensor reading`，并只读获取阈值设置值。检查器在本地 macOS/Linux 均通过
+**85 次执行、52 个叶项**，并接入双平台 CI：33 项输出/退出/读取序列对照、两项空仓库不重建、
+九项故障无部分输出及八项本地安全边界。范围及复现见 [SDR 文档](SDR.md)。
 本地结果不替代确切提交的 CI 证据。
 
 ## Not verified / 尚未验证

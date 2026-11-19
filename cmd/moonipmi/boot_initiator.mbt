@@ -8,14 +8,17 @@ extern "C" fn boot_timestamp_ffi(
 
 ///|
 // Keep libc's locale/timezone bytes; the reference does not require UTF-8.
-fn boot_timestamp(stamp : UInt32) -> Bytes raise {
+fn boot_timestamp(
+  stamp : UInt32,
+  context~ : String = "boot initiator",
+) -> Bytes raise {
   if stamp == 0xffffffffU {
     return b"Unspecified"
   }
   let out : FixedArray[Byte] = FixedArray::make(80, 0)
   let length = boot_timestamp_ffi(stamp, out, out.length())
   guard length > 0 else {
-    raise CliError("boot initiator timestamp could not be formatted")
+    raise CliError("\{context} timestamp could not be formatted")
   }
   Bytes::from_array(out[:length])
 }

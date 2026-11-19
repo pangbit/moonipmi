@@ -170,7 +170,7 @@ test "CLI accepts chassis status and explicit power controls" {
 }
 
 ///|
-test "CLI parses SDR and sensor list reads" {
+test "CLI parses SDR info and sensor list reads" {
   let prefix = ["-E", "-H127.0.0.1", "-Utester"]
   for args in [["sdr", "list"], ["sdr", "list", "all"]] {
     guard invocation(prefix + args) is Read(options, SdrList) else {
@@ -178,10 +178,37 @@ test "CLI parses SDR and sensor list reads" {
     }
     assert_eq(options.channel, None)
   }
+  guard invocation(prefix + ["sdr", "info", "ignored"])
+    is Read(options, SdrInfo) else {
+    fail("expected SDR info")
+  }
+  assert_eq(options.channel, None)
   guard invocation(prefix + ["sensor", "list"]) is Read(options, SensorList) else {
     fail("expected sensor list")
   }
   assert_eq(options.channel, None)
+  assert_eq(options.csv, false)
+  for
+    (tail, expected) in [
+      ([], []),
+      (["help"], ["help"]),
+      (["help", "Temp"], ["help", "Temp"]),
+      (["Temp", "Voltage"], ["Temp", "Voltage"]),
+    ] {
+    guard invocation(prefix + ["sensor", "reading"] + tail)
+      is Read(options, SensorReading(names)) else {
+      fail("expected sensor reading")
+    }
+    assert_eq(names, expected)
+    assert_eq(options.channel, None)
+    assert_eq(options.csv, false)
+  }
+  guard invocation(prefix + ["-c", "sensor", "reading", "Temp"])
+    is Read(options, SensorReading(names)) else {
+    fail("expected CSV sensor reading")
+  }
+  assert_eq(names, ["Temp"])
+  assert_eq(options.csv, true)
   for
     args in [
       ["sdr", "elist"],

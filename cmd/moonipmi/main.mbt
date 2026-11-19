@@ -14,8 +14,10 @@ let usage : String =
   #|       moonipmi [options] chassis power <action> | power <action>
   #|       moonipmi [options] chassis poh
   #|       moonipmi [options] chassis identify [interval|force]
+  #|       moonipmi [options] sdr info
   #|       moonipmi [options] sdr list [all]
   #|       moonipmi [options] sensor list
+  #|       moonipmi [options] sensor reading <id>...
   #|       moonipmi [options] chassis policy list
   #|       moonipmi [options] chassis restart_cause
   #|       moonipmi [options] chassis bootparam get <0..7> [set-selector]
@@ -30,7 +32,7 @@ let usage : String =
   #|  -L USER[+]    Fixed User privilege; RAKP role remains 0x02
   #|  -N seconds    Per-exchange timeout, 1..60 (default 2); LAN and SDR/sensor reads have a 10-second total
   #|  -R 1          One attempt; no automatic retry
-  #|  -c            Accepted; reads retain reference text output
+  #|  -c            Accepted; sensor reading uses CSV, other reads retain current output
   #|  -h / -V       This help / moonipmi version
   #|  IPMI_IANA_FILE  Optional override; otherwise user then configured system registry
   #|Options precede the command. Attached values and short flag clusters work.
@@ -112,8 +114,12 @@ async fn run_cli() -> Int32 {
           exit_code = run_power_control(client, action)
         (PowerOnHours, _) => exit_code = run_poh(client)
         (Identify(argument), _) => exit_code = run_identify(client, argument)
+        (SdrInfo, _) =>
+          @stdio.stdout.write(sdr_info_text(client.sdr_repository_info()))
         (SdrList, _) => run_sdr_list(client)
         (SensorList, _) => run_sensor_list(client)
+        (SensorReading(names), _) =>
+          exit_code = run_sensor_reading(client, names, csv=options.csv)
         (ChassisStatus(power_only~), _) =>
           @stdio.stdout.write(
             chassis_text(

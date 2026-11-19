@@ -58,7 +58,9 @@ Use only on explicitly authorised systems and isolated management networks.
   Reads have total size/count and whole-operation deadlines. See [diagnostics](docs/DIAGNOSTICS.md).
 - Bounded SDR repository traversal, Full/Compact Sensor records, common linear
   engineering values, threshold/discrete states and units, plus restricted
-  `sdr list [all]` and `sensor list` CLIs for local unshared linear sensors.
+  `sdr info`, `sdr list [all]`, `sensor list` and `sensor reading` CLIs for local
+  unshared linear sensors. `sensor list` reads available threshold settings;
+  `sensor reading` supports named analog readings in text or CSV form.
   See [SDR support](docs/SDR.md).
 
 Chassis Power Control (`00/02`) and Identify (`00/04`) are the only implemented
@@ -121,9 +123,12 @@ status text through one existing read. Explicit `chassis power` and `power` acti
 implement on/off/cycle/reset/diag/soft with reference output and close behavior.
 `chassis poh` exposes the reference power-on-hours text and single-precision rounding;
 `chassis identify` supports default, timed/off and force identification.
-`sdr list [all]` and `sensor list` provide reference CSV formatting for local,
-non-shared linear Full/Compact sensors. Dynamic threshold-setting reads, other
-record types and wider SDR/sensor commands remain unsupported.
+`sdr info` prints repository metadata; `sdr list [all]` and `sensor list`
+provide reference CSV formatting for local, non-shared linear Full/Compact
+sensors, including readable threshold settings. `sensor reading <id>...`
+provides named analog readings in reference text or CSV form. Other record
+types, `sensor get`/threshold writes and wider SDR/sensor commands remain
+unsupported.
 `chassis policy list` and its [typed query API](docs/POWER_RESTORE_POLICIES.md)
 list supported restore policies using the fixed NO_CHANGE request.
 `chassis restart_cause` [prints the stored cause](docs/RESTART_CAUSE_CLI.md),

@@ -6,6 +6,7 @@ pub(all) enum ReadCommand {
   GetDeviceId
   GetChassisStatus
   GetSensorReading(Byte)
+  GetSensorThresholds(Byte)
 }
 
 ///|
@@ -24,6 +25,8 @@ pub fn ReadCommand::encode(
     GetChassisStatus => encode_request(0, 1, sequence, b"")
     GetSensorReading(sensor) =>
       encode_request(4, 0x2d, sequence, Bytes::from_array([sensor]))
+    GetSensorThresholds(sensor) =>
+      encode_request(4, 0x27, sequence, Bytes::from_array([sensor]))
   }
 }
 
@@ -37,6 +40,7 @@ pub fn ReadCommand::decode(
     GetDeviceId => decode_response(data, 6, 1, sequence)
     GetChassisStatus => decode_response(data, 0, 1, sequence)
     GetSensorReading(_) => decode_response(data, 4, 0x2d, sequence)
+    GetSensorThresholds(_) => decode_response(data, 4, 0x27, sequence)
   }
 }
 

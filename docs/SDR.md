@@ -28,6 +28,11 @@ Mooncakes 0.1.0 未变，仍由维护者手动发布。
 - `sensor.read_support()` explains unsupported routing. `client.read_sensor(sensor)`
   reads only unshared local BMC sensors (owner 0x20, channel 0, LUN 0), rejecting
   other routes before sending. No bridging or shared Compact expansion is hidden.
+- `client.read_sensor_thresholds(sensor)` reads Get Sensor Thresholds (`04/27`)
+  with a strict seven-byte response, six raw settings and their readable mask.
+  `sensor.linear_value(raw)` applies the shared linear conversion to a raw setting
+  independently of current reading availability. No threshold-setting command is
+  provided.
 - `sensor.value(reading)` converts linear Full threshold sensors with
   `(M*x + B*10^Bexp)*10^Rexp`, including unsigned, one's complement and two's
   complement raw bytes, signed 10-bit M/B and signed four-bit exponents. Compact
@@ -54,6 +59,9 @@ Mooncakes 0.1.0 未变，仍由维护者手动发布。
 - 名称只解码可打印 ASCII；其他编码保留原始字节及编码，名称返回 `None`，不猜测或有损转换。
 - 只读取 owner=0x20、channel=0、LUN=0 的非共享本地传感器；其他路由在发送前拒绝。
   不静默桥接，也不将共享 Compact 误当成单个本地传感器。
+- `client.read_sensor_thresholds(sensor)` 通过 Get Sensor Thresholds（`04/27`）严格读取七字节响应，
+  保留六项原始设置值及 readable 掩码；`sensor.linear_value(raw)` 在不依赖当前读数可用性的情况下
+  复用线性换算。不提供阈值设置命令。
 - Full 阈值记录支持上述线性公式、无符号/反码/补码读数、带符号 M/B 和指数。
   Compact 或离散记录不伪造模拟量；非线性/OEM 返回 `Unsupported`，未实现动态读取换算因子。
 - 状态保留六位阈值或十五位离散掩码；缺少状态不等于正常，可选离散高字节缺失按零处理。
@@ -90,35 +98,53 @@ Do not silently rerun an inconsistent snapshot.
 请另加外层 async 超时。预留不写硬件配置，但属于临时仓库状态，可能被其他客户端取消；
 不应静默重跑不一致的快照。
 
-## Restricted list CLI / 受限清单 CLI
+## Restricted SDR and sensor CLI / 受限 SDR 与传感器 CLI
 
-`cmd/moonipmi` supports `sdr list`, `sdr list all` and `sensor list`. It validates
-the complete repository, acquires all readings and only then emits CSV, within a
-10-second overall acquisition limit. Repository, routing or conversion failures
-produce no partial inventory. The supported inputs are local owner `0x20`,
-channel 0/LUN 0, non-shared Full/Compact records with printable ASCII names and
-known units; analog Full records must use linear conversion.
+`cmd/moonipmi` supports `sdr info`, `sdr list`, `sdr list all`, `sensor list`
+and `sensor reading <id>...`. `sdr info` uses one repository-info request and
+prints all reference fields, including free-space sentinels, operation flags and
+capability-dependent timestamps. List commands validate the complete repository,
+acquire all readings and only then emit CSV, within a 10-second overall
+acquisition limit. Repository, routing or conversion failures produce no partial
+inventory. Supported inputs are local owner `0x20`, channel 0/LUN 0, non-shared
+Full/Compact records with printable ASCII names and known units; analog Full
+records must use linear conversion.
 
-`sdr list all` uses the reference integer/three-decimal analog format and includes
-sensor number, entity and event text for readable Compact discrete records.
-`sensor list` always prints three decimals for analog values and preserves the
-reference raw/discrete/status-byte representation. Its six threshold-setting
-columns are `na`: dynamic threshold settings are not read or changed, so a device
-that exposes readable settings is not yet aligned. Other record types, Device
-SDRs, bridging, shared expansion, non-ASCII names and nonlinear/OEM conversion
-remain unsupported. Empty repositories return no rows and are never rebuilt;
-this deliberately avoids ipmitool 1.8.19's empty-repository rebuild attempt.
+`sensor list` prints three-decimal analog values and reads threshold settings for
+local Full threshold sensors through `04/27`. The columns use LNR/bit 2,
+LCR/bit 1, LNC/bit 0, UNC/bit 3, UCR/bit 4 and UNR/bit 5 in that output order,
+with shared linear conversion and three decimals. A clear mask bit, completion failure or empty response gives
+`na`; malformed nonempty responses are strict errors with no partial list. No
+threshold setting is sent. `sdr list` never issues threshold queries.
 
-`cmd/moonipmi` 支持 `sdr list`、`sdr list all` 与 `sensor list`。在 10 秒整体采集时限内，
-先验证完整仓库并读取全部传感器，再输出 CSV；仓库、路由或换算失败时不输出半份清单。
-仅支持 owner=`0x20`、channel=0、LUN=0 的本地非共享 Full/Compact 记录，名称须为可打印 ASCII、
-单位须已知，模拟量 Full 记录还须使用线性换算。
+`sensor reading` traverses once and reads only named sensors. Lookup is
+case-sensitive, with repeated names and the first duplicate record preserved.
+Default text and `-c` CSV output match the reference. A missing name reports an
+error, continues with later names and produces a failing final exit. Compact,
+unavailable and scanning-disabled readings produce no row; a readable Full
+discrete sensor produces the reference diagnostic without changing a successful
+exit. Completion failures and short Full readings are skipped like the reference;
+transport errors remain fail-closed and extra reading bytes are a strict local
+boundary. Empty repositories return no rows and are never rebuilt, deliberately
+avoiding ipmitool 1.8.19's rebuild attempt.
 
-`sdr list all` 对齐参考整数/三位小数格式，Compact 离散读数包含编号、实体和事件文字；
-`sensor list` 的模拟量固定三位小数，并保留参考原始值/离散单位/状态字节表示。六个阈值设置列
-固定为 `na`，不读取或修改动态阈值设置值，因此设备提供可读设置值时尚未对齐。其他记录类型、
-Device SDR、桥接、共享展开、非 ASCII 名称及非线性/OEM 换算仍不支持。空仓库不输出记录且绝不重建，
-有意不执行 ipmitool 1.8.19 的空仓库重建路径。
+`cmd/moonipmi` 支持 `sdr info`、`sdr list`、`sdr list all`、`sensor list` 与
+`sensor reading <id>...`。`sdr info` 单次读取并输出全部参考字段，包括空间特殊值、操作位和
+依赖能力的时间戳。清单命令在 10 秒整体时限内先验证完整仓库并读取全部传感器，再输出 CSV；
+仓库、路由或换算失败时不输出半份清单。仅支持 owner=`0x20`、channel=0、LUN=0 的本地非共享
+Full/Compact 记录，名称须为可打印 ASCII、单位须已知，模拟量 Full 记录还须使用线性换算。
+
+`sensor list` 模拟量固定三位小数，并通过 `04/27` 读取本地 Full 阈值传感器的设置值。
+六列依次为 LNR/位 2、LCR/位 1、LNC/位 0、UNC/位 3、UCR/位 4、UNR/位 5，
+复用线性换算并保留三位小数。
+掩码未声明、完成码失败或空响应输出 `na`；非空畸形响应严格报错且不输出部分清单，不发送阈值设置。
+`sdr list` 不发送阈值查询。
+
+`sensor reading` 一次遍历且仅读取命名传感器，名称大小写敏感，保留重复名称及首个同名记录。
+默认文本和 `-c` CSV 均对齐参考。名称缺失会报错、继续处理后续名称并以失败退出；Compact、不可用和
+停扫读数不输出记录，可读 Full 离散传感器输出参考诊断但不改变成功退出。完成码失败和 Full 短读按参考
+跳过；传输错误仍中止，多余读数字节为严格本地边界。空仓库不输出记录且绝不重建，有意不执行
+ipmitool 1.8.19 的重建路径。
 
 ## Actual ipmitool comparison / 实际 ipmitool 对照
 
@@ -146,16 +172,19 @@ and uses public synthetic credentials; no real BMC is contacted.
 使用公开合成凭据，不接触真实 BMC。
 
 The direct CLI checker separately compares complete stdout/stderr/exit behavior
-for `sdr list all` and `sensor list`, including non-integer values. It records
-**22 executions / 18 leaves per platform**: four byte-for-byte output matches,
-two empty cases without the reference rebuild, eight repository failures without
-partial output and four safe local unsupported boundaries. The empty and local
-boundary cases are not claimed as reference output matches. CI runs this direct
-checker on both Linux and macOS; the original SDK comparison remains Linux-only.
+and request sequences for `sdr info`, `sdr list all`, `sensor list` and
+`sensor reading`, including every threshold readable bit, conversion,
+non-integer values, multiple names and recoverable failures. It records **85
+executions / 52 leaves per platform**: 33 complete reference matches, two empty
+cases without the reference rebuild, nine failures without partial output and
+eight safe local boundaries. Empty and local boundary cases are not claimed as
+reference output matches. CI runs this direct checker on both Linux and macOS;
+the original SDK comparison remains Linux-only.
 
-直接 CLI 检查器另行对照 `sdr list all` 与 `sensor list` 的完整 stdout/stderr/退出行为，
-包含非整数值。每平台记录 **22 次执行、18 个叶项**：四项逐字节输出一致、两项不执行参考重建的空仓库、
-八项仓库故障无部分输出及四项本地安全不支持边界。空仓库和本地边界不宣称与参考输出一致。
+直接 CLI 检查器另行对照 `sdr info`、`sdr list all`、`sensor list` 与 `sensor reading`
+的完整 stdout/stderr/退出行为和请求序列，覆盖每个阈值 readable 位、换算、非整数值、多名称及
+可恢复失败。每平台记录 **85 次执行、52 个叶项**：33 项完整参考对照、两项不执行参考重建的空仓库、
+九项故障无部分输出及八项本地安全边界。空仓库和本地边界不宣称与参考输出一致。
 CI 在 Linux/macOS 均运行直接 CLI 检查器，原 SDK 对照仍仅由 Linux 执行。
 
 | Synthetic sensor / 合成传感器 | Compared result / 对照结果 |
@@ -194,15 +223,17 @@ mask value `1`. The runner asserts both actual representations.
 Compact 的 `sensor list` 将 `01 00` 显示为 `0x0100`，不同于库中小端掩码整数 `1`；
 运行器断言这两种真实表示。
 
-Threshold **settings**, calibration accuracy/tolerance, non-ASCII ID decoding,
-Device SDRs, bridged sensors, shared-record expansion, OEM/nonlinear factors and
-full vendor event tables are outside this first subset. The fixture reports no
-readable dynamic thresholds for `sensor list`; it does not claim the library can
-retrieve or change them. Go-ipmi is not part of this SDR comparison.
+Calibration accuracy/tolerance, non-ASCII ID decoding, Device SDRs, bridged
+sensors, shared-record expansion, OEM/nonlinear factors, full vendor event
+tables, `sensor get`, threshold writes and non-CSV list output remain outside
+this subset. The original fixture reports no readable dynamic thresholds; the
+direct CLI checker separately supplies each readable bit and real setting values.
+Threshold **writes** are not implemented. Go-ipmi is not part of this comparison.
 
-本阶段不含阈值**设置值**读取、精度/容差、非 ASCII 名称解码、Device SDR、桥接、共享记录展开、
-OEM/非线性因子及完整厂商事件表。模拟器为 `sensor list` 报告无可读动态阈值，不代表库已能读取或修改。
-此 SDR 对照不包括 go-ipmi。
+本阶段不含精度/容差、非 ASCII 名称解码、Device SDR、桥接、共享记录展开、OEM/非线性因子、
+完整厂商事件表、`sensor get`、阈值写入及非 CSV 清单输出。原 fixture 默认报告无可读动态阈值，
+直接 CLI 检查器另行覆盖每个 readable 位及真实设置值；阈值**写入**仍未实现。
+此对照不包括 go-ipmi。
 
 ## References / 参考
 

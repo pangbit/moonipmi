@@ -246,3 +246,37 @@ test "SDR repository info parses count capabilities and timestamps" {
     })
   }
 }
+
+///|
+test "sensor thresholds retain readable settings and share linear conversion" {
+  let response : Response = {
+    completion_code: 0,
+    data: b"\x3f\x0a\x14\x1e\x28\x32\x3c",
+  }
+  let thresholds = response.sensor_thresholds()
+  assert_eq(thresholds.readable_mask, 0x3f)
+  assert_eq(thresholds.lower_noncritical, 10)
+  assert_eq(thresholds.lower_critical, 20)
+  assert_eq(thresholds.lower_nonrecoverable, 30)
+  assert_eq(thresholds.upper_noncritical, 40)
+  assert_eq(thresholds.upper_critical, 50)
+  assert_eq(thresholds.upper_nonrecoverable, 60)
+  let sensor = full_sensor_test(m=2, b=-10)
+  assert_eq(sensor.linear_value(80), Some(150.0))
+  assert_eq(full_sensor_test(format=1).linear_value(245), Some(-10.0))
+  assert_eq(full_sensor_test(format=3).linear_value(42), None)
+  assert_eq(full_sensor_test(linear=1).linear_value(42), None)
+  assert_eq(SdrSensor::{ ..sensor, record_type: 2, }.linear_value(42), None)
+  for length in [0, 6, 8] {
+    rejected(() => {
+      ignore(
+        Response::{ completion_code: 0, data: Bytes::make(length, 0), }.sensor_thresholds(),
+      )
+    })
+  }
+  rejected(() => {
+    ignore(
+      Response::{ completion_code: 0xc1, data: Bytes::make(7, 0), }.sensor_thresholds(),
+    )
+  })
+}

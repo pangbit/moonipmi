@@ -10,6 +10,7 @@ struct Options {
   username : String
   exchange_timeout_ms : Int32
   channel : Int32?
+  csv : Bool
 }
 
 ///|
@@ -34,8 +35,10 @@ enum ReadCommand {
   PowerControl(String)
   PowerOnHours
   Identify(String)
+  SdrInfo
   SdrList
   SensorList
+  SensorReading(Array[String])
   PowerPolicies
   RestartCause
   BootParameter(Byte, Byte)
@@ -76,6 +79,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
   let mut port = 623
   let mut exchange_timeout_ms = 2000
   let mut environment_password = false
+  let mut csv = false
   let mut index = 0
   while index < args.length() && args[index].has_prefix("-") {
     let token = args[index]
@@ -91,7 +95,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
       match flag {
         "h" => return Help
         "V" => return Version
-        "c" => () // These reference read commands ignore CSV mode.
+        "c" => csv = true
         "E" => environment_password = true
         "H" | "p" | "U" | "I" | "C" | "L" | "N" | "R" => {
           let value = if cursor < token.length() {
@@ -183,6 +187,12 @@ fn invocation(args : Array[String]) -> Invocation raise {
       command[2] == "status"
     ) {
     ChassisStatus(power_only=true)
+  } else if command.length() >= 2 && command[0] == "sdr" && command[1] == "info" {
+    SdrInfo
+  } else if command.length() >= 2 &&
+    command[0] == "sensor" &&
+    command[1] == "reading" {
+    SensorReading(command[2:].to_owned())
   } else if command.length() == 2 &&
     command[0] == "sensor" &&
     command[1] == "list" {
@@ -279,8 +289,10 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | PowerControl(_)
     | PowerOnHours
     | Identify(_)
+    | SdrInfo
     | SdrList
     | SensorList
+    | SensorReading(_)
     | PowerPolicies
     | RestartCause
     | BootParameter(_, _) => None
@@ -288,5 +300,8 @@ fn invocation(args : Array[String]) -> Invocation raise {
   guard !host.is_empty() && !username.is_empty() && environment_password else {
     raise CliError("-H, -U and -E are required; see -h")
   }
-  Read({ host, port, username, exchange_timeout_ms, channel, }, read_command)
+  Read(
+    { host, port, username, exchange_timeout_ms, channel, csv, },
+    read_command,
+  )
 }

@@ -51,6 +51,27 @@ pub extend SensorConversion with Eq::{equal, not_equal}
 pub extend SensorConversion with @debug.Debug::{to_repr}
 
 ///|
+/// Get Sensor Thresholds response. Bits 0..5 of readable_mask correspond to
+/// lower noncritical/critical/nonrecoverable and upper noncritical/critical/
+/// nonrecoverable, respectively. Raw settings remain available without conversion.
+#derive(Eq, @debug.Debug)
+pub struct SensorThresholds {
+  readable_mask : Int32
+  lower_noncritical : Byte
+  lower_critical : Byte
+  lower_nonrecoverable : Byte
+  upper_noncritical : Byte
+  upper_critical : Byte
+  upper_nonrecoverable : Byte
+}
+
+///|
+pub extend SensorThresholds with Eq::{equal, not_equal}
+
+///|
+pub extend SensorThresholds with @debug.Debug::{to_repr}
+
+///|
 /// Parsed Full (1) or Compact (2) Sensor record. Unknown ID encodings preserve
 /// raw_name and return no name. Compact shared-record expansion is not supported.
 #derive(Eq, @debug.Debug)
@@ -198,6 +219,36 @@ fn power10(exponent : Int32) -> Double {
 }
 
 ///|
+fn convert_linear_raw(
+  analog_format : Int32,
+  conversion : SensorConversion,
+  raw : Int32,
+) -> Double {
+  let value = match analog_format {
+    0 => raw
+    1 => if raw >= 128 { -(255 - raw) } else { raw }
+    _ => signed_bits(raw, 8)
+  }
+  (
+    conversion.m.to_double() * value.to_double() +
+    conversion.b.to_double() * power10(conversion.b_exponent)
+  ) *
+  power10(conversion.result_exponent)
+}
+
+///|
+/// Convert a raw setting using linear Full threshold factors. Reading availability
+/// is a separate concern; Compact, discrete and nonlinear records return None.
+pub fn SdrSensor::linear_value(self : SdrSensor, raw : Byte) -> Double? {
+  if self.record_type != 1 || self.analog_format == 3 || self.event_type != 1 {
+    return None
+  }
+  guard self.conversion is Some(conversion) else { return None }
+  guard conversion.linearization == 0 else { return None }
+  Some(convert_linear_raw(self.analog_format, conversion, raw.to_int()))
+}
+
+///|
 /// Convert common linear Full threshold sensors: (M*x+B*10^Bexp)*10^Rexp.
 /// Compact/discrete sensors never invent an analog value. Nonlinear/OEM factors
 /// are explicitly unsupported; unavailable readings are never replaced by zero.
@@ -223,18 +274,8 @@ pub fn SdrSensor::value(
   guard conversion.linearization == 0 else {
     return Unsupported("nonlinear/OEM sensor conversion is not implemented")
   }
-  let raw = reading.raw_reading
-  let value = match self.analog_format {
-    0 => raw
-    1 => if raw >= 128 { -(255 - raw) } else { raw }
-    _ => signed_bits(raw, 8)
-  }
   Numeric(
-    (
-      conversion.m.to_double() * value.to_double() +
-      conversion.b.to_double() * power10(conversion.b_exponent)
-    ) *
-    power10(conversion.result_exponent),
+    convert_linear_raw(self.analog_format, conversion, reading.raw_reading),
   )
 }
 

@@ -172,3 +172,34 @@ pub async fn Client::read_sensor(
   }
   self.read(GetSensorReading(sensor.number)).sensor_reading()
 }
+
+///|
+pub fn Response::sensor_thresholds(
+  self : Response,
+) -> SensorThresholds raise ProtocolError {
+  let d = command_data(self, "Get Sensor Thresholds")
+  guard d.length() == 7 else {
+    raise invalid("Get Sensor Thresholds payload must contain 7 bytes")
+  }
+  {
+    readable_mask: d[0].to_int(),
+    lower_noncritical: d[1],
+    lower_critical: d[2],
+    lower_nonrecoverable: d[3],
+    upper_noncritical: d[4],
+    upper_critical: d[5],
+    upper_nonrecoverable: d[6],
+  }
+}
+
+///|
+/// Read threshold settings for a local unshared sensor. No setting command is sent.
+pub async fn Client::read_sensor_thresholds(
+  self : Client,
+  sensor : SdrSensor,
+) -> SensorThresholds {
+  if sensor.read_support() is Some(reason) {
+    raise invalid(reason)
+  }
+  self.read(GetSensorThresholds(sensor.number)).sensor_thresholds()
+}

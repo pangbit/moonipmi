@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Compare actual sdr/sensor list CLI behavior with fixed ipmitool."""
+"""Compare actual SDR info/list and sensor list/reading CLIs with ipmitool."""
 import argparse
 import json
+import struct
 
 from lan_cli_check import execute_cli
 from lan_print_cli_check import COMPACT
@@ -19,9 +20,9 @@ def main():
     ipmitool, reference = reference_profile.resolve(args)
     executions, leaves = [], []
 
-    def run(model, moon, command):
+    def run(model, moon, command, *, timezone="UTC", options=COMPACT):
         result, trace, elapsed = execute_cli(args.moon_client if moon else ipmitool, model, command,
-                                             options=COMPACT)
+                                             options=options, timezone=timezone)
         allowed = {(0x0a, 0x20), (0x0a, 0x22), (0x0a, 0x23), (4, 0x27), (4, 0x2d), (6, 0x3b), (6, 0x3c)}
         if not moon:
             allowed |= {(6, 1), (0x2c, 0), (0x2c, 0x3e)}
@@ -34,9 +35,45 @@ def main():
         return result, index
 
     def record(name, status, ids, **details):
-        family = "C11.sensor-cli." if name.startswith("sensor list") else "C10.sdr-cli."
+        family = "C11.sensor-cli." if name.startswith("sensor") else "C10.sdr-cli."
         leaves.append({"id": family + name, "status": status, "executions": ids, **details})
         print(status, name, flush=True)
+
+    def threshold_requests(index):
+        return [row["request_data"] for row in executions[index]["trace"]["commands"]
+                if (row["netfn"], row["command"]) == (4, 0x27)]
+
+    def reading_requests(index):
+        return [row["request_data"] for row in executions[index]["trace"]["commands"]
+                if (row["netfn"], row["command"]) == (4, 0x2d)]
+
+    info_cases = [
+        ("default", 0x51, 0xffff, 0, 0, 2, [], "UTC"),
+        ("all-flags-non-utc", 0x02, 0, 0x20000000, 0xffffffff, 0xef,
+         ["ignored"], "America/New_York"),
+        ("relative-nonmodal", 0x51, 0xfffe, 86400, 0, 0x24, [], "UTC"),
+        ("numeric-modal", 0x51, 4096, 0, 0, 0x40, [], "UTC"),
+    ]
+    for name, version, free, addition, erase, operations, extra, timezone in info_cases:
+        models = [sdr_fixture.Repository(), sdr_fixture.Repository()]
+        for model in models:
+            model.info_response = struct.pack("<BHHIIB", version, len(model.ids), free,
+                                              addition, erase, operations)
+        command = ["sdr", "info"] + extra
+        moon, mid = run(models[0], True, command, timezone=timezone)
+        ref, rid = run(models[1], False, command, timezone=timezone)
+        assert moon.returncode == ref.returncode == 0
+        assert moon.stdout == ref.stdout and moon.stderr == ref.stderr == b"", (moon.stdout, ref.stdout, moon.stderr, ref.stderr)
+        assert [row["command"] for row in executions[mid]["trace"]["commands"]
+                if row["netfn"] == 0x0a] == [0x20]
+        record("sdr info." + name, "PASS_STDOUT_STDERR_EXIT_AND_READS", [mid, rid])
+
+    short_info = sdr_fixture.Repository()
+    short_info.info_response = bytes(13)
+    result, mid = run(short_info, True, ["sdr", "info"])
+    assert result.returncode != 0 and not result.stdout
+    assert b"SDR Repository Info must contain 14 bytes" in result.stderr
+    record("sdr info.short-response", "PASS_SAFE_LOCAL_BOUNDARY", [mid])
 
     for mode, command in [("sdr list all", ["sdr", "list", "all"]), ("sensor list", ["sensor", "list"])]:
         model = sdr_fixture.Repository()
@@ -47,6 +84,7 @@ def main():
         ref, rid = run(reference_model, False, command)
         assert ref.returncode == 0
         verify_trace(executions[rid]["trace"], reference_model, mode)
+        assert threshold_requests(mid) == threshold_requests(rid)
         assert moon.stdout == ref.stdout and moon.stderr == ref.stderr == b"", (moon.stdout, ref.stdout, moon.stderr, ref.stderr)
         record(mode, "PASS_STDOUT_STDERR_EXIT_AND_READS", [mid, rid])
 
@@ -62,8 +100,116 @@ def main():
         reference_model.readings[0x3b] = bytes([42, 0xc0, 0, 0])
         ref, rid = run(reference_model, False, command)
         assert moon.returncode == ref.returncode == 0
+        assert threshold_requests(mid) == threshold_requests(rid)
         assert moon.stdout == ref.stdout and moon.stderr == ref.stderr == b"", (moon.stdout, ref.stdout, moon.stderr, ref.stderr)
         record(mode + ".decimal", "PASS_STDOUT_STDERR_EXIT_AND_READS", [mid, rid])
+
+    def compare_repository(name, command, configure):
+        models = [sdr_fixture.Repository(), sdr_fixture.Repository()]
+        for model in models:
+            configure(model)
+        moon, mid = run(models[0], True, command)
+        ref, rid = run(models[1], False, command)
+        assert moon.returncode == ref.returncode == 0
+        assert threshold_requests(mid) == threshold_requests(rid)
+        assert moon.stdout == ref.stdout and moon.stderr == ref.stderr == b"", (moon.stdout, ref.stdout, moon.stderr, ref.stderr)
+        record(name, "PASS_STDOUT_STDERR_EXIT_AND_READS", [mid, rid])
+
+    def configure_temp(model, response, m=1, b=0, exp=0):
+        model.records = {1: sdr_fixture.full(1, 0x30, "Temp", m=m, b=b, exp=exp)}
+        model.ids = [1]
+        model.readings = {0x30: bytes([42, 0xc0, 0, 0])}
+        model.threshold_responses[0x30] = response
+
+    for mask in [1, 2, 4, 8, 16, 32, 63]:
+        response = (bytes([mask, 10, 20, 30, 40, 50, 60]), 0)
+        compare_repository(f"sensor list.threshold-mask-{mask:02x}", ["sensor", "list"],
+                           lambda model, response=response: configure_temp(model, response))
+    compare_repository("sensor list.threshold-conversion", ["sensor", "list"],
+                       lambda model: configure_temp(model, (bytes([63, 10, 20, 30, 40, 50, 60]), 0),
+                                                    m=2, b=-10, exp=0xf0))
+    for name, response in [("completion", (b"", 0xc1)), ("empty", (b"", 0))]:
+        compare_repository("sensor list.threshold-" + name, ["sensor", "list"],
+                           lambda model, response=response: configure_temp(model, response))
+
+    for name, response in [("short", bytes(6)), ("extra", bytes(8))]:
+        model = sdr_fixture.Repository()
+        model.threshold_responses[0x30] = (response, 0)
+        result, mid = run(model, True, ["sensor", "list"])
+        assert result.returncode != 0 and not result.stdout
+        assert b"Get Sensor Thresholds payload must contain 7 bytes" in result.stderr
+        record("sensor list.threshold-" + name, "PASS_SAFE_LOCAL_BOUNDARY", [mid])
+
+    short_later = sdr_fixture.Repository()
+    short_later.threshold_responses[0x31] = (bytes(6), 0)
+    result, mid = run(short_later, True, ["sensor", "list"])
+    assert result.returncode != 0 and not result.stdout
+    record("sensor list.threshold-short-no-partial", "PASS_NO_PARTIAL_INVENTORY", [mid])
+
+    def compare_reading(name, names, configure=None, csv=True, exit_code=0):
+        models = [sdr_fixture.Repository(), sdr_fixture.Repository()]
+        if configure is not None:
+            for model in models:
+                configure(model)
+        options = COMPACT if csv else None
+        command = ["sensor", "reading"] + names
+        moon, mid = run(models[0], True, command, options=options)
+        ref, rid = run(models[1], False, command, options=options)
+        assert moon.returncode == ref.returncode == exit_code, (moon.returncode, ref.returncode, moon.stdout, moon.stderr, ref.stdout, ref.stderr)
+        assert reading_requests(mid) == reading_requests(rid)
+        assert threshold_requests(mid) == threshold_requests(rid) == []
+        assert moon.stdout == ref.stdout and moon.stderr == ref.stderr, (moon.stdout, ref.stdout, moon.stderr, ref.stderr)
+        record(name, "PASS_STDOUT_STDERR_EXIT_AND_READS", [mid, rid])
+
+    compare_reading("sensor reading.help", [], csv=False, exit_code=1)
+    compare_reading("sensor reading.help-argument", ["help", "Temp"], csv=False, exit_code=1)
+    compare_reading("sensor reading.single-text", ["Temp"], csv=False)
+    compare_reading("sensor reading.single-csv", ["Temp"])
+    compare_reading("sensor reading.multiple", ["Temp", "Power", "Fan"], csv=False)
+    compare_reading("sensor reading.repeated", ["Temp", "Temp"])
+    compare_reading("sensor reading.missing-continues", ["Temp", "Missing", "Fan"], exit_code=1)
+    compare_reading("sensor reading.case-sensitive", ["temp"], csv=False, exit_code=1)
+    compare_reading("sensor reading.compact", ["Intrusion"], csv=False)
+    compare_reading("sensor reading.unavailable-disabled", ["Unavailable", "Disabled", "EventsOff"], csv=False)
+
+    def configure_discrete(model):
+        model.records = {1: sdr_fixture.full(1, 0x30, "Discrete", fmt=3)}
+        model.ids = [1]
+        model.readings = {0x30: bytes([1, 0xc0, 1, 0])}
+
+    compare_reading("sensor reading.discrete-full", ["Discrete"], configure_discrete, csv=False)
+
+    def configure_reading_response(model, response):
+        model.reading_responses[0x30] = response
+
+    for name, response in [("completion", (b"", 0xcb)), ("short", (b"\x2a", 0))]:
+        compare_reading("sensor reading.reading-" + name, ["Temp"],
+                        lambda model, response=response: configure_reading_response(model, response),
+                        csv=False)
+
+    def configure_decimal_reading(model):
+        model.records = {23: sdr_fixture.full(23, 0x3b, "Decimal", exp=0xf0)}
+        model.ids = [23]
+        model.readings = {0x3b: bytes([42, 0xc0, 0, 0])}
+
+    compare_reading("sensor reading.decimal", ["Decimal"], configure_decimal_reading)
+
+    def configure_duplicate_names(model):
+        model.records = {1: sdr_fixture.full(1, 0x30, "Temp"),
+                         3: sdr_fixture.full(3, 0x31, "Temp")}
+        model.ids = [1, 3]
+        model.readings = {0x30: bytes([42, 0xc0, 0, 0]),
+                          0x31: bytes([120, 0xc0, 0, 0])}
+
+    compare_reading("sensor reading.first-duplicate", ["Temp"], configure_duplicate_names, csv=False)
+
+    extra_reading = sdr_fixture.Repository()
+    extra_reading.reading_responses[0x30] = (bytes([42, 0xc0, 0, 0, 0]), 0)
+    result, mid = run(extra_reading, True, ["sensor", "reading", "Temp"], options=None)
+    assert result.returncode != 0 and not result.stdout
+    assert b"Get Sensor Reading payload must contain 2..4 bytes" in result.stderr
+    record("sensor reading.extra-response", "PASS_SAFE_LOCAL_BOUNDARY", [mid],
+           reason="the strict SDK rejects extra bytes; the reference ignores them")
 
     for mode, command in [("sdr list all", ["sdr", "list", "all"]), ("sensor list", ["sensor", "list"])]:
         model = sdr_fixture.Repository("empty")
@@ -115,7 +261,7 @@ def main():
     assert len({leaf["id"] for leaf in leaves}) == len(leaves)
     summary = {status: sum(leaf["status"] == status for leaf in leaves) for status in sorted({leaf["status"] for leaf in leaves})}
     with open(args.output, "w") as output:
-        json.dump({"scope": "Actual sdr/sensor list CLI against fixed ipmitool; supported local linear Full/Compact sensors only; no hardware contacted",
+        json.dump({"scope": "Actual SDR info/list and sensor list/reading CLIs against fixed ipmitool; local linear Full/Compact subset and threshold-setting reads; no hardware contacted",
                    "reference": reference, "implementation": reference_profile.implementation(args.moon_client),
                    "summary": summary, "leaves": leaves, "executions": executions}, output, indent=2)
         output.write("\n")

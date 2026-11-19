@@ -274,6 +274,7 @@ pub async fn Client::power_on_hours_response(Self) -> Response
 pub async fn Client::power_restore_policies(Self) -> PowerRestorePolicies
 pub async fn Client::read(Self, ReadCommand) -> Response
 pub async fn Client::read_sensor(Self, SdrSensor) -> SensorReading
+pub async fn Client::read_sensor_thresholds(Self, SdrSensor) -> SensorThresholds
 pub async fn Client::restart_cause(Self) -> RestartCause
 pub async fn Client::sdr_records(Self, max_records? : Int32) -> Array[SdrRecord]
 pub async fn Client::sdr_repository_info(Self) -> SdrRepositoryInfo
@@ -779,6 +780,7 @@ pub(all) enum ReadCommand {
   GetDeviceId
   GetChassisStatus
   GetSensorReading(Byte)
+  GetSensorThresholds(Byte)
 }
 pub fn ReadCommand::decode(Self, Bytes, Int32) -> Response raise ProtocolError
 pub fn ReadCommand::encode(Self, Int32) -> Bytes raise ProtocolError
@@ -817,6 +819,7 @@ pub fn Response::sdr_repository_info(Self) -> SdrRepositoryInfo raise ProtocolEr
 pub fn Response::sel_info(Self) -> SelInfo raise ProtocolError
 pub fn Response::self_test(Self) -> SelfTestResult raise ProtocolError
 pub fn Response::sensor_reading(Self) -> SensorReading raise ProtocolError
+pub fn Response::sensor_thresholds(Self) -> SensorThresholds raise ProtocolError
 pub fn Response::session_info(Self) -> SessionInfo raise ProtocolError
 pub fn Response::system_info_block(Self) -> SystemInfoBlock raise ProtocolError
 pub fn Response::to_repr(Self) -> @debug.Repr
@@ -882,6 +885,7 @@ pub struct SdrSensor {
 }
 pub fn SdrSensor::discrete_state_name(Self, Int32) -> String?
 pub fn SdrSensor::equal(Self, Self) -> Bool
+pub fn SdrSensor::linear_value(Self, Byte) -> Double?
 pub fn SdrSensor::not_equal(Self, Self) -> Bool
 pub fn SdrSensor::read_support(Self) -> String?
 pub fn SdrSensor::state(Self, SensorReading) -> SensorState
@@ -1000,6 +1004,20 @@ pub fn SensorState::equal(Self, Self) -> Bool
 pub fn SensorState::not_equal(Self, Self) -> Bool
 pub fn SensorState::threshold_status(Self) -> String?
 pub fn SensorState::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct SensorThresholds {
+  readable_mask : Int32
+  lower_noncritical : Byte
+  lower_critical : Byte
+  lower_nonrecoverable : Byte
+  upper_noncritical : Byte
+  upper_critical : Byte
+  upper_nonrecoverable : Byte
+}
+pub fn SensorThresholds::equal(Self, Self) -> Bool
+pub fn SensorThresholds::not_equal(Self, Self) -> Bool
+pub fn SensorThresholds::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub(all) enum SensorValue {

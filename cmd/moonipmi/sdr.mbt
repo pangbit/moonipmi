@@ -11,6 +11,7 @@ extern "C" fn double_text_ffi(
 priv struct SensorResult {
   sensor : @ipmi.SdrSensor
   reading : @ipmi.SensorReading
+  thresholds : @ipmi.SensorThresholds?
 }
 
 ///|
@@ -69,34 +70,56 @@ fn discrete_reading_hex(reading : @ipmi.SensorReading) -> String {
 }
 
 ///|
-async fn read_sensor_results(client : @ipmi.Client) -> Array[SensorResult] {
-  @async.with_timeout(10000, async fn() {
-    let records = client.sdr_records(max_records=64)
-    let sensors = []
-    for record in records {
-      if record.record_type != 1 && record.record_type != 2 {
-        raise CliError("unsupported SDR record type \{record.record_type}")
-      }
-      guard record.sensor() is Some(sensor) else {
-        raise CliError("unsupported SDR sensor layout")
-      }
-      if sensor.read_support() is Some(reason) {
-        raise CliError(reason)
-      }
-      if sensor.name is None {
-        raise CliError("unsupported sensor ID encoding")
-      }
-      if sensor.conversion is Some(conversion) && conversion.linearization != 0 {
-        raise CliError("nonlinear/OEM sensor conversion is not implemented")
-      }
-      if sensor.unit() is None {
-        raise CliError("unsupported sensor unit")
-      }
-      sensors.push(sensor)
+async fn read_sdr_sensors(client : @ipmi.Client) -> Array[@ipmi.SdrSensor] {
+  let records = client.sdr_records(max_records=64)
+  let sensors = []
+  for record in records {
+    if record.record_type != 1 && record.record_type != 2 {
+      raise CliError("unsupported SDR record type \{record.record_type}")
     }
+    guard record.sensor() is Some(sensor) else {
+      raise CliError("unsupported SDR sensor layout")
+    }
+    if sensor.read_support() is Some(reason) {
+      raise CliError(reason)
+    }
+    if sensor.name is None {
+      raise CliError("unsupported sensor ID encoding")
+    }
+    if sensor.conversion is Some(conversion) && conversion.linearization != 0 {
+      raise CliError("nonlinear/OEM sensor conversion is not implemented")
+    }
+    if sensor.unit() is None {
+      raise CliError("unsupported sensor unit")
+    }
+    sensors.push(sensor)
+  }
+  sensors
+}
+
+///|
+async fn read_sensor_results(
+  client : @ipmi.Client,
+  read_thresholds~ : Bool = false,
+) -> Array[SensorResult] {
+  @async.with_timeout(10000, async fn() {
+    let sensors = read_sdr_sensors(client)
     let results = []
     for sensor in sensors {
-      results.push({ sensor, reading: client.read_sensor(sensor), })
+      let reading = client.read_sensor(sensor)
+      let thresholds = if read_thresholds &&
+        sensor.record_type == 1 &&
+        sensor.event_type == 1 {
+        let response = client.read(@ipmi.GetSensorThresholds(sensor.number))
+        if response.completion_code != 0 || response.data.length() == 0 {
+          None
+        } else {
+          Some(response.sensor_thresholds())
+        }
+      } else {
+        None
+      }
+      results.push({ sensor, reading, thresholds, })
     }
     results
   })
@@ -137,8 +160,66 @@ async fn run_sdr_list(client : @ipmi.Client) -> Unit {
 }
 
 ///|
+fn sensor_threshold_text(
+  sensor : @ipmi.SdrSensor,
+  readable : Bool,
+  raw : Byte,
+) -> String raise {
+  if !readable {
+    return "na"
+  }
+  if sensor.analog_format == 3 {
+    return "0x" + raw.to_hex()
+  }
+  guard sensor.linear_value(raw) is Some(value) else {
+    raise CliError("unsupported threshold conversion")
+  }
+  sensor_number(value, true)
+}
+
+///|
+fn sensor_thresholds_text(result : SensorResult) -> String raise {
+  guard result.thresholds is Some(thresholds) else {
+    return "na,na,na,na,na,na"
+  }
+  let mask = thresholds.readable_mask
+  [
+    sensor_threshold_text(
+      result.sensor,
+      (mask & 4) != 0,
+      thresholds.lower_nonrecoverable,
+    ),
+    sensor_threshold_text(
+      result.sensor,
+      (mask & 2) != 0,
+      thresholds.lower_critical,
+    ),
+    sensor_threshold_text(
+      result.sensor,
+      (mask & 1) != 0,
+      thresholds.lower_noncritical,
+    ),
+    sensor_threshold_text(
+      result.sensor,
+      (mask & 8) != 0,
+      thresholds.upper_noncritical,
+    ),
+    sensor_threshold_text(
+      result.sensor,
+      (mask & 16) != 0,
+      thresholds.upper_critical,
+    ),
+    sensor_threshold_text(
+      result.sensor,
+      (mask & 32) != 0,
+      thresholds.upper_nonrecoverable,
+    ),
+  ].join(",")
+}
+
+///|
 async fn run_sensor_list(client : @ipmi.Client) -> Unit {
-  let results = read_sensor_results(client)
+  let results = read_sensor_results(client, read_thresholds=true)
   for result in results {
     let sensor = result.sensor
     let (reading_text, status) = match sensor.value(result.reading) {
@@ -157,7 +238,111 @@ async fn run_sensor_list(client : @ipmi.Client) -> Unit {
       Unsupported(_) => ""
     }
     @stdio.stdout.write(
-      "\{sensor.name.unwrap()},\{reading_text},\{unit},\{status},na,na,na,na,na,na\n",
+      "\{sensor.name.unwrap()},\{reading_text},\{unit},\{status},\{sensor_thresholds_text(result)}\n",
     )
   }
+}
+
+///|
+fn find_named_sensor(
+  sensors : Array[@ipmi.SdrSensor],
+  name : String,
+) -> @ipmi.SdrSensor? {
+  for sensor in sensors {
+    if sensor.name == Some(name) {
+      return Some(sensor)
+    }
+  }
+  None
+}
+
+///|
+async fn run_sensor_reading(
+  client : @ipmi.Client,
+  names : Array[String],
+  csv~ : Bool,
+) -> Int32 {
+  if names.is_empty() || names[0] == "help" {
+    @stdio.stderr.write(
+      "sensor reading <id> ... [id]\n   id        : name of desired sensor\n",
+    )
+    return 1
+  }
+  @async.with_timeout(10000, async fn() {
+    let sensors = read_sdr_sensors(client)
+    let mut exit_code = 0
+    for name in names {
+      guard find_named_sensor(sensors, name) is Some(sensor) else {
+        @stdio.stderr.write("Sensor \"\{name}\" not found!\n")
+        exit_code = 1
+        continue
+      }
+      let response = client.read(@ipmi.GetSensorReading(sensor.number))
+      if response.completion_code != 0 || response.data.length() < 2 {
+        continue
+      }
+      let reading = response.sensor_reading()
+      if sensor.record_type != 1 {
+        continue
+      }
+      match sensor.value(reading) {
+        Numeric(value) => {
+          let value = sensor_number(value, false)
+          if csv {
+            @stdio.stdout.write("\{name},\{value}\n")
+          } else {
+            @stdio.stdout.write("\{name.pad_end(16, ' ')} | \{value}\n")
+          }
+        }
+        Discrete =>
+          @stdio.stderr.write("Sensor \"\{name}\" is a discrete sensor!\n")
+        Unavailable | ScanningDisabled | Unsupported(_) => ()
+      }
+    }
+    exit_code
+  })
+}
+
+///|
+fn sdr_info_text(info : @ipmi.SdrRepositoryInfo) -> Bytes raise {
+  let free_space = match info.free_space {
+    0 => "none (full)"
+    0xffff => "unspecified"
+    0xfffe => "> 64Kb - 2 bytes"
+    value => "\{value} bytes"
+  }
+  let addition = if (info.operations & 4) != 0 {
+    boot_timestamp(info.last_addition, context="SDR repository")
+  } else {
+    b"NA"
+  }
+  let erase = if (info.operations & 8) != 0 {
+    boot_timestamp(info.last_erase, context="SDR repository")
+  } else {
+    b"NA"
+  }
+  let update = match (info.operations >> 5) & 3 {
+    0 => "unspecified"
+    1 => "non-modal"
+    2 => "modal"
+    _ => "modal and non-modal"
+  }
+  let yes_no = fn(value : Bool) { if value { "yes" } else { "no" } }
+  @utf8.encode(
+    "SDR Version                         : 0x\{info.version.to_string(radix=16)}\n" +
+    "Record Count                        : \{info.record_count}\n" +
+    "Free Space                          : \{free_space}\n" +
+    "Most recent Addition                : ",
+  ) +
+  addition +
+  @utf8.encode("\nMost recent Erase                   : ") +
+  erase +
+  @utf8.encode(
+    "\nSDR overflow                        : \{yes_no((info.operations & 128) != 0)}\n" +
+    "SDR Repository Update Support       : \{update}\n" +
+    "Delete SDR supported                : \{yes_no((info.operations & 8) != 0)}\n" +
+    "Partial Add SDR supported           : \{yes_no((info.operations & 4) != 0)}\n" +
+    "Reserve SDR repository supported    : \{yes_no((info.operations & 2) != 0)}\n" +
+    "SDR Repository Alloc info supported : \{yes_no((info.operations & 1) != 0)}\n",
+  )
 }
