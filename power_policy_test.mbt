@@ -34,3 +34,18 @@ test "power restore support rejects missing fields and unsuccessful completions"
     }
   }
 }
+
+///|
+test "power control action selectors match the reference" {
+  let actions : Array[(@moonipmi.PowerControlAction, Int32)] = [
+    (PowerDown, 0),
+    (PowerUp, 1),
+    (PowerCycle, 2),
+    (HardReset, 3),
+    (PulseDiag, 4),
+    (AcpiSoft, 5),
+  ]
+  for (action, selector) in actions {
+    assert_eq(action.selector().to_int(), selector)
+  }
+}

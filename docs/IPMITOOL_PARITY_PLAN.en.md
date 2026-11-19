@@ -2,10 +2,10 @@
 
 [简体中文](IPMITOOL_PARITY_PLAN.md)
 
-Status: **P1 reference/case work and selected read-only implementation are authorized and in progress; no complete-parity claim or authorization for state-changing stages.**
+Status: **P1 reference/case work, selected read-only implementation and Chassis `00/02` power control are authorised and in progress; no complete-parity claim or authorisation for other state-changing stages.**
 
-This plan tracks the full scope. Authorized work now includes reference-build identification, leaf cases, differential validation and unambiguous read-only corrections. It does not operate real devices, develop state-changing controls, relax authentication/packet checks, or publish to Mooncakes.
-The requested goal includes every reference feature and observable behavior. Current moonipmi is a read-only subset with substantial omissions and known differences; it is not a complete ipmitool replacement.
+This plan tracks the full scope. Authorized work now includes reference-build identification, leaf cases, differential validation, unambiguous read-only corrections and the explicitly approved Chassis power control. It does not operate real devices, develop other state-changing controls, relax authentication/packet checks, or publish to Mooncakes.
+The requested goal includes every reference feature and observable behavior. Current moonipmi is a primarily read-oriented subset with explicit chassis power controls, substantial omissions and known differences; it is not a complete ipmitool replacement.
 
 ## 1. Fixed reference and scope
 
@@ -80,7 +80,7 @@ There is no real-BMC validation, comprehensive platform certification or externa
 
 ## 4. Proposed stages
 
-**P0 is delivered; P1 and selected reads on the existing suite-17/User session are authorized and in progress. Security/major compatibility choices await review; state-changing development remains prohibited.**
+**P0 is delivered; P1 and selected reads on the existing suite-17/User session are authorized and in progress. Chassis `00/02` was separately approved and validated on synthetic peers; other security/major compatibility choices and all other state-changing development remain under review.**
 P2/P3 must not use raw access, diagnostics or reservation operations to introduce arbitrary write support.
 
 | Stage | Deliverables and dependencies | Exit gate |
@@ -89,7 +89,7 @@ P2/P3 must not use raw access, diagnostics or reservation operations to introduc
 | P1: reference builds and differential harness | In progress: first profile, 71 reference leaf states and 24 diagnostic projections; complete reference/dependency profiles; independent fixtures and argv/output/trace/state records; expand all groups into leaves | Run the actual reference for every leaf; reconcile help, dispatcher branches and configuration tables; explain every unknown/skip; no production evidence gathering |
 | P2: CLI, sessions and transports | P1 and K01–K10 decisions; CLI/configuration/identity/errors, transport abstraction, bridging, authentication/retry; simulate local drivers first | Differential O/T/X cases; unresolved safety choices stay blocked; reproduce reference failure for unsupported combinations instead of inventing success |
 | P3: complete reads and offline processing | Selected [management reads](MANAGEMENT.md) and [identity reads](IDENTITY.md) implemented on the existing transport; remaining work needs the required P2 transports; complete SDR/sensor/FRU/SEL, MC/channel/user/session, network configuration reads, DCMI/NM/OEM reads and file parsing | Every read leaf includes malformed/boundary/missing-capability/permission cases; retained raw bytes are not interpreted support; compare files and text too |
-| P4: standard state-changing controls | **Currently prohibited**; separate approval, then P1–P3; power/boot/reset, accounts/channels/LAN, thresholds, SDR/FRU/SEL writes, events/PEF/firewall | Resettable simulators first; compare each effect, failure point, duplicate, disconnect and uncertain outcome. Real devices need separate authorization; do not assume rollback is possible |
+| P4: standard state-changing controls | **Only Chassis `00/02` is approved and has completed its first synthetic pass**; other power/boot/reset, accounts/channels/LAN, thresholds, SDR/FRU/SEL writes, events/PEF/firewall require separate approval | Resettable simulators first; compare each effect, failure point, duplicate, disconnect and uncertain outcome. Real devices need separate authorization; do not assume rollback is possible |
 | P5: interactive and long-lived operations | Separate approval; SOL/ISOL/TSOL, complete shell/exec session behavior, ipmievd | PTY/escape/retransmission/flow-control/keepalive, signal and terminal recovery, duplicate/lost events and daemon lifecycle; record notification-enabling side effects |
 | P6: platform extensions and firmware | Separate approval; PICMG/VITA, DCMI/NM controls, Sun/Dell/Kontron OEM, HPM/FWUM/IME | Specific simulators, lawful image samples and vendor state machines; separately test upload/activation/rollback/interruption. Generic raw is not feature completion |
 | P7: platform and hardware closure | Platform builds may be prepared earlier; device work needs explicit target/account/operation authorization and relevant simulator passes | Evidence for each transport/device-family/privilege combination. Missing functionality, differences, devices and builds stay visible; apply the completion rules below |
@@ -128,7 +128,7 @@ The [consolidated decision register](PARITY_DECISIONS.md) links actual GUID, pre
 | K02 | Default Administrator, `-L`/`+` lookup, elevated privilege for bridging | Fixed User/role 0x02 versus reference role 0x12 in existing tests. Defaults and privilege changes require explicit testing/review |
 | K03 | More permissive acceptance of some authenticated malformed IPMI fields | Existing 24-case comparison shows stricter responder/netfn/LUN/checksum rejection. Retain protection or reproduce reference acceptance; “stricter” is not “equal” |
 | K04 | Retries, command-specific timeouts, continued waiting after discards, close requests | Per-exchange timeout, single-flight/fail-closed/no-retry and whole-FRU/SEL limits differ. Repetition may repeat a state change; test uncertain outcomes |
-| K05 | raw/I2C and account/LAN/power/log/inventory/firmware mutations | Current read-only allowlist. Distinguish implementing a capability from authorizing its use. Added prompts/default refusals/switches are observable differences |
+| K05 | raw/I2C and account/LAN/power/log/inventory/firmware mutations | Only explicit Chassis `00/02` is approved and validated; all other writes remain read-only/rejected. Distinguish implementing a capability from authorizing its use. Added prompts/default refusals/switches are observable differences |
 | K06 | argv/environment/file/prompt passwords, verbose packet dumps, history | Current secret/packet logging restrictions. Decide exposure boundaries; evidence uses synthetic secrets only and excludes real credentials |
 | K07 | IPv4/IPv6/DNS/selection, bridging, paths and discovery | Current Addr/single-peer and address exclusions. Measure reference acceptance; compatibility testing must not become network scanning |
 | K08 | Complete interpretation/formatting/export, changing repositories | Raw retention, ASCII subset, bounded non-atomic traversal, failure without partial output differ. Compare reference partial/error semantics; do not drop differing fields |
@@ -153,7 +153,7 @@ Full completion requires:
 - Specific model/firmware/privilege/interface evidence for hardware claims; one BMC cannot establish all-BMC compatibility and simulation is not hardware validation.
 - Focused review of authentication, FFI/drivers, files, long sessions and firmware paths. Such review does not automatically constitute an external audit or authorize release.
 
-Review must settle the 1.8.19/full-build-union baseline; CLI/library/ipmievd/companion-script deliverables; K01–K10; available resources; and the remaining P1 work/later-stage boundaries. P1 and selected independent read-only implementation are authorized; see the [progress and recommendations](IPMITOOL_REFERENCE.md).
+Review must settle the 1.8.19/full-build-union baseline; CLI/library/ipmievd/companion-script deliverables; K01–K10; available resources; and the remaining P1 work/later-stage boundaries. P1 and selected independent read-only implementation are authorized; see the [progress and recommendations](IPMITOOL_REFERENCE.md). Other state-changing development, real-device actions and publication remain restricted beyond the explicitly approved Chassis power control.
 The existing restrictions on state-changing development, real-device operations and release remain in force.
 **Recommendation:** continue reference evidence and independent read-only functionality; keep unresolved K01–K10 implementation changes blocked. Do not reduce acceptance scope by removing legacy interfaces, weak authentication or OEM features.
 Full equivalence requires actually addressing those capabilities and differences. Do not directly reproduce memory errors, real-secret exposure or uncontrolled effects; retain blockers and submit concrete reproducible evidence for review rather than silently changing the goal.

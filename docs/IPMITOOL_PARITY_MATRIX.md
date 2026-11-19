@@ -14,7 +14,7 @@
   R 也可能产生日志、预留或占用资源；W 不代表已经获准执行。远程最低权限由目标策略和参考用例确定，所有权限拒绝路径均需测试。
 - 下表每行的“专项验收”都必须叠加 G0–G7 通用用例；同一单元格中的各子命令/参数组必须分别生成 ID，不能只测一个代表即将整行通过。
 - 叶 ID 采用 `C12.print.word.short-count` 这样的稳定名称，并附 build/interface/privilege/fixture 维度。已有测试只能回填其实际覆盖的叶项。
-- **P1 仅在合成本机对端运行参考帮助及已有只读叶项；不接触真实 BMC，也不开始 W 类开发。** 选定 P3 只读叶项已沿用现有会话实现，其余 P2–P7 工作仍未完成。
+- **P1 仅在合成本机对端运行参考帮助及已有只读叶项；不接触真实 BMC。W 类仅限已明确授权的 Chassis `00/02` 电源控制，其余有状态开发仍未获授权。** 选定 P3 只读叶项已沿用现有会话实现，其余 P2–P7 工作仍未完成。
 
 ## 通用验收维度 / Common cases
 
@@ -40,8 +40,8 @@
 | C02 `i2c` [源码][raw] | bus/channel、public、地址、读长度和写数据的 Master Write-Read | N | 总线选择、读写组合、长度、NACK/错误、输出；不能把带写前缀的读取当成无副作用 | R/W、I2C 目标；P3/P4 |
 | C03 `spd` [源码][raw] | I2C SPD 读取及内存信息解释 | N | 各被参考识别的 SPD 类型/字段、缺失/截断、输出和总线失败 | R、SPD fixture/硬件；P3/P7 |
 | C04 `lan` [源码][lanp] | print/printconf；set 的 IP/netmask/MAC/gateway/ARP/VLAN/auth/access/user/password/SNMP/alert/cipher_privs/bad_pass_thresh；alert print/set；stats get/clear | P/D：已有不清零统计、类型化 IPv4 子集、print 全部 21 参数块、告警读取/枚举/发现及只读 print/printconf/stats/alert CLI，已对齐已定义文本、部分输出和完成行为；不安全短尾部仍有差异，写入/清零及其他 LAN 行为缺失；[策略 SDK](LAN_POLICY.md)、[头部/ARP SDK](LAN_IPV4_HEADER_ARP.md) | 每个参数值/默认 channel、读回、设置顺序/提交、掉线后的状态、统计清除 | R/W、channel 策略；P3/P4 |
-| C05 `chassis` [源码][chassis] | status/power/selftest/identify/poh/restart_cause/policy；bootparam get/set、bootdev、bootmbox | P/D：已有状态/能力/重启原因/自检/通电计数/恢复策略支持 API、启动参数原始读取/完整 Boot Flags 解码/二进制邮箱块 SDK 及受限 status/power status/selftest/policy list/restart_cause/参数 0–7 bootparam get 和显式 bootmbox 十六进制 CLI；名称支持用户/系统搜索和指定表，计数精度和长度/布局/错误/清理有差异，完整表供应/失败行为、邮箱文本/枚举及其他启动解释/CLI、读取和控制未完成 | 位字段和可选字段；每个 power 别名；启动参数/邮箱块/持久标志、identify 时长、策略、失败中断 | R/W、通用 BMC；P3/P4 |
-| C06 `power` [源码][chassis] | chassis power 快捷入口；status、on/up、off/down、cycle/reset/diag/soft/acpi | P/D：受限 status CLI，完整 3/4 字节解码与参考前缀/多余字节接受不同；控制及其他 CLI 未完成 | 与 C05 对应调用的输出/退出/实际命令一致；不能只复用成功返回 | R/W；P2/P4 |
+| C05 `chassis` [源码][chassis] | status/power/selftest/identify/poh/restart_cause/policy；bootparam get/set、bootdev、bootmbox | P/D：已有状态/能力/重启原因/自检/通电计数/恢复策略支持 API、启动参数原始读取/完整 Boot Flags 解码/二进制邮箱块 SDK、status/power status/selftest/policy list/restart_cause/参数 0–7 bootparam get 和显式 bootmbox 十六进制 CLI，以及全部 `00/02` 电源控制及别名；电源输出、状态、完成码和关闭行为已对齐；计数精度和长度/布局/错误/清理有差异，完整表供应/失败行为、邮箱文本/枚举及其他启动解释/CLI、identify/启动写入和其他控制未完成 | 位字段和可选字段；每个 power 别名；启动参数/邮箱块/持久标志、identify 时长、策略、失败中断 | R/W、通用 BMC；P3/P4 |
+| C06 `power` [源码][chassis] | chassis power 快捷入口；status、on/up、off/down、cycle/reset/diag/soft/acpi | P/D：status 与全部 `00/02` 控制及别名已实现，64 次执行、32 叶项对照输出/退出/状态/读取顺序；实机权限、平台差异和其他 CLI 边界仍待验收 | 与 C05 对应调用的输出/退出/实际命令一致；不能只复用成功返回 | R/W；P2/P4 |
 | C07 `event` [源码][event] | 预定义事件、sensor/event state、事件文件 | N | 所有发送模式、断言/撤销、文件语法、记录副作用、非法状态和重复发送 | W/F；P4 |
 | C08 `mc` [源码][mc] | info、guid（auto/ipmi/smbios/rfc/dump）、getenables/setenables、selftest、reset cold/warm、watchdog get/set/off/reset、getsysinfo/setsysinfo | P/D：已有 Device ID/自检/全局使能/看门狗/GUID 及六项系统信息读取，info/guid/getsysinfo/getenables/watchdog get/selftest CLI；GUID 时间、System Info 文本/分块/正完成码已对齐，signed-char 与 255 字节安全边界单列；默认 IANA 数据/失败及其他控制/CLI 缺失 | GUID 模式和手册别名差异、系统信息分块/编码、全局 enables、watchdog 状态机、复位后会话 | R/W；P3/P4 |
 | C09 `bmc` [源码][mc] | `mc` 的兼容别名 | P/D：已有 info/guid/getsysinfo/getenables/watchdog get/selftest CLI 别名，保留其他命令及共用默认值差异 | C08 每个叶用例以别名重跑，比较错误文本与退出码 | R/W；P2/P4 |
@@ -89,7 +89,7 @@
 | T04 `free` | [free][tfree] | libfreeipmi、受支持系统驱动/设备；库版本分支、自动探测和失败映射 | N + 依赖/设备待提供；P2/P7 |
 | T05 `imb` | [imb][timb] | Intel IMB 驱动/设备 ABI；请求/接收/超时及权限 | N + 环境待提供；P2/P7 |
 | T06 `lan` | [lan][tlan] | IPMI 1.5/RMCP、auth capabilities、激活/认证类型、ASF、桥接、序号/重试、OEM quirks | N + K01/K04；P2/P7 |
-| T07 `lanplus` | [lanplus][tlanplus] | RMCP+、套件映射 0..17 的实际支持/失败、自动选择、Kg/权限、SOL、桥接、缓存/重试/大小调整 | P/D：仅 suite 17/User/只读；P2/P5/P7；K01–K04 |
+| T07 `lanplus` | [lanplus][tlanplus] | RMCP+、套件映射 0..17 的实际支持/失败、自动选择、Kg/权限、SOL、桥接、缓存/重试/大小调整 | P/D：仅 suite 17/User 及显式 Chassis `00/02`；P2/P5/P7；K01–K04 |
 | T08 `lipmi` | [lipmi][tlipmi] | Solaris 9 LIPMI 头文件/驱动、旧 ABI 和错误路径 | N + 环境待提供；P2/P7 |
 | T09 `open` | [open][topen] | Linux OpenIPMI 及源码内 FreeBSD 分支；多个设备、ioctl、异步事件、桥接差别 | N + OS/设备待提供；P2/P5/P7 |
 | T10 `serial-basic` | [serial basic][tserialbasic] | POSIX tty、Basic framing/escaping、校验、波特率/系统接口模式、终端恢复 | N + 串口 peer；P2/P7 |

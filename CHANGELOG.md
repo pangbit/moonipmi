@@ -2,6 +2,13 @@
 
 ## Unreleased / 未发布
 
+- Add typed Chassis Power Control (`00/02`) and `chassis power`/`power` actions
+  for on/up/off/down/cycle/reset/diag/soft/acpi. Match reference output, state,
+  completion and close behavior; late responses are uncertain and never retried.
+- 新增类型化 Chassis Power Control（`00/02`）及 `chassis power`/`power` 操作，
+  支持 on/up/off/down/cycle/reset/diag/soft/acpi，对齐参考输出、状态、完成码和关闭行为；
+  响应迟到属于结果不确定，绝不自动重试。
+
 - Add `mc`/`bmc` `guid` and `getsysinfo` with reference encoding/text, block,
   NUL/padding and completion behavior. Keep strict SDK reads and safe length-128
   signed-`char` and length-255 boundaries. Add response-only GUID/System Info reads.

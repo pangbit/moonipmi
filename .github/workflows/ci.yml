@@ -99,6 +99,8 @@ jobs:
         run: python3 tools/selftest_cli_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/selftest-cli-comparison.json
       - name: Compare read-only chassis status CLI with ipmitool
         run: python3 tools/chassis_cli_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/chassis-cli-comparison.json
+      - name: Compare chassis power controls with ipmitool
+        run: python3 tools/power_control_cli_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/power-control-cli-comparison.json
       - name: Compare supported restore-policy queries with ipmitool
         run: python3 tools/chassis_cli_check.py --policy-list --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/power-policy-comparison.json
       - name: Compare stored restart cause CLI with ipmitool

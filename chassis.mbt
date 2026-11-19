@@ -146,6 +146,50 @@ pub async fn Client::power_restore_policies(
 }
 
 ///|
+/// Chassis Power Control (`00/02`) actions. These commands change device state.
+#derive(Eq, @debug.Debug)
+pub(all) enum PowerControlAction {
+  PowerDown
+  PowerUp
+  PowerCycle
+  HardReset
+  PulseDiag
+  AcpiSoft
+}
+
+///|
+pub fn PowerControlAction::selector(self : PowerControlAction) -> Byte {
+  match self {
+    PowerDown => 0
+    PowerUp => 1
+    PowerCycle => 2
+    HardReset => 3
+    PulseDiag => 4
+    AcpiSoft => 5
+  }
+}
+
+///|
+/// Execute one explicitly selected Chassis Power Control action. The response
+/// retains the completion code. No retry or privilege elevation is performed.
+///
+/// ```mbt nocheck
+/// let response = client.power_control(PowerUp)
+/// ```
+pub async fn Client::power_control(
+  self : Client,
+  action : PowerControlAction,
+) -> Response {
+  self.exchange(0, 2, Bytes::from_array([action.selector()]))
+}
+
+///|
+pub extend PowerControlAction with Eq::{equal, not_equal}
+
+///|
+pub extend PowerControlAction with @debug.Debug::{to_repr}
+
+///|
 /// Get Power-On Hours Counter. Preserve the reported unit, including zero.
 #derive(Eq, @debug.Debug)
 pub struct PowerOnHours {

@@ -1,4 +1,4 @@
-# Read-only chassis status CLI / 只读机箱状态 CLI
+# Chassis status and power-control CLI / 机箱状态与电源控制命令行
 
 The unreleased CLI now implements `chassis status`, `chassis power status` and
 the `power status` shortcut. Each sends one empty-payload Get Chassis Status
@@ -67,6 +67,25 @@ name-data gaps remain open; `lan print` is implemented with safe short-data erro
 失败、其他全局选项边界和设备相关行为尚未完整验收。旧统计/告警/MC 差异及 `mc info` 名称数据层
 仍未解决；`lan print` 已实现，短数据采用安全错误。
 
+## Power control / 电源控制
+
+The CLI also supports `chassis power on|up|off|down|cycle|reset|diag|soft|acpi`
+and `power` shortcuts through one `00/02` request. The typed
+`PowerControlAction` API exposes the same values. Output, completion errors and
+late/close-response behavior match the fixed reference, including retaining Close
+Session diagnostics without changing the command exit code. A late command
+response is uncertain and is never retried. Evidence is synthetic only.
+
+CLI 还支持 `chassis power on|up|off|down|cycle|reset|diag|soft|acpi` 及 `power` 快捷入口，
+每次仅发送一个 `00/02` 请求；类型化 `PowerControlAction` 暴露相同值。输出、完成码及迟到/
+关闭响应行为与固定参考一致，保留 Close Session 诊断但不改变命令退出码。
+命令响应迟到属于结果不确定，绝不重试。证据仅来自合成环境。
+
+`tools/power_control_cli_check.py` covers 64 executions / 32 leaves per platform,
+including actual power-state transitions and close failures.
+
+`tools/power_control_cli_check.py` 每平台覆盖 64 次执行、32 个叶项，包括实际合成电源状态变化和关闭失败。
+
 ## Focused evidence / 针对性证据
 
 ```sh
@@ -78,7 +97,7 @@ python3 tools/chassis_cli_check.py \
 ```
 
 The checker uses real CLI binaries and synthetic environment credentials against
-separately reset loopback peers. Its 76 executions / 43 leaves include 24 complete
+separately reset loopback peers. Its 73 executions / 40 leaves include 24 complete
 chassis/power text/exit/request matches, three affected regressions (nonzero MC
 self-test result, automatic LAN statistics, explicit LAN alert), six retained
 length/completion/cleanup differences, and ten local boundaries (four short layouts

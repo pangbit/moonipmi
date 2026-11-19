@@ -620,8 +620,7 @@ def check_restart_cause(run, record):
     record("C05.cli.restart-cause.empty-response", "PASS_MOON_LOCAL_BOUNDARY_ONLY", [mid],
            reason="Required fields missing; no unchecked reference read assumed")
     for name, argv in [("case-sensitive", ["chassis", "RESTART_CAUSE"]), ("no-root-alias", ["restart_cause"]),
-                       ("no-mc-alias", ["mc", "restart_cause"]), ("restart-control", ["chassis", "restart"]),
-                       ("power-reset", ["chassis", "power", "reset"])]:
+                       ("no-mc-alias", ["mc", "restart_cause"]), ("restart-control", ["chassis", "restart"])]:
         model = Restart(b"\x04\x00")
         moon, trace, mid = run(model, True, argv)
         assert moon.returncode == 1 and not moon.stdout and moon.stderr.startswith(b"moonipmi: ")
@@ -702,8 +701,7 @@ def check_policy_list(run, record):
                        ("previous", ["chassis", "policy", "previous"]),
                        ("missing-state", ["chassis", "policy"]),
                        ("case-sensitive", ["chassis", "policy", "LIST"]),
-                       ("boot-set", ["chassis", "bootparam", "set", "bootflag", "force_pxe"]),
-                       ("power-reset", ["chassis", "power", "reset"])]:
+                       ("boot-set", ["chassis", "bootparam", "set", "bootflag", "force_pxe"])]:
         model = Policies(b"\x07")
         moon, trace, mid = run(model, True, argv)
         assert moon.returncode == 1 and not moon.stdout and moon.stderr.startswith(b"moonipmi: ")
@@ -849,12 +847,12 @@ def main():
 
     if args.policy_list:
         check_policy_list(run, record)
-        finish("Actual chassis policy list complete normal text/exits/NO_CHANGE request plus four affected regressions; synthetic suite17/User+ localhost only; not complete chassis/power/CLI parity", 44, 26)
+        finish("Actual chassis policy list complete normal text/exits/NO_CHANGE request plus four affected regressions; synthetic suite17/User+ localhost only; not complete chassis/power/CLI parity", 43, 25)
         return
 
     if args.restart_cause:
         check_restart_cause(run, record)
-        finish("Actual chassis restart_cause full normal text/exits/read plus four affected regressions; synthetic suite17/User+ localhost only; not complete chassis/power/CLI parity or Operator permission evidence", 62, 34)
+        finish("Actual chassis restart_cause full normal text/exits/read plus four affected regressions; synthetic suite17/User+ localhost only; not complete chassis/power/CLI parity or Operator permission evidence", 61, 33)
         return
 
     if args.boot_flags:
@@ -932,8 +930,7 @@ def main():
             assert model.requests == [(0, 1, "")] and not trace["closed"]
             record(f"C05.cli.{name}.short-{size}", "PASS_MOON_LOCAL_BOUNDARY_ONLY", [mid], reason="No unchecked reference tail reads assumed")
 
-    for name, command in [("chassis-power-on", ["chassis", "power", "on"]), ("power-off", ["power", "off"]),
-                          ("power-reset", ["power", "reset"]), ("identify", ["chassis", "identify"]),
+    for name, command in [("identify", ["chassis", "identify"]),
                           ("bootdev", ["chassis", "bootdev", "pxe"]), ("case-sensitive", ["chassis", "STATUS"])]:
         model = Chassis(bytes(3))
         moon, trace, mid = run(model, True, command)
@@ -941,7 +938,7 @@ def main():
         assert not trace["commands"] and not trace["authenticated"] and not model.requests
         record("chassis.cli.rejected." + name, "PASS_MOON_LOCAL_BOUNDARY_ONLY", [mid])
 
-    finish("Actual chassis status/chassis power status/power status full normal text/exits/reads plus three MC/LAN regressions; synthetic suite17/User+ localhost only; not complete chassis/power/CLI parity", 76, 43)
+    finish("Actual chassis status/chassis power status/power status full normal text/exits/reads plus three MC/LAN regressions; synthetic suite17/User+ localhost only; not complete chassis/power/CLI parity", 73, 40)
 
 
 if __name__ == "__main__":

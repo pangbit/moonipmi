@@ -1,4 +1,4 @@
-# Read-only CLI / 只读命令行
+# Management CLI with chassis power controls / 管理命令行与机箱电源控制
 
 The unreleased checkout now builds `cmd/moonipmi`, a native command-line client
 for `lan print`/`printconf`, `lan stats get [channel]` and
@@ -7,7 +7,8 @@ for `lan print`/`printconf`, `lan stats get [channel]` and
 `chassis power status`, `power status`, `chassis policy list`, `chassis restart_cause`
 and `chassis bootparam get <0..7> [set-selector]` plus explicit hex
 `chassis bootmbox get block n` (parameter 7 with the selected IANA data)
-read flows. It uses typed LAN, management and chassis APIs. This is a restricted CLI
+read flows, and explicitly selected `chassis power` / `power` control actions.
+It uses typed LAN, management and chassis APIs. This is a restricted CLI
 increment toward ipmitool 1.8.19, not full CLI or C04/C05/C06/C08/C09 acceptance.
 
 未发布源码可构建原生命令行客户端 `cmd/moonipmi`，接入 `lan print`/`printconf`、
@@ -15,7 +16,8 @@ increment toward ipmitool 1.8.19, not full CLI or C04/C05/C06/C08/C09 acceptance
 `mc selftest`、`mc guid`、`mc getsysinfo`、[`mc info`](MC_INFO_CLI.md)（也接受 `bmc`）、`chassis selftest`、`chassis status`、`chassis power status` 和
 `power status`、`chassis policy list`、`chassis restart_cause` 和启动参数读取
 `chassis bootparam get <0..7> [set-selector]` 及显式十六进制 `chassis bootmbox get block n`
-（参数 7 名称取决于指定 IANA 数据），使用类型化 LAN、管理状态和机箱 API。
+（参数 7 名称取决于指定 IANA 数据），并支持显式 `chassis power` / `power` 电源控制，
+使用类型化 LAN、管理状态和机箱 API。
 这是向 ipmitool 1.8.19 对齐的受限 CLI 增量，尚未通过完整 CLI 或 C04/C05/C06/C08/C09 验收。
 
 ```sh
@@ -55,6 +57,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `chassis selftest` | The same read with chassis-specific text and exit 0 for every complete valid result / 同一读取采用机箱专用文本，完整合法结果均退出 0 |
 | `chassis status` | One empty-payload `00/01` read; complete status text including optional front-panel controls / 一次无参数读取，输出完整状态文本及可选前面板控制状态 |
 | `chassis power status` / `power status` | The same read and complete-layout decoder; one reference power-state line / 同一读取和完整布局解码器，输出参考单行电源状态 |
+| `chassis power <action>` / `power <action>` | Explicit on/up/off/down/cycle/reset/diag/soft/acpi through `00/02`; reference text, state, completion and close behavior / 通过 `00/02` 执行显式电源操作，保留参考文本、状态、完成码和关闭行为 |
 | `-H`, `-p` | Required single hostname/address; UDP port defaults to 623, accepts 1..65535; dependency resolver selects one address / 必填单个主机名或地址，端口默认 623、允许 1..65535，由依赖解析一个地址 |
 | `-U`, `-E` | Required username and environment-password flag; UTF-8 1..16 / 1..20 bytes; `IPMITOOL_PASSWORD` takes precedence over `IPMI_PASSWORD`, including an empty primary value that is rejected / 用户名及环境凭据开关必填，UTF-8 长度分别为 1..16 / 1..20 字节，首个变量优先，即使其为空也不改用后备值 |
 | `-I lanplus`, `-C 17`, `-L USER[+]` | Only supported interface/suite/privilege; current SDK defaults and RAKP role `0x02` retained / 仅支持该接口/套件/权限，保留当前 SDK 默认值与 RAKP role `0x02` |
@@ -182,7 +185,8 @@ forms. It preserves every normal reference field, optional front-panel output,
 event trailing spaces, and the single `00/01` request. All three accept ignored
 trailing arguments as in the reference and exit 0 on a valid complete response.
 The existing 3/4-byte decoder also applies to power status: unlike the reference,
-one/two-byte prefixes or extra bytes fail. Controls stay unsupported.
+one/two-byte prefixes or extra bytes fail. Other controls remain unsupported;
+explicit power actions are covered below.
 
 [机箱状态 CLI](CHASSIS_CLI.md)新增完整 `chassis status` 及两个 power-status 入口，保留全部正常
 参考字段、可选面板输出、事件尾随空格及单次 `00/01` 请求。三者均按参考忽略尾随参数，完整合法
@@ -280,6 +284,32 @@ the whole-second display of an interval stored in half-second units.
 原始数据，先明确这些显示规则再接入完整 CLI；省略 community 或其他字段不能称为参考完整输出。
 详见[裁决记录](PARITY_DECISIONS.md)。
 
+## Chassis power control / 机箱电源控制
+
+`chassis power on|up|off|down|cycle|reset|diag|soft|acpi` and the corresponding
+`power` shortcuts send exactly one Chassis `00/02` action. `PowerControlAction`
+exposes the same six values in the SDK. Successful responses print
+`Chassis Power Control: ...`; completion errors use the reference text and exit 1.
+Extra success data is ignored. A late command response is an uncertain outcome,
+not a success, and is never retried. Close Session completion/timeout diagnostics
+are retained without changing the already determined command exit code. Help and
+invalid actions never send a control. Real hardware permission is unverified.
+
+`chassis power on|up|off|down|cycle|reset|diag|soft|acpi` 及对应 `power` 快捷入口仅发送一次
+Chassis `00/02`。`PowerControlAction` 在 SDK 暴露相同六个值。成功响应输出
+`Chassis Power Control: ...`；完成码错误使用参考文本并退出 1，额外成功数据被忽略。
+命令响应迟到属于结果不确定，不打印成功且绝不重试；Close Session 完成码/超时诊断保留，
+但不改变已确定的命令退出码。帮助和无效操作不发送控制，实机权限未验证。
+
+`tools/power_control_cli_check.py` records **64 executions / 32 leaves per platform**,
+covering both aliases, all six actions, synthetic power-state changes, help/invalid
+input, extra arguments/data, completion errors, late responses and close failures.
+All cases compare stdout/stderr/exit/state/read order against the fixed reference.
+
+`tools/power_control_cli_check.py` 每平台执行 64 次、形成 32 个叶项，覆盖两个别名、六类动作、
+合成电源状态变化、帮助/无效输入、多余参数/数据、完成码错误、响应迟到和关闭失败；
+全部对照固定参考的 stdout/stderr/退出/状态/读取顺序。
+
 ## Focused evidence / 针对性证据
 
 ```sh
@@ -317,6 +347,10 @@ python3 tools/chassis_cli_check.py \
   --reference-profile _build/ipmitool-reference/profile.json \
   --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
   --output _build/chassis-cli-comparison.json
+python3 tools/power_control_cli_check.py \
+  --reference-profile _build/ipmitool-reference/profile.json \
+  --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
+  --output _build/power-control-cli-comparison.json
 python3 tools/chassis_cli_check.py --policy-list \
   --reference-profile _build/ipmitool-reference/profile.json \
   --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \

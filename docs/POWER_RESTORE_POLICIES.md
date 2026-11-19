@@ -79,13 +79,13 @@ python3 tools/chassis_cli_check.py --policy-list \
   --output _build/power-policy-comparison.json
 ```
 
-The policy-list mode defines 44 executions across 26 leaves. It covers all eight
+The policy-list mode defines 43 executions across 25 leaves. It covers all eight
 support combinations, reserved bits, extra bytes, CSV and trailing words, empty
 responses and rejected changes. The synthetic peer and request trace assert
 the fixed `03` payload for every `00/06` query. The default checker mode covers
 chassis status.
 
-策略查询模式定义 44 次执行、26 个叶项，覆盖八种支持组合、保留位、额外字节、CSV 与尾随参数、
+策略查询模式定义 43 次执行、25 个叶项，覆盖八种支持组合、保留位、额外字节、CSV 与尾随参数、
 空响应及被拒绝的变更。模拟对端与请求轨迹均断言每个 `00/06` 请求携带固定载荷 `03`。默认模式检查机箱状态。
 
 The checker covers selected read-only commands against a synthetic peer. Full

@@ -219,6 +219,25 @@ pub async fn Client::close(self : Client) -> Unit {
 }
 
 ///|
+/// Send Close Session and return its response, always closing the local socket.
+/// Completion and transport failures are reported to the caller for command-specific
+/// cleanup policy. A busy or already closed session is rejected.
+///
+/// ```mbt nocheck
+/// let response = client.close_response()
+/// ```
+pub async fn Client::close_response(self : Client) -> Response {
+  guard !self.closed else { raise invalid("session is closed") }
+  guard !self.busy else {
+    raise invalid("cannot gracefully close a busy session")
+  }
+  defer self.abort()
+  let data : Array[Byte] = []
+  put32(data, self.bmc_id)
+  self.exchange(6, 0x3c, Bytes::from_array(data))
+}
+
+///|
 /// Close the local socket immediately without sending a command. Safe to repeat.
 /// The BMC may retain its session until its own inactivity timeout.
 pub fn Client::abort(self : Client) -> Unit {

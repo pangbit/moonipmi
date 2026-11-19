@@ -137,7 +137,7 @@ test "CLI distinguishes MC and chassis stored self-test reads" {
 }
 
 ///|
-test "CLI accepts only chassis status and the two power status forms" {
+test "CLI accepts chassis status and explicit power controls" {
   let prefix = ["-E", "-H127.0.0.1", "-Utester"]
   guard invocation(prefix + ["chassis", "status", "ignored", "not-a-channel"])
     is Read(status, ChassisStatus(power_only=false)) else {
@@ -152,14 +152,20 @@ test "CLI accepts only chassis status and the two power status forms" {
     assert_eq(power.channel, None)
   }
   for
-    args in [
-      ["chassis", "power", "on"],
-      ["chassis", "power", "reset"],
-      ["power", "off"],
-      ["power", "cycle"],
+    (args, expected) in [
+      (["chassis", "power"], "help"),
+      (["chassis", "power", "on"], "on"),
+      (["chassis", "power", "reset"], "reset"),
+      (["power"], "help"),
+      (["power", "off"], "off"),
+      (["power", "cycle", "ignored"], "cycle"),
+      (["power", "acpi"], "acpi"),
     ] {
-    let result = Ok(invocation(prefix + args)) catch { error => Err(error) }
-    guard result is Err(_) else { fail("power control was accepted") }
+    guard invocation(prefix + args) is Read(options, PowerControl(actual)) else {
+      fail("expected power control")
+    }
+    assert_eq(options.channel, None)
+    assert_eq(actual, expected)
   }
 }
 

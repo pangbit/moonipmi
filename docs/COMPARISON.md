@@ -5,7 +5,7 @@
 All three clients run against **the same Python fixture**, with a fresh loopback
 UDP socket/session per case, identical synthetic data, suite 17 and a User privilege
 ceiling. The fixture does not identify the client or change data for it. No real
-BMC is involved and no hardware-control commands are implemented.
+BMC is involved; only the explicitly selected Chassis `00/02` power-control command is implemented as a state-changing operation.
 
 三种客户端对同一个 Python 模拟器运行，每项使用新的本机 UDP socket/会话；合成数据、
 套件 17 和 User 权限上限相同。模拟器不识别客户端身份、不针对客户端更改业务数据。

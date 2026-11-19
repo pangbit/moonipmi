@@ -60,7 +60,7 @@ python3 tools/chassis_cli_check.py --restart-cause \
   --output _build/restart-cli-comparison.json
 ```
 
-This separate checker mode has 62 executions / 34 leaves: 20 complete restart
+This separate checker mode has 61 executions / 33 leaves: 20 complete restart
 text/exit/request matches, four affected regressions (chassis status, policy list,
 nonzero MC self-test, automatic LAN statistics), four retained differences and six
 local boundaries. It covers all sixteen cause values, masked high bits, channel
@@ -69,7 +69,7 @@ responses, empty payloads and rejected aliases/controls. Every `00/07` has an em
 request; the policy regression is restricted to `00/06 03` NO_CHANGE. All tests use
 synthetic environment credentials and isolated loopback peers.
 
-独立模式含上述 62 次执行、34 个叶项，覆盖全部十六种原因和正常文本/退出/请求；仅用合成凭据及
+独立模式含上述 61 次执行、33 个叶项，覆盖全部十六种原因和正常文本/退出/请求；仅用合成凭据及
 独立回环模拟对端，不扫描或连接实机。策略回归仅用 NO_CHANGE；其规范 Operator 要求和当前
 User mock 证据边界见[恢复策略说明](POWER_RESTORE_POLICIES.md)，不表示实机权限通过。
 

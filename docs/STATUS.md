@@ -258,11 +258,12 @@ strict checks. Neither comparison proves hardware compatibility.
 
 Pass the Linux/macOS CI, inspect package contents and privacy/secret checks,
 confirm native downstream-consumer support and registry requirements.
-Describe the release as an experimental read-only subset. Hardware access, if
-needed later, requires a separately authorised target and account.
+Describe the release as an experimental, primarily read-oriented subset with
+explicit Chassis power controls. Hardware access, if needed later, requires a
+separately authorised target and account.
 
 发布前需要 Linux/macOS CI、打包内容与敏感信息检查、原生消费方兼容性验证，以及包仓库要求确认。
-发布描述应准确写明实验性只读子集。后续真实硬件验证必须另有明确授权的目标与账号。
+发布描述应准确写明以只读为主、含显式机箱电源控制的实验性子集。后续真实硬件验证必须另有明确授权的目标与账号。
 
 ## Explicit exclusions / 明确不含
 

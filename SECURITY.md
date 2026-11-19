@@ -13,13 +13,23 @@ codec and does not authenticate. Other malformed/authentication/I/O failures clo
 the client. There is no anonymous mode, automatic downgrade or retry.
 
 The high-level client exposes typed read-only device/sensor/chassis diagnostics,
-bounded SDR/FRU/SEL retrieval and session housekeeping. FRU/SEL enforce total
-size/count and whole-operation deadlines; they never write inventory or logs.
+bounded SDR/FRU/SEL retrieval and session housekeeping, plus explicitly selected
+Chassis Power Control (`00/02`) actions. FRU/SEL enforce total size/count and
+whole-operation deadlines; they never write inventory or logs. No other hardware
+write family or generic command dispatcher is exposed.
 The low-level `encode_request` function only returns bytes and sends nothing.
 Use only explicitly authorised systems and isolated management networks. Even
 read-only requests may leave audit records and consume BMC resources. UDP peer
 filtering is not a replacement for authentication. No real BMC or credential
 has been used for the tests in this repository.
+
+Chassis Power Control is state-changing: it can power off, power on, cycle,
+reset, issue a diagnostic interrupt or request an ACPI soft shutdown. Use it only
+on a separately authorised target after confirming privilege and maintenance
+impact. A lost response leaves the outcome uncertain and is never retried
+automatically. A Close Session failure does not prove that the power action was
+not executed. Current power-control evidence is synthetic loopback only, not
+hardware permission or production-safety evidence.
 
 This is experimental, not security-audited. IPMI/RAKP permits offline password
 attacks by an active peer; use strong unique credentials and a trusted management
@@ -43,10 +53,15 @@ details or private information.
 不取消认证。响应者地址、两个 LUN、netfn、命令、序号、校验和、连接对端、会话 ID、HMAC 与防重放检查仍保留。
 单独调用 `decode_response` 只是编解码，不提供认证。其他畸形、认证或 I/O 错误会关闭会话，不提供匿名、自动降级或重试。
 
-高层客户端仅提供设备/传感器/机箱只读诊断、有界 SDR/FRU/SEL 获取及会话管理。
-FRU/SEL 限制总量与整体时长，不修改清单或日志；底层 encode_request 只生成字节，不发送。
+高层客户端提供设备/传感器/机箱只读诊断、有界 SDR/FRU/SEL 获取、会话管理及显式
+Chassis Power Control（`00/02`）。FRU/SEL 限制总量与整体时长，不修改清单或日志；
+不提供其他硬件写功能族或通用命令入口。底层 encode_request 仅生成字节，不发送。
 仅访问明确授权的系统和隔离管理网络。只读请求仍可能产生日志、占用资源；UDP 对端过滤不能替代认证。
 本仓库测试未使用真实 BMC 或真实凭据。
+
+机箱电源控制会改变设备状态，可关机、开机、断电重启、硬复位、触发诊断中断或请求 ACPI 软关机。
+只能在另行明确授权的目标上确认权限和维护影响后使用。响应丢失时结果不确定，绝不自动重试；
+Close Session 失败不能证明电源操作未执行。当前电源控制证据仅来自合成回环，不证明实机权限或生产安全。
 
 本项目是实验性实现，未经过安全审计。主动对端可以利用 IPMI/RAKP 进行离线密码攻击，
 请使用强且独立的凭据和可信管理网络。MoonBit 垃圾回收表示无法保证每份凭据/密钥副本及时清零。

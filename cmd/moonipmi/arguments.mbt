@@ -31,6 +31,7 @@ enum ReadCommand {
   Watchdog
   SelfTest(chassis~ : Bool)
   ChassisStatus(power_only~ : Bool)
+  PowerControl(String)
   PowerPolicies
   RestartCause
   BootParameter(Byte, Byte)
@@ -179,6 +180,12 @@ fn invocation(args : Array[String]) -> Invocation raise {
     ) {
     ChassisStatus(power_only=true)
   } else if command.length() >= 2 &&
+    command[0] == "chassis" &&
+    command[1] == "power" {
+    PowerControl(if command.length() >= 3 { command[2] } else { "help" })
+  } else if command.length() >= 1 && command[0] == "power" {
+    PowerControl(if command.length() >= 2 { command[1] } else { "help" })
+  } else if command.length() >= 2 &&
     command[1] == "selftest" &&
     (command[0] == "mc" || command[0] == "bmc" || command[0] == "chassis") {
     SelfTest(chassis=command[0] == "chassis")
@@ -248,6 +255,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | Watchdog
     | SelfTest(_)
     | ChassisStatus(_)
+    | PowerControl(_)
     | PowerPolicies
     | RestartCause
     | BootParameter(_, _) => None

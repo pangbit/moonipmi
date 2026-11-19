@@ -11,11 +11,12 @@ let usage : String =
   #|       moonipmi [options] mc selftest | chassis selftest
   #|       moonipmi [options] chassis status
   #|       moonipmi [options] chassis power status | power status
+  #|       moonipmi [options] chassis power <action> | power <action>
   #|       moonipmi [options] chassis policy list
   #|       moonipmi [options] chassis restart_cause
   #|       moonipmi [options] chassis bootparam get <0..7> [set-selector]
   #|       moonipmi [options] chassis bootmbox get block <nonnegative-short>
-  #|Read-only LAN, MC and chassis status; bmc aliases mc. Omit LAN channel to discover 1..13.
+  #|LAN, MC and chassis reads plus explicit chassis power control; bmc aliases mc. Omit LAN channel to discover 1..13.
   #|  -H host       Single authorised BMC host or IP address (required)
   #|  -p port       UDP port (default 623)
   #|  -U username   User name (required, 1..16 UTF-8 bytes)
@@ -59,7 +60,7 @@ async fn run_cli() -> Int32 {
       0
     }
     Version => {
-      @stdio.stdout.write("moonipmi 0.1.0 (unreleased read-only CLI)\n")
+      @stdio.stdout.write("moonipmi 0.1.0 (unreleased management CLI)\n")
       0
     }
     Read(options, command) => {
@@ -103,6 +104,8 @@ async fn run_cli() -> Int32 {
           @stdio.stdout.write(
             power_policies_text(client.power_restore_policies()),
           )
+        (PowerControl(action), _) =>
+          exit_code = run_power_control(client, action)
         (ChassisStatus(power_only~), _) =>
           @stdio.stdout.write(
             chassis_text(

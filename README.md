@@ -2,7 +2,8 @@
 
 [简体中文](README.zh-CN.md)
 
-An experimental IPMI 2.0 / RMCP+ read-only client for MoonBit native applications.
+An experimental IPMI 2.0 / RMCP+ management client for MoonBit native applications,
+with typed reads and explicit chassis power controls.
 Protocol and session logic are written in MoonBit; a small C adapter calls
 OpenSSL 3 for HMAC-SHA256, raw AES-CBC, constant-time comparison and secure randomness.
 
@@ -58,9 +59,10 @@ Use only on explicitly authorised systems and isolated management networks.
 - Bounded SDR repository traversal, Full/Compact Sensor records, common linear
   engineering values, threshold/discrete states and units. See [SDR support](docs/SDR.md).
 
-No hardware-control writes, generic network command API, general OEM command families/SOL, FRU writes or SEL mutation,
-Device SDRs, bridging, IPMI 1.5, cipher negotiation, Kg override or automatic
-reconnection. Session housekeeping and SDR reservations do not change hardware
+Only Chassis Power Control (`00/02`) is implemented as a state-changing command.
+No other hardware-control writes, generic network command API, general OEM command families/SOL,
+FRU writes or SEL mutation, Device SDRs, bridging, IPMI 1.5, cipher negotiation,
+Kg override or automatic reconnection. Session housekeeping and SDR reservations do not change hardware
 configuration. Nonlinear/OEM conversion and shared Compact expansion are explicitly
 unsupported. Username/password lengths are 1..16/1..20 bytes.
 
@@ -102,8 +104,8 @@ have been checked. The native target is required; this is not a zero-C library.
 
 ## Use
 
-The unreleased checkout also builds a [read-only CLI](docs/CLI.md) with
-`moon build cmd/moonipmi --target native`. It supports `lan print`/`printconf`,
+The unreleased checkout also builds a [management CLI with explicit chassis power controls](docs/CLI.md)
+with `moon build cmd/moonipmi --target native`. It supports `lan print`/`printconf`,
 `lan stats get [channel]` and `lan alert print [channel [destination]]`, plus `mc getenables`,
 `mc watchdog get` and `mc selftest` (also via `bmc`), and `chassis selftest`.
 [`mc info` / `bmc info`](docs/MC_INFO_CLI.md) print complete normal Device ID
@@ -113,7 +115,8 @@ identity text, block handling and completion behavior. The 831-record product ta
 [notice and license](licenses/ipmitool-BSD.txt); full default IANA data remains absent.
 Self-test commands read stored results with their distinct reference text/exits.
 `chassis status`, `chassis power status` and `power status` expose complete normal
-status text through one existing read; power controls remain absent.
+status text through one existing read. Explicit `chassis power` and `power` actions
+implement on/off/cycle/reset/diag/soft with reference output and close behavior.
 `chassis policy list` and its [typed query API](docs/POWER_RESTORE_POLICIES.md)
 list supported restore policies using the fixed NO_CHANGE request.
 `chassis restart_cause` [prints the stored cause](docs/RESTART_CAUSE_CLI.md),
