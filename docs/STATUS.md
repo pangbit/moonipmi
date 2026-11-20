@@ -203,6 +203,22 @@ for that exact revision, not a claim about untested future commits.
 在 **Linux 任务**中通过；macOS CI 跳过这些可选步骤，其本地 macOS 证据见上。
 该结果对应这一确切版本，不替代后续提交的验证。
 
+## Session information / 会话信息
+
+The direct CLI now supports `session info active/all/id/handle`. Its checker
+passed **360 executions / 180 leaves** on local macOS and Linux and runs on both
+CI platforms: 126 complete stdout/stderr/exit/read-sequence matches, six PPP port
+differences, ten partial-output differences, 26 response-length differences and
+12 rejection cases. Valid count/header/LAN/Serial layouts and handle low-byte
+truncation match the reference. Accurate PPP ports, strict lengths and no partial
+MoonBit output are preserved. See [scope and evidence](SESSIONS.md).
+
+直接 CLI 现已支持 `session info active/all/id/handle`。检查器在本地 macOS/Linux 均通过
+**360 次执行、180 个叶项**，并接入双平台 CI：126 项完整输出/退出/读取序列对照、
+六项 PPP 端口差异、十项部分输出差异、26 项响应长度差异和 12 项拒绝场景。
+有效计数/头部/LAN/Serial 布局和 handle 低 8 位截断与参考一致；PPP 端口保持准确、响应长度严格校验，
+本库不输出部分结果。范围及证据见 [SESSIONS](SESSIONS.md)。
+
 ## Channel info and cipher lists / 通道信息与套件列表
 
 The direct CLI now supports `channel info` and `channel getciphers <ipmi|sol>`.

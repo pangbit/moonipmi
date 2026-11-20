@@ -37,7 +37,9 @@ Use only on explicitly authorised systems and isolated management networks.
   CLIs provide reference text/CSV and matching read sequences for printable-ASCII
   names. See [user reads](docs/USERS.md).
 - Current/ID/handle/slot session information and bounded enumeration, including
-  LAN/serial layouts and retained reference differences. See [session reads](docs/SESSIONS.md).
+  LAN/serial layouts and retained reference differences. `session info active/all/id/handle`
+  CLIs add reference text/CSV and handle low-byte truncation for valid layouts.
+  See [session reads](docs/SESSIONS.md).
 - Channel authentication capability queries and non-clearing LAN statistics,
   without changing session security. See [network status](docs/NETWORK_STATUS.md).
 - Selected IPv4 address/source, mask, MAC, gateway and VLAN reads, with per-parameter
@@ -142,7 +144,8 @@ user/access output, both enumeration modes and matching read sequences for
 printable-ASCII names; control/non-ASCII names and account changes are excluded.
 `channel info` and `channel getciphers <ipmi|sol>` add reference channel/access
 and cipher-list text/CSV, including the reference's first-12 display limit while
-preserving all records in the SDK.
+preserving all records in the SDK. `session info active/all/id/handle` adds
+reference text/CSV for valid session layouts and handle low-byte truncation.
 `chassis policy list` and its [typed query API](docs/POWER_RESTORE_POLICIES.md)
 list supported restore policies using the fixed NO_CHANGE request.
 `chassis restart_cause` [prints the stored cause](docs/RESTART_CAUSE_CLI.md),

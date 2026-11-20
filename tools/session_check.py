@@ -106,13 +106,197 @@ def scan(model):
     return entries
 
 
+def cli_main(args, ipmitool, reference):
+    from lan_cli_check import execute_cli
+    from lan_print_cli_check import COMPACT
+
+    executions, leaves = [], []
+
+    def run(model, moon, command, *, options=None):
+        result, trace, elapsed = execute_cli(args.moon_client if moon else ipmitool, model, command,
+                                             options=options)
+        allowed = {(6, 0x3b), (6, 0x3c), (6, 0x3d)}
+        if not moon:
+            allowed |= {(6, 1), (0x2c, 0), (0x2c, 0x3e)}
+        assert all((row["netfn"], row["command"]) in allowed for row in trace["commands"])
+        assert trace["open_privilege"] == 2 and trace["rakp_role"] == 2
+        requests = [row["request_data"] for row in trace["commands"]
+                    if (row["netfn"], row["command"]) == (6, 0x3d)]
+        assert requests == model.requests
+        index = len(executions)
+        executions.append({"id": index, "client": "moonipmi" if moon else "ipmitool", "argv": result.args,
+                           "stdout_hex": result.stdout.hex(), "stderr_hex": result.stderr.hex(),
+                           "exit_code": result.returncode, "trace": trace, "elapsed_seconds": elapsed})
+        return result, index, requests
+
+    def record(name, status, ids, **details):
+        leaves.append({"id": "C21." + name, "status": status, "executions": ids, **details})
+        print(status + ": C21." + name, flush=True)
+
+    def compare(name, command, model, *, options=None, expected=None):
+        if isinstance(expected, str):
+            expected = expected.encode()
+        models = [model, Sessions(direct=model.direct, records=model.records,
+                                  count=model.count, delay=model.delay)]
+        moon, mid, moon_requests = run(models[0], True, command, options=options)
+        ref, rid, ref_requests = run(models[1], False, command, options=options)
+        assert moon.returncode == ref.returncode == 0
+        assert moon.stdout == ref.stdout and moon.stderr == ref.stderr == b"", (moon.stdout, ref.stdout, moon.stderr, ref.stderr)
+        assert moon_requests == ref_requests
+        assert executions[mid]["trace"]["closed"] and executions[rid]["trace"]["closed"]
+        if expected is not None:
+            assert moon.stdout == expected, (moon.stdout, expected)
+        record(name, "PASS_STDOUT_STDERR_EXIT_AND_READS", [mid, rid])
+
+    def active_case(name, raw, *, csv=False):
+        command = ["session", "info", "active"]
+        compare("active." + name + ("-csv" if csv else ""), command,
+                Sessions(direct=(raw, 0)), options=COMPACT if csv else None,
+                expected=projection(value(raw), csv))
+
+    normal_cases = [("counts-only", bytes([0, 0xc0, 0xff])), ("header-only", lan()[:6]),
+                    ("lan", lan()), ("lan-zero-port", lan(port=0)),
+                    ("lan-max", lan(slots=63, active=63, handle=255, uid=63, port=65535)),
+                    ("serial", serial()), ("serial-destination-max", serial(destination=15)),
+                    ("serial-zero-port", serial(port=0))]
+    normal_cases += [(f"privilege-{p}", lan(privilege=p)) for p in range(16)]
+    normal_cases += [(f"auxiliary-{a}", lan(auxiliary=a, channel=a)) for a in range(16)]
+    normal_cases += [(f"serial-activity-{a}", serial(activity=a)) for a in (1, 2, 3, 4, 255)]
+    for name, raw in normal_cases:
+        active_case(name, raw)
+        active_case(name, raw, csv=True)
+
+    for port in (623, 65535):
+        for csv in (False, True):
+            raw = serial(port=port)
+            models = [Sessions(direct=(raw, 0)), Sessions(direct=(raw, 0))]
+            options = COMPACT if csv else None
+            moon, mid, _ = run(models[0], True, ["session", "info", "active"], options=options)
+            ref, rid, _ = run(models[1], False, ["session", "info", "active"], options=options)
+            assert moon.returncode == ref.returncode == 0 and moon.stdout != ref.stdout
+            assert moon.stdout == projection(value(raw), csv)
+            expected, _ = reference_projection(raw, csv)
+            assert ref.stdout == expected
+            record(f"active.ppp-port-{port}." + ("csv" if csv else "text"),
+                   "DIVERGENT_PPP_PORT", [mid, rid],
+                   moon_stdout_hex=moon.stdout.hex(), reference_stdout_hex=ref.stdout.hex())
+
+    for selector in (0, 0x12345678, 0xffffffff):
+        for csv in (False, True):
+            compare(f"id.{selector}." + ("csv" if csv else "text"),
+                    ["session", "info", "id", str(selector)], Sessions(),
+                    options=COMPACT if csv else None, expected=projection(value(lan()), csv))
+    for selector in (0, 1, 255, 256, 0xffffffff):
+        for csv in (False, True):
+            compare(f"handle.{selector}." + ("csv" if csv else "text"),
+                    ["session", "info", "handle", str(selector)], Sessions(),
+                    options=COMPACT if csv else None, expected=projection(value(lan()), csv))
+
+    for name, kwargs in [("basic", {}), ("zero-slots", {"count": 0}), ("full-slots", {"count": 63}),
+                         ("grow", {"count": 4, "records": {1: (lan(slots=2), 0)}}),
+                         ("shrink", {"count": 1, "records": {1: (lan(slots=3), 0)}}),
+                         ("changing-active", {"records": {2: (lan(active=63), 0)}}),
+                         ("absent-cb", {"records": {2: (bytes([0, 3, 1]), 0xcb)}}),
+                         ("absent-cc", {"records": {2: (bytes([0, 3, 1]), 0xcc)}}),
+                         ("cc-with-full-data", {"records": {2: (lan(), 0xcc)}}),
+                         ("mixed-layouts", {"records": {1: (serial(), 0), 2: (lan()[:6], 0),
+                                                        3: (b"\x00\x03\x01", 0)}})]:
+        for csv in (False, True):
+            model = Sessions(**kwargs)
+            expected = b"".join(projection(entry["info"], csv) for entry in scan(model))
+            compare(f"all.{name}." + ("csv" if csv else "text"), ["session", "info", "all"],
+                    model, options=COMPACT if csv else None, expected=expected)
+
+    for csv in (False, True):
+        kwargs = {"records": {1: (lan(port=4321), 0), 2: (serial(port=623), 0)}}
+        models = [Sessions(**kwargs), Sessions(**kwargs)]
+        options = COMPACT if csv else None
+        moon, mid, _ = run(models[0], True, ["session", "info", "all"], options=options)
+        ref, rid, _ = run(models[1], False, ["session", "info", "all"], options=options)
+        assert moon.returncode == ref.returncode == 0 and moon.stdout != ref.stdout
+        expected_moon = b"".join(projection(entry["info"], csv) for entry in scan(models[0]))
+        expected_ref, previous = b"", b"\0" * 18
+        for entry in scan(models[1]):
+            part, previous = reference_projection(bytes(entry["info"]["raw"]), csv, previous)
+            expected_ref += part
+        assert moon.stdout == expected_moon and ref.stdout == expected_ref, (moon.stdout, expected_moon, ref.stdout, expected_ref)
+        record("all.ppp-after-lan." + ("csv" if csv else "text"), "DIVERGENT_PPP_PORT", [mid, rid],
+               moon_stdout_hex=moon.stdout.hex(), reference_stdout_hex=ref.stdout.hex())
+
+    for name, response in [("completion-c1", (b"", 0xc1)), ("completion-d4", (b"", 0xd4)),
+                           ("cb-no-data", (b"", 0xcb)), ("cc-short", (b"\x00\x03", 0xcc)),
+                           ("short", (b"\x00", 0))]:
+        for csv in (False, True):
+            kwargs = {"records": {2: response}}
+            models = [Sessions(**kwargs), Sessions(**kwargs)]
+            options = COMPACT if csv else None
+            moon, mid, _ = run(models[0], True, ["session", "info", "all"], options=options)
+            ref, rid, _ = run(models[1], False, ["session", "info", "all"], options=options)
+            assert moon.returncode != 0 and ref.returncode != 0 and not moon.stdout
+            assert ref.stdout == projection(value(lan()), csv)
+            record(f"all.{name}." + ("csv" if csv else "text"), "DIVERGENT_PARTIAL_OUTPUT", [mid, rid],
+                   reference_prefix_hex=ref.stdout.hex())
+
+    for size in (0, 1, 2, 4, 5, 7, 11, 13, 15, 17, 19):
+        raw = (lan() + b"\xaa")[:size]
+        for csv in (False, True):
+            models = [Sessions(direct=(raw, 0)), Sessions(direct=(raw, 0))]
+            options = COMPACT if csv else None
+            moon, mid, _ = run(models[0], True, ["session", "info", "active"], options=options)
+            ref, rid, _ = run(models[1], False, ["session", "info", "active"], options=options)
+            assert moon.returncode != 0 and not moon.stdout and b"Session Info must contain" in moon.stderr
+            expected, _ = reference_projection(raw, csv)
+            assert ref.returncode == 0 and ref.stdout == expected
+            record(f"active.length-{size}." + ("csv" if csv else "text"),
+                   "DIVERGENT_RESPONSE_LENGTH", [mid, rid])
+
+    for raw in (lan()[:4], lan()[:13]):
+        kwargs = {"count": 2, "records": {2: (raw[:1] + bytes([2]) + raw[2:], 0)}}
+        for csv in (False, True):
+            models = [Sessions(**kwargs), Sessions(**kwargs)]
+            options = COMPACT if csv else None
+            moon, mid, _ = run(models[0], True, ["session", "info", "all"], options=options)
+            ref, rid, _ = run(models[1], False, ["session", "info", "all"], options=options)
+            assert moon.returncode != 0 and not moon.stdout
+            assert b"Session Info must contain" in moon.stderr
+            first, previous = reference_projection(models[1].response(1)[0], csv)
+            second, _ = reference_projection(models[1].response(2)[0], csv, previous)
+            assert ref.returncode == 0 and ref.stdout == first + second
+            record(f"all.length-{len(raw)}." + ("csv" if csv else "text"),
+                   "DIVERGENT_RESPONSE_LENGTH", [mid, rid])
+
+    for code in (0xc1, 0xcb, 0xcc, 0xd4):
+        for mode in ("active", "id", "handle"):
+            command = ["session", "info", mode] + ([] if mode == "active" else ["1"])
+            models = [Sessions(direct=(b"\x00\x03\x00", code)),
+                      Sessions(direct=(b"\x00\x03\x00", code))]
+            moon, mid, _ = run(models[0], True, command)
+            ref, rid, _ = run(models[1], False, command)
+            assert moon.returncode != 0 and ref.returncode != 0 and not moon.stdout and not ref.stdout
+            record(f"{mode}.completion-{code:02x}", "PASS_REJECTION", [mid, rid])
+
+    assert len({leaf["id"] for leaf in leaves}) == len(leaves)
+    summary = {status: sum(leaf["status"] == status for leaf in leaves) for status in sorted({leaf["status"] for leaf in leaves})}
+    if args.output:
+        with open(args.output, "w") as output:
+            json.dump({"scope": "Actual session info CLIs against fixed ipmitool; valid layouts and read-only requests; PPP/length/partial-output differences retained; no hardware contacted",
+                       "reference": reference, "implementation": reference_profile.implementation(args.moon_client),
+                       "summary": summary, "leaves": leaves, "executions": executions}, output, indent=2)
+            output.write("\n")
+    print(f"PASS: {len(executions)} executions / {len(leaves)} leaves; {summary}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cli", action="store_true", help="compare cmd/moonipmi session CLIs instead of the SDK example")
     parser.add_argument("--moon-client", required=True)
     parser.add_argument("--output", required=True)
     reference_profile.add_arguments(parser)
     args = parser.parse_args()
     ipmitool, reference = reference_profile.resolve(args)
+    if args.cli:
+        cli_main(args, ipmitool, reference)
+        return
     leaves, executions = [], []
 
     def run(model, moon, *, mode="active", selector=0, csv=False, limit=63, timeout=10000):

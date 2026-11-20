@@ -2,6 +2,14 @@
 
 ## Unreleased / 未发布
 
+- Add `session info active/all/id/handle` CLIs with reference text/CSV, valid
+  count/header/LAN/Serial layouts, full uint32 IDs and reference handle low-byte
+  truncation. Preserve accurate PPP ports, strict response lengths and explicit
+  partial-output differences instead of copying undefined reads.
+- 新增 `session info active/all/id/handle` CLI，对齐参考文本/CSV、有效计数/头部/LAN/Serial
+  布局、完整 uint32 ID 和 handle 低 8 位截断。保留准确 PPP 端口、严格响应长度和部分输出差异，
+  不复制未定义读取行为。
+
 - Add `channel info` and `channel getciphers <ipmi|sol>` CLIs with reference
   text/CSV, access settings, standard/OEM pagination and first-12 display while
   retaining complete SDK results. Preserve multiple-unknown and partial-output

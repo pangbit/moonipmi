@@ -47,6 +47,10 @@ enum ReadCommand {
   ChannelGetAccess(Int32, Int32?)
   ChannelInfo(Int32)
   ChannelGetCiphers(@ipmi.CipherPayload, Int32)
+  SessionActive
+  SessionAll
+  SessionId(UInt32)
+  SessionHandle(UInt32)
   PowerPolicies
   RestartCause
   BootParameter(Byte, Byte)
@@ -195,6 +199,26 @@ fn invocation(args : Array[String]) -> Invocation raise {
       command[2] == "status"
     ) {
     ChassisStatus(power_only=true)
+  } else if command.length() == 3 &&
+    command[0] == "session" &&
+    command[1] == "info" &&
+    command[2] == "all" {
+    SessionAll
+  } else if command.length() == 3 &&
+    command[0] == "session" &&
+    command[1] == "info" &&
+    command[2] == "active" {
+    SessionActive
+  } else if command.length() == 4 &&
+    command[0] == "session" &&
+    command[1] == "info" &&
+    command[2] == "id" {
+    SessionId(session_number(command[3]))
+  } else if command.length() == 4 &&
+    command[0] == "session" &&
+    command[1] == "info" &&
+    command[2] == "handle" {
+    SessionHandle(session_number(command[3]))
   } else if (command.length() == 3 || command.length() == 4) &&
     command[0] == "channel" &&
     command[1] == "getciphers" {
@@ -373,6 +397,10 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | ChannelGetAccess(_, _)
     | ChannelInfo(_)
     | ChannelGetCiphers(_, _)
+    | SessionActive
+    | SessionAll
+    | SessionId(_)
+    | SessionHandle(_)
     | PowerPolicies
     | RestartCause
     | BootParameter(_, _) => None

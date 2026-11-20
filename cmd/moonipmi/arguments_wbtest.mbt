@@ -410,6 +410,58 @@ test "CLI parses channel info and getciphers while rejecting other channel opera
 }
 
 ///|
+test "CLI parses session selectors and uint32 bounds" {
+  let prefix = ["-E", "-H127.0.0.1", "-Utester"]
+  guard invocation(prefix + ["session", "info", "active"])
+    is Read(options, SessionActive) else {
+    fail("expected active session info")
+  }
+  assert_eq(options.channel, None)
+  guard invocation(prefix + ["-c", "session", "info", "all"])
+    is Read(options, SessionAll) else {
+    fail("expected all session info")
+  }
+  assert_eq(options.channel, None)
+  assert_eq(options.csv, true)
+  guard invocation(prefix + ["session", "info", "id", "0x12345678"])
+    is Read(options, SessionId(id)) else {
+    fail("expected session ID")
+  }
+  assert_eq(id, 0x12345678U)
+  assert_eq(options.channel, None)
+  guard invocation(prefix + ["-c", "session", "info", "handle", "256"])
+    is Read(options, SessionHandle(handle)) else {
+    fail("expected session handle")
+  }
+  assert_eq(handle, 256U)
+  assert_eq(options.csv, true)
+  guard invocation(prefix + ["session", "info", "handle", "0xffffffff"])
+    is Read(_, SessionHandle(handle)) else {
+    fail("expected maximum session handle input")
+  }
+  assert_eq(handle, 0xffffffffU)
+  for
+    args in [
+      ["session", "info"],
+      ["session", "info", "id"],
+      ["session", "info", "handle"],
+      ["session", "info", "active", "ignored"],
+      ["session", "info", "all", "ignored"],
+      ["session", "info", "id", "1", "ignored"],
+      ["session", "info", "handle", "1", "ignored"],
+      ["session", "info", "slot", "1"],
+      ["session", "info", "handle", "-1"],
+      ["session", "info", "handle", "0x100000000"],
+      ["session", "info", "id", "0x1_2"],
+    ] {
+    let result = Ok(invocation(prefix + args)) catch { error => Err(error) }
+    guard result is Err(_) else {
+      fail("unsupported session invocation was accepted")
+    }
+  }
+}
+
+///|
 test "CLI parses identify requests and preserves interval text" {
   let prefix = ["-E", "-H127.0.0.1", "-Utester"]
   for

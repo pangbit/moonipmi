@@ -28,7 +28,9 @@
 - 逐用户权限/计数、无损 16 字节名字及支持两种参考扫描规则的有界枚举；
   `user summary`、`user list` 与 `channel getaccess` CLI 为可打印 ASCII 名字提供参考文本/CSV
   和一致的读取序列，见 [用户读取](docs/USERS.md)。
-- 当前/ID/句柄/槽位会话信息及有界枚举，解释 LAN/串口布局并保留参考差异，见 [会话读取](docs/SESSIONS.md)。
+- 当前/ID/句柄/槽位会话信息及有界枚举，解释 LAN/串口布局并保留参考差异；
+  `session info active/all/id/handle` CLI 为有效布局提供参考文本/CSV 和 handle 低 8 位截断，
+  见 [会话读取](docs/SESSIONS.md)。
 - 通道认证能力查询及不清零的 LAN 统计，不改变会话安全策略，见 [网络状态读取](docs/NETWORK_STATUS.md)。
 - 选定 IPv4 地址/来源、掩码、MAC、网关及 VLAN 读取，保留各参数修订/错误及组合时限，见 [LAN IPv4 读取](docs/LAN_IPV4.md)。
 - 读取已配置的 IPv4 头和 ARP 设置，保留精确的毫秒间隔和原始字段。[LAN IPv4 头和 ARP 读取](docs/LAN_IPV4_HEADER_ARP.md)。
@@ -103,7 +105,8 @@ SDR/sensor 命令仍不支持。`fru print/list <id>` 输出基础 ASCII 清单�
 `user summary`、`user list` 与 `channel getaccess` 为可打印 ASCII 名字提供参考用户/权限输出、
 两种枚举及一致的读取序列；控制字符/非 ASCII 名字和账户修改仍不支持。
 `channel info` 与 `channel getciphers <ipmi|sol>` 新增参考通道/权限和套件文本/CSV，
-对齐参考前 12 条显示上限，SDK 保留全部记录。
+对齐参考前 12 条显示上限，SDK 保留全部记录。`session info active/all/id/handle`
+为有效会话布局提供参考文本/CSV 和 handle 低 8 位截断。
 `chassis policy list` 及其[类型化查询 API](docs/POWER_RESTORE_POLICIES.md)通过固定 NO_CHANGE
 请求列出支持的电源恢复策略。
 `chassis restart_cause` [输出已存重启原因](docs/RESTART_CAUSE_CLI.md)，包含保留值文本，不发起重启。

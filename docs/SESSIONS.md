@@ -105,17 +105,19 @@ return no partial list. None of these operations closes another remote session.
 - **Partial output:** ten later-failure leaves retain earlier reference rows
   with a nonzero exit, while the API returns no partial array.
 - **Handle range:** reference CLI parses uint32 and then truncates to a byte.
-  Handle 256 is a paired difference; uint32 maximum is one explicitly
+  Handle 256 is a paired API difference; uint32 maximum is one explicitly
   reference-only observation outside the API's `Int32` handle type. The API
-  requires a byte-sized handle and rejects invalid input.
+  requires a byte-sized handle and rejects invalid input. The direct CLI now
+  performs the same low-byte truncation as the reference for all uint32 inputs.
 
 - **PPP 端口：** 固定参考在 14 字节串口/PPP 响应中读取 LAN 联合体的偏移 16..17，单条查询
   显示零，枚举中可能沿用前一条 LAN 端口。API 使用串口字段偏移 12..13，六项文本/CSV 差异保留。
 - **响应长度：** 参考单条查询接受坏长度、缺失字段补零、超过 18 字节则截断，枚举部分短记录
   会沿用先前字段；API 拒绝这些布局，二十六项实测差异保留。
 - **部分输出：** 十项后续失败用例中，参考非零退出但保留此前行，API 不返回部分数组。
-- **句柄范围：** 参考 CLI 先解析 uint32 再截成一字节。256 是成对差异，uint32 最大值是
-  一项超出 API `Int32` 句柄类型的参考单侧观察。API 要求字节范围句柄并拒绝非法输入。
+- **句柄范围：** 参考 CLI 先解析 uint32 再截成一字节。256 是成对 API 差异，uint32 最大值是
+  一项超出 API `Int32` 句柄类型的参考单侧观察。API 要求字节范围句柄并拒绝非法输入；
+  新直接 CLI 对所有 uint32 输入执行与参考一致的低 8 位截断。
 
 These are pending [compatibility decisions](PARITY_DECISIONS.md), not approved
 exceptions. The recommendation is to preserve accurate raw/typed data and bounded
@@ -124,6 +126,34 @@ precision and output decisions. No authentication or packet-validation rule chan
 
 上述均为[待裁决兼容事项](PARITY_DECISIONS.md)，不代表获准的例外。建议保留准确原始/类型数据
 及有界失败，再与既有身份、精度和输出事项统一决定逐命令 CLI 规则。认证及报文校验策略未变。
+
+## Direct session CLI / 直接会话 CLI
+
+`session info active` queries the current selector; `session info all` uses the
+existing bounded enumeration and follows each latest slot count. `session info
+id` accepts the full uint32 range, while `session info handle` applies the
+reference's low-byte truncation without widening the SDK's `Handle(Int32)`
+contract. Valid 3/6/12/14/18-byte count, header, LAN and Serial responses print
+reference text or `-c` CSV. No other session is closed or modified.
+
+The checker records **360 executions / 180 leaves per platform**: 126 complete
+stdout/stderr/exit/read-sequence matches, six PPP port differences, ten
+partial-output differences, 26 response-length differences and 12 rejection
+cases. PPP output keeps the actual supplied port rather than the reference's
+zero or preceding-LAN value. Invalid lengths remain strict errors, and later
+failures produce no MoonBit prefix. These differences are separate from the
+reference's union reads, zero filling and stale-field reuse; normal output is not
+used to claim undefined behavior compatibility.
+
+`session info active` 查询当前选择器，`session info all` 沿用有界枚举并跟随每次最新槽位数。
+`session info id` 接受完整 uint32，`session info handle` 按参考截断低 8 位，但不扩大 SDK 的
+`Handle(Int32)` 约束。有效 3/6/12/14/18 字节计数、头部、LAN 和 Serial 响应输出参考文本或
+`-c` CSV，不关闭或修改其他会话。
+
+检查器每平台记录 **360 次执行、180 个叶项**：126 项完整 stdout/stderr/退出/读取序列对照、
+六项 PPP 端口差异、十项部分输出差异、26 项响应长度差异和 12 项拒绝场景。PPP 输出保留实际端口，
+不采用参考的零或前一条 LAN 值；非法长度继续严格报错，后续失败不输出本库前缀。上述差异与参考的
+联合体读取、补零和旧字段复用分开，正常输出不用于宣称未定义行为兼容。
 
 ## Evidence and reproduction / 证据与复现
 
@@ -138,6 +168,10 @@ python3 tools/session_check.py \
   --reference-profile _build/ipmitool-reference/profile.json \
   --moon-client _build/native/debug/build/examples/diagnostics/diagnostics.exe \
   --output _build/session-comparison.json
+python3 tools/session_check.py --cli \
+  --reference-profile _build/ipmitool-reference/profile.json \
+  --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
+  --output _build/session-cli-comparison.json
 ```
 
 Local native checks pass **61 test groups**. The session checker records
@@ -161,13 +195,13 @@ no partial result, local abort and bounded elapsed time.
 信息读取及会话/发现维护命令。超时用例允许合法一至两次读取前缀，同时要求失败、无部分结果、
 本地中止及有界总耗时。
 
-C21 remains **partial/divergent**. A compatible CLI, complete default/argument/error
-behavior, other transports/privileges and actual hardware evidence remain missing.
-Synthetic reads do not establish full ipmitool parity. No real device was contacted
-and no Mooncakes package was published.
+C21 remains **partial/divergent**. The restricted CLI above does not complete the
+default/argument/error behavior, other transports/privileges or actual hardware
+evidence. Synthetic reads do not establish full ipmitool parity. No real device
+was contacted and no Mooncakes package was published.
 
-C21 仍为**部分实现/存在差异**；兼容 CLI、完整默认/参数/错误行为、其他传输/权限及真实硬件
-证据仍缺失。模拟读取不能证明完整 ipmitool 一致，未访问真实设备、未发布 Mooncakes。
+C21 仍为**部分实现/存在差异**；上述受限 CLI 未覆盖完整默认/参数/错误行为、其他传输/权限及
+真实硬件证据。模拟读取不能证明完整 ipmitool 一致，未访问真实设备、未发布 Mooncakes。
 
 Pinned sources: [session command and output](https://github.com/ipmitool/ipmitool/blob/19d78782d795d0cf4ceefe655f616210c9143e62/lib/ipmi_session.c),
 [response layouts](https://github.com/ipmitool/ipmitool/blob/19d78782d795d0cf4ceefe655f616210c9143e62/include/ipmitool/ipmi_session.h).

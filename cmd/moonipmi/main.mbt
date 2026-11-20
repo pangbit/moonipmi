@@ -26,11 +26,15 @@ let usage : String =
   #|       moonipmi [options] channel getaccess <channel> [id]
   #|       moonipmi [options] channel info [channel]
   #|       moonipmi [options] channel getciphers <ipmi|sol> [channel]
+  #|       moonipmi [options] session info active
+  #|       moonipmi [options] session info all
+  #|       moonipmi [options] session info id <uint32>
+  #|       moonipmi [options] session info handle <uint32>
   #|       moonipmi [options] chassis policy list
   #|       moonipmi [options] chassis restart_cause
   #|       moonipmi [options] chassis bootparam get <0..7> [set-selector]
   #|       moonipmi [options] chassis bootmbox get block <nonnegative-short>
-  #|LAN, MC, chassis, SDR/sensor, FRU/SEL and channel/user/access reads plus explicit chassis power control; bmc aliases mc. Omit LAN channel to discover 1..13.
+  #|LAN, MC, chassis, SDR/sensor, FRU/SEL and channel/user/access/session reads plus explicit chassis power control; bmc aliases mc. Omit LAN channel to discover 1..13.
   #|  -H host       Single authorised BMC host or IP address (required)
   #|  -p port       UDP port (default 623)
   #|  -U username   User name (required, 1..16 UTF-8 bytes)
@@ -38,9 +42,9 @@ let usage : String =
   #|  -I lanplus    Only supported interface (default lanplus)
   #|  -C 17         Only supported cipher suite (default 17)
   #|  -L USER[+]    Fixed User privilege; RAKP role remains 0x02
-  #|  -N seconds    Per-exchange timeout, 1..60 (default 2); multi-read LAN, SDR/sensor, FRU, SEL-list, user and channel-cipher acquisitions have a 10-second total
+  #|  -N seconds    Per-exchange timeout, 1..60 (default 2); multi-read LAN, SDR/sensor, FRU, SEL-list, user, channel-cipher and session-enumeration acquisitions have a 10-second total
   #|  -R 1          One attempt; no automatic retry
-  #|  -c            Accepted; sensor reading, sel list, user summary/list and channel getciphers use CSV, other reads retain current output
+  #|  -c            Accepted; sensor reading, sel list, user summary/list, channel getciphers and session info use CSV, other reads retain current output
   #|  -h / -V       This help / moonipmi version
   #|  IPMI_IANA_FILE  Optional override; otherwise user then configured system registry
   #|Options precede the command. Attached values and short flag clusters work.
@@ -139,6 +143,21 @@ async fn run_cli() -> Int32 {
         (ChannelInfo(channel), _) => run_channel_info(client, channel)
         (ChannelGetCiphers(payload, channel), _) =>
           run_channel_getciphers(client, payload, channel, options.csv)
+        (SessionAll, _) => run_session_all(client, options.csv)
+        (SessionActive, _) =>
+          run_session_active(
+            client,
+            @ipmi.SessionSelector::Current,
+            options.csv,
+          )
+        (SessionId(id), _) =>
+          run_session_active(client, @ipmi.SessionSelector::Id(id), options.csv)
+        (SessionHandle(handle), _) =>
+          run_session_active(
+            client,
+            @ipmi.SessionSelector::Handle((handle & 255).reinterpret_as_int()),
+            options.csv,
+          )
         (ChassisStatus(power_only~), _) =>
           @stdio.stdout.write(
             chassis_text(
