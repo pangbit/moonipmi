@@ -41,7 +41,9 @@ Use only on explicitly authorised systems and isolated management networks.
   CLIs add reference text/CSV and handle low-byte truncation for valid layouts.
   See [session reads](docs/SESSIONS.md).
 - Channel authentication capability queries and non-clearing LAN statistics,
-  without changing session security. See [network status](docs/NETWORK_STATUS.md).
+  without changing session security. The `channel authcap` CLI matches reference
+  text and its completion-only single fallback while the SDK retains its
+  single-query default. See [network status](docs/NETWORK_STATUS.md).
 - Selected IPv4 address/source, mask, MAC, gateway and VLAN reads, with per-parameter
   revision/error data and bounded combined reads. See [LAN IPv4 reads](docs/LAN_IPV4.md).
 - Read stored IPv4 header and ARP settings with exact interval milliseconds and
@@ -146,6 +148,8 @@ printable-ASCII names; control/non-ASCII names and account changes are excluded.
 and cipher-list text/CSV, including the reference's first-12 display limit while
 preserving all records in the SDK. `session info active/all/id/handle` adds
 reference text/CSV for valid session layouts and handle low-byte truncation.
+`channel authcap` adds reference capability output and one completion-only
+fallback without changing the SDK's single-query default or authenticated role.
 `chassis policy list` and its [typed query API](docs/POWER_RESTORE_POLICIES.md)
 list supported restore policies using the fixed NO_CHANGE request.
 `chassis restart_cause` [prints the stored cause](docs/RESTART_CAUSE_CLI.md),

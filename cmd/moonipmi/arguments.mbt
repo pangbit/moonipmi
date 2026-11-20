@@ -47,6 +47,7 @@ enum ReadCommand {
   ChannelGetAccess(Int32, Int32?)
   ChannelInfo(Int32)
   ChannelGetCiphers(@ipmi.CipherPayload, Int32)
+  ChannelAuthCapabilities(Int32, Int32)
   SessionActive
   SessionAll
   SessionId(UInt32)
@@ -219,6 +220,13 @@ fn invocation(args : Array[String]) -> Invocation raise {
     command[1] == "info" &&
     command[2] == "handle" {
     SessionHandle(session_number(command[3]))
+  } else if command.length() == 4 &&
+    command[0] == "channel" &&
+    command[1] == "authcap" {
+    ChannelAuthCapabilities(
+      user_channel(command[2]),
+      authcap_privilege(command[3]),
+    )
   } else if (command.length() == 3 || command.length() == 4) &&
     command[0] == "channel" &&
     command[1] == "getciphers" {
@@ -397,6 +405,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | ChannelGetAccess(_, _)
     | ChannelInfo(_)
     | ChannelGetCiphers(_, _)
+    | ChannelAuthCapabilities(_, _)
     | SessionActive
     | SessionAll
     | SessionId(_)

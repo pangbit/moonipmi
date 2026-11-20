@@ -9,8 +9,9 @@ and `chassis bootparam get <0..7> [set-selector]` plus explicit hex
 `chassis bootmbox get block n` (parameter 7 with the selected IANA data),
 `sdr info`, `sdr list [all]`, `sensor list` and `sensor reading <id>...`,
 `fru print/list <id>`, `sel [info]`, `sel list`, `user summary`, `user list`,
-`channel getaccess`, `channel info`, `channel getciphers <ipmi|sol> [channel]` and
-`session info active/all/id/handle` read flows, and explicitly selected
+`channel authcap`, `channel getaccess`, `channel info`,
+`channel getciphers <ipmi|sol> [channel]` and `session info active/all/id/handle`
+read flows, and explicitly selected
 `chassis power` / `power` control actions. It uses typed LAN, management, chassis,
 SDR, FRU, SEL, channel/user/access and session APIs. This is a restricted CLI
 increment toward ipmitool 1.8.19, not full CLI or
@@ -23,7 +24,7 @@ C04/C05/C06/C08/C09/C10/C11/C12/C14/C19/C20/C21 acceptance.
 `chassis bootparam get <0..7> [set-selector]` 及显式十六进制 `chassis bootmbox get block n`
 （参数 7 名称取决于指定 IANA 数据），并接入 `sdr info`、`sdr list [all]`、`sensor list`、
 `sensor reading <id>...`、`fru print/list <id>`、`sel [info]`、`sel list`、
-`user summary`、`user list`、`channel getaccess`、`channel info`、
+`user summary`、`user list`、`channel authcap`、`channel getaccess`、`channel info`、
 `channel getciphers <ipmi|sol> [channel]` 与 `session info active/all/id/handle`
 只读流程及显式 `chassis power` / `power` 电源控制，使用类型化 LAN、管理状态、机箱、SDR、FRU、SEL、
 通道/用户访问和会话 API。
@@ -76,6 +77,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `sel list` | Bounded threshold/Physical Security/raw OEM output in text or CSV; empty repositories print the reference diagnostic / 有界阈值/Physical Security/原始 OEM 文本或 CSV 输出，空仓库输出参考诊断 |
 | `user summary [channel]` | One `06/44` read; maximum/enabled/fixed counts in reference text or CSV / 单次 `06/44` 读取，输出最大/启用/固定名字计数的参考文本或 CSV |
 | `user list [channel]` | Bounded `FollowMaximum` enumeration with reference table, access flags, privileges and CSV / 有界 `FollowMaximum` 枚举，输出参考表格、访问标志、权限和 CSV |
+| `channel authcap <channel> <privilege>` | Complete reference capability text and one completion-only `8e02` to `0e02` fallback / 完整参考认证能力文本和完成码触发的一次 `8e02` 到 `0e02` 回退 |
 | `channel getaccess <channel> [id]` | Single-user or bounded `InitialMaximum` detail, not channel-wide policy / 单用户或有界 `InitialMaximum` 详情，不读取通道级策略 |
 | `channel info [channel]` | Complete medium/protocol/session/vendor fields plus volatile and nonvolatile settings for LAN media / 完整介质/协议/会话/厂商字段，LAN 介质另读活动与持久策略 |
 | `channel getciphers <ipmi\|sol> [channel]` | Bounded pages and reference text/CSV with first-12 display; full SDK results retained / 有界分页与参考文本/CSV，前 12 条显示，SDK 保留完整结果 |
@@ -425,6 +427,24 @@ undefined reads, zero filling or stale-field reuse are copied. See
 保留准确 PPP 端口、严格长度校验及无部分输出，不复制未定义读取、补零或旧字段复用。
 范围及证据见 [SESSIONS](SESSIONS.md)。
 
+## Authentication capabilities / 认证能力
+
+`channel authcap <channel> <privilege>` prints all reported capability fields
+and preserves the authenticated role. A completion failure triggers at most one
+`8e02` to `0e02` retry; a second success prints one report, while a second
+failure preserves the first code. Transport errors remain fail-closed and the
+SDK keeps its single-query default. Strict eight-byte responses are retained.
+The checker records **200 executions / 100 leaves per platform**: 94 complete
+output/read-sequence matches, three fallback-failure rejections, one extra-
+response difference and two short-response observations. See
+[network status scope and evidence](NETWORK_STATUS.md).
+
+`channel authcap <channel> <privilege>` 输出全部已声明能力字段并保持认证角色。
+完成码失败最多触发一次 `8e02` 到 `0e02` 回退；第二次成功只输出一份报告，
+第二次仍失败保留首次完成码。传输错误继续关闭，SDK 默认仍为单次查询，成功响应严格要求八字节。
+检查器每平台记录 **200 次执行、100 个叶项**：94 项完整输出/读取序列对照、
+三项回退失败拒绝、一项额外响应差异和两项短响应观察。范围及证据见 [NETWORK_STATUS](NETWORK_STATUS.md)。
+
 ## Channel info and cipher lists / 通道信息与套件列表
 
 `channel info` prints complete medium/protocol/session/vendor fields and reads
@@ -547,6 +567,10 @@ python3 tools/diagnostics_check.py --cli \
   --reference-profile _build/ipmitool-reference/profile.json \
   --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
   --output _build/diagnostics-cli-comparison.json
+python3 tools/network_status_check.py --cli \
+  --reference-profile _build/ipmitool-reference/profile.json \
+  --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
+  --output _build/authcap-cli-comparison.json
 python3 tools/session_check.py --cli \
   --reference-profile _build/ipmitool-reference/profile.json \
   --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \

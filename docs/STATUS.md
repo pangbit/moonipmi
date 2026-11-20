@@ -219,6 +219,21 @@ MoonBit output are preserved. See [scope and evidence](SESSIONS.md).
 有效计数/头部/LAN/Serial 布局和 handle 低 8 位截断与参考一致；PPP 端口保持准确、响应长度严格校验，
 本库不输出部分结果。范围及证据见 [SESSIONS](SESSIONS.md)。
 
+## Authentication capabilities / 认证能力
+
+The direct CLI now supports `channel authcap`. Its checker passed **200
+executions / 100 leaves** on local macOS and Linux and runs on both CI platforms:
+94 complete stdout/stderr/exit/read-sequence matches, three fallback-failure
+rejections, one extra-response difference and two short-response observations.
+The CLI matches the reference's completion-only fallback from `8e02` to `0e02`,
+while the SDK keeps its single-query default. Strict eight-byte responses and
+the authenticated role remain unchanged. See [scope and evidence](NETWORK_STATUS.md).
+
+直接 CLI 现已支持 `channel authcap`。检查器在本地 macOS/Linux 均通过 **200 次执行、100 个叶项**，
+并接入双平台 CI：94 项完整输出/退出/读取序列对照、三项回退失败拒绝、一项额外响应差异和两项短响应观察。
+CLI 对齐参考完成码触发的一次 `8e02` 到 `0e02` 回退，SDK 默认仍为单次查询。
+严格八字节响应和认证角色保持不变。范围及证据见 [NETWORK_STATUS](NETWORK_STATUS.md)。
+
 ## Channel info and cipher lists / 通道信息与套件列表
 
 The direct CLI now supports `channel info` and `channel getciphers <ipmi|sol>`.

@@ -86,13 +86,116 @@ def stats_projection(value):
     return "".join(f"{label:26}: {value[key]}\n" for key, label in zip(COUNTERS, COUNTER_LABELS)).encode()
 
 
+def cli_main(args, ipmitool, reference):
+    from lan_cli_check import execute_cli
+    from lan_print_cli_check import COMPACT
+
+    executions, leaves = [], []
+
+    def run(model, moon, command, *, options=None):
+        result, trace, elapsed = execute_cli(args.moon_client if moon else ipmitool, model, command,
+                                             options=options)
+        allowed = {(6, 0x3b), (6, 0x3c), (6, 0x38)}
+        if not moon:
+            allowed |= {(6, 1), (0x2c, 0), (0x2c, 0x3e)}
+        assert all((row["netfn"], row["command"]) in allowed for row in trace["commands"])
+        assert trace["open_privilege"] == 2 and trace["rakp_role"] == 2
+        requests = [(row["netfn"], row["command"], row["request_data"]) for row in trace["commands"]
+                    if row["netfn"] == 6 and row["command"] == 0x38]
+        assert requests == model.requests
+        index = len(executions)
+        executions.append({"id": index, "client": "moonipmi" if moon else "ipmitool", "argv": result.args,
+                           "stdout_hex": result.stdout.hex(), "stderr_hex": result.stderr.hex(),
+                           "exit_code": result.returncode, "trace": trace, "elapsed_seconds": elapsed})
+        return result, index, requests
+
+    def record(name, status, ids, **details):
+        leaves.append({"id": name, "status": status, "executions": ids, **details})
+        print(status, name, flush=True)
+
+    def compare(name, kwargs, *, options=None, expected=None):
+        if isinstance(expected, str):
+            expected = expected.encode()
+        models = [NetworkStatus(**kwargs), NetworkStatus(**kwargs)]
+        command = ["channel", "authcap", str(models[0].channel), str(models[0].privilege)]
+        moon, mid, moon_requests = run(models[0], True, command, options=options)
+        ref, rid, ref_requests = run(models[1], False, command, options=options)
+        assert moon.returncode == ref.returncode == 0
+        assert moon.stdout == ref.stdout and moon.stderr == ref.stderr == b"", (moon.stdout, ref.stdout, moon.stderr, ref.stderr)
+        assert moon_requests == ref_requests
+        if expected is not None:
+            assert moon.stdout == expected, (moon.stdout, expected)
+        record(name, "PASS_STDOUT_STDERR_EXIT_AND_READS", [mid, rid])
+
+    cases = [(f"auth-mask-{n}", bytes([14, n | 128, 7, 3, 0x57, 1, 0, 0])) for n in range(64)]
+    cases += [(f"flags-{n:02x}", bytes([14, 0xbf, n, 3, 0x56, 0x34, 0x12, 255]))
+              for n in (0, 1, 2, 4, 8, 16, 32, 64, 128, 255)]
+    cases += [(f"support-{n}", bytes([254, 0xff, 255, n, 255, 255, 255, 255]))
+              for n in (0, 1, 2, 3, 0xfc, 255)]
+    cases += [("v15-layout", bytes.fromhex("0e3f3fff01020304")), ("all-zero", bytes(8))]
+    for name, raw in cases:
+        expected = auth_projection(auth_value(raw))
+        compare("C20.authcap." + name, {"auth": [(raw, 0)]}, expected=expected)
+        if name in ("v15-layout", "all-zero", "flags-ff"):
+            compare("C20.authcap." + name + ".csv", {"auth": [(raw, 0)]}, options=COMPACT,
+                    expected=expected)
+
+    for channel, privilege in [(0, 1), (1, 2), (11, 3), (14, 4), (15, 5), (14, 15)]:
+        raw = bytes([14, 0xbf, 0x27, 3, 0x57, 1, 0, 0])
+        compare(f"C20.authcap.channel-{channel}.privilege-{privilege}",
+                {"channel": channel, "privilege": privilege, "auth": [(raw, 0)]},
+                expected=auth_projection(auth_value(raw)))
+
+    for first_code in (0xc1, 0xcc, 0xd4):
+        for fallback_code in (0, 0xd4):
+            responses = [(b"", first_code), (AUTH if fallback_code == 0 else b"", fallback_code)]
+            kwargs = {"auth": responses}
+            models = [NetworkStatus(**kwargs), NetworkStatus(**kwargs)]
+            command = ["channel", "authcap", "14", "2"]
+            moon, mid, moon_requests = run(models[0], True, command)
+            ref, rid, ref_requests = run(models[1], False, command)
+            assert moon_requests == ref_requests == [(6, 0x38, "8e02"), (6, 0x38, "0e02")]
+            if fallback_code == 0:
+                assert moon.returncode == ref.returncode == 0
+                assert moon.stdout == ref.stdout == auth_projection(auth_value(AUTH))
+                record(f"C20.authcap.fallback-{first_code:02x}-success", "PASS_STDOUT_STDERR_EXIT_AND_READS", [mid, rid])
+            else:
+                assert moon.returncode != 0 and ref.returncode != 0 and not moon.stdout and not ref.stdout
+                record(f"C20.authcap.fallback-{first_code:02x}-failure", "PASS_REJECTION", [mid, rid])
+
+    for size in (0, len(AUTH) - 1, len(AUTH) + 1):
+        raw = (AUTH + b"\xaa")[:size]
+        models = [NetworkStatus(auth=[(raw, 0)]), NetworkStatus(auth=[(raw, 0)])]
+        moon, mid, _ = run(models[0], True, ["channel", "authcap", "14", "2"])
+        ref, rid, _ = run(models[1], False, ["channel", "authcap", "14", "2"])
+        assert moon.returncode != 0 and b"must contain" in moon.stderr and not moon.stdout
+        assert ref.returncode == 0 and ref.stdout
+        record(f"C20.authcap.length-{size}",
+               "DIVERGENT_EXTRA_RESPONSE_BYTES" if size > len(AUTH) else "OBSERVED_REFERENCE_SHORT_RESPONSE",
+               [mid, rid], scope="strict eight-byte response; reference short/extra-byte behavior is not emulated")
+
+    assert len({leaf["id"] for leaf in leaves}) == len(leaves)
+    summary = {status: sum(leaf["status"] == status for leaf in leaves) for status in sorted({leaf["status"] for leaf in leaves})}
+    if args.output:
+        with open(args.output, "w") as output:
+            json.dump({"scope": "Actual channel authcap CLI against fixed ipmitool; one completion-only fallback; strict lengths; no hardware contacted",
+                       "reference": reference, "implementation": reference_profile.implementation(args.moon_client),
+                       "summary": summary, "leaves": leaves, "executions": executions}, output, indent=2)
+            output.write("\n")
+    print(f"PASS: {len(executions)} executions / {len(leaves)} leaves; {summary}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cli", action="store_true", help="compare cmd/moonipmi channel authcap instead of the SDK example")
     parser.add_argument("--moon-client", required=True)
     parser.add_argument("--output", required=True)
     reference_profile.add_arguments(parser)
     args = parser.parse_args()
     ipmitool, reference = reference_profile.resolve(args)
+    if args.cli:
+        cli_main(args, ipmitool, reference)
+        return
     leaves, executions = [], []
 
     def run(model, moon, *, operation="authcap", version2=True, csv=False, timeout=10000):

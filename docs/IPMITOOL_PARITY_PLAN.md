@@ -70,7 +70,7 @@ ipmitool 中不可复现的未定义行为、崩溃或对环境偶然依赖的�
 | 通道信息/访问策略/套件列表读取 | 原 SDK 178 次执行 / 108 叶项；直接 channel info/getciphers CLI 198 次执行/99 叶项，含 77 项输出及请求序列对照；[CHANNEL](CHANNEL.md) | C20 部分实现；getaccess 见下行，authcap/控制/写入及实机仍缺失；多未知算法别名、畸形前缀和部分输出有差异 |
 | 用户权限/名字/记录/枚举 | 原 SDK 174 次执行 / 104 叶项；直接用户/访问 CLI 130 次执行/67 叶项，含 55 项输出及请求序列对照；[USERS](USERS.md) | C19/C20 仍部分实现；控制/非 ASCII 名字与失败后部分输出有差异，写入/密码测试/其他通道 CLI/实机缺失 |
 | 会话信息/枚举 | 原 SDK 283 次执行 / 186 叶项；直接 session info CLI 360 次执行/180 叶项，含 126 项输出及请求序列对照；[SESSIONS](SESSIONS.md) | C21 仍部分实现/有差异；PPP 端口、非法长度和部分输出保留差异，handle 截断已对齐；完整默认行为/其他传输/实机缺失 |
-| 认证能力/LAN 统计 | 共 64 组原生测试；[网络状态 291 次执行 / 158 叶项](NETWORK_STATUS.md)：105 项输出、6 项 raw、18 项拒绝、17 项本库边界、8 项差异、4 项短响应观察 | C04/C20 仍部分实现/有差异；查询回退/长度接受待定，下文列有选定的 LAN 及 CLI 范围 |
+| 认证能力/LAN 统计 | 原 SDK 291 次执行 / 158 叶项；直接 authcap CLI 200 次执行/100 叶项，含 94 项输出及请求序列对照；[NETWORK_STATUS](NETWORK_STATUS.md) | C04/C20 仍部分实现/有差异；authcap 完成码回退已对齐，SDK 默认仍单次查询；严格长度及其他 LAN 范围见下文 |
 | LAN IPv4、配置采集、告警及发现 | [IPv4](LAN_IPV4.md)、[21 项原始字段](LAN_CONFIGURATION.md)、[告警目的地](LAN_ALERTS.md)、[自动通道选择](LAN_DISCOVERY.md)、[只读 print CLI](CLI.md) | 已定义 print 文本/失败行为已对齐；不安全短响应、写入、所有认证方式及实机仍待验收 |
 | LAN 策略、IPv4 头及 ARP | [套件与锁定字段](LAN_POLICY.md)、[头部及 ARP 字段](LAN_IPV4_HEADER_ARP.md) | 选定 SDK 字段及完整 print CLI 已覆盖；不安全短尾部、其他 LAN 行为与实机仍待验收 |
 | 机箱及 SEL | [诊断字段检查器](DIAGNOSTICS.md)覆盖 41 次执行、31 项映射 | 完整 SEL 解释、其他布局、通道格式和实机仍待验收 |

@@ -13,6 +13,7 @@ localhost peers; no real devices or Mooncakes publication are involved.
 ```moonbit
 let capabilities = client.channel_auth_capabilities(2, channel=14)
 let basic_query = client.channel_auth_capabilities(2, channel=1, version2=false)
+let response = client.channel_auth_capabilities_response(2, channel=1)
 let statistics = client.lan_statistics(1, timeout_ms=10000)
 ```
 
@@ -102,10 +103,12 @@ clear, ARP suspension or LAN configuration write is exposed. The standalone
 ## Reference differences and decisions / 参考差异与裁决
 
 - The reference `channel authcap` retries without the extended-data bit after
-  any failed first query, including permission-denied completion. Six exercised
-  cases retain `DIVERGENT_QUERY_FALLBACK`, whether the second query succeeds or
-  fails. Both clients still authenticate with suite 17/User. This is a query
-  sequencing difference, not an observed authentication downgrade.
+  any failed first query, including permission-denied completion. Six original
+  SDK cases retain `DIVERGENT_QUERY_FALLBACK`, whether the second query succeeds
+  or fails. The direct CLI now performs the same `8e02` to `0e02` sequence once
+  after a completion failure and preserves the first code if it also fails.
+  Transport errors remain fail-closed. Both clients still authenticate with
+  suite 17/User; this is not an authentication downgrade.
 - The reference ignores a successful response's extra byte in two cases;
   the library rejects it. These remain `DIVERGENT_EXTRA_RESPONSE_BYTES`.
 - Four short-response cases are `OBSERVED_REFERENCE_SHORT_RESPONSE`: the
@@ -113,27 +116,63 @@ clear, ARP suspension or LAN configuration write is exposed. The standalone
   beyond supplied response bytes are retained in evidence but not assumed
   deterministic across builds. The library rejects these incomplete layouts.
 - Named `authcap` and `lan stats get` ignore `-c` in the exercised cases and
-  keep the same text layout. This is a measured output projection, not a claim
-  that the library has a compatible CLI.
+  keep the same text layout. The direct `channel authcap` CLI now has direct
+  output comparisons for that behavior; the SDK projection remains separate.
 
-- 参考 `channel authcap` 在首次失败后去掉扩展数据位重查，包括权限拒绝完成码。无论第二次
-  成功或失败，六项用例均保留查询回退差异。双方仍以 suite 17/User 认证，这是查询顺序差异，
-  不是观察到认证降级。
+- 参考 `channel authcap` 在首次失败后去掉扩展数据位重查，包括权限拒绝完成码。原 SDK 六项用例
+  保留查询回退差异；直接 CLI 现已在完成码失败时执行相同的 `8e02` 到 `0e02` 单次回退，
+  第二次仍失败则保留首次完成码，传输错误继续关闭。双方仍以 suite 17/User 认证，不是认证降级。
 - 参考在两个成功响应中忽略额外一字节，库拒绝，保留额外响应字节差异。
 - 四个短响应用例标为参考观察：参考未检查所需长度便打印数值。超出实际返回字节的取值保留在
   证据中，不假定跨构建稳定；库拒绝这些不完整布局。
-- 实测命名 `authcap` 和 `lan stats get` 忽略 `-c`，仍输出相同文本；输出映射不等于已有兼容 CLI。
+- 实测命名 `authcap` 和 `lan stats get` 忽略 `-c`，仍输出相同文本；直接 `channel authcap` CLI
+  已具备该行为的实际输出对照，SDK 投影仍单独保留。
 
-The [decision register](PARITY_DECISIONS.md) recommends keeping the current
-single-query default, and considering a separate explicit compatibility option
-with at most one query fallback in the same authenticated session, preserving
-the first completion code. Whether a future compatible CLI enables that option
-remains pending. This batch does not add it or change authentication defaults.
-Strict lengths and all earlier identity/partial-output/safety decisions remain open.
+The [decision register](PARITY_DECISIONS.md) keeps the SDK's single-query default.
+The direct CLI explicitly performs at most one completion-only fallback in the
+same authenticated session, preserving the first completion code when the second
+query also fails. Transport errors never use that fallback. Strict lengths and
+all earlier identity/partial-output/safety decisions remain unchanged.
 
-[裁决汇总](PARITY_DECISIONS.md)建议保留当前单次查询默认值，后续考虑显式兼容选项：在同一
-认证会话内最多回退查询一次，并保留首次完成码。未来兼容 CLI 是否启用该选项仍待裁决；本批
-未添加它或改变认证默认值。严格长度及既有身份、部分输出、安全事项继续保留。
+[裁决汇总](PARITY_DECISIONS.md)保留 SDK 默认单次查询，直接 CLI 采用显式兼容选项：在同一
+认证会话内最多回退查询一次，并保留首次完成码。直接 CLI 已明确启用该有限回退，且不改变认证默认值。严格长度及既有身份、部分输出、安全事项继续保留。
+
+## Direct authcap CLI / 直接认证能力 CLI
+
+`channel authcap <channel> <privilege>` accepts channels 0..11, 14 and 15 and
+privileges 1..5 or 15. It prints the reference channel, legacy authentication
+mask, optional Kg and version-support fields, authentication enable flags,
+non-null/null/anonymous-user flags and OEM data. The response-level API
+`client.channel_auth_capabilities_response()` lets the CLI distinguish completion
+codes from transport failures; the existing strict decoder still requires eight
+bytes. `channel_auth_capabilities()` retains its single-query default.
+
+After a completion failure, the CLI clears only the extended-data bit and retries
+once, matching `8e02` to `0e02`. A second success prints one capability report;
+a second completion failure preserves the first code. Transport, framing,
+authentication and timeout errors never trigger this compatibility retry. The
+authenticated role is unchanged. Extra or short successful responses remain
+strict local errors instead of copying reference out-of-bounds reads.
+
+The checker records **200 executions / 100 leaves per platform**: 94 complete
+stdout/stderr/exit/read-sequence matches, three fallback-failure rejections, one
+extra-response difference and two short-response observations. It covers all 64
+authentication masks, selected flags/support bits, every accepted privilege,
+fallback success/failure and `-c` text. No algorithm, anonymous login, Kg or
+channel setting is activated or changed.
+
+`channel authcap <channel> <privilege>` 接受通道 0..11、14、15 和权限 1..5 或 15，
+输出参考通道、旧式认证掩码、可选 Kg/版本支持、认证使能、非空/空/匿名用户标志及 OEM 数据。
+响应级 `client.channel_auth_capabilities_response()` 让 CLI 区分完成码和传输失败，
+既有严格解码器仍要求八字节；`channel_auth_capabilities()` 默认仍为单次查询。
+
+完成码失败后，CLI 仅清除扩展数据位并最多重查一次，对齐 `8e02` 到 `0e02`。
+第二次成功只输出一份能力文本，第二次仍失败保留首次完成码；传输、报文、认证或超时错误绝不触发
+该兼容重试，认证角色不变。额外或短成功响应继续作为本地严格错误，不复制参考越界读取。
+
+检查器每平台记录 **200 次执行、100 个叶项**：94 项完整 stdout/stderr/退出/读取序列对照、
+三项回退失败拒绝、一项额外响应差异和两项短响应观察。覆盖全部 64 种认证掩码、选定标志/支持位、
+全部合法权限、回退成功/失败及 `-c` 文本。不启用算法、匿名登录、Kg 或修改通道设置。
 
 ## Validation / 验证
 
@@ -148,6 +187,10 @@ python3 tools/network_status_check.py \
   --reference-profile _build/ipmitool-reference/profile.json \
   --moon-client _build/native/debug/build/examples/diagnostics/diagnostics.exe \
   --output _build/network-status-comparison.json
+python3 tools/network_status_check.py --cli \
+  --reference-profile _build/ipmitool-reference/profile.json \
+  --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
+  --output _build/authcap-cli-comparison.json
 ```
 
 Local native tests total **64 passing groups**. **291 actual-client executions /

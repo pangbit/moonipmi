@@ -26,6 +26,7 @@ let usage : String =
   #|       moonipmi [options] channel getaccess <channel> [id]
   #|       moonipmi [options] channel info [channel]
   #|       moonipmi [options] channel getciphers <ipmi|sol> [channel]
+  #|       moonipmi [options] channel authcap <channel> <privilege>
   #|       moonipmi [options] session info active
   #|       moonipmi [options] session info all
   #|       moonipmi [options] session info id <uint32>
@@ -143,6 +144,8 @@ async fn run_cli() -> Int32 {
         (ChannelInfo(channel), _) => run_channel_info(client, channel)
         (ChannelGetCiphers(payload, channel), _) =>
           run_channel_getciphers(client, payload, channel, options.csv)
+        (ChannelAuthCapabilities(channel, privilege), _) =>
+          run_authcap(client, channel, privilege)
         (SessionAll, _) => run_session_all(client, options.csv)
         (SessionActive, _) =>
           run_session_active(

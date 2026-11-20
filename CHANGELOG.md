@@ -2,6 +2,14 @@
 
 ## Unreleased / 未发布
 
+- Add `channel authcap` CLI with reference capability text, all authentication
+  masks and a completion-only single fallback from `8e02` to `0e02`. Preserve
+  the SDK's single-query default, strict eight-byte responses and fail-closed
+  transport errors while keeping the authenticated role unchanged.
+- 新增 `channel authcap` CLI，对齐参考能力文本和全部认证掩码，并在完成码失败时仅执行一次
+  `8e02` 到 `0e02` 回退。SDK 默认仍为单次查询，保留严格八字节响应和传输错误即关闭，
+  认证角色不变。
+
 - Add `session info active/all/id/handle` CLIs with reference text/CSV, valid
   count/header/LAN/Serial layouts, full uint32 IDs and reference handle low-byte
   truncation. Preserve accurate PPP ports, strict response lengths and explicit

@@ -85,6 +85,8 @@ jobs:
         run: python3 tools/session_check.py --cli --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/session-cli-comparison.json
       - name: Compare network status reads with ipmitool
         run: python3 tools/network_status_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/examples/diagnostics/diagnostics.exe --output _build/network-status-comparison.json
+      - name: Compare channel authentication capabilities CLI with ipmitool
+        run: python3 tools/network_status_check.py --cli --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/authcap-cli-comparison.json
       - name: Compare selected LAN IPv4 reads with ipmitool
         run: python3 tools/lan_ipv4_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/examples/diagnostics/diagnostics.exe --output _build/lan-ipv4-comparison.json
       - name: Compare LAN configuration acquisition with ipmitool

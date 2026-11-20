@@ -55,17 +55,28 @@ fn validate_authcap_privilege(privilege : Int32) -> Unit raise ProtocolError {
 /// Query reported capabilities for a privilege, without changing the current
 /// session role or enabling any reported algorithm. version2 selects only the
 /// query's extended-data bit. No automatic fallback after a failed query.
+pub async fn Client::channel_auth_capabilities_response(
+  self : Client,
+  privilege : Int32,
+  channel~ : Int32 = 14,
+  version2~ : Bool = true,
+) -> Response {
+  validate_channel(channel)
+  validate_authcap_privilege(privilege)
+  let selector = if version2 { channel | 128 } else { channel }
+  self.exchange(6, 0x38, Bytes::from_array([byte(selector), byte(privilege)]))
+}
+
+///|
+/// Decode a successful capability response. No automatic fallback is performed.
 pub async fn Client::channel_auth_capabilities(
   self : Client,
   privilege : Int32,
   channel~ : Int32 = 14,
   version2~ : Bool = true,
 ) -> ChannelAuthCapabilities {
-  validate_channel(channel)
-  validate_authcap_privilege(privilege)
-  let selector = if version2 { channel | 128 } else { channel }
   self
-  .exchange(6, 0x38, Bytes::from_array([byte(selector), byte(privilege)]))
+  .channel_auth_capabilities_response(privilege, channel~, version2~)
   .channel_auth_capabilities()
 }
 

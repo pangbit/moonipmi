@@ -400,11 +400,51 @@ test "CLI parses channel info and getciphers while rejecting other channel opera
       ["channel", "getciphers", "foo"],
       ["channel", "getciphers", "ipmi", "12"],
       ["channel", "getciphers", "ipmi", "14", "ignored"],
-      ["channel", "authcap", "1", "2"],
     ] {
     let result = Ok(invocation(prefix + args)) catch { error => Err(error) }
     guard result is Err(_) else {
       fail("unsupported channel invocation was accepted")
+    }
+  }
+}
+
+///|
+test "CLI parses authentication capabilities and rejects invalid privileges" {
+  let prefix = ["-E", "-H127.0.0.1", "-Utester"]
+  for
+    (channel_text, privilege_text, expected_channel, expected_privilege) in [
+      ("0", "1", 0, 1),
+      ("1", "2", 1, 2),
+      ("11", "3", 11, 3),
+      ("14", "4", 14, 4),
+      ("15", "5", 15, 5),
+      ("14", "15", 14, 15),
+    ] {
+    guard invocation(
+        prefix + ["channel", "authcap", channel_text, privilege_text],
+      )
+      is Read(options, ChannelAuthCapabilities(channel, privilege)) else {
+      fail("expected authentication capabilities")
+    }
+    assert_eq(channel, expected_channel)
+    assert_eq(privilege, expected_privilege)
+    assert_eq(options.channel, None)
+  }
+  for
+    args in [
+      ["channel", "authcap"],
+      ["channel", "authcap", "1"],
+      ["channel", "authcap", "12", "2"],
+      ["channel", "authcap", "16", "2"],
+      ["channel", "authcap", "1", "0"],
+      ["channel", "authcap", "1", "6"],
+      ["channel", "authcap", "1", "14"],
+      ["channel", "authcap", "1", "16"],
+      ["channel", "authcap", "1", "2", "ignored"],
+    ] {
+    let result = Ok(invocation(prefix + args)) catch { error => Err(error) }
+    guard result is Err(_) else {
+      fail("invalid authcap invocation was accepted")
     }
   }
 }

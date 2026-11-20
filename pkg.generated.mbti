@@ -239,6 +239,7 @@ pub async fn Client::boot_mailbox_block(Self, Byte) -> BootMailboxBlock
 pub async fn Client::boot_parameter(Self, Byte, set_selector? : Byte, block_selector? : Byte) -> BootParameter
 pub async fn Client::channel_access(Self, ChannelSettings, channel? : Int32) -> ChannelAccess
 pub async fn Client::channel_auth_capabilities(Self, Int32, channel? : Int32, version2? : Bool) -> ChannelAuthCapabilities
+pub async fn Client::channel_auth_capabilities_response(Self, Int32, channel? : Int32, version2? : Bool) -> Response
 pub async fn Client::channel_cipher_suites(Self, CipherPayload, channel? : Int32, max_bytes? : Int32, timeout_ms? : Int32) -> ChannelCipherSuites
 pub async fn Client::channel_info(Self, channel? : Int32) -> ChannelInfo
 pub async fn Client::chassis_capabilities(Self) -> ChassisCapabilities
