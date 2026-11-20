@@ -366,6 +366,50 @@ test "CLI parses user read channels and rejects account changes" {
 }
 
 ///|
+test "CLI parses channel info and getciphers while rejecting other channel operations" {
+  let prefix = ["-E", "-H127.0.0.1", "-Utester"]
+  for
+    (args, expected) in [
+      (["channel", "info"], 14),
+      (["channel", "info", "0"], 0),
+      (["channel", "info", "15"], 15),
+    ] {
+    guard invocation(prefix + args) is Read(options, ChannelInfo(channel)) else {
+      fail("expected channel info")
+    }
+    assert_eq(channel, expected)
+    assert_eq(options.channel, None)
+  }
+  guard invocation(prefix + ["channel", "getciphers", "ipmi"])
+    is Read(options, ChannelGetCiphers(@ipmi.CipherPayload::Ipmi, channel)) else {
+    fail("expected IPMI cipher list")
+  }
+  assert_eq(channel, 14)
+  assert_eq(options.channel, None)
+  guard invocation(prefix + ["-c", "channel", "getciphers", "sol", "15"])
+    is Read(options, ChannelGetCiphers(@ipmi.CipherPayload::Sol, channel)) else {
+    fail("expected SOL cipher list")
+  }
+  assert_eq(channel, 15)
+  assert_eq(options.csv, true)
+  for
+    args in [
+      ["channel", "info", "12"],
+      ["channel", "info", "14", "ignored"],
+      ["channel", "getciphers"],
+      ["channel", "getciphers", "foo"],
+      ["channel", "getciphers", "ipmi", "12"],
+      ["channel", "getciphers", "ipmi", "14", "ignored"],
+      ["channel", "authcap", "1", "2"],
+    ] {
+    let result = Ok(invocation(prefix + args)) catch { error => Err(error) }
+    guard result is Err(_) else {
+      fail("unsupported channel invocation was accepted")
+    }
+  }
+}
+
+///|
 test "CLI parses identify requests and preserves interval text" {
   let prefix = ["-E", "-H127.0.0.1", "-Utester"]
   for

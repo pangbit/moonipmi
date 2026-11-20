@@ -29,7 +29,9 @@ Use only on explicitly authorised systems and isolated management networks.
   The `mc`/`bmc` `guid` and `getsysinfo` CLI matches reference text and defined failure behavior;
   signed-`char` and buffer-overflow boundaries remain explicit. See [identity reads](docs/IDENTITY.md).
 - Channel information, volatile/nonvolatile channel policy and bounded IPMI/SOL cipher-list
-  reads, without enabling algorithms or payloads. See [channel reads](docs/CHANNEL.md).
+  reads, without enabling algorithms or payloads. `channel info` and
+  `channel getciphers` CLIs match reference text/CSV and first-12 display while
+  retaining complete SDK results. See [channel reads](docs/CHANNEL.md).
 - Per-user access/counts, lossless 16-byte names and bounded user enumeration with
   both reference scan rules. `user summary`, `user list` and `channel getaccess`
   CLIs provide reference text/CSV and matching read sequences for printable-ASCII
@@ -138,6 +140,9 @@ output. Discovery, full encodings/event tables and all FRU/SEL writes remain
 unsupported. `user summary`, `user list` and `channel getaccess` add reference
 user/access output, both enumeration modes and matching read sequences for
 printable-ASCII names; control/non-ASCII names and account changes are excluded.
+`channel info` and `channel getciphers <ipmi|sol>` add reference channel/access
+and cipher-list text/CSV, including the reference's first-12 display limit while
+preserving all records in the SDK.
 `chassis policy list` and its [typed query API](docs/POWER_RESTORE_POLICIES.md)
 list supported restore policies using the fixed NO_CHANGE request.
 `chassis restart_cause` [prints the stored cause](docs/RESTART_CAUSE_CLI.md),

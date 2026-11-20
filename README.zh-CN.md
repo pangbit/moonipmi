@@ -22,7 +22,9 @@
 - 已有自检结果、全局使能、看门狗状态及累计通电计数读取，保留准确计数单位，见 [管理状态读取](docs/MANAGEMENT.md)。
 - 设备 GUID 显式/自动编码及六项系统信息字符串有界读取；`mc`/`bmc` 的 `guid` 和 `getsysinfo`
   对齐参考文本及已定义失败行为，signed-char 与缓冲区溢出边界单独保留，见 [身份信息读取](docs/IDENTITY.md)。
-- 通道信息、活动/持久通道策略及有界 IPMI/SOL 套件列表读取，不启用算法或载荷，见 [通道读取](docs/CHANNEL.md)。
+- 通道信息、活动/持久通道策略及有界 IPMI/SOL 套件列表读取，不启用算法或载荷；
+  `channel info` 与 `channel getciphers` CLI 对齐参考文本/CSV 和前 12 条显示，
+  SDK 保留完整结果，见 [通道读取](docs/CHANNEL.md)。
 - 逐用户权限/计数、无损 16 字节名字及支持两种参考扫描规则的有界枚举；
   `user summary`、`user list` 与 `channel getaccess` CLI 为可打印 ASCII 名字提供参考文本/CSV
   和一致的读取序列，见 [用户读取](docs/USERS.md)。
@@ -100,6 +102,8 @@ SDR/sensor 命令仍不支持。`fru print/list <id>` 输出基础 ASCII 清单�
 提供分配信息及受限阈值/离散/OEM 输出；自动发现、完整编码/事件表和所有 FRU/SEL 写入仍不支持。
 `user summary`、`user list` 与 `channel getaccess` 为可打印 ASCII 名字提供参考用户/权限输出、
 两种枚举及一致的读取序列；控制字符/非 ASCII 名字和账户修改仍不支持。
+`channel info` 与 `channel getciphers <ipmi|sol>` 新增参考通道/权限和套件文本/CSV，
+对齐参考前 12 条显示上限，SDK 保留全部记录。
 `chassis policy list` 及其[类型化查询 API](docs/POWER_RESTORE_POLICIES.md)通过固定 NO_CHANGE
 请求列出支持的电源恢复策略。
 `chassis restart_cause` [输出已存重启原因](docs/RESTART_CAUSE_CLI.md)，包含保留值文本，不发起重启。

@@ -2,6 +2,14 @@
 
 ## Unreleased / 未发布
 
+- Add `channel info` and `channel getciphers <ipmi|sol>` CLIs with reference
+  text/CSV, access settings, standard/OEM pagination and first-12 display while
+  retaining complete SDK results. Preserve multiple-unknown and partial-output
+  differences instead of copying compiler-dependent aliases.
+- 新增 `channel info` 与 `channel getciphers <ipmi|sol>` CLI，对齐参考文本/CSV、
+  访问策略、标准/OEM 分页和前 12 条显示，SDK 仍保留完整结果。多未知算法别名及部分输出
+  差异继续单列，不复制依赖编译器求值顺序的显示。
+
 - Add `user summary`, `user list` and `channel getaccess` CLIs with reference
   text/CSV, both enumeration rules and matching read sequences. Support printable
   ASCII names, empty/missing names and all access fields; retain explicit

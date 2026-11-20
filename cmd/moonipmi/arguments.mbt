@@ -45,6 +45,8 @@ enum ReadCommand {
   UserSummary(Int32)
   UserList(Int32)
   ChannelGetAccess(Int32, Int32?)
+  ChannelInfo(Int32)
+  ChannelGetCiphers(@ipmi.CipherPayload, Int32)
   PowerPolicies
   RestartCause
   BootParameter(Byte, Byte)
@@ -195,6 +197,32 @@ fn invocation(args : Array[String]) -> Invocation raise {
     ChassisStatus(power_only=true)
   } else if (command.length() == 3 || command.length() == 4) &&
     command[0] == "channel" &&
+    command[1] == "getciphers" {
+    let payload = match command[2] {
+      "ipmi" => @ipmi.CipherPayload::Ipmi
+      "sol" => @ipmi.CipherPayload::Sol
+      _ => raise CliError("only ipmi or sol cipher payload is supported")
+    }
+    ChannelGetCiphers(
+      payload,
+      if command.length() == 4 {
+        user_channel(command[3])
+      } else {
+        14
+      },
+    )
+  } else if (command.length() == 2 || command.length() == 3) &&
+    command[0] == "channel" &&
+    command[1] == "info" {
+    ChannelInfo(
+      if command.length() == 3 {
+        user_channel(command[2])
+      } else {
+        14
+      },
+    )
+  } else if (command.length() == 3 || command.length() == 4) &&
+    command[0] == "channel" &&
     command[1] == "getaccess" {
     ChannelGetAccess(
       user_channel(command[2]),
@@ -343,6 +371,8 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | UserSummary(_)
     | UserList(_)
     | ChannelGetAccess(_, _)
+    | ChannelInfo(_)
+    | ChannelGetCiphers(_, _)
     | PowerPolicies
     | RestartCause
     | BootParameter(_, _) => None

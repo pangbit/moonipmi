@@ -8,8 +8,9 @@ for `lan print`/`printconf`, `lan stats get [channel]` and
 and `chassis bootparam get <0..7> [set-selector]` plus explicit hex
 `chassis bootmbox get block n` (parameter 7 with the selected IANA data),
 `sdr info`, `sdr list [all]`, `sensor list` and `sensor reading <id>...`,
-`fru print/list <id>`, `sel [info]`, `sel list`, `user summary`, `user list` and
-`channel getaccess` read flows, and explicitly selected `chassis power` / `power`
+`fru print/list <id>`, `sel [info]`, `sel list`, `user summary`, `user list`,
+`channel getaccess`, `channel info` and `channel getciphers <ipmi|sol> [channel]`
+read flows, and explicitly selected `chassis power` / `power`
 control actions. It uses typed LAN, management, chassis, SDR, FRU, SEL and
 user/access APIs. This is a restricted CLI increment toward ipmitool 1.8.19, not
 full CLI or C04/C05/C06/C08/C09/C10/C11/C12/C14/C19/C20 acceptance.
@@ -21,8 +22,9 @@ full CLI or C04/C05/C06/C08/C09/C10/C11/C12/C14/C19/C20 acceptance.
 `chassis bootparam get <0..7> [set-selector]` 及显式十六进制 `chassis bootmbox get block n`
 （参数 7 名称取决于指定 IANA 数据），并接入 `sdr info`、`sdr list [all]`、`sensor list`、
 `sensor reading <id>...`、`fru print/list <id>`、`sel [info]`、`sel list`、
-`user summary`、`user list` 与 `channel getaccess` 只读流程及显式 `chassis power` / `power`
-电源控制，使用类型化 LAN、管理状态、机箱、SDR、FRU、SEL 和用户访问 API。
+`user summary`、`user list`、`channel getaccess`、`channel info` 与
+`channel getciphers <ipmi|sol> [channel]` 只读流程及显式 `chassis power` / `power`
+电源控制，使用类型化 LAN、管理状态、机箱、SDR、FRU、SEL 和通道/用户访问 API。
 这是向 ipmitool 1.8.19 对齐的受限 CLI 增量，尚未通过完整 CLI 或 C04/C05/C06/C08/C09/C10/C11/C12/C14/C19/C20 验收。
 
 ```sh
@@ -73,13 +75,15 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `user summary [channel]` | One `06/44` read; maximum/enabled/fixed counts in reference text or CSV / 单次 `06/44` 读取，输出最大/启用/固定名字计数的参考文本或 CSV |
 | `user list [channel]` | Bounded `FollowMaximum` enumeration with reference table, access flags, privileges and CSV / 有界 `FollowMaximum` 枚举，输出参考表格、访问标志、权限和 CSV |
 | `channel getaccess <channel> [id]` | Single-user or bounded `InitialMaximum` detail, not channel-wide policy / 单用户或有界 `InitialMaximum` 详情，不读取通道级策略 |
+| `channel info [channel]` | Complete medium/protocol/session/vendor fields plus volatile and nonvolatile settings for LAN media / 完整介质/协议/会话/厂商字段，LAN 介质另读活动与持久策略 |
+| `channel getciphers <ipmi\|sol> [channel]` | Bounded pages and reference text/CSV with first-12 display; full SDK results retained / 有界分页与参考文本/CSV，前 12 条显示，SDK 保留完整结果 |
 | `chassis power status` / `power status` | The same read and complete-layout decoder; one reference power-state line / 同一读取和完整布局解码器，输出参考单行电源状态 |
 | `chassis power <action>` / `power <action>` | Explicit on/up/off/down/cycle/reset/diag/soft/acpi through `00/02`; reference text, state, completion and close behavior / 通过 `00/02` 执行显式电源操作，保留参考文本、状态、完成码和关闭行为 |
 | `-H`, `-p` | Required single hostname/address; UDP port defaults to 623, accepts 1..65535; dependency resolver selects one address / 必填单个主机名或地址，端口默认 623、允许 1..65535，由依赖解析一个地址 |
 | `-U`, `-E` | Required username and environment-password flag; UTF-8 1..16 / 1..20 bytes; `IPMITOOL_PASSWORD` takes precedence over `IPMI_PASSWORD`, including an empty primary value that is rejected / 用户名及环境凭据开关必填，UTF-8 长度分别为 1..16 / 1..20 字节，首个变量优先，即使其为空也不改用后备值 |
 | `-I lanplus`, `-C 17`, `-L USER[+]` | Only supported interface/suite/privilege; current SDK defaults and RAKP role `0x02` retained / 仅支持该接口/套件/权限，保留当前 SDK 默认值与 RAKP role `0x02` |
-| `-N`, `-R` | Exchange seconds 1..60 (default 2); only `-R 1`; no retry; multi-read LAN, SDR/sensor, FRU, SEL-list and user acquisitions also have a 10-second overall limit, excluding resolution/login/close; other commands use their documented request flows / 单次交换时限 1..60 秒（默认 2），只接受 `-R 1`、不重试；多次读取的 LAN、SDR/sensor、FRU、SEL 清单和用户采集另有 10 秒整体采集时限，不含解析/登录/关闭；其他命令使用各自文档定义的请求流程 |
-| `-c` | `sensor reading`, `sel list` and `user summary`/`user list` select reference CSV; other implemented reads retain their current reference-scoped output, including existing list CSV / `sensor reading`、`sel list` 与 `user summary`/`user list` 选择参考 CSV；其他已实现读取保留当前限定范围输出，既有清单仍输出 CSV |
+| `-N`, `-R` | Exchange seconds 1..60 (default 2); only `-R 1`; no retry; multi-read LAN, SDR/sensor, FRU, SEL-list, user and channel-cipher acquisitions also have a 10-second overall limit, excluding resolution/login/close; other commands use their documented request flows / 单次交换时限 1..60 秒（默认 2），只接受 `-R 1`、不重试；多次读取的 LAN、SDR/sensor、FRU、SEL 清单、用户及通道套件采集另有 10 秒整体采集时限，不含解析/登录/关闭；其他命令使用各自文档定义的请求流程 |
+| `-c` | `sensor reading`, `sel list`, `user summary`/`user list` and `channel getciphers` select reference CSV; other implemented reads retain their current reference-scoped output, including existing list CSV / `sensor reading`、`sel list`、`user summary`/`user list` 与 `channel getciphers` 选择参考 CSV；其他已实现读取保留当前限定范围输出，既有清单仍输出 CSV |
 | `-h`, `-V` | Local help and moonipmi identity, with no connection; not ipmitool help/version equivalence / 本地帮助及 moonipmi 身份，不连接；尚非参考帮助/版本一致 |
 
 Options precede the command. Separate/attached values, short flag clusters, `--`
@@ -396,6 +400,27 @@ consistency check. These are not claimed as request-sequence matches. See
 参考则报 offset 错误并保留部分输出；SEL 分配失败时本库不输出基本信息，与参考不同；SEL 遍历后另有
 一致性检查。这些均不宣称请求序列一致，详见 [诊断范围与证据](DIAGNOSTICS.md)。
 
+## Channel info and cipher lists / 通道信息与套件列表
+
+`channel info` prints complete medium/protocol/session/vendor fields and reads
+volatile then nonvolatile access settings for LAN media. `channel getciphers
+<ipmi|sol>` uses bounded page reads and emits reference text or CSV, displaying
+only the first 12 suites while preserving all records in the SDK. The checker
+records **198 executions / 99 leaves per platform**: 77 complete output/read-
+sequence matches, four access partial-output differences, four partial-parse
+differences, four multiple-unknown display differences and ten rejection cases.
+Multiple unknown IDs stay distinct rather than copying compiler-dependent static-
+buffer aliases. Later access failures and malformed records produce no partial
+MoonBit output. `authcap`, `setaccess` and configuration changes are excluded.
+See [channel scope and evidence](CHANNEL.md).
+
+`channel info` 输出完整介质/协议/会话/厂商字段，LAN 介质依次读取活动、持久策略。
+`channel getciphers <ipmi|sol>` 使用有界分页，输出参考文本或 CSV，仅显示前 12 条，
+SDK 保留全部记录。检查器每平台记录 **198 次执行、99 个叶项**：77 项完整输出/读取序列对照、
+四项 access 部分输出差异、四项部分解析差异、四项多未知算法显示差异及十项拒绝场景。
+多未知编号保持各自真实值，不复制依赖编译器的静态缓冲区别名；后续 access 失败和畸形记录均不输出
+部分结果。`authcap`、`setaccess` 和配置修改不在本批范围，详见 [通道范围与证据](CHANNEL.md)。
+
 ## User and access reads / 用户与访问读取
 
 `user summary` uses one access read and supports text/CSV. `user list` follows
@@ -497,6 +522,10 @@ python3 tools/diagnostics_check.py --cli \
   --reference-profile _build/ipmitool-reference/profile.json \
   --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
   --output _build/diagnostics-cli-comparison.json
+python3 tools/channel_check.py --cli \
+  --reference-profile _build/ipmitool-reference/profile.json \
+  --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
+  --output _build/channel-cli-comparison.json
 python3 tools/user_check.py --cli \
   --reference-profile _build/ipmitool-reference/profile.json \
   --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \

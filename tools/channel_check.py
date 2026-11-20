@@ -121,13 +121,210 @@ def cipher_projection(records, csv=False, unknown_alias=None):
     return text
 
 
+def cli_main(args, ipmitool, reference):
+    from lan_cli_check import execute_cli
+    from lan_print_cli_check import COMPACT
+
+    executions, leaves = [], []
+
+    def run(model, moon, command, *, options=None):
+        result, trace, elapsed = execute_cli(args.moon_client if moon else ipmitool, model, command,
+                                             options=options)
+        allowed = {(6, 0x3b), (6, 0x3c), (6, 0x41), (6, 0x42), (6, 0x54)}
+        if not moon:
+            allowed |= {(6, 1), (0x2c, 0), (0x2c, 0x3e)}
+        assert all((row["netfn"], row["command"]) in allowed for row in trace["commands"])
+        assert trace["open_privilege"] == 2 and trace["rakp_role"] == 2
+        requests = [(row["command"], row["request_data"]) for row in trace["commands"]
+                    if row["netfn"] == 6 and row["command"] in (0x41, 0x42, 0x54)]
+        assert requests == model.requests
+        index = len(executions)
+        executions.append({"id": index, "client": "moonipmi" if moon else "ipmitool", "argv": result.args,
+                           "stdout_hex": result.stdout.hex(), "stderr_hex": result.stderr.hex(),
+                           "exit_code": result.returncode, "trace": trace, "elapsed_seconds": elapsed})
+        return result, index, requests
+
+    def record(name, status, ids, **details):
+        leaves.append({"id": "C20." + name, "status": status, "executions": ids, **details})
+        print(status + ": C20." + name, flush=True)
+
+    def compare(name, command, kwargs, *, options=None, expected=None):
+        if isinstance(expected, str):
+            expected = expected.encode()
+        models = [Channel(**kwargs), Channel(**kwargs)]
+        moon, mid, moon_requests = run(models[0], True, command, options=options)
+        ref, rid, ref_requests = run(models[1], False, command, options=options)
+        assert moon.returncode == ref.returncode == 0
+        assert moon.stdout == ref.stdout and moon.stderr == ref.stderr == b"", (moon.stdout, ref.stdout, moon.stderr, ref.stderr)
+        assert moon_requests == ref_requests
+        if expected is not None:
+            assert moon.stdout == expected, (moon.stdout, expected)
+        record(name, "PASS_STDOUT_STDERR_EXIT_AND_READS", [mid, rid])
+
+    compare("info.default", ["channel", "info"], {}, expected=info_projection(info_value(Channel())))
+    compare("info.csv", ["channel", "info"], {}, options=COMPACT,
+            expected=info_projection(info_value(Channel())))
+    protocols = [*PROTOCOL, 10, 27]
+    for index, protocol in enumerate(protocols):
+        medium = index if index <= 12 else 127
+        info = bytes([0xf1, medium | 128, protocol | 224, (index % 4) * 64 + (63 if index % 2 else 0),
+                      0xff, 0xff, 0xff, 0xa5, 0x5a])
+        kwargs = {"info": info, "channel": [0, 1, 11, 14, 15][index % 5]}
+        compare(f"info.fields-{index}", ["channel", "info", str(kwargs["channel"])], kwargs,
+                expected=info_projection(info_value(Channel(**kwargs))))
+    for mode in range(8):
+        kwargs = {"active": bytes([mode | (mode << 3) | 0xc0, 0xf0 | mode]),
+                  "persistent": bytes([(7 - mode) | ((7 - mode) << 3), 15 - mode])}
+        compare(f"info.access-mode-{mode}", ["channel", "info", "14"], kwargs,
+                expected=info_projection(info_value(Channel(**kwargs))))
+
+    for name, kwargs in [("info-short", {"info": bytes(8)}), ("info-extra", {"info": bytes(10)}),
+                         ("info-completion", {"fault": "info-error"})]:
+        models = [Channel(**kwargs), Channel(**kwargs)]
+        moon, mid, _ = run(models[0], True, ["channel", "info", "14"])
+        ref, rid, _ = run(models[1], False, ["channel", "info", "14"])
+        assert moon.returncode != 0 and ref.returncode != 0 and not moon.stdout and not ref.stdout
+        record("info." + name, "PASS_REJECTION", [mid, rid])
+
+    for name, fault in [("active-error", "active-error"), ("persistent-error", "persistent-error"),
+                        ("access-short", None), ("access-extra", None)]:
+        kwargs = {"fault": fault} if fault else {}
+        if name == "access-short":
+            kwargs["active"] = b"\x02"
+        if name == "access-extra":
+            kwargs["persistent"] = bytes(3)
+        models = [Channel(**kwargs), Channel(**kwargs)]
+        moon, mid, _ = run(models[0], True, ["channel", "info", "14"])
+        ref, rid, _ = run(models[1], False, ["channel", "info", "14"])
+        assert moon.returncode != 0 and ref.returncode != 0 and not moon.stdout and ref.stdout
+        record("info." + name, "DIVERGENT_PARTIAL_OUTPUT", [mid, rid],
+               reference_prefix_hex=ref.stdout.hex())
+
+    def cipher_case(name, data, *, payload="ipmi", csv=False):
+        records = suites_value(data)
+        expected = cipher_projection(records[:12], csv)
+        compare(f"getciphers.{payload}.{name}.{'csv' if csv else 'text'}",
+                ["channel", "getciphers", payload, "14"],
+                {"kind": "ciphers", "data": data, "payload": payload},
+                options=COMPACT if csv else None, expected=expected)
+
+    cipher_cases = [
+        ("empty", b""),
+        ("suite-17", standard()),
+        ("two-oem-exact-page", oem() + oem(129, 0)),
+        ("split-records", standard() + oem() + standard(3)),
+        ("twelve", b"".join(standard(i) for i in range(12))),
+        ("thirteen", b"".join(standard(i) for i in range(13))),
+        ("all-standard-ids", b"".join(standard(i) for i in range(18))),
+        ("max-standard", b"".join(standard(i) for i in range(204))),
+        ("max-pages", oem() * 128),
+        ("unknown-auth", standard(auth=63)),
+        ("unknown-integrity", standard(integrity=62)),
+        ("unknown-crypt", standard(crypt=61)),
+        ("algorithm-flags", bytes.fromhex("c011c3c4c1")),
+    ]
+    for name, data in cipher_cases:
+        cipher_case(name, data)
+        cipher_case(name, data, csv=True)
+
+    for csv in (False, True):
+        data = standard(auth=63, integrity=62, crypt=61)
+        records = suites_value(data)
+        models = [Channel("ciphers", data=data), Channel("ciphers", data=data)]
+        options = COMPACT if csv else None
+        moon, mid, _ = run(models[0], True, ["channel", "getciphers", "ipmi", "14"], options=options)
+        ref, rid, _ = run(models[1], False, ["channel", "getciphers", "ipmi", "14"], options=options)
+        assert moon.returncode == ref.returncode == 0 and moon.stdout != ref.stdout
+        assert moon.stdout == cipher_projection(records, csv).encode()
+        assert ref.stdout in [cipher_projection(records, csv, alias).encode() for alias in (61, 62, 63)]
+        record("getciphers.ipmi.unknown-three." + ("csv" if csv else "text"),
+               "DIVERGENT_UNKNOWN_ALGORITHM_DISPLAY", [mid, rid],
+               moon_stdout_hex=moon.stdout.hex(), reference_stdout_hex=ref.stdout.hex())
+
+    compare("getciphers.ipmi.reported-channel-change.text", ["channel", "getciphers", "ipmi", "14"],
+            {"kind": "ciphers", "data": standard() * 4, "fault": "channel-change"},
+            expected=cipher_projection(suites_value(standard() * 4)[:12]))
+
+    for name, data in [("bad-tag", standard() + b"\xc2"),
+                       ("short-standard", standard() + b"\xc0\x01"),
+                       ("short-oem", standard() + oem()[:-1])]:
+        models = [Channel("ciphers", data=data), Channel("ciphers", data=data)]
+        moon, mid, _ = run(models[0], True, ["channel", "getciphers", "ipmi", "14"])
+        ref, rid, _ = run(models[1], False, ["channel", "getciphers", "ipmi", "14"])
+        assert moon.returncode != 0 and not moon.stdout
+        assert ref.returncode == 0 and ref.stdout == cipher_projection(suites_value(standard())).encode()
+        record("getciphers.ipmi." + name, "DIVERGENT_PARTIAL_PARSE", [mid, rid])
+
+    for fault in ("empty-page", "oversized-page", "first-error", "second-error"):
+        for completion in ((0xc1, 0xd4) if fault.endswith("error") else (0,)):
+            kwargs = {"kind": "ciphers", "data": standard() * 5, "fault": fault,
+                      "completion": completion}
+            models = [Channel(**kwargs), Channel(**kwargs)]
+            moon, mid, _ = run(models[0], True, ["channel", "getciphers", "ipmi", "14"])
+            ref, rid, _ = run(models[1], False, ["channel", "getciphers", "ipmi", "14"])
+            assert moon.returncode != 0 and ref.returncode != 0 and not moon.stdout and not ref.stdout
+            record(f"getciphers.ipmi.{fault}-{completion:02x}", "PASS_REJECTION", [mid, rid])
+
+    for name, data in cipher_cases:
+        if name not in ("max-pages", "unknown-three"):
+            cipher_case(name, data, payload="sol")
+            cipher_case(name, data, payload="sol", csv=True)
+
+    for csv in (False, True):
+        data = standard(auth=63, integrity=62, crypt=61)
+        records = suites_value(data)
+        models = [Channel("ciphers", data=data, payload="sol"),
+                  Channel("ciphers", data=data, payload="sol")]
+        options = COMPACT if csv else None
+        moon, mid, _ = run(models[0], True, ["channel", "getciphers", "sol", "14"], options=options)
+        ref, rid, _ = run(models[1], False, ["channel", "getciphers", "sol", "14"], options=options)
+        assert moon.returncode == ref.returncode == 0 and moon.stdout != ref.stdout
+        assert moon.stdout == cipher_projection(records, csv).encode()
+        assert ref.stdout in [cipher_projection(records, csv, alias).encode() for alias in (61, 62, 63)]
+        record("getciphers.sol.unknown-three." + ("csv" if csv else "text"),
+               "DIVERGENT_UNKNOWN_ALGORITHM_DISPLAY", [mid, rid],
+               moon_stdout_hex=moon.stdout.hex(), reference_stdout_hex=ref.stdout.hex())
+
+    for fault in ("short-oem", "second-error"):
+        kwargs = {"kind": "ciphers", "payload": "sol"}
+        if fault == "short-oem":
+            kwargs["data"] = standard() + oem()[:-1]
+        else:
+            kwargs["data"] = standard() * 5
+            kwargs["fault"] = fault
+        models = [Channel(**kwargs), Channel(**kwargs)]
+        moon, mid, _ = run(models[0], True, ["channel", "getciphers", "sol", "14"])
+        ref, rid, _ = run(models[1], False, ["channel", "getciphers", "sol", "14"])
+        if fault == "short-oem":
+            assert moon.returncode != 0 and ref.returncode == 0 and not moon.stdout
+            assert ref.stdout == cipher_projection(suites_value(standard())).encode()
+            record("getciphers.sol." + fault, "DIVERGENT_PARTIAL_PARSE", [mid, rid])
+        else:
+            assert moon.returncode != 0 and ref.returncode != 0 and not moon.stdout and not ref.stdout
+            record("getciphers.sol." + fault, "PASS_REJECTION", [mid, rid])
+
+    assert len({leaf["id"] for leaf in leaves}) == len(leaves)
+    summary = {status: sum(leaf["status"] == status for leaf in leaves) for status in sorted({leaf["status"] for leaf in leaves})}
+    if args.output:
+        with open(args.output, "w") as output:
+            json.dump({"scope": "Actual channel info/getciphers CLIs against fixed ipmitool; read-only and partial-output differences retained; no hardware contacted",
+                       "reference": reference, "implementation": reference_profile.implementation(args.moon_client),
+                       "summary": summary, "leaves": leaves, "executions": executions}, output, indent=2)
+            output.write("\n")
+    print(f"PASS: {len(executions)} executions / {len(leaves)} leaves; {summary}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cli", action="store_true", help="compare cmd/moonipmi channel CLIs instead of the SDK example")
     parser.add_argument("--moon-client", required=True)
     parser.add_argument("--output", required=True)
     reference_profile.add_arguments(parser)
     args = parser.parse_args()
     ipmitool, reference = reference_profile.resolve(args)
+    if args.cli:
+        cli_main(args, ipmitool, reference)
+        return
     executions, leaves = [], []
 
     def run(model, moon, *, setting="volatile", csv=False, limit=1024, timeout=10000):

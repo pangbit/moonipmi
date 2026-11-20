@@ -24,11 +24,13 @@ let usage : String =
   #|       moonipmi [options] user summary [channel]
   #|       moonipmi [options] user list [channel]
   #|       moonipmi [options] channel getaccess <channel> [id]
+  #|       moonipmi [options] channel info [channel]
+  #|       moonipmi [options] channel getciphers <ipmi|sol> [channel]
   #|       moonipmi [options] chassis policy list
   #|       moonipmi [options] chassis restart_cause
   #|       moonipmi [options] chassis bootparam get <0..7> [set-selector]
   #|       moonipmi [options] chassis bootmbox get block <nonnegative-short>
-  #|LAN, MC, chassis, SDR/sensor, FRU/SEL and user/access reads plus explicit chassis power control; bmc aliases mc. Omit LAN channel to discover 1..13.
+  #|LAN, MC, chassis, SDR/sensor, FRU/SEL and channel/user/access reads plus explicit chassis power control; bmc aliases mc. Omit LAN channel to discover 1..13.
   #|  -H host       Single authorised BMC host or IP address (required)
   #|  -p port       UDP port (default 623)
   #|  -U username   User name (required, 1..16 UTF-8 bytes)
@@ -36,9 +38,9 @@ let usage : String =
   #|  -I lanplus    Only supported interface (default lanplus)
   #|  -C 17         Only supported cipher suite (default 17)
   #|  -L USER[+]    Fixed User privilege; RAKP role remains 0x02
-  #|  -N seconds    Per-exchange timeout, 1..60 (default 2); multi-read LAN, SDR/sensor, FRU, SEL-list and user acquisitions have a 10-second total
+  #|  -N seconds    Per-exchange timeout, 1..60 (default 2); multi-read LAN, SDR/sensor, FRU, SEL-list, user and channel-cipher acquisitions have a 10-second total
   #|  -R 1          One attempt; no automatic retry
-  #|  -c            Accepted; sensor reading, sel list and user summary/list use CSV, other reads retain current output
+  #|  -c            Accepted; sensor reading, sel list, user summary/list and channel getciphers use CSV, other reads retain current output
   #|  -h / -V       This help / moonipmi version
   #|  IPMI_IANA_FILE  Optional override; otherwise user then configured system registry
   #|Options precede the command. Attached values and short flag clusters work.
@@ -134,6 +136,9 @@ async fn run_cli() -> Int32 {
         (UserList(channel), _) => run_user_list(client, channel, options.csv)
         (ChannelGetAccess(channel, user_id), _) =>
           run_channel_getaccess(client, channel, user_id)
+        (ChannelInfo(channel), _) => run_channel_info(client, channel)
+        (ChannelGetCiphers(payload, channel), _) =>
+          run_channel_getciphers(client, payload, channel, options.csv)
         (ChassisStatus(power_only~), _) =>
           @stdio.stdout.write(
             chassis_text(

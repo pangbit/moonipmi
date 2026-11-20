@@ -98,12 +98,15 @@ separate library calls can already have returned earlier results.
 The fixed source initializes its print-loop record capacity with `sizeof(*suites)`
 instead of the array's element count. In the measured profile this is **12**, so
 13/18/204-standard-record and 128-OEM-record fixtures are fully read from the wire
-but only the first 12 records are printed. The API returns all parsed records.
-Sixteen text/CSV/IPMI/SOL leaves remain `DIVERGENT_REFERENCE_RECORD_LIMIT`.
+but only the first 12 records are printed. The API returns all parsed records;
+the original 16 projection leaves remain `DIVERGENT_REFERENCE_RECORD_LIMIT`.
+The new direct CLI intentionally displays only those first 12 records, matching
+the reference while leaving the SDK result complete.
 
 固定源码将打印列表容量设为单条结构体的字节大小，而非数组元素数；本次构建中为 **12**。
-13/18/204 条标准及 128 条 OEM 记录的报文被完整读取，但仅打印前 12 条；库返回完整解析结果。
-对应文本/CSV/IPMI/SOL 的 16 个叶项保持列表数量差异。
+13/18/204 条标准及 128 条 OEM 记录的报文被完整读取，但仅打印前 12 条；库返回完整解析结果，
+原 16 个投影叶项保持列表数量差异。新直接 CLI 有意只显示这前 12 条，与参考一致，
+同时不改变 SDK 的完整结果。
 
 The reference's unknown-value labels share a static buffer. Three distinct unknown
 algorithm IDs in one row can all print the same ID, with the selected label
@@ -126,6 +129,36 @@ decisions in the [decision register](PARITY_DECISIONS.md), not approved exceptio
 参考保留已打印段落并非零退出，示例不打印 JSON（三项差异）。这些 API/CLI 行为差异与 GUID、
 系统信息及安全事项一并记录在[裁决汇总](PARITY_DECISIONS.md)，不是已批准的目标例外。
 
+## Direct channel CLI / 直接通道 CLI
+
+`channel info [channel]` prints medium, protocol, session support, active count
+and vendor ID. For LAN media 4 and 6 it then reads volatile and nonvolatile
+access settings using the channel returned by the BMC. `channel getciphers
+<ipmi|sol> [channel]` preserves the existing bounded page reads and prints the
+reference header/rows or `-c` CSV. The CLI displays at most 12 suites without
+truncating the SDK's complete list. No payload is activated and no channel
+setting is changed.
+
+The direct checker records **198 executions / 99 leaves per platform**: 77
+complete stdout/stderr/exit/read-sequence matches, four access partial-output
+differences, four malformed-prefix partial-parse differences, four multiple-
+unknown display differences and ten rejection cases. Multiple unknown IDs remain
+distinct in MoonBit output rather than copying the reference's compiler-dependent
+static-buffer alias. Later access failures and malformed cipher records retain
+the no-partial-output policy described above. `authcap`, `setaccess` and all
+configuration changes remain outside this CLI.
+
+`channel info [channel]` 输出介质、协议、会话支持、活动会话数及厂商 ID；介质为 LAN 4/6 时，
+再按 BMC 返回的通道读取活动/持久访问策略。`channel getciphers <ipmi|sol> [channel]`
+沿用有界分页读取，输出参考表头/行或 `-c` CSV；CLI 最多显示 12 条，但不截断 SDK 完整列表。
+不激活载荷，也不修改通道设置。
+
+直接检查器每平台记录 **198 次执行、99 个叶项**：77 项完整 stdout/stderr/退出/读取序列对照、
+四项 access 部分输出差异、四项畸形前缀部分解析差异、四项多未知算法显示差异和十项拒绝场景。
+多未知编号在本库输出中保持各自真实值，不复制参考依赖编译器的静态缓冲区别名。
+后续 access 失败和畸形套件记录继续采用上述无部分输出策略。`authcap`、`setaccess` 及所有配置修改
+均不在本 CLI 范围内。
+
 ## Validation / 验证
 
 After building the [pinned unpatched reference](IPMITOOL_REFERENCE.md):
@@ -139,6 +172,10 @@ python3 tools/channel_check.py \
   --reference-profile _build/ipmitool-reference/profile.json \
   --moon-client _build/native/debug/build/examples/diagnostics/diagnostics.exe \
   --output _build/channel-comparison.json
+python3 tools/channel_check.py --cli \
+  --reference-profile _build/ipmitool-reference/profile.json \
+  --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
+  --output _build/channel-cli-comparison.json
 ```
 
 Local checks passed **55 native test groups**. The new report contains **178 actual

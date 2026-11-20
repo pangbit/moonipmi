@@ -203,6 +203,23 @@ for that exact revision, not a claim about untested future commits.
 在 **Linux 任务**中通过；macOS CI 跳过这些可选步骤，其本地 macOS 证据见上。
 该结果对应这一确切版本，不替代后续提交的验证。
 
+## Channel info and cipher lists / 通道信息与套件列表
+
+The direct CLI now supports `channel info` and `channel getciphers <ipmi|sol>`.
+Its checker passed **198 executions / 99 leaves** on local macOS and Linux and
+runs on both CI platforms: 77 complete stdout/stderr/exit/read-sequence matches,
+four partial-output differences, four partial-parse differences, four multiple-
+unknown display differences and ten rejection cases. The CLI matches the
+reference's first-12 display limit while the SDK retains all records. Multiple
+unknown IDs, malformed prefixes and access-failure partial output remain
+separate differences. See [scope and evidence](CHANNEL.md).
+
+直接 CLI 现已支持 `channel info` 与 `channel getciphers <ipmi|sol>`。
+检查器在本地 macOS/Linux 均通过 **198 次执行、99 个叶项**，并接入双平台 CI：
+77 项完整输出/退出/读取序列对照、四项部分输出差异、四项部分解析差异、四项多未知算法显示差异及
+十项拒绝场景。CLI 对齐参考前 12 条显示上限，SDK 保留全部记录。多未知编号、畸形前缀和
+access 失败部分输出继续单列。范围及证据见 [CHANNEL](CHANNEL.md)。
+
 ## User and access reads / 用户与访问读取
 
 The direct CLI now supports `user summary`, `user list` and `channel getaccess`
