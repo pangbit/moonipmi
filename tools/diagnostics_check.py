@@ -309,14 +309,136 @@ def cli_main(args, ipmitool, reference):
     print(f"PASS: {len(executions)} executions / {len(leaves)} leaves; {summary}")
 
 
+def dcmi_main(args, ipmitool, reference):
+    from lan_cli_check import execute_cli
+    from lan_print_cli_check import COMPACT
+
+    executions, leaves = [], []
+
+    def run(model, moon, command, *, options=None):
+        result, trace, elapsed = execute_cli(args.moon_client if moon else ipmitool, model, command,
+                                             options=options)
+        allowed = {(6, 0x3b), (6, 0x3c), (0x2c, 1), (0x2c, 0x10)}
+        if not moon:
+            allowed |= {(6, 1), (0x2c, 0), (0x2c, 0x3e), (0x2c, 0x40)}
+        assert all((row["netfn"], row["command"]) in allowed for row in trace["commands"])
+        assert trace["open_privilege"] == 2 and trace["rakp_role"] == 2
+        requests = [(row["command"], row["request_data"]) for row in trace["commands"]
+                    if row["netfn"] == 0x2c and row["command"] in (1, 0x10)]
+        assert requests == model.requests
+        index = len(executions)
+        executions.append({"id": index, "client": "moonipmi" if moon else "ipmitool", "argv": result.args,
+                           "stdout_hex": result.stdout.hex(), "stderr_hex": result.stderr.hex(),
+                           "exit_code": result.returncode, "trace": trace, "elapsed_seconds": elapsed})
+        return result, index, requests
+
+    def record(name, status, ids, **details):
+        leaves.append({"id": "C22.dcmi." + name, "status": status, "executions": ids, **details})
+        print(status + ": C22.dcmi." + name, flush=True)
+
+    def compare(name, command, *, fault=None, configure=None, options=None, expected=None):
+        if isinstance(expected, str):
+            expected = expected.encode()
+        models = [fixture.Dcmi(fault=fault), fixture.Dcmi(fault=fault)]
+        if configure is not None:
+            for model in models:
+                configure(model)
+        moon, mid, moon_requests = run(models[0], True, command, options=options)
+        ref, rid, ref_requests = run(models[1], False, command, options=options)
+        assert moon.returncode == ref.returncode == 0, (moon.returncode, ref.returncode, moon.stdout, ref.stdout, moon.stderr, ref.stderr)
+        assert moon.stdout == ref.stdout and moon.stderr == ref.stderr, (moon.stdout, ref.stdout, moon.stderr, ref.stderr)
+        if fault is None:
+            assert moon.stderr == b""
+        assert moon_requests == ref_requests
+        if expected is not None:
+            assert moon.stdout == expected, (moon.stdout, expected)
+        record(name, "PASS_STDOUT_STDERR_EXIT_AND_READS", [mid, rid])
+
+    for command in (["dcmi", "discover"], ["dcmi", "get_temp_reading"]):
+        compare(command[-1], command)
+        compare(command[-1] + ".csv", command, options=COMPACT)
+
+    def conformance_11(model):
+        raw = bytearray(model.capabilities[1])
+        raw[1], raw[2], raw[3] = 1, 1, 1
+        model.capabilities[1] = bytes(raw)
+
+    compare("discover.conformance-1.1", ["dcmi", "discover"], configure=conformance_11)
+
+    def empty_masks(model):
+        for selector in range(1, 5):
+            raw = bytearray(model.capabilities[selector])
+            raw[4:7] = bytes(3)
+            model.capabilities[selector] = bytes(raw)
+
+    compare("discover.empty-masks", ["dcmi", "discover"], configure=empty_masks)
+
+    for fault in ("capability-error", "capability-conformance", "capability-revision"):
+        models = [fixture.Dcmi(fault=fault), fixture.Dcmi(fault=fault)]
+        moon, mid, _ = run(models[0], True, ["dcmi", "discover"])
+        ref, rid, _ = run(models[1], False, ["dcmi", "discover"])
+        assert moon.returncode != 0 and ref.returncode != 0 and not moon.stdout
+        assert b"Mandatory platform capabilities" in ref.stdout
+        record("discover." + fault, "DIVERGENT_PARTIAL_OUTPUT", [mid, rid],
+               reference_prefix_hex=ref.stdout.hex())
+
+    for fault in ("capability-short", "capability-extra"):
+        models = [fixture.Dcmi(fault=fault), fixture.Dcmi(fault=fault)]
+        moon, mid, _ = run(models[0], True, ["dcmi", "discover"])
+        ref, rid, _ = run(models[1], False, ["dcmi", "discover"])
+        assert moon.returncode != 0 and not moon.stdout and ref.returncode == 0
+        record("discover." + fault, "DIVERGENT_RESPONSE_LENGTH", [mid, rid])
+
+    compare("temperature.entity-completion-skipped", ["dcmi", "get_temp_reading"], fault="temperature-error")
+
+    def empty_temperatures(model):
+        model.temperatures = {0x40: [], 0x41: [], 0x42: []}
+
+    compare("temperature.empty", ["dcmi", "get_temp_reading"], configure=empty_temperatures)
+
+    def paged_temperatures(model):
+        model.temperatures[0x40] = [(index, 20 + index) for index in range(1, 11)]
+
+    compare("temperature.two-pages", ["dcmi", "get_temp_reading"], configure=paged_temperatures)
+
+    for fault in ("temperature-short", "temperature-count", "temperature-count-change"):
+        models = [fixture.Dcmi(fault=fault), fixture.Dcmi(fault=fault)]
+        if fault == "temperature-count-change":
+            for model in models:
+                model.temperatures[0x40] = [(index, 20 + index) for index in range(1, 11)]
+        moon, mid, _ = run(models[0], True, ["dcmi", "get_temp_reading"])
+        ref, rid, _ = run(models[1], False, ["dcmi", "get_temp_reading"])
+        assert moon.returncode != 0 and not moon.stdout
+        if fault == "temperature-count-change":
+            record("temperature." + fault, "DIVERGENT_PARTIAL_OUTPUT", [mid, rid],
+                   reference_prefix_hex=ref.stdout.hex())
+        else:
+            record("temperature." + fault, "DIVERGENT_RESPONSE_LENGTH", [mid, rid],
+                   reference_prefix_hex=ref.stdout.hex())
+
+    assert len({leaf["id"] for leaf in leaves}) == len(leaves)
+    summary = {status: sum(leaf["status"] == status for leaf in leaves) for status in sorted({leaf["status"] for leaf in leaves})}
+    if args.output:
+        with open(args.output, "w") as output:
+            json.dump({"scope": "Actual DCMI discover/get_temp_reading CLIs against fixed ipmitool; strict layouts and completion-only entity skip; no hardware contacted",
+                       "reference": reference, "implementation": reference_profile.implementation(args.moon_client),
+                       "summary": summary, "leaves": leaves, "executions": executions}, output, indent=2)
+            output.write("\n")
+    print(f"PASS: {len(executions)} executions / {len(leaves)} leaves; {summary}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cli", action="store_true", help="compare cmd/moonipmi FRU/SEL CLIs instead of the SDK example")
+    parser.add_argument("--dcmi", action="store_true", help="compare cmd/moonipmi DCMI discover/get_temp_reading instead of the SDK example")
     parser.add_argument("--moon-client", required=True)
     parser.add_argument("--output")
     reference_profile.add_arguments(parser)
     args = parser.parse_args()
     ipmitool, reference = reference_profile.resolve(args)
+    if args.dcmi:
+        dcmi_main(args, ipmitool, reference)
+        return
     if args.cli:
         cli_main(args, ipmitool, reference)
         return

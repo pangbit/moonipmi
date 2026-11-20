@@ -48,6 +48,8 @@ enum ReadCommand {
   ChannelInfo(Int32)
   ChannelGetCiphers(@ipmi.CipherPayload, Int32)
   ChannelAuthCapabilities(Int32, Int32)
+  DcmiDiscover
+  DcmiGetTempReading
   SessionActive
   SessionAll
   SessionId(UInt32)
@@ -200,6 +202,14 @@ fn invocation(args : Array[String]) -> Invocation raise {
       command[2] == "status"
     ) {
     ChassisStatus(power_only=true)
+  } else if command.length() == 2 &&
+    command[0] == "dcmi" &&
+    command[1] == "discover" {
+    DcmiDiscover
+  } else if command.length() == 2 &&
+    command[0] == "dcmi" &&
+    command[1] == "get_temp_reading" {
+    DcmiGetTempReading
   } else if command.length() == 3 &&
     command[0] == "session" &&
     command[1] == "info" &&
@@ -406,6 +416,8 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | ChannelInfo(_)
     | ChannelGetCiphers(_, _)
     | ChannelAuthCapabilities(_, _)
+    | DcmiDiscover
+    | DcmiGetTempReading
     | SessionActive
     | SessionAll
     | SessionId(_)

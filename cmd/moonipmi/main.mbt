@@ -27,6 +27,8 @@ let usage : String =
   #|       moonipmi [options] channel info [channel]
   #|       moonipmi [options] channel getciphers <ipmi|sol> [channel]
   #|       moonipmi [options] channel authcap <channel> <privilege>
+  #|       moonipmi [options] dcmi discover
+  #|       moonipmi [options] dcmi get_temp_reading
   #|       moonipmi [options] session info active
   #|       moonipmi [options] session info all
   #|       moonipmi [options] session info id <uint32>
@@ -35,7 +37,7 @@ let usage : String =
   #|       moonipmi [options] chassis restart_cause
   #|       moonipmi [options] chassis bootparam get <0..7> [set-selector]
   #|       moonipmi [options] chassis bootmbox get block <nonnegative-short>
-  #|LAN, MC, chassis, SDR/sensor, FRU/SEL and channel/user/access/session reads plus explicit chassis power control; bmc aliases mc. Omit LAN channel to discover 1..13.
+  #|LAN, MC, chassis, SDR/sensor, FRU/SEL, channel/user/access/session and DCMI reads plus explicit chassis power control; bmc aliases mc. Omit LAN channel to discover 1..13.
   #|  -H host       Single authorised BMC host or IP address (required)
   #|  -p port       UDP port (default 623)
   #|  -U username   User name (required, 1..16 UTF-8 bytes)
@@ -43,7 +45,7 @@ let usage : String =
   #|  -I lanplus    Only supported interface (default lanplus)
   #|  -C 17         Only supported cipher suite (default 17)
   #|  -L USER[+]    Fixed User privilege; RAKP role remains 0x02
-  #|  -N seconds    Per-exchange timeout, 1..60 (default 2); multi-read LAN, SDR/sensor, FRU, SEL-list, user, channel-cipher and session-enumeration acquisitions have a 10-second total
+  #|  -N seconds    Per-exchange timeout, 1..60 (default 2); multi-read LAN, SDR/sensor, FRU, SEL-list, user, channel-cipher, session-enumeration and DCMI-temperature acquisitions have a 10-second total
   #|  -R 1          One attempt; no automatic retry
   #|  -c            Accepted; sensor reading, sel list, user summary/list, channel getciphers and session info use CSV, other reads retain current output
   #|  -h / -V       This help / moonipmi version
@@ -146,6 +148,8 @@ async fn run_cli() -> Int32 {
           run_channel_getciphers(client, payload, channel, options.csv)
         (ChannelAuthCapabilities(channel, privilege), _) =>
           run_authcap(client, channel, privilege)
+        (DcmiDiscover, _) => run_dcmi_discover(client)
+        (DcmiGetTempReading, _) => run_dcmi_get_temp_reading(client)
         (SessionAll, _) => run_session_all(client, options.csv)
         (SessionActive, _) =>
           run_session_active(

@@ -1,0 +1,158 @@
+# DCMI capability and temperature reads / DCMI 能力与温度读取
+
+The unreleased library and CLI add two read-only DCMI flows on the existing
+suite-17/User transport: `dcmi discover` and `dcmi get_temp_reading`. They use
+Get DCMI Capabilities (`2c/01`) and Get DCMI Temperature Readings (`2c/10`),
+without DCMI configuration, Node Manager policy or hardware controls. All
+acceptance evidence uses synthetic localhost peers and the pinned ipmitool
+1.8.19 source; no real BMC was contacted.
+
+未发布库和 CLI 在既有 suite 17/User 传输上新增 `dcmi discover` 与
+`dcmi get_temp_reading` 两条只读流程，分别使用 Get DCMI Capabilities（`2c/01`）和
+Get DCMI Temperature Readings（`2c/10`）。不修改 DCMI 配置、Node Manager 策略或硬件状态。
+验收均使用本机合成对端与固定 ipmitool 1.8.19 源码，未访问真实 BMC。
+
+```moonbit
+let capabilities = client.dcmi_capabilities(1)
+let inlet_page = client.dcmi_temperatures(0x40, entity_instance=0)
+let readings = client.dcmi_temperature_readings()
+let report = client.dcmi_temperature_report()
+```
+
+## Capabilities / 能力读取
+
+`dcmi_capabilities(selector)` accepts selectors 1..5 and sends
+`[dc, selector]`. Every successful response starts with group extension `dc`,
+retains its complete `raw` bytes, and contains little-endian conformance and a
+parameter revision. Selectors 1..4 require exactly eight bytes; selector 5
+requires exactly sixteen. Accepted conformance values are 1.0, 1.1 and 1.5
+(`0001`, `0101`, `0501` on the wire); only parameter revisions 1 and 2 are
+accepted. Invalid selectors fail before a request.
+
+`dcmi_capabilities(selector)` 接受选择器 1..5，发送 `[dc, selector]`。成功响应必须以组扩展
+`dc` 开头，完整保留 `raw`，并解释小端 conformance 和参数 revision。选择器 1–4 严格要求
+八字节，选择器 5 严格要求十六字节；接受 1.0/1.1/1.5（线上 `0001/0101/0501`）及参数修订
+1/2。非法选择器在请求前失败。
+
+The direct `discover` CLI follows the reference's table and reads only selectors
+1–4. Selector 5's decoder is available to SDK callers, but the CLI does not add
+a Node Manager section that the reference `discover` table does not request.
+Normal output includes all reported mandatory, optional, identification,
+temperature and manageability bits, SEL rollover/entry counts, power-controller
+address/channel/revision, and LAN/serial availability. It preserves reference
+labels such as `Managebility` and `inlet/cpu/baseboard`, spacing and final blank
+line. `-c` does not change this command's output.
+
+直接 `discover` CLI 按参考表只读取选择器 1–4。SDK 可解码选择器 5，但 CLI 不额外输出参考
+`discover` 未请求的 Node Manager 段落。正常输出覆盖强制/可选/标识/温度/可管理性位、SEL
+滚动与条目数、功率控制器地址/通道/修订以及 LAN/串口可用性，保留 `Managebility`、
+`inlet/cpu/baseboard` 等参考标签、空格和末尾空行。`-c` 不改变该命令输出。
+
+## Temperature readings / 温度读取
+
+`dcmi_temperatures_response(entity, entity_instance~)` accepts inlet `40`, CPU
+`41` or baseboard `42`, with an instance offset in 0..255. It sends
+`[dc, 01, entity, entity_instance, 00]`. The typed page decoder requires group
+`dc`, at most eight two-byte readings, exact `3 + 2 * count` length and a count
+within the reported total and requested offset. Each reading retains its entity,
+instance, sign bit and seven-bit magnitude, including negative zero.
+
+`dcmi_temperatures_response(entity, entity_instance~)` 接受 inlet `40`、CPU `41` 或 baseboard
+`42`，实例偏移范围 0..255，发送 `[dc, 01, entity, entity_instance, 00]`。类型化页解码要求
+组扩展 `dc`、至多八个双字节读数、精确 `3 + 2 * count` 长度，且数量不超出报告总数和请求偏移。
+每条读数保留实体、实例、符号位和低七位幅值，包括负零。
+
+`dcmi_temperature_report()` follows the reference acquisition sequence for all
+three entities: first probe the total, then read pages of at most eight with the
+offset in byte four and instance-start byte fixed to zero. The first probe's
+readings are not duplicated in the result. A nonzero probe completion records a
+skipped entity; subsequent page completion failures, malformed pages or a total
+that changes during pagination abort the operation. The report contains ordered
+readings and structured skipped-entity completion codes. The convenience
+`dcmi_temperature_readings()` returns only the readings. Acquisition has a
+10-second overall deadline; there are no automatic retries.
+
+`dcmi_temperature_report()` 按参考顺序处理三个实体：先探测总数，再以至多八个为一页读取，
+偏移位于第四请求字节，第五字节实例起点固定为零；探测响应中的读数不会在结果中重复。
+探测完成码非零时记录跳过实体；后续分页完成码、坏页或分页中总数变化使操作失败。报告包含有序
+读数和结构化跳过原因；便捷方法 `dcmi_temperature_readings()` 只返回读数。采集整体时限 10 秒，
+不自动重试。
+
+The CLI prints reference entity headings and signed Celsius values. Skipped
+entities also produce the reference DCMI completion diagnostic on stderr while
+other entities remain successful. Reads are buffered before stdout rendering,
+so a malformed later page produces no partial MoonBit list.
+
+CLI 输出参考实体标题及带符号摄氏温度。跳过实体时也在 stderr 输出参考 DCMI 完成码诊断，
+其他实体仍正常返回。读取完成后才渲染 stdout，因此后续坏页不会留下本库部分清单。
+
+## Measured boundaries and differences / 实测边界与差异
+
+The direct checker records **34 actual CLI executions / 17 leaves per platform**.
+Nine leaves match stdout, stderr, exit status and DCMI request sequences,
+including normal text/`-c`, DCMI 1.0/1.1 capabilities, empty masks, skipped
+entities, empty temperatures and two-page acquisition. The synthetic fixture
+also models the reference's PICMG rejection followed by VSO discovery and its
+read-only IPMB-address query; these initialization requests are not MoonBit
+DCMI API calls.
+
+直接检查器每平台记录 **34 次真实 CLI 执行、17 个叶项**。九项完整对照 stdout、stderr、退出码
+和 DCMI 请求序列，覆盖正常文本/`-c`、DCMI 1.0/1.1 能力、空掩码、跳过实体、空温度和两页读取。
+合成 fixture 还模拟参考先拒绝 PICMG、再发现 VSO 及只读 IPMB 地址查询；这些初始化请求不是
+MoonBit DCMI API 调用。
+
+Eight leaves retain explicit safety/output differences:
+
+- Four capability failures/malformed responses: the reference may print earlier
+  sections or read beyond supplied data; MoonBit rejects the acquisition without
+  a partial report. Short and extra successful capability bytes are errors here.
+- Four temperature boundaries: short data, an inconsistent count and a total
+  changing between pages are rejected instead of reproducing unchecked reads or
+  partial output.
+
+八项保留明确的安全/输出差异：
+
+- 四项能力失败或畸形响应：参考可能保留前段输出或越过返回数据读取；本库不输出部分报告并失败。
+  成功能力响应的短数据和额外字节均报错。
+- 四项温度边界：短数据、数量不一致及分页间总数变化均拒绝，不复制未检查读取或部分输出。
+
+These are recorded in the [decision register](PARITY_DECISIONS.md), not approved
+as full-parity exceptions. C22 remains **partial/divergent**. `oob_discover`,
+`sensors`, asset/controller strings, configuration parameters, thermal policy,
+power limiting and all Node Manager commands remain absent. Other transports,
+default privileges, retries and real-device behavior are unverified.
+
+上述差异记录于[裁决汇总](PARITY_DECISIONS.md)，不是完整对齐的获准例外。C22 仍为
+**部分实现/存在差异**。`oob_discover`、`sensors`、资产/控制器字符串、配置参数、热策略、
+功率限制及全部 Node Manager 命令仍未实现；其他传输、默认权限、重试及实机行为未验证。
+
+## Reproduction / 复现
+
+Build the [fixed unpatched reference](IPMITOOL_REFERENCE.md), then run:
+
+构建[固定无补丁参考](IPMITOOL_REFERENCE.md)后执行：
+
+```sh
+moon test --target native --deny-warn
+moon build cmd/moonipmi --target native --deny-warn
+python3 tools/diagnostics_check.py --dcmi \
+  --reference-profile _build/ipmitool-reference/profile.json \
+  --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
+  --output _build/dcmi-cli-comparison.json
+```
+
+Local macOS and Linux verification passed **134 native test groups** and the
+checker above. Both CI platforms run this checker. Reports retain
+reference/implementation identities, exact argv, stdout/stderr bytes, exits, authenticated request traces
+and elapsed time. The command allowlist contains only session housekeeping,
+reference discovery and the two DCMI reads; the adapter binds localhost only.
+No Mooncakes package was published.
+
+本地 macOS/Linux 均通过 **134 组原生测试**及上述检查。两个 CI 平台均执行该检查。
+报告保留参考/实现身份、精确参数、stdout/stderr 字节、退出码、
+认证请求 trace 和耗时。命令白名单仅包含会话维护、参考发现及这两个 DCMI 读取；适配器只绑定
+本机。未发布 Mooncakes 包。
+
+Pinned sources: [DCMI requests, tables and rendering](https://github.com/ipmitool/ipmitool/blob/19d78782d795d0cf4ceefe655f616210c9143e62/lib/ipmi_dcmi.c),
+[DCMI group and command identifiers](https://github.com/ipmitool/ipmitool/blob/19d78782d795d0cf4ceefe655f616210c9143e62/include/ipmitool/ipmi_dcmi.h),
+[VITA initialization](https://github.com/ipmitool/ipmitool/blob/19d78782d795d0cf4ceefe655f616210c9143e62/lib/ipmi_vita.c).

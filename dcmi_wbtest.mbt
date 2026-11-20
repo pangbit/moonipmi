@@ -1,0 +1,84 @@
+///|
+test "DCMI capabilities validate selector layouts conformance and revision" {
+  let platform = Response::{
+    completion_code: 0,
+    data: b"\xdc\x01\x00\x02\x0f\x01\x3f\x00",
+  }.dcmi_capabilities(1)
+  assert_eq(platform.conformance, 1)
+  assert_eq(platform.revision, 2)
+  assert_eq(platform.raw, b"\xdc\x01\x00\x02\x0f\x01\x3f\x00")
+  let node = Response::{
+    completion_code: 0,
+    data: b"\xdc\x01\x05\x02\x01\x05\x0f\x1e\x41\x43\x47\x4f\x5e\x81\x00\x00",
+  }.dcmi_capabilities(5)
+  assert_eq(node.conformance, 0x0501)
+  assert_eq(node.raw[12], 94)
+  for
+    raw in [
+      b"", b"\xdc\x01\x00", b"\x57\x01\x00\x02\x00\x00\x00\x00", b"\xdc\x02\x00\x02\x00\x00\x00\x00",
+      b"\xdc\x00\x00\x02\x00\x00\x00\x00", b"\xdc\x01\x00\x03\x00\x00\x00\x00",
+    ] {
+    rejected(() => {
+      ignore(Response::{ completion_code: 0, data: raw, }.dcmi_capabilities(1))
+    })
+  }
+  rejected(() => {
+    ignore(
+      Response::{ completion_code: 0xc1, data: Bytes::make(7, 0), }.dcmi_capabilities(
+        1,
+      ),
+    )
+  })
+}
+
+///|
+test "DCMI temperature pages preserve sign magnitude instances and ranges" {
+  let page = Response::{
+    completion_code: 0,
+    data: b"\xdc\x02\x02\x2a\x01\x85\x02",
+  }.dcmi_temperatures(0x40, 0)
+  assert_eq(page.total_instances, 2)
+  assert_eq(page.readings.length(), 2)
+  assert_eq(page.readings[0], {
+    entity: 0x40,
+    instance: 1,
+    negative: false,
+    magnitude: 42,
+  })
+  assert_eq(page.readings[1], {
+    entity: 0x40,
+    instance: 2,
+    negative: true,
+    magnitude: 5,
+  })
+  let empty = Response::{ completion_code: 0, data: b"\xdc\x00\x00", }.dcmi_temperatures(
+    0x41, 0,
+  )
+  assert_eq(empty.total_instances, 0)
+  assert_eq(empty.readings.length(), 0)
+  for
+    raw in [
+      b"", b"\xdc\x00", b"\x57\x00\x00", b"\xdc\x01\x01\x2a", b"\xdc\x01\x02\x2a\x01",
+      b"\xdc\x09\x00\x2a\x01\x02\x03\x04\x05\x06\x07\x08\x09",
+    ] {
+    rejected(() => {
+      ignore(
+        Response::{ completion_code: 0, data: raw, }.dcmi_temperatures(0x40, 0),
+      )
+    })
+  }
+  rejected(() => {
+    ignore(
+      Response::{ completion_code: 0, data: b"\xdc\x02\x02\x2a\x01\x85\x02", }.dcmi_temperatures(
+        0x40, 1,
+      ),
+    )
+  })
+  rejected(() => {
+    ignore(
+      Response::{ completion_code: 0xcb, data: b"\xdc\x00\x00", }.dcmi_temperatures(
+        0x40, 0,
+      ),
+    )
+  })
+}

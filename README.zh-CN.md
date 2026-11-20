@@ -31,6 +31,9 @@
 - 当前/ID/句柄/槽位会话信息及有界枚举，解释 LAN/串口布局并保留参考差异；
   `session info active/all/id/handle` CLI 为有效布局提供参考文本/CSV 和 handle 低 8 位截断，
   见 [会话读取](docs/SESSIONS.md)。
+- 严格 DCMI 能力解码及带符号 inlet/CPU/baseboard 温度读取；`dcmi discover` 与
+  `dcmi get_temp_reading` CLI 对齐已定义参考文本、完成码诊断和请求序列，保留有界采集及
+  明确的畸形响应差异，见 [DCMI 读取](docs/DCMI.md)。
 - 通道认证能力查询及不清零的 LAN 统计，不改变会话安全策略；`channel authcap` CLI 对齐参考文本和
   完成码触发的一次回退，SDK 默认仍为单次查询，见 [网络状态读取](docs/NETWORK_STATUS.md)。
 - 选定 IPv4 地址/来源、掩码、MAC、网关及 VLAN 读取，保留各参数修订/错误及组合时限，见 [LAN IPv4 读取](docs/LAN_IPV4.md)。
@@ -109,6 +112,8 @@ SDR/sensor 命令仍不支持。`fru print/list <id>` 输出基础 ASCII 清单�
 对齐参考前 12 条显示上限，SDK 保留全部记录。`session info active/all/id/handle`
 为有效会话布局提供参考文本/CSV 和 handle 低 8 位截断。`channel authcap` 新增参考能力输出和
 完成码触发的一次回退，SDK 默认仍为单次查询，认证角色不变。
+[`dcmi discover` 与 `dcmi get_temp_reading`](docs/DCMI.md)新增能力文本、带符号温度和完成码跳过实体，
+分页请求与参考一致。
 `chassis policy list` 及其[类型化查询 API](docs/POWER_RESTORE_POLICIES.md)通过固定 NO_CHANGE
 请求列出支持的电源恢复策略。
 `chassis restart_cause` [输出已存重启原因](docs/RESTART_CAUSE_CLI.md)，包含保留值文本，不发起重启。

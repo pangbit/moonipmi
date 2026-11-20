@@ -290,6 +290,22 @@ on a specific commit.
 九项故障无部分输出及八项本地安全边界。范围及复现见 [SDR 文档](SDR.md)。
 本地结果不替代确切提交的 CI 证据。
 
+## DCMI capability and temperature reads / DCMI 能力与温度读取
+
+The direct CLI now supports `dcmi discover` and `dcmi get_temp_reading`. Its
+checker passed **34 executions / 17 leaves** on local macOS and Linux and runs
+on both CI platforms: nine complete stdout/stderr/exit/read-sequence matches,
+four partial-output differences and four response-length differences. Capability
+selectors 1–4, signed inlet/CPU/baseboard temperatures, completion-only entity
+skips and reference pagination match for defined cases. Strict layouts and
+changing-total checks remain explicit. See [scope and evidence](DCMI.md).
+
+直接 CLI 现已支持 `dcmi discover` 与 `dcmi get_temp_reading`。检查器在本地 macOS/Linux
+均通过 **34 次执行、17 个叶项**，并接入双平台 CI：九项完整 stdout/stderr/退出/读取序列对照、
+四项部分输出差异和四项响应长度差异。能力选择器 1–4、带符号 inlet/CPU/baseboard 温度、
+完成码跳过实体及参考分页在已定义场景一致，严格布局和总数变化校验继续单列。
+范围及证据见 [DCMI](DCMI.md)。
+
 ## Not verified / 尚未验证
 
 No real hardware BMC, production network, platform certification, exhaustive IPMI

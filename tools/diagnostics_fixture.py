@@ -157,3 +157,68 @@ class Diagnostics:
                 record = record[:-1]
             return struct.pack("<H", next_id) + record, 0
         return None
+
+
+DCMI_CAPABILITIES = {
+    1: bytes([0xdc, 1, 5, 1, 0x0f, 1, 0x3f, 0]),
+    2: bytes([0xdc, 1, 5, 1, 0x34, 0x12, 7, 7]),
+    3: bytes([0xdc, 1, 5, 1, 0x40, 0x21, 0, 0]),
+    4: bytes([0xdc, 1, 5, 1, 1, 2, 0xff, 0]),
+    5: bytes([0xdc, 1, 5, 2, 1, 5, 15, 30, 65, 67, 71, 79, 94, 129, 0, 0]),
+}
+DCMI_TEMPERATURES = {
+    0x40: [(1, 42), (2, 0x85)],
+    0x41: [(1, 0x80), (2, 0x7f), (3, 40)],
+    0x42: [(1, 25)],
+}
+
+
+class Dcmi:
+    def __init__(self, *, fault=None):
+        self.fault = fault
+        self.capabilities = dict(DCMI_CAPABILITIES)
+        self.temperatures = {key: list(value) for key, value in DCMI_TEMPERATURES.items()}
+        self.requests = []
+
+    def command(self, netfn, command, data):
+        if netfn == 0x2c and command == 0 and data == b"\x03":
+            assert data == b"\x03"
+            return bytes([0x03, 0, 0, 0, 1]), 0
+        if netfn == 0x2c and command == 0x40:
+            assert data == b"\x03"
+            return bytes([0x03, 0, 0x20, 0, 0, 0, 0]), 0
+        if netfn != 0x2c or command not in (1, 0x10):
+            return None
+        self.requests.append((command, data.hex()))
+        if command == 1:
+            assert data[0] == 0xdc and len(data) == 2
+            selector = data[1]
+            if self.fault == "capability-error" and selector == 2:
+                return b"", 0xd4
+            response = self.capabilities[selector]
+            if self.fault == "capability-short" and selector == 2:
+                return response[:6], 0
+            if self.fault == "capability-extra" and selector == 2:
+                return response + b"\x00", 0
+            if self.fault == "capability-conformance" and selector == 2:
+                return bytes([0xdc, 0, 0]) + response[3:], 0
+            if self.fault == "capability-revision" and selector == 2:
+                return response[:2] + bytes([response[2] + 1]) + response[3:], 0
+            return response, 0
+        assert len(data) == 5 and data[0] == 0xdc and data[1] == 1 and data[4] == 0
+        entity, instance = data[2], data[3]
+        if self.fault == "temperature-error" and entity == 0x41:
+            return b"", 0xcb
+        readings = self.temperatures[entity]
+        total = len(readings)
+        chunk = readings[instance:instance + 8]
+        response = bytearray([0xdc, total, len(chunk)])
+        for reading_instance, temperature in chunk:
+            response.extend([temperature, reading_instance])
+        if self.fault == "temperature-short" and entity == 0x40:
+            response = response[:-1]
+        if self.fault == "temperature-count" and entity == 0x40:
+            response[2] += 1
+        if self.fault == "temperature-count-change" and entity == 0x40 and instance:
+            response[1] += 1
+        return bytes(response), 0

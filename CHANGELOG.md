@@ -2,6 +2,14 @@
 
 ## Unreleased / 未发布
 
+- Add strict DCMI capability decoding and read-only `dcmi discover` /
+  `dcmi get_temp_reading` CLIs with reference selectors, output, signed
+  temperatures, entity completion diagnostics and pagination. Retain bounded
+  acquisition and explicit malformed-length/changing-total differences.
+- 新增严格 DCMI 能力解码及只读 `dcmi discover` / `dcmi get_temp_reading` CLI，
+  对齐参考选择器、输出、带符号温度、实体完成码诊断和分页；保留有界采集及明确的
+  坏长度/总数变化差异。
+
 - Add `channel authcap` CLI with reference capability text, all authentication
   masks and a completion-only single fallback from `8e02` to `0e02`. Preserve
   the SDK's single-query default, strict eight-byte responses and fail-closed

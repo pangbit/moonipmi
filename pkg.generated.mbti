@@ -246,6 +246,11 @@ pub async fn Client::chassis_capabilities(Self) -> ChassisCapabilities
 pub async fn Client::close(Self) -> Unit
 pub async fn Client::close_response(Self) -> Response
 pub async fn Client::connect(@socket.Addr, Bytes, Bytes, timeout_ms? : Int32) -> Self
+pub async fn Client::dcmi_capabilities(Self, Int32) -> DcmiCapabilities
+pub async fn Client::dcmi_temperature_readings(Self) -> Array[DcmiTemperatureReading]
+pub async fn Client::dcmi_temperature_report(Self) -> DcmiTemperatureReport
+pub async fn Client::dcmi_temperatures(Self, Int32, entity_instance? : Int32) -> DcmiTemperaturePage
+pub async fn Client::dcmi_temperatures_response(Self, Int32, entity_instance? : Int32) -> Response
 pub async fn Client::device_guid(Self) -> DeviceGuid
 pub async fn Client::device_guid_response(Self) -> Response
 pub async fn Client::find_lan_channel(Self, start? : Byte, timeout_ms? : Int32) -> Int32?
@@ -292,6 +297,56 @@ pub async fn Client::user_name(Self, Int32) -> UserName
 pub async fn Client::user_record(Self, Int32, channel? : Int32, timeout_ms? : Int32) -> UserRecord
 pub async fn Client::users(Self, channel? : Int32, mode? : UserListMode, max_users? : Int32, timeout_ms? : Int32) -> Array[UserRecord]
 pub async fn Client::watchdog_timer(Self) -> WatchdogTimer
+
+#derive(Eq, @debug.Debug)
+pub struct DcmiCapabilities {
+  selector : Int32
+  conformance : Int32
+  revision : Int32
+  raw : Bytes
+}
+pub fn DcmiCapabilities::equal(Self, Self) -> Bool
+pub fn DcmiCapabilities::not_equal(Self, Self) -> Bool
+pub fn DcmiCapabilities::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct DcmiEntityCompletion {
+  entity : Int32
+  completion_code : Int32
+}
+pub fn DcmiEntityCompletion::equal(Self, Self) -> Bool
+pub fn DcmiEntityCompletion::not_equal(Self, Self) -> Bool
+pub fn DcmiEntityCompletion::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct DcmiTemperaturePage {
+  total_instances : Int32
+  readings : Array[DcmiTemperatureReading]
+  raw : Bytes
+}
+pub fn DcmiTemperaturePage::equal(Self, Self) -> Bool
+pub fn DcmiTemperaturePage::not_equal(Self, Self) -> Bool
+pub fn DcmiTemperaturePage::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct DcmiTemperatureReading {
+  entity : Int32
+  instance : Int32
+  negative : Bool
+  magnitude : Int32
+}
+pub fn DcmiTemperatureReading::equal(Self, Self) -> Bool
+pub fn DcmiTemperatureReading::not_equal(Self, Self) -> Bool
+pub fn DcmiTemperatureReading::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct DcmiTemperatureReport {
+  readings : Array[DcmiTemperatureReading]
+  skipped_entities : Array[DcmiEntityCompletion]
+}
+pub fn DcmiTemperatureReport::equal(Self, Self) -> Bool
+pub fn DcmiTemperatureReport::not_equal(Self, Self) -> Bool
+pub fn DcmiTemperatureReport::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct DecodedGuid {
@@ -802,6 +857,8 @@ pub fn Response::channel_cipher_page(Self) -> ChannelCipherPage raise ProtocolEr
 pub fn Response::channel_info(Self) -> ChannelInfo raise ProtocolError
 pub fn Response::chassis_capabilities(Self) -> ChassisCapabilities raise ProtocolError
 pub fn Response::chassis_status(Self) -> ChassisStatus raise ProtocolError
+pub fn Response::dcmi_capabilities(Self, Int32) -> DcmiCapabilities raise ProtocolError
+pub fn Response::dcmi_temperatures(Self, Int32, Int32) -> DcmiTemperaturePage raise ProtocolError
 pub fn Response::device_guid(Self) -> DeviceGuid raise ProtocolError
 pub fn Response::device_id(Self) -> DeviceId raise ProtocolError
 pub fn Response::equal(Self, Self) -> Bool

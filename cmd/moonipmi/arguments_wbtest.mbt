@@ -450,6 +450,35 @@ test "CLI parses authentication capabilities and rejects invalid privileges" {
 }
 
 ///|
+test "CLI parses DCMI reads and rejects other operations" {
+  let prefix = ["-E", "-H127.0.0.1", "-Utester"]
+  for args in [["dcmi", "discover"], ["dcmi", "get_temp_reading"]] {
+    guard invocation(prefix + args)
+      is Read(options, DcmiDiscover | DcmiGetTempReading) else {
+      fail("expected DCMI read")
+    }
+    assert_eq(options.channel, None)
+  }
+  for
+    args in [
+      ["dcmi", "discover", "ignored"],
+      ["dcmi", "get_temp_reading", "ignored"],
+      ["dcmi", "power", "reading"],
+      ["dcmi", "power", "set_limit", "100"],
+      ["dcmi", "power", "activate"],
+      ["dcmi", "sensors"],
+      ["dcmi", "asset_tag"],
+      ["dcmi", "set_asset_tag", "tag"],
+      ["dcmi", "set_mc_id_string", "id"],
+    ] {
+    let result = Ok(invocation(prefix + args)) catch { error => Err(error) }
+    guard result is Err(_) else {
+      fail("unsupported DCMI invocation was accepted")
+    }
+  }
+}
+
+///|
 test "CLI parses session selectors and uint32 bounds" {
   let prefix = ["-E", "-H127.0.0.1", "-Utester"]
   guard invocation(prefix + ["session", "info", "active"])

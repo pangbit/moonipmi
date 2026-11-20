@@ -40,6 +40,10 @@ Use only on explicitly authorised systems and isolated management networks.
   LAN/serial layouts and retained reference differences. `session info active/all/id/handle`
   CLIs add reference text/CSV and handle low-byte truncation for valid layouts.
   See [session reads](docs/SESSIONS.md).
+- Strict DCMI capability decoding and signed inlet/CPU/baseboard temperature reads.
+  `dcmi discover` and `dcmi get_temp_reading` CLIs match defined reference text,
+  completion diagnostics and request sequences, with bounded acquisition and
+  explicit malformed-response differences. See [DCMI reads](docs/DCMI.md).
 - Channel authentication capability queries and non-clearing LAN statistics,
   without changing session security. The `channel authcap` CLI matches reference
   text and its completion-only single fallback while the SDK retains its
@@ -150,6 +154,8 @@ preserving all records in the SDK. `session info active/all/id/handle` adds
 reference text/CSV for valid session layouts and handle low-byte truncation.
 `channel authcap` adds reference capability output and one completion-only
 fallback without changing the SDK's single-query default or authenticated role.
+[`dcmi discover` and `dcmi get_temp_reading`](docs/DCMI.md) add capability text,
+signed temperatures and completion-only entity skips with reference pagination.
 `chassis policy list` and its [typed query API](docs/POWER_RESTORE_POLICIES.md)
 list supported restore policies using the fixed NO_CHANGE request.
 `chassis restart_cause` [prints the stored cause](docs/RESTART_CAUSE_CLI.md),

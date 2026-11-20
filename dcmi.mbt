@@ -1,0 +1,230 @@
+///|
+#derive(Eq, @debug.Debug)
+pub struct DcmiCapabilities {
+  selector : Int32
+  conformance : Int32
+  revision : Int32
+  raw : Bytes
+}
+
+///|
+pub extend DcmiCapabilities with Eq::{equal, not_equal}
+
+///|
+pub extend DcmiCapabilities with @debug.Debug::{to_repr}
+
+///|
+pub fn Response::dcmi_capabilities(
+  self : Response,
+  selector : Int32,
+) -> DcmiCapabilities raise ProtocolError {
+  guard self.completion_code == 0 else {
+    raise invalid(
+      "Get DCMI Capabilities failed (completion code \{self.completion_code})",
+    )
+  }
+  let d = self.data
+  let required = if selector == 5 { 16 } else { 8 }
+  guard d.length() == required && d[0] == 0xdc else {
+    raise invalid("DCMI capabilities response layout is invalid")
+  }
+  let conformance = u16(d, 1)
+  guard conformance == 1 || conformance == 0x0101 || conformance == 0x0501 else {
+    raise invalid("unsupported DCMI conformance")
+  }
+  guard d[3] == 1 || d[3] == 2 else {
+    raise invalid("unsupported DCMI capabilities revision")
+  }
+  { selector, conformance, revision: d[3].to_int(), raw: d, }
+}
+
+///|
+pub async fn Client::dcmi_capabilities(
+  self : Client,
+  selector : Int32,
+) -> DcmiCapabilities {
+  guard selector >= 1 && selector <= 5 else {
+    raise invalid("DCMI capability selector must be in 1..5")
+  }
+  self
+  .exchange(0x2c, 1, Bytes::from_array([0xdc, selector.to_byte()]))
+  .dcmi_capabilities(selector)
+}
+
+///|
+#derive(Eq, @debug.Debug)
+pub struct DcmiTemperatureReading {
+  entity : Int32
+  instance : Int32
+  negative : Bool
+  magnitude : Int32
+}
+
+///|
+pub extend DcmiTemperatureReading with Eq::{equal, not_equal}
+
+///|
+pub extend DcmiTemperatureReading with @debug.Debug::{to_repr}
+
+///|
+#derive(Eq, @debug.Debug)
+pub struct DcmiTemperaturePage {
+  total_instances : Int32
+  readings : Array[DcmiTemperatureReading]
+  raw : Bytes
+}
+
+///|
+pub extend DcmiTemperaturePage with Eq::{equal, not_equal}
+
+///|
+pub extend DcmiTemperaturePage with @debug.Debug::{to_repr}
+
+///|
+pub fn Response::dcmi_temperatures(
+  self : Response,
+  entity : Int32,
+  entity_instance : Int32,
+) -> DcmiTemperaturePage raise ProtocolError {
+  guard self.completion_code == 0 else {
+    raise invalid(
+      "Get DCMI Temperature Readings failed (completion code \{self.completion_code})",
+    )
+  }
+  let d = self.data
+  guard d.length() >= 3 && (d.length() - 3) % 2 == 0 && d[0] == 0xdc else {
+    raise invalid("DCMI temperature response layout is invalid")
+  }
+  let total = d[1].to_int()
+  let count = d[2].to_int()
+  guard count <= 8 && d.length() == 3 + count * 2 else {
+    raise invalid("DCMI temperature response count is inconsistent")
+  }
+  guard entity_instance >= 0 &&
+    entity_instance <= total &&
+    count <= total - entity_instance else {
+    raise invalid("DCMI temperature instance range is inconsistent")
+  }
+  let readings = []
+  for index in 0..<count {
+    let at = 3 + index * 2
+    let raw = d[at].to_int()
+    readings.push({
+      entity,
+      instance: d[at + 1].to_int(),
+      negative: (raw & 128) != 0,
+      magnitude: raw & 127,
+    })
+  }
+  { total_instances: total, readings, raw: d, }
+}
+
+///|
+pub async fn Client::dcmi_temperatures_response(
+  self : Client,
+  entity : Int32,
+  entity_instance~ : Int32 = 0,
+) -> Response {
+  guard entity >= 0x40 && entity <= 0x42 else {
+    raise invalid("DCMI temperature entity must be inlet, CPU or baseboard")
+  }
+  guard entity_instance >= 0 && entity_instance <= 255 else {
+    raise invalid("DCMI temperature entity instance must be in 0..255")
+  }
+  self.exchange(
+    0x2c,
+    0x10,
+    Bytes::from_array([0xdc, 1, entity.to_byte(), entity_instance.to_byte(), 0]),
+  )
+}
+
+///|
+pub async fn Client::dcmi_temperatures(
+  self : Client,
+  entity : Int32,
+  entity_instance~ : Int32 = 0,
+) -> DcmiTemperaturePage {
+  self
+  .dcmi_temperatures_response(entity, entity_instance~)
+  .dcmi_temperatures(entity, entity_instance)
+}
+
+///|
+#derive(Eq, @debug.Debug)
+pub struct DcmiEntityCompletion {
+  entity : Int32
+  completion_code : Int32
+}
+
+///|
+pub extend DcmiEntityCompletion with Eq::{equal, not_equal}
+
+///|
+pub extend DcmiEntityCompletion with @debug.Debug::{to_repr}
+
+///|
+#derive(Eq, @debug.Debug)
+pub struct DcmiTemperatureReport {
+  readings : Array[DcmiTemperatureReading]
+  skipped_entities : Array[DcmiEntityCompletion]
+}
+
+///|
+pub extend DcmiTemperatureReport with Eq::{equal, not_equal}
+
+///|
+pub extend DcmiTemperatureReport with @debug.Debug::{to_repr}
+
+///|
+pub async fn Client::dcmi_temperature_report(
+  self : Client,
+) -> DcmiTemperatureReport {
+  errdefer self.abort()
+  @async.with_timeout(10000, async fn() {
+    let results = []
+    let skipped_entities = []
+    for entity in [0x40, 0x41, 0x42] {
+      let response = self.dcmi_temperatures_response(entity)
+      if response.completion_code != 0 {
+        skipped_entities.push({
+          entity,
+          completion_code: response.completion_code,
+        })
+        continue
+      }
+      let first = response.dcmi_temperatures(entity, 0)
+      if first.total_instances == 0 {
+        continue
+      }
+      let mut offset = 0
+      let mut remaining = first.total_instances
+      while remaining > 0 {
+        let count = if remaining < 8 { remaining } else { 8 }
+        let response = self.dcmi_temperatures_response(
+          entity,
+          entity_instance=offset,
+        )
+        if response.completion_code != 0 {
+          raise invalid(
+            "DCMI temperature page failed (completion code \{response.completion_code})",
+          )
+        }
+        let page = response.dcmi_temperatures(entity, offset)
+        guard page.total_instances == first.total_instances else {
+          raise invalid("DCMI temperature instance count changed during read")
+        }
+        results.append(page.readings)
+        offset += count
+        remaining -= count
+      }
+    }
+    { readings: results, skipped_entities, }
+  })
+}
+
+///|
+pub async fn Client::dcmi_temperature_readings(
+  self : Client,
+) -> Array[DcmiTemperatureReading] {
+  self.dcmi_temperature_report().readings
+}

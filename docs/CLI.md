@@ -10,12 +10,12 @@ and `chassis bootparam get <0..7> [set-selector]` plus explicit hex
 `sdr info`, `sdr list [all]`, `sensor list` and `sensor reading <id>...`,
 `fru print/list <id>`, `sel [info]`, `sel list`, `user summary`, `user list`,
 `channel authcap`, `channel getaccess`, `channel info`,
-`channel getciphers <ipmi|sol> [channel]` and `session info active/all/id/handle`
-read flows, and explicitly selected
+`channel getciphers <ipmi|sol> [channel]`, `session info active/all/id/handle`,
+`dcmi discover` and `dcmi get_temp_reading` read flows, and explicitly selected
 `chassis power` / `power` control actions. It uses typed LAN, management, chassis,
-SDR, FRU, SEL, channel/user/access and session APIs. This is a restricted CLI
+SDR, FRU, SEL, channel/user/access, session and DCMI APIs. This is a restricted CLI
 increment toward ipmitool 1.8.19, not full CLI or
-C04/C05/C06/C08/C09/C10/C11/C12/C14/C19/C20/C21 acceptance.
+C04/C05/C06/C08/C09/C10/C11/C12/C14/C19/C20/C21/C22 acceptance.
 
 未发布源码可构建原生命令行客户端 `cmd/moonipmi`，接入 `lan print`/`printconf`、
 `lan stats get [channel]`、`lan alert print [channel [destination]]`、`mc getenables`、`mc watchdog get`、
@@ -25,10 +25,10 @@ C04/C05/C06/C08/C09/C10/C11/C12/C14/C19/C20/C21 acceptance.
 （参数 7 名称取决于指定 IANA 数据），并接入 `sdr info`、`sdr list [all]`、`sensor list`、
 `sensor reading <id>...`、`fru print/list <id>`、`sel [info]`、`sel list`、
 `user summary`、`user list`、`channel authcap`、`channel getaccess`、`channel info`、
-`channel getciphers <ipmi|sol> [channel]` 与 `session info active/all/id/handle`
-只读流程及显式 `chassis power` / `power` 电源控制，使用类型化 LAN、管理状态、机箱、SDR、FRU、SEL、
-通道/用户访问和会话 API。
-这是向 ipmitool 1.8.19 对齐的受限 CLI 增量，尚未通过完整 CLI 或 C04/C05/C06/C08/C09/C10/C11/C12/C14/C19/C20/C21 验收。
+`channel getciphers <ipmi|sol> [channel]`、`session info active/all/id/handle`、
+`dcmi discover` 与 `dcmi get_temp_reading` 只读流程及显式 `chassis power` / `power` 电源控制，使用类型化 LAN、管理状态、机箱、SDR、FRU、SEL、
+通道/用户访问、会话和 DCMI API。
+这是向 ipmitool 1.8.19 对齐的受限 CLI 增量，尚未通过完整 CLI 或 C04/C05/C06/C08/C09/C10/C11/C12/C14/C19/C20/C21/C22 验收。
 
 ```sh
 moon build cmd/moonipmi --target native --deny-warn --frozen
@@ -84,12 +84,14 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `session info active` / `session info all` | Current or bounded slot enumeration with valid count/header/LAN/Serial layouts / 当前或有界槽位枚举，支持有效计数/头部/LAN/Serial 布局 |
 | `session info id <uint32>` | Full uint32 ID including `0xffffffff` / 完整 uint32 ID，包含 `0xffffffff` |
 | `session info handle <uint32>` | Reference low-byte truncation; SDK keeps 0..255 / 按参考截断低 8 位，SDK 仍限制 0..255 |
+| `dcmi discover` | Reference capability selectors 1–4 and complete normal text / 按参考读取能力选择器 1–4，输出完整正常文本 |
+| `dcmi get_temp_reading` | Signed inlet/CPU/baseboard readings, entity completion diagnostics and reference pagination / 带符号 inlet/CPU/baseboard 读数、实体完成码诊断及参考分页 |
 | `chassis power status` / `power status` | The same read and complete-layout decoder; one reference power-state line / 同一读取和完整布局解码器，输出参考单行电源状态 |
 | `chassis power <action>` / `power <action>` | Explicit on/up/off/down/cycle/reset/diag/soft/acpi through `00/02`; reference text, state, completion and close behavior / 通过 `00/02` 执行显式电源操作，保留参考文本、状态、完成码和关闭行为 |
 | `-H`, `-p` | Required single hostname/address; UDP port defaults to 623, accepts 1..65535; dependency resolver selects one address / 必填单个主机名或地址，端口默认 623、允许 1..65535，由依赖解析一个地址 |
 | `-U`, `-E` | Required username and environment-password flag; UTF-8 1..16 / 1..20 bytes; `IPMITOOL_PASSWORD` takes precedence over `IPMI_PASSWORD`, including an empty primary value that is rejected / 用户名及环境凭据开关必填，UTF-8 长度分别为 1..16 / 1..20 字节，首个变量优先，即使其为空也不改用后备值 |
 | `-I lanplus`, `-C 17`, `-L USER[+]` | Only supported interface/suite/privilege; current SDK defaults and RAKP role `0x02` retained / 仅支持该接口/套件/权限，保留当前 SDK 默认值与 RAKP role `0x02` |
-| `-N`, `-R` | Exchange seconds 1..60 (default 2); only `-R 1`; no retry; multi-read LAN, SDR/sensor, FRU, SEL-list, user, channel-cipher and session-enumeration acquisitions also have a 10-second overall limit, excluding resolution/login/close; other commands use their documented request flows / 单次交换时限 1..60 秒（默认 2），只接受 `-R 1`、不重试；多次读取的 LAN、SDR/sensor、FRU、SEL 清单、用户、通道套件及会话枚举另有 10 秒整体采集时限，不含解析/登录/关闭；其他命令使用各自文档定义的请求流程 |
+| `-N`, `-R` | Exchange seconds 1..60 (default 2); only `-R 1`; no retry; multi-read LAN, SDR/sensor, FRU, SEL-list, user, channel-cipher, session-enumeration and DCMI-temperature acquisitions also have a 10-second overall limit, excluding resolution/login/close; other commands use their documented request flows / 单次交换时限 1..60 秒（默认 2），只接受 `-R 1`、不重试；多次读取的 LAN、SDR/sensor、FRU、SEL 清单、用户、通道套件、会话枚举及 DCMI 温度采集另有 10 秒整体时限，不含解析/登录/关闭；其他命令使用各自文档定义的请求流程 |
 | `-c` | `sensor reading`, `sel list`, `user summary`/`user list`, `channel getciphers` and `session info` select reference CSV; other implemented reads retain their current reference-scoped output, including existing list CSV / `sensor reading`、`sel list`、`user summary`/`user list`、`channel getciphers` 与 `session info` 选择参考 CSV；其他已实现读取保留当前限定范围输出，既有清单仍输出 CSV |
 | `-h`, `-V` | Local help and moonipmi identity, with no connection; not ipmitool help/version equivalence / 本地帮助及 moonipmi 身份，不连接；尚非参考帮助/版本一致 |
 
@@ -445,6 +447,26 @@ response difference and two short-response observations. See
 检查器每平台记录 **200 次执行、100 个叶项**：94 项完整输出/读取序列对照、
 三项回退失败拒绝、一项额外响应差异和两项短响应观察。范围及证据见 [NETWORK_STATUS](NETWORK_STATUS.md)。
 
+## DCMI capabilities and temperatures / DCMI 能力与温度
+
+`dcmi discover` reads reference capability selectors 1–4 and prints their
+complete normal text. `dcmi get_temp_reading` probes inlet, CPU and baseboard
+counts, then uses the reference's entity-instance offsets and page size. Signed
+values, negative zero, skipped-entity diagnostics and the final blank line match.
+The checker records **34 executions / 17 leaves per platform**: nine complete
+stdout/stderr/exit/read-sequence matches, four partial-output differences and
+four response-length differences. Strict group/layout/count/total validation
+prevents unchecked malformed-data reads; later failures produce no partial
+MoonBit report. Other DCMI/NM commands and writes are excluded. See
+[DCMI scope and evidence](DCMI.md).
+
+`dcmi discover` 按参考读取能力选择器 1–4 并输出完整正常文本；`dcmi get_temp_reading`
+先探测 inlet/CPU/baseboard 数量，再按参考实体实例偏移及页大小读取。带符号值、负零、
+跳过实体诊断和末尾空行均对齐。检查器每平台记录 **34 次执行、17 个叶项**：九项完整
+stdout/stderr/退出/读取序列对照、四项部分输出差异和四项响应长度差异。严格组标识/布局/
+数量/总数校验避免读取畸形数据之外的内存，后续失败不输出本库部分报告。其他 DCMI/NM 命令
+和写入不在范围内，详见 [DCMI 范围与证据](DCMI.md)。
+
 ## Channel info and cipher lists / 通道信息与套件列表
 
 `channel info` prints complete medium/protocol/session/vendor fields and reads
@@ -575,6 +597,10 @@ python3 tools/session_check.py --cli \
   --reference-profile _build/ipmitool-reference/profile.json \
   --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
   --output _build/session-cli-comparison.json
+python3 tools/diagnostics_check.py --dcmi \
+  --reference-profile _build/ipmitool-reference/profile.json \
+  --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
+  --output _build/dcmi-cli-comparison.json
 python3 tools/channel_check.py --cli \
   --reference-profile _build/ipmitool-reference/profile.json \
   --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
