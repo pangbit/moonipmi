@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare LAN6 support and enables with fixed ipmitool on synthetic loopback."""
+"""Compare LAN6 read selectors with fixed ipmitool on synthetic loopback."""
 import argparse
 import json
 
@@ -28,11 +28,21 @@ def support_text(ipv6_only, dual_stack, alerts):
     ).encode()
 
 
+def status_text(static_max, dynamic_max, dhcpv6, slaac):
+    return (
+        "IPv6 Status:\n"
+        f"    Static address max:  {static_max}\n"
+        f"    Dynamic address max: {dynamic_max}\n"
+        f"    DHCPv6 support:      {dhcpv6}\n"
+        f"    SLAAC support:       {slaac}\n"
+    ).encode()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--moon-client", required=True)
     parser.add_argument("--output", required=True)
-    parser.add_argument("--selector", choices=("support", "enables"), default="support")
+    parser.add_argument("--selector", choices=("support", "enables", "status"), default="support")
     reference_profile.add_arguments(parser)
     args = parser.parse_args()
     ipmitool, reference = reference_profile.resolve(args)
@@ -40,6 +50,7 @@ def main():
     selector, field_name = {
         "support": (50, "IPv6/IPv4 Support"),
         "enables": (51, "IPv6/IPv4 Addressing Enables"),
+        "status": (55, "IPv6 Status"),
     }[args.selector]
 
     def check(name, channel, data, completion, stdout, error=b"", *, token=None, reference_peer=True):
@@ -79,6 +90,9 @@ def main():
         for value, mode in [(0, "ipv4"), (1, "ipv6"), (2, "both")]:
             stdout = f"{field_name}: {mode}\n".encode()
             check(mode, 14, bytes([0x11, value]), 0, stdout)
+    elif args.selector == "status":
+        check("dhcpv6", 14, b"\x11\x02\x07\xfd", 0, status_text(2, 7, "yes", "no"))
+        check("slaac", 1, b"\x11\x00\xff\x02", 0, status_text(0, 255, "no", "yes"))
     else:
         check("dual-stack", 1, b"\x11\xfa", 0, support_text("no", "yes", "no"))
         check("ipv6-and-alerts", 14, b"\x21\xfd\x99", 0, support_text("yes", "no", "yes"), token="0x0e")
@@ -86,6 +100,9 @@ def main():
     if args.selector == "support":
         check("unavailable-channel", 14, b"", 0xcc, b"", b"Invalid data field in request")
         check("missing-flags", 1, b"\x11", 0, b"", b"invalid response length", reference_peer=False)
+    elif args.selector == "status":
+        check("missing-status-flags", 14, b"\x11\x02\x07", 0, b"", b"invalid response length",
+              reference_peer=False)
 
     with open(args.output, "w") as output:
         json.dump({

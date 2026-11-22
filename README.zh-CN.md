@@ -100,8 +100,9 @@ python3 tools/interop.py _build/native/debug/build/examples/loopback/loopback.ex
 未发布源码也可用 `moon build cmd/moonipmi --target native` 构建[含显式机箱电源控制的管理 CLI](docs/CLI.md)，
 支持 `lan print`/`printconf`、`lan stats get [channel]` 和
 `lan alert print [channel [destination]]`。`lan6 print <channel> support` 显示指定通道的 IPv4/IPv6 支持能力，
-`lan6 print <channel> enables` 显示配置的地址启用模式。
-[在合成通道上运行两条 LAN6 查询](docs/DEMO.md#lan6)。
+`lan6 print <channel> enables` 显示配置的地址启用模式，
+`lan6 print <channel> status` 显示 IPv6 地址容量上限及 DHCPv6/SLAAC 支持情况。
+[在合成通道上查询支持能力和启用模式](docs/DEMO.md#lan6)。
 
 另支持
 `mc getenables`、`mc watchdog get`、`mc selftest`（也接受 `bmc` 别名）及 `chassis selftest`。

@@ -366,6 +366,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     let field = match command[3].to_lower() {
       "support" => Lan6Field::Support
       "enables" => AddressingEnables
+      "status" => AddressStatus
       _ => raise CliError("unsupported read command; see -h")
     }
     Lan6Print(field, number(command[2], 1, 14))

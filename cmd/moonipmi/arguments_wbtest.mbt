@@ -724,6 +724,10 @@ test "CLI parses only explicit LAN6 print selectors" {
     is Read(_, Lan6Print(AddressingEnables, 12)) else {
     fail("expected explicit LAN6 addressing enables")
   }
+  guard invocation(prefix + ["lan6", "print", "1", "STATUS"])
+    is Read(_, Lan6Print(AddressStatus, 1)) else {
+    fail("expected explicit LAN6 address status")
+  }
   for
     args in [
       ["lan6", "print"],
@@ -734,6 +738,7 @@ test "CLI parses only explicit LAN6 print selectors" {
       ["lan6", "print", "enables"],
       ["lan6", "print", "14", "traffic_class"],
       ["lan6", "print", "14", "enables", "0"],
+      ["lan6", "print", "14", "status", "0"],
       ["lan6", "set", "14", "enables", "both"],
     ] {
     let result = Ok(invocation(prefix + args)) catch { error => Err(error) }

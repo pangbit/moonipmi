@@ -259,6 +259,7 @@ pub async fn Client::fru_inventory(Self, Byte, max_bytes? : Int32, timeout_ms? :
 pub async fn Client::global_enables(Self) -> GlobalEnables
 pub async fn Client::identify(Self, IdentifyRequest) -> Response
 pub async fn Client::lan6_enables_response(Self, Int32) -> Response
+pub async fn Client::lan6_status_response(Self, Int32) -> Response
 pub async fn Client::lan6_support_response(Self, Int32) -> Response
 pub async fn Client::lan_alert_count(Self, channel? : Int32) -> LanAlertCount
 pub async fn Client::lan_alert_destination(Self, Int32, Int32, timeout_ms? : Int32) -> LanAlertDestination
