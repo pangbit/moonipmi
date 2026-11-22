@@ -12,6 +12,11 @@ Linux/macOS CI and an independent synthetic loopback BMC exchange pass.
 No real hardware BMC has been tested, and this is not a security-audited client.
 Use only on explicitly authorised systems and isolated management networks.
 
+## Quickstart
+
+- Install the published `0.1.0` SDK in a new module and run an offline example. [Native SDK quickstart](docs/QUICKSTART.md).
+- Build the current Git checkout and try the synthetic BMC. [Read-only CLI walkthrough](docs/DEMO.md).
+
 ## Scope
 
 - Cipher suite **17 only**: RAKP-HMAC-SHA256 / HMAC-SHA256-128 / AES-CBC-128.
@@ -106,8 +111,9 @@ python3 tools/interop.py _build/native/debug/build/examples/loopback/loopback.ex
 
 The last command starts a **loopback-only synthetic BMC**, runs the example
 client, verifies the handshake and all three reads, and closes the session. It
-never contacts a real BMC. `tools/vectors.py` independently regenerates the
-synthetic RAKP/KDF/packet vectors using Python HMAC and the OpenSSL CLI.
+never contacts a real BMC. The packaged protocol loopback example includes
+`tools/interop.py`. From a Git source checkout, `tools/vectors.py` regenerates
+the synthetic RAKP/KDF/packet vectors using Python HMAC and the OpenSSL CLI.
 
 ### Native dependency configuration
 
@@ -117,8 +123,8 @@ It only reads installed metadata: no downloads, installation or environment logs
 On Homebrew macOS it can locate `openssl@3` automatically. Downstream users need
 the same installed dependencies; they do **not** need machine paths or a custom
 compiler wrapper in their manifest. This toolchain API may change; the CI pins
-our tested toolchain. Both default build and an independent downstream module
-have been checked. The native target is required; this is not a zero-C library.
+our tested toolchain. Use the native target for the SDK and its C stubs.
+[Run the offline example in an independent module](docs/QUICKSTART.md).
 
 ## Use
 

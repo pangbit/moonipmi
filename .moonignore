@@ -12,7 +12,8 @@ _build/
 **/__pycache__/
 **/*.pyc
 
-# Reference validation runs from the Git source checkout.
+# Reference validation and vector generation run from the Git source checkout.
+tools/vectors.py
 tools/go-reference/
 tools/go_interop.py
 tools/compare_clients.py

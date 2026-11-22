@@ -10,6 +10,11 @@
 **当前是经过测试的早期子集，不是完整 IPMI 实现。** 已通过 Linux/macOS CI 和独立合成本地 BMC
 交互；未测试真实硬件 BMC，未经过安全审计。仅用于明确授权的系统和隔离管理网络。
 
+## 快速入门
+
+- 在新模块中安装已发布的 `0.1.0` SDK 并运行离线示例。[原生 SDK 快速入门](docs/QUICKSTART.md)。
+- 构建当前 Git 源码并体验合成 BMC。[只读 CLI 演示](docs/DEMO.md)。
+
 ## 范围
 
 - **仅套件 17**：RAKP-HMAC-SHA256 / HMAC-SHA256-128 / AES-CBC-128。
@@ -78,15 +83,16 @@ python3 tools/interop.py _build/native/debug/build/examples/loopback/loopback.ex
 ```
 
 最后一条命令只在**本机 loopback** 启动合成 BMC，运行客户端示例，校验握手、三项读取和关闭会话，
-不会访问真实 BMC。`tools/vectors.py` 用 Python HMAC 与 OpenSSL CLI 独立重新生成合成 RAKP/KDF/报文向量。
+不会访问真实 BMC。包内的协议回环示例随附 `tools/interop.py`。在 Git 源码检出中，`tools/vectors.py`
+使用 Python HMAC 和 OpenSSL CLI 重新生成合成 RAKP/KDF/报文向量。
 
 ### 原生依赖配置
 
 `build.py` 使用 MoonBit 官方文档中的**实验性原生 prebuild 配置**，通过 `pkg-config` 查找 OpenSSL，
 并向消费方传递 `libcrypto` 链接设置。它仅查询已安装依赖，不下载、不安装，也不记录环境变量。
 在 Homebrew macOS 上可自动定位 `openssl@3`。消费方需要安装相同依赖，**无需**在清单写入本机路径或配置
-自定义编译器包装器。此工具链 API 可能变化，CI 固定已测试工具链。默认构建和独立消费方模块均已验证。
-仅支持 native，不能称为完全不依赖 C 的库。
+自定义编译器包装器。CI 固定工具链以适配此实验性接口。SDK 和 C 存根使用 native 目标。
+[在独立模块运行离线示例](docs/QUICKSTART.md)。
 
 ## 使用
 
