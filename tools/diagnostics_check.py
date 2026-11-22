@@ -129,10 +129,7 @@ def cli_main(args, ipmitool, reference):
     compare("csv-and-trailing", ["fru", "print", "0", "ignored"], options=COMPACT)
 
     def extra_fields(model):
-        model.fru = fixture.make_fru(
-            chassis_fields=fixture.CHASSIS_FIELDS + ["C-EXTRA"],
-            board_fields=fixture.BOARD_FIELDS + ["B-EXTRA"],
-            product_fields=fixture.PRODUCT_FIELDS + ["P-EXTRA"])
+        model.fru = fixture.fru_with_extras()
 
     compare("extra-fields", ["fru", "print", "0"], configure=extra_fields)
     compare("unknown-chassis", ["fru", "print", "0"],

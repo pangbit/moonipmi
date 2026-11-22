@@ -159,9 +159,9 @@ provide reference CSV formatting for local, non-shared linear Full/Compact
 sensors, including readable threshold settings. `sensor reading <id>...`
 provides named analog readings in reference text or CSV form. Other record
 types, `sensor get`/threshold writes and wider SDR/sensor commands remain
-unsupported. `fru print/list <id>` renders basic ASCII inventory, while `sel info`
-and `sel list` provide allocation metadata and restricted threshold/discrete/OEM
-output. Discovery, full encodings/event tables and all FRU/SEL writes remain
+unsupported. `fru print/list <id>` renders inventory fields with printable or
+packed 6-bit ASCII. `sel info` and `sel list` provide allocation metadata and
+restricted threshold/discrete/OEM output. Discovery, full encodings/event tables and all FRU/SEL writes remain
 unsupported. `user summary`, `user list` and `channel getaccess` add reference
 user/access output, both enumeration modes and matching read sequences for
 printable-ASCII names; control/non-ASCII names and account changes are excluded.

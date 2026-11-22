@@ -8,9 +8,10 @@ import shared_bmc
 def area(prefix, fields):
     data = bytearray(prefix)
     for field in fields:
-        raw = field.encode("ascii")
-        assert len(raw) != 1  # 0xc1 is the end marker, not a one-character field.
-        data.extend(bytes([0xc0 | len(raw)]) + raw)
+        encoding, raw = (3, field.encode("ascii")) if isinstance(field, str) else field
+        assert len(raw) <= 63 and (encoding != 3 or len(raw) != 1)
+        data.append((encoding << 6) | len(raw))
+        data.extend(raw)
     data.append(0xc1)
     data.extend(bytes((-len(data) - 1) % 8))
     data.append(0)
@@ -41,6 +42,17 @@ def make_fru(chassis_fields=None, board_fields=None, product_fields=None,
                         (8 + len(chassis) + len(board)) // 8, 0, 0, 0])
     header[-1] = -sum(header) % 256
     return bytes(header) + chassis + board + product
+
+
+def fru_with_extras():
+    product = PRODUCT_FIELDS.copy()
+    product[5] = (2, b"\x6c\x28\x46")  # LAB1 asset tag
+    product.extend(["P-EXTRA", (2, b"\x71\x04")])  # Q1 with a short final group
+    return make_fru(
+        chassis_fields=CHASSIS_FIELDS + ["C-EXTRA"],
+        board_fields=BOARD_FIELDS + ["B-EXTRA"],
+        product_fields=product,
+    )
 
 
 def update_area(fru, header_index, update):

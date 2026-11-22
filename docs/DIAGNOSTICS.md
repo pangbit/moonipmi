@@ -57,9 +57,11 @@ fields, terminators and padding are validated. Field ordering:
 - Product: manufacturer, name, part/model number, version, serial number, asset tag,
   FRU file ID, custom fields.
 
-`FruField.raw` and `.encoding` always remain available. `.text` decodes only
-printable ASCII in type-3 fields in chassis or language-code-zero areas. Other
-encodings/languages return `None`, not guessed text. Board manufacturing time is
+`FruField.raw` and `.encoding` always remain available. `.text` expands type-2
+packed 6-bit ASCII independently of the area language. As in ipmitool 1.8.19,
+a short final group is zero-filled to four characters. Type-3 fields provide text
+for printable ASCII in chassis or language-code-zero areas. Other encodings and
+languages return `None`. Board manufacturing time is
 raw minutes since 1996-01-01, zero meaning unspecified. Internal-use/multirecord
 semantics are unsupported and preserved raw; multirecord framing/checksums are
 validated. No FRU editing or writing. A mutable FRU is not an atomic snapshot;
@@ -75,10 +77,33 @@ BMC 可能保留远端会话直到其空闲超时。
 校验头部/区域版本、偏移、重叠、长度、校验和、必需字段、结束标记和填充。
 字段按规范顺序保留：机箱为部件号/序列号；主板为厂商/产品/序列号/部件号/FRU 文件 ID；
 产品为厂商/名称/型号/版本/序列号/资产标签/FRU 文件 ID，其后为自定义字段。
-保留字段编码和原始字节，仅将机箱或语言码零区域的 type-3 可打印 ASCII 解码为文本。
-不支持的编码/语言返回 `None`。制造时间保留从 1996-01-01 起的分钟数，零表示未指定。
+保留字段编码和原始字节。type-2 压缩 6 位 ASCII 的解码独立于区域语言，最后不足三字节的一组
+按 ipmitool 1.8.19 的方式补零并输出四个字符。机箱或语言码零区域的 type-3 可打印 ASCII 也可解码为文本。
+不支持的编码或语言返回 `None`。制造时间保留从 1996-01-01 起的分钟数，零表示未指定。
 内部区和多记录区保留原始数据，不解释语义；多记录区仍校验结构和校验和。不提供 FRU 写入。
 FRU 读取不是原子快照，校验和不能发现全部并发变化。
+
+### Decode a FRU image offline / 离线解码 FRU 映像
+
+A native consumer of the current SDK archive can use `decode_fru_inventory` to
+read saved bytes. Import `pangbit/moonipmi` as `@ipmi` and run the example below.
+The synthetic product area contains the packed asset tag `LAB1`.
+[FRU type/length format, section 13](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-platform-mgt-fru-info-storage-def-v1-0-rev-1-3-spec-update.pdf#page=15).
+
+当前 SDK 归档的原生消费者可通过 `decode_fru_inventory` 读取离线字节。以 `@ipmi` 导入
+`pangbit/moonipmi` 后运行下面的示例。合成产品区包含压缩编码的资产标签 `LAB1`。
+
+```moonbit
+///|
+fn main raise {
+  let header = b"\x01\x00\x00\x00\x01\x00\x00\xfe"
+  let area = b"\x01\x02\x00\xc0\xc0\xc0\xc0\xc0\x83\x6c\x28\x46\xc0\xc1\x00\x5f"
+  let inventory = @ipmi.decode_fru_inventory(header + area)
+  guard inventory.product is Some(product) else { fail("missing product area") }
+  guard product.fields[5].text is Some(tag) else { fail("missing product asset tag") }
+  println("Product asset tag: \{tag}")
+}
+```
 
 ## SEL enumeration / SEL 枚举
 
@@ -145,8 +170,9 @@ FRU 标识和 SEL 数据可能敏感，默认勿记录原始内容。
 ## Restricted diagnostic CLI / 受限诊断 CLI
 
 `fru print/list <id>` requires an explicit local FRU ID and never performs SDR
-locator discovery or bridging. It renders validated basic ASCII Chassis, Board
-and Product areas, nonempty Extra fields, the standard chassis-type table and
+locator discovery or bridging. It renders printable and packed 6-bit ASCII
+fields from validated Chassis, Board and Product areas, including nonempty Extra
+fields, plus the standard chassis-type table and
 reference manufacturing timestamps. Byte and word access use the existing bounded
 whole-inventory reader. Unsupported encodings and malformed areas fail before
 stdout. FRU files, internal-use/multirecord semantics and all writes remain absent.
@@ -171,7 +197,8 @@ FRU progress can succeed here while the reference reports an offset error and
 retains partial output. Output matches are not marked as identical request flows.
 
 `fru print/list <id>` 必须显式指定本地 FRU ID，不执行 SDR Locator 发现或桥接。
-输出已校验的基础 ASCII Chassis/Board/Product 区域、非空 Extra、标准机箱类型表和参考制造时间。
+输出已校验的 Chassis/Board/Product 区域中的可打印 ASCII、压缩 6 位 ASCII 和非空 Extra，
+以及标准机箱类型表和参考制造时间。
 byte/word 访问沿用有界整仓读取；不支持的编码和畸形区域在 stdout 前失败。不支持 FRU 文件、
 内部区/多记录语义或任何写入。
 
@@ -220,14 +247,14 @@ SEL 循环/身份/数量/变化/完成码、空仓库与慢速分批响应下的
 The direct `--cli` checker records **88 executions / 53 leaves per platform**: 33
 complete stdout/stderr/exit matches, two acquisition differences, 11 failures
 without partial output and seven safe local boundaries. It covers both FRU aliases
-and access units, Extra fields, timestamps, all threshold transitions and Physical
+and access units, Extra fields, packed ASCII, timestamps, all threshold transitions and Physical
 Security offsets, text/CSV, OEM layouts, allocation metadata, invalid arguments
 and malformed responses. The two differences are short FRU progress and SEL
 allocation completion failure. CI runs this checker on both platforms alongside
 the original SDK comparison.
 
 直接 `--cli` 检查器每平台记录 **88 次执行、53 个叶项**：33 项完整 stdout/stderr/退出对照、
-两项采集差异、11 项故障无部分输出及七项本地安全边界。覆盖 FRU 两个别名和访问单位、Extra、时间、
+两项采集差异、11 项故障无部分输出及七项本地安全边界。覆盖 FRU 两个别名和访问单位、Extra、压缩 ASCII、时间、
 全部阈值转换和 Physical Security 偏移、文本/CSV、OEM 布局、分配信息、非法参数及畸形响应。
 两项差异为 FRU 短读进展和 SEL 分配完成码失败。CI 与原 SDK 对照一起在双平台运行该检查器。
 

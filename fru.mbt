@@ -59,6 +59,23 @@ fn fru_sum(data : Bytes, start : Int32, end : Int32) -> Int32 {
 }
 
 ///|
+fn fru_packed_ascii(raw : Bytes) -> String {
+  let chars : Array[Char] = []
+  for start = 0; start < raw.length(); start = start + 3 {
+    // The reference zero-fills a short final group.
+    let mut packed = 0
+    for i in 0..<(raw.length() - start).min(3) {
+      packed = packed | (raw[start + i].to_int() << (8 * i))
+    }
+    for i in 0..<4 {
+      let code = (packed >> (6 * i)) & 0x3f
+      chars.push((code + 0x20).unsafe_to_char())
+    }
+  }
+  String::from_array(chars)
+}
+
+///|
 fn fru_area(
   data : Bytes,
   start : Int32,
@@ -92,7 +109,9 @@ fn fru_area(
     guard length <= end - 1 - at else { raise invalid("truncated FRU field") }
     let raw = slice(data, at, at + length)
     let encoding = code >> 6
-    let text = if encoding == 3 &&
+    let text = if encoding == 2 {
+      Some(fru_packed_ascii(raw))
+    } else if encoding == 3 &&
       (language == None || language == Some(0)) &&
       raw.to_array().all(b => b >= 0x20 && b <= 0x7e) {
       Some(
@@ -170,9 +189,9 @@ fn fru_multirecord(
 }
 
 ///|
-/// Decode a complete byte-addressed FRU image. Header, area boundaries and
-/// checksums are checked before returning any inventory. Only printable ASCII in type-3
-/// fields in chassis or language-code-zero areas are converted to text.
+/// Decode a complete byte-addressed FRU image after validating its framing and
+/// checksums. Text is available for type-2 packed ASCII and for printable type-3
+/// ASCII in chassis or language-code-zero areas.
 pub fn decode_fru_inventory(data : Bytes) -> FruInventory raise ProtocolError {
   guard data.length() >= 8 else { raise invalid("truncated FRU common header") }
   guard data[0] == 1 && data[6] == 0 else {

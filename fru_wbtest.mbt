@@ -5,7 +5,11 @@ fn fru_test_checksum(d : Array[Byte], start : Int32, end : Int32) -> Unit {
 }
 
 ///|
-fn fru_test_image(kind : Int32, language~ : Int32 = 0) -> Array[Byte] {
+fn fru_test_image(
+  kind : Int32,
+  language~ : Int32 = 0,
+  first_field~ : Bytes = b"\xc2AB",
+) -> Array[Byte] {
   let d : Array[Byte] = Array::make(32, 0)
   d[0] = 1
   d[kind] = 1
@@ -18,14 +22,15 @@ fn fru_test_image(kind : Int32, language~ : Int32 = 0) -> Array[Byte] {
     d[11] = 0x34
     d[12] = 0x12
   }
-  d[start] = 0xc2
-  d[start + 1] = 0x41
-  d[start + 2] = 0x42
-  let fields = if kind == 2 { 2 } else if kind == 3 { 5 } else { 7 }
-  for i in 1..<fields {
-    d[start + 2 + i] = 0xc0
+  for i in 0..<first_field.length() {
+    d[start + i] = first_field[i]
   }
-  d[start + 2 + fields] = 0xc1
+  let next = start + first_field.length()
+  let fields = if kind == 2 { 2 } else if kind == 3 { 5 } else { 7 }
+  for i in 0..<(fields - 1) {
+    d[next + i] = 0xc0
+  }
+  d[next + fields - 1] = 0xc1
   fru_test_checksum(d, 8, 32)
   d
 }
@@ -63,7 +68,7 @@ test "FRU chassis board product retain fields and raw image" {
 
 ///|
 test "FRU unsupported field encodings and language remain raw" {
-  for encoding in [0, 1, 2, 3] {
+  for encoding in [0, 1, 3] {
     let d = fru_test_image(4, language=1)
     d[11] = byte((encoding << 6) | 2)
     fru_test_checksum(d, 8, 32)
@@ -80,6 +85,29 @@ test "FRU unsupported field encodings and language remain raw" {
     fail("missing product")
   }
   assert_eq(area.fields[0].text, None)
+}
+
+///|
+test "FRU packed ASCII ignores area language and preserves raw fields" {
+  let fields = [
+    (b"\x80", ""),
+    (b"\x81\x38", "X   "),
+    (b"\x82\x71\x04", "Q1  "),
+    (b"\x83\x29\xdc\xa6", "IPMI"),
+    (b"\x86\x29\xdc\xa6\x6c\x28\x46", "IPMILAB1"),
+  ]
+  for (field, expected) in fields {
+    let data = Bytes::from_array(
+      fru_test_image(4, language=1, first_field=field),
+    )
+    guard decode_fru_inventory(data).product is Some(area) else {
+      fail("missing product")
+    }
+    assert_eq(area.language_code, Some(1))
+    assert_eq(area.fields[0].encoding, 2)
+    assert_eq(area.fields[0].raw, slice(field, 1, field.length()))
+    assert_eq(area.fields[0].text, Some(expected))
+  }
 }
 
 ///|

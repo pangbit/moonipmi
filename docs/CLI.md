@@ -80,7 +80,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `sdr list [all]` | Complete validated traversal, then reference CSV for local unshared linear Full/Compact sensors; no partial output or empty-repository rebuild / 完整验证遍历后输出本地非共享线性 Full/Compact 传感器的参考 CSV，不输出部分结果或重建空仓库 |
 | `sensor list` | Three-decimal analog values plus six threshold-setting columns from read-only `04/27`; unavailable settings remain `na`, `get`/`thresh` unsupported / 模拟量固定三位小数，通过只读 `04/27` 输出六项阈值设置值；不可用设置为 `na`，不支持 `get`/`thresh` |
 | `sensor reading <id>...` | Case-sensitive named analog readings, one repository traversal and only selected reads; reference text/CSV, multiple-name continuation and exits / 大小写敏感的命名模拟读数，一次仓库遍历且仅读取所选项，保留参考文本/CSV、多名称继续处理和退出行为 |
-| `fru print/list <id>` | Explicit-ID byte/word basic ASCII areas, Extra fields and manufacturing time; bounded whole-inventory validation, no discovery or writes / 显式 ID 的 byte/word 基础 ASCII 区域、Extra 和制造时间，有界整仓校验，不支持发现或写入 |
+| `fru print/list <id>` | Explicit-ID byte/word inventory with printable and packed 6-bit ASCII, Extra fields and manufacturing time; bounded whole-inventory validation, no discovery or writes / 显式 ID 的 byte/word 清单，支持可打印 ASCII、压缩 6 位 ASCII、Extra 和制造时间，有界整仓校验，不支持发现或写入 |
 | `sel` / `sel info` | Complete base information and optional read-only `0a/41` allocation metadata / 完整基础信息及可选只读 `0a/41` 分配信息 |
 | `sel list` | Bounded threshold/Physical Security/raw OEM output in text or CSV; empty repositories print the reference diagnostic / 有界阈值/Physical Security/原始 OEM 文本或 CSV 输出，空仓库输出参考诊断 |
 | `user summary [channel]` | One `06/44` read; maximum/enabled/fixed counts in reference text or CSV / 单次 `06/44` 读取，输出最大/启用/固定名字计数的参考文本或 CSV |
@@ -448,8 +448,9 @@ Compact/离散/不可用分支及可恢复退出行为；传输失败仍中止�
 
 ## FRU and SEL diagnostics / FRU 与 SEL 诊断
 
-`fru print/list <id>` requires an explicit local ID and renders validated basic
-ASCII areas, Extra fields and reference manufacturing timestamps. It never
+`fru print/list <id>` requires an explicit local ID and renders validated
+inventory fields with printable or packed 6-bit ASCII, Extra fields and
+reference manufacturing timestamps. It never
 performs discovery, bridging or writes. `sel`/`sel info` prints all base fields
 and optionally reads allocation metadata through `0a/41`. `sel list` supports
 revision-4 threshold transitions without auxiliary threshold data, all defined
@@ -465,7 +466,7 @@ base-info stdout, unlike the reference. SEL list adds a final repository
 consistency check. These are not claimed as request-sequence matches. See
 [diagnostic scope and evidence](DIAGNOSTICS.md).
 
-`fru print/list <id>` 必须显式指定本地 ID，输出已校验的基础 ASCII 区域、Extra 和参考制造时间，
+`fru print/list <id>` 必须显式指定本地 ID，输出已校验的可打印 ASCII、压缩 6 位 ASCII、Extra 和参考制造时间，
 不支持发现、桥接或写入。`sel`/`sel info` 输出全部基础字段，并可通过 `0a/41` 读取分配信息。
 `sel list` 支持无附加阈值数据的 revision-4 阈值转换、全部已定义 Physical Security 偏移和
 原始 OEM 布局的文本/CSV；不支持事件在输出前失败，空 SEL 在 stderr 输出 `SEL has no entries`。
