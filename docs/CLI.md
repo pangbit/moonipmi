@@ -293,6 +293,10 @@ explicit errors for responses too short to read safely are retained;
 the reference's out-of-bounds tail reads are not reproduced. See the
 [decision register](PARITY_DECISIONS.md).
 
+Automatic selection reports Get Channel Info rejections to stderr as it probes
+channels 1 through 13. A probe returning 0xcc is skipped silently. Selection
+continues until the first LAN channel or the end of the search.
+
 `lan print`/`printconf` 现已按参考顺序输出全部 21 项。SNMP community 按 C 字符串在首个
 NUL 停止，保留非 UTF-8 字节；计数套件 ID 最多十六项，超长 ID、权限和密码策略布局分别显示
 `None`/`Not Available` 后继续。非 VLAN 完成码失败保留已有 stdout 并退出 1，VLAN 失败忽略；
@@ -300,6 +304,9 @@ NUL 停止，保留非 UTF-8 字节；计数套件 ID 最多十六项，超长 I
 Get Channel Info 返回 0xcc 时只打印该阶段的通道错误，其他非零完成码还会打印完成原因。
 预期失败路径关闭会话。整体十秒上限及短数据安全错误继续保留，不复制参考越过返回字节的读取。
 详见[裁决记录](PARITY_DECISIONS.md)。
+
+自动发现按顺序探测通道 1 至 13，并将 Get Channel Info 的拒绝原因写到 stderr。返回
+0xcc 的通道直接跳过。发现持续到首个 LAN 通道或探测结束。
 
 The [LAN cipher/policy SDK](LAN_POLICY.md) remains independently usable without
 reading SNMP. The [IPv4 header and ARP SDK](LAN_IPV4_HEADER_ARP.md) decodes parameters
@@ -314,11 +321,6 @@ the whole-second display of an interval stored in half-second units.
 
 [IPv4 头和 ARP SDK](LAN_IPV4_HEADER_ARP.md)解码参数 7、10、11。对照涵盖三行参考显示，
 包括按半秒存储的间隔在参考工具中的整秒显示。
-
-`lan print` 仍未接入：完整输出含 C `%s` 形式的 SNMP community、依赖计数的套件 ID 及要求精确
-长度的策略字段，当前 raw API 尚未解决 K06/K08/K10 的秘密/文本及坏响应裁决。建议保留全部 21 项
-原始数据，先明确这些显示规则再接入完整 CLI；省略 community 或其他字段不能称为参考完整输出。
-详见[裁决记录](PARITY_DECISIONS.md)。
 
 ## Chassis power control / 机箱电源控制
 
@@ -617,18 +619,16 @@ python3 tools/user_check.py --cli \
   --output _build/user-cli-comparison.json
 ```
 
-The LAN print checker has 52 executions across 27 cases. Twenty-five compare
+The LAN print checker defines 56 executions across 29 cases. Twenty-seven compare
 stdout, stderr, exit status and read order for normal, discovery, alias, CSV,
 synthetic SNMP, VLAN, fatal-completion, special-layout and channel-check cases.
-Two check safe local errors for short required fields and missing counted IDs. Add `--channel-checks` to the LAN print
-checker command to run only the six paired channel-check cases. They cover a
-successful explicit read with an empty synthetic SNMP field and five
-Get Channel Info completion failures.
+Two check local errors for short required fields and missing counted IDs. Use
+`--channel-checks` for the six selected-channel cases or `--discovery-checks` for two
+automatic-selection cases covering a successful read and an exhausted search.
 
-LAN print 检查器包含 52 次执行、27 个用例。25 项对照 stdout、stderr、退出码和读取顺序。
-两项验证必需字段太短和计数 ID 缺失时的安全错误。给 LAN print 检查命令加上
-`--channel-checks` 可单独运行六组通道检查对照，包括 SNMP 字段为空的正常显式读取和五种
-Get Channel Info 完成码失败用例。
+LAN print 检查器定义 56 次执行、29 个用例。27 项对照 stdout、stderr、退出码和读取顺序。
+两项验证必需字段太短和计数 ID 缺失时的错误。`--channel-checks` 单独运行六组所选通道用例。
+`--discovery-checks` 单独运行两组自动发现用例，覆盖正常读取和找不到 LAN 通道。
 
 The focused checker uses the actual CLI argv and synthetic environment credentials
 against a fixed localhost peer, independently resetting each client. It records

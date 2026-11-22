@@ -281,6 +281,36 @@ fn lan_read_result(
 }
 
 ///|
+// None means the successful response did not contain valid channel information.
+async fn lan_print_channel_is_lan(response : @ipmi.Response) -> Bool? {
+  match response.completion_code {
+    0 => {
+      let info = response.channel_info() catch { _ => return None }
+      Some(info.medium == 4 || info.medium == 6)
+    }
+    0xcc => Some(false)
+    code => {
+      @stdio.stderr.write(
+        "Get Channel Info command failed: \{completion_text(code, uppercase_hex=true)}\n",
+      )
+      Some(false)
+    }
+  }
+}
+
+///|
+async fn find_lan_print_channel(client : @ipmi.Client) -> Int32? {
+  // The reference probes channels 1 through 13 when no channel is specified.
+  for channel in 1..<14 {
+    let response = client.lan_channel_info_response(channel)
+    if lan_print_channel_is_lan(response) is Some(true) {
+      return Some(channel)
+    }
+  }
+  None
+}
+
+///|
 async fn invalid_lan_channel(channel : Int32) -> Int32 {
   @stdio.stderr.write("Invalid channel: \{channel}\n")
   1
@@ -291,7 +321,7 @@ async fn lan_print_body(client : @ipmi.Client, channel : Int32?) -> Int32 {
   let selected = match channel {
     Some(value) => value
     None =>
-      match client.find_lan_channel() {
+      match find_lan_print_channel(client) {
         Some(value) => value
         None => return invalid_lan_channel(0)
       }
@@ -300,20 +330,8 @@ async fn lan_print_body(client : @ipmi.Client, channel : Int32?) -> Int32 {
     let response = client.lan_channel_info_response(selected) catch {
       _ => return invalid_lan_channel(selected)
     }
-    let is_lan = match response.completion_code {
-      0 => {
-        let info = response.channel_info() catch {
-          _ => return invalid_lan_channel(selected)
-        }
-        info.medium == 4 || info.medium == 6
-      }
-      0xcc => false
-      code => {
-        @stdio.stderr.write(
-          "Get Channel Info command failed: \{completion_text(code, uppercase_hex=true)}\n",
-        )
-        false
-      }
+    guard lan_print_channel_is_lan(response) is Some(is_lan) else {
+      return invalid_lan_channel(selected)
     }
     if !is_lan {
       if attempt == 0 {

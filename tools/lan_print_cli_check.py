@@ -49,15 +49,43 @@ def check_channel_completions(compare):
         compare(f"channel-check-{stage}-{completion:02x}",
                 lambda replies=infos: LanIpv4(infos=replies), command,
                 expected=lambda model, count=stage: requests(model.channel, [])[:count],
-                code=1, expected_error=error)
+                code=1, expected_stderr=error)
+
+
+def check_discovery_completions(compare):
+    insufficient_privilege = b"Get Channel Info command failed: Insufficient privilege level\n"
+    compare(
+        "discovery-skipped-completions",
+        lambda: Discovery(
+            "configuration", target=4,
+            infos={
+                1: [(b"", 0xcc)],
+                2: [(b"", 0xd4)],
+                3: [(b"", 0x8a)],
+                4: [(channel_info(4), 0)],
+            },
+            responses={16: (b"\x11" + bytes(18), 0)},
+        ),
+        ["lan", "print"], expected=lambda model: expected_requests(model)[0],
+        expected_stderr=insufficient_privilege + b"Get Channel Info command failed: Unknown (0x8A)\n",
+    )
+    compare(
+        "discovery-no-lan",
+        lambda: Discovery("configuration", target=14, infos={1: [(b"", 0xd4)]}),
+        ["lan", "printconf"], expected=lambda model: expected_requests(model)[0],
+        code=1, expected_stderr=insufficient_privilege + b"Invalid channel: 0\n",
+    )
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--moon-client", required=True)
     parser.add_argument("--output", required=True)
-    parser.add_argument("--channel-checks", action="store_true",
-                        help="only compare the selected-channel checks and one successful print")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--channel-checks", action="store_true",
+                       help="only compare the selected-channel checks and one successful print")
+    group.add_argument("--discovery-checks", action="store_true",
+                       help="only compare automatic channel discovery with rejected probes")
     reference_profile.add_arguments(parser)
     args = parser.parse_args()
     ipmitool, reference = reference_profile.resolve(args)
@@ -82,21 +110,25 @@ def main():
         print(status, name, flush=True)
 
     def compare(name, factory, command, *, expected=expected_print_requests, options=None,
-                code=0, expected_error=None):
+                code=0, expected_stderr=None):
         models = [factory(), factory()]
         moon, mid = run(models[0], True, command, options=options)
         ref, rid = run(models[1], False, command, options=options)
         assert moon.returncode == ref.returncode == code, (name, moon.stdout, moon.stderr, ref.stdout, ref.stderr)
         assert moon.stdout == ref.stdout, name
         assert moon.stderr == ref.stderr, (name, moon.stderr, ref.stderr)
-        if expected_error is not None:
-            assert moon.stdout == b"" and moon.stderr == expected_error, name
+        if expected_stderr is not None:
+            assert moon.stderr == expected_stderr, name
+            assert code == 0 or not moon.stdout, name
         assert models[0].requests == models[1].requests == expected(models[0]), name
         assert executions[mid]["trace"]["closed"] and executions[rid]["trace"]["closed"], name
         record(name, "PASS_STDOUT_STDERR_EXIT_AND_READS", [mid, rid])
 
-    check_channel_completions(compare)
+    if not args.discovery_checks:
+        check_channel_completions(compare)
     if not args.channel_checks:
+        check_discovery_completions(compare)
+    if not (args.channel_checks or args.discovery_checks):
         check_print_fields(compare, run, record)
 
     assert len({leaf["id"] for leaf in leaves}) == len(leaves)
@@ -104,6 +136,8 @@ def main():
     scope = "Actual moonipmi/ipmitool lan print CLI, synthetic suite17/User+ loopback"
     if args.channel_checks:
         scope += ". Successful explicit print and selected-channel completion cases."
+    elif args.discovery_checks:
+        scope += ". Completion diagnostics when probing for an automatic channel."
     with open(args.output, "w") as output:
         json.dump({"scope": scope,
                    "reference": reference, "implementation": reference_profile.implementation(args.moon_client),
