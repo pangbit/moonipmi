@@ -732,6 +732,10 @@ test "CLI parses only explicit LAN6 print selectors" {
     is Read(_, Lan6Print(StaticHops, 14)) else {
     fail("expected explicit LAN6 static hop limit")
   }
+  guard invocation(prefix + ["lan6", "print", "0x0e", "FLOW_LABEL"])
+    is Read(_, Lan6Print(FlowLabel, 14)) else {
+    fail("expected explicit LAN6 flow label")
+  }
   guard invocation(prefix + ["lan6", "print", "1", "STATUS"])
     is Read(_, Lan6Print(AddressStatus, 1)) else {
     fail("expected explicit LAN6 address status")
@@ -752,7 +756,8 @@ test "CLI parses only explicit LAN6 print selectors" {
       ["lan6", "print", "15", "support"],
       ["lan6", "print", "invalid", "support"],
       ["lan6", "print", "enables"],
-      ["lan6", "print", "14", "flow_label"],
+      ["lan6", "print", "14", "static_duid_stg"],
+      ["lan6", "print", "14", "flow_label", "0"],
       ["lan6", "print", "14", "traffic_class", "0"],
       ["lan6", "print", "14", "static_hops", "1"],
       ["lan6", "print", "14", "enables", "0"],

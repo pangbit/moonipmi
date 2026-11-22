@@ -58,6 +58,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `lan6 print <channel> enables` | Explicit channel 1..14. One `0c/02 [channel, 0x33, 0, 0]` read reports the configured mode as `ipv4`, `ipv6` or `both` / 显式指定 1..14，一次读取显示配置的地址启用模式 `ipv4`、`ipv6` 或 `both` |
 | `lan6 print <channel> traffic_class` | Explicit channel 1..14. One `0c/02 [channel, 0x34, 0, 0]` read prints the IPv6 header Traffic Class as a decimal byte / 显式通道 1..14，单次读取并以十进制显示 IPv6 流量类别 |
 | `lan6 print <channel> static_hops` | Explicit channel 1..14. One `0c/02 [channel, 0x35, 0, 0]` read prints the configured IPv6 static Hop Limit as a decimal byte / 显式通道 1..14，单次读取并以十进制显示 IPv6 静态跳数限制 |
+| `lan6 print <channel> flow_label` | Explicit channel 1..14. One `0c/02 [channel, 0x36, 0, 0]` read displays the three-byte IPv6 header Flow Label in decimal / 显式通道 1..14，单次读取并以十进制显示 IPv6 流标签的三个数据字节 |
 | `lan6 print <channel> status` | Explicit channel 1..14. One `0c/02 [channel, 0x37, 0, 0]` read reports static and dynamic IPv6 address limits and DHCPv6/SLAAC support / 显式指定 1..14，一次读取显示静态与动态 IPv6 地址容量上限及 DHCPv6/SLAAC 支持位 |
 | `lan6 print <channel> static_addr <index>` | Explicit channel 1..14 and index 0..255. One `0c/02 [channel, 0x38, index, 0]` read reports enablement, IPv6 address/prefix and status / 显式指定通道 1..14、索引 0..255，一次读取显示启用状态、IPv6 地址及前缀和记录状态 |
 | `lan6 print <channel> dynamic_addr <index>` | Explicit channel 1..14 and index 0..255. One `0c/02 [channel, 0x3b, index, 0]` read reports address source/type, IPv6 address/prefix and status / 显式指定通道 1..14、索引 0..255，一次读取显示地址来源、IPv6 地址及前缀和记录状态 |
@@ -349,6 +350,11 @@ the revision. They print it as an unsigned decimal from 0 through 255.
 
 `traffic_class` 和 `static_hops` 要求修订字节后有一个数值字节，按 0 至 255 的无符号十进制显示。
 
+`flow_label` requires three bytes after the revision. Like the fixed reference,
+the CLI combines all three bytes in big-endian order and displays the full value.
+
+`flow_label` 要求修订字节后有三个数据字节。CLI 按固定参考将三个字节原样按大端合并后显示完整数值。
+
 `lan6 print <channel> status` reports the capacity limits for static and dynamic
 IPv6 addresses. The third data byte supplies the DHCPv6 and SLAAC support bits.
 The CLI requires all three data bytes after the revision.
@@ -607,6 +613,10 @@ for selector in traffic_class static_hops; do
     --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
     --output "_build/lan6-$selector-comparison.json"
 done
+python3 tools/lan6_support_check.py --selector flow_label \
+  --reference-profile _build/ipmitool-reference/profile.json \
+  --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
+  --output _build/lan6-flow-label-comparison.json
 python3 tools/lan6_support_check.py --selector status \
   --reference-profile _build/ipmitool-reference/profile.json \
   --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \

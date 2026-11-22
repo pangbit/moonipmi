@@ -215,6 +215,20 @@ pub async fn Client::lan6_static_hops_response(
 }
 
 ///|
+/// Read the raw IPv6 Header Flow Label parameter (54) on channel 1..14.
+/// The response retains the completion code and revision-prefixed data.
+///
+/// ```mbt nocheck
+/// let response = client.lan6_flow_label_response(14)
+/// ```
+pub async fn Client::lan6_flow_label_response(
+  self : Client,
+  channel : Int32,
+) -> Response {
+  self.lan_parameter_response_for_selector(54, channel)
+}
+
+///|
 /// Read the raw IPv6 Status parameter (55) on channel 1..14.
 /// The response retains the completion code and the revision-prefixed data.
 ///

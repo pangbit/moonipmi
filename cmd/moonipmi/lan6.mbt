@@ -4,6 +4,7 @@ enum Lan6Field {
   AddressingEnables
   TrafficClass
   StaticHops
+  FlowLabel
   AddressStatus
   StaticAddress(Byte)
   DynamicAddress(Byte)
@@ -86,6 +87,8 @@ async fn run_lan6_print(
         2,
         client.lan6_static_hops_response(channel),
       )
+    FlowLabel =>
+      ("IPv6 Header Flow Label", 4, client.lan6_flow_label_response(channel))
     AddressStatus => ("IPv6 Status", 4, client.lan6_status_response(channel))
     StaticAddress(index) =>
       (
@@ -132,6 +135,12 @@ async fn run_lan6_print(
       "\{name}: \{mode}\n"
     }
     TrafficClass | StaticHops => "\{name}: \{value}\n"
+    FlowLabel => {
+      let label = (value << 16) |
+        (response.data[2].to_int() << 8) |
+        response.data[3].to_int()
+      "\{name}: \{label}\n"
+    }
     AddressStatus => {
       let dynamic_max = response.data[2].to_int()
       let flags = response.data[3].to_int()

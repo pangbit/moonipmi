@@ -54,6 +54,7 @@ def main():
         "enables": (51, "IPv6/IPv4 Addressing Enables"),
         "traffic_class": (52, "IPv6 Header Traffic Class"),
         "static_hops": (53, "IPv6 Header Static Hop Limit"),
+        "flow_label": (54, "IPv6 Header Flow Label"),
         "status": (55, "IPv6 Status"),
         "static_addr": (56, "IPv6 Static Address"),
         "dynamic_addr": (59, "IPv6 Dynamic Address"),
@@ -111,6 +112,8 @@ def main():
     elif args.selector in ("traffic_class", "static_hops"):
         value = 184 if args.selector == "traffic_class" else 255
         check("header-byte", 14, bytes([0x11, value]), 0, f"{field_name}: {value}\n".encode())
+    elif args.selector == "flow_label":
+        check("flow-label", 14, b"\x11\x0a\xbc\xde", 0, b"IPv6 Header Flow Label: 703710\n")
     elif args.selector == "status":
         check("dhcpv6", 14, b"\x11\x02\x07\xfd", 0, status_text(2, 7, "yes", "no"))
         check("slaac", 1, b"\x11\x00\xff\x02", 0, status_text(0, 255, "no", "yes"))
