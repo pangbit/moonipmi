@@ -208,7 +208,7 @@ The registry still contains the original **0.1.0** release; later checkout chang
 are listed as [Unreleased](CHANGELOG.md) and are not published automatically.
 In 0.1.0, use plain IPv4: mapped IPv6 forms can bypass non-peer destination checks.
 Install the original experimental release with `moon add pangbit/moonipmi@0.1.0`.
-See the runnable checkout examples for a credential-free local demonstration.
+Run the [read-only loopback CLI demo](docs/DEMO.md) from a Git source checkout.
 
 ## Design, evidence and references
 

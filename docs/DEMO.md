@@ -10,7 +10,66 @@ hardware-control command. Install the dependencies listed in the README first.
 For goal-oriented workflows and expected data, see [three use scenarios](SCENARIOS.md).
 面向实际用途的流程和预期数据见[三个使用场景](SCENARIOS.md)。
 
-## Default demonstration / 默认演示
+## Read-only CLI walkthrough / 只读 CLI 演示
+
+From a Git source checkout, build the native CLI and run the demo check. It
+starts a fresh synthetic BMC on a temporary IPv4 loopback port for each command.
+It supplies its own synthetic credentials and IANA entry. Install Python 3 and
+OpenSSL along with the native build dependencies described in the README.
+
+在 Git 源码检出中构建原生 CLI 并运行演示检查。每条命令使用临时 IPv4 回环端口上的独立
+合成 BMC。脚本自带合成凭据和 IANA 条目。请安装 Python 3、OpenSSL 及 README 中的原生构建依赖。
+
+```sh
+moon build cmd/moonipmi --target native --deny-warn
+python3 tools/read_only_demo_check.py \
+  --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe
+```
+
+Expected summary / 预期摘要
+
+```text
+mc info -> Device ID 18, IPMI Version 2.0, Manufacturer ID 343, Product ID 4660
+chassis power status -> Chassis Power is on
+sdr list all -> Temp, 42 degrees C, ok
+sensor reading Temp -> Temp, 42
+PASS: 4 read-only cases, 4 loopback sessions
+```
+
+The fixture uses suite 17 and User privilege. It answers Get Device ID, Get
+Chassis Status and the SDR repository and sensor reads. The SDR reservation
+supports reading record fragments. The named sensor reading uses the Celsius
+unit shown in the SDR result. The check verifies the requested reads and
+session close for every command.
+
+模拟器使用套件 17 和 User 权限，应答设备标识、机箱状态、SDR 仓库及传感器读取。
+SDR 预留用于分段读取记录。按名称读取的温度单位以 SDR 列表为准。检查逐条核对请求与会话关闭。
+
+### Optional ipmitool comparison / 可选 ipmitool 对照
+
+With the fixed ipmitool 1.8.19 build, run the same four cases on both clients.
+The comparison checks the selected identity fields, power status, SDR result
+and temperature. The report records the source, binary and reference identities
+and the loopback request traces. [Build the fixed reference](IPMITOOL_REFERENCE.md).
+
+使用固定的 ipmitool 1.8.19 构建时，可以让两个客户端执行同样四个用例。对照覆盖选定的身份字段、
+电源状态、SDR 结果与温度。报告记录源码、二进制、参考身份及回环请求轨迹。[构建固定参考](IPMITOOL_REFERENCE.md)。
+
+```sh
+python3 tools/read_only_demo_check.py \
+  --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
+  --reference-profile _build/ipmitool-reference/profile.json \
+  --output _build/read-only-demo.json
+```
+
+This runs eight synthetic sessions. Passing an explicit `--ipmitool` binary
+instead checks the version and labels the result `UNFROZEN_VERSION_ONLY`.
+The go-ipmi server check below retains its separate Get Sensor Reading limitation.
+
+此模式执行八个合成会话。显式传入 `--ipmitool` 二进制时仅核对版本，并标记为
+`UNFROZEN_VERSION_ONLY`。下文的 go-ipmi 服务端检查仍有独立的 Get Sensor Reading 限制。
+
+## Protocol loopback example / 协议回环示例
 
 From the repository root / 在仓库根目录运行：
 
@@ -98,7 +157,7 @@ example still requires all three reads and therefore does not pass on this serve
 
 ## What this proves / 证明范围
 
-The default demonstration covers RAKP authentication, encrypted/integrity-protected
+The protocol loopback example covers RAKP authentication, encrypted/integrity-protected
 request/response framing, three read-only results, and graceful close between
 independent implementations. The go-ipmi check demonstrates two successful reads
 and the unsupported sensor command, not full three-read interoperability.
@@ -106,7 +165,7 @@ Unit tests cover rejection and timeout cases.
 Neither demonstration proves real-BMC compatibility, full IPMI coverage, a
 security audit, or compliance with a competition's submission rules.
 
-默认演示验证独立实现之间的 RAKP 认证、加密/完整性保护报文、三项只读结果与正常关闭。
+协议回环示例验证独立实现之间的 RAKP 认证、加密/完整性保护报文、三项只读结果与正常关闭。
 go-ipmi 对照证明两项成功读取和未支持的传感器命令，不是完整三读互通。拒绝畸形输入和超时由单元测试覆盖。演示不代表真实 BMC 兼容、完整 IPMI、安全审计，
 也不代表已满足赛事申报规则。
 
