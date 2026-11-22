@@ -66,10 +66,10 @@ explicit error instead of reading unreturned bytes.
 参考边读边输出，CLI 同样逐步保留文本。非 VLAN 完成码失败保留前缀并退出 1，VLAN 失败忽略；
 预期失败路径关闭会话，与参考已定义行为一致。短到无法安全解释的数据明确报错，不读取未返回字节。
 
-A separate [LAN print CLI checker](CLI.md) compares 42 executions / 22 leaves,
-including raw SNMP bytes, fatal completions and special layouts.
+The [LAN print CLI checker](CLI.md) compares raw SNMP bytes, fatal completions
+and special layouts.
 
-独立 [LAN print CLI 检查器](CLI.md)以 42 次执行、22 个叶项对照原始 SNMP 字节、致命完成码和特殊布局。
+[LAN print CLI 检查器](CLI.md)对照原始 SNMP 字节、致命完成码和特殊布局。
 
 ## Focused evidence / 定向证据
 

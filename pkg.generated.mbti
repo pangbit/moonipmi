@@ -264,6 +264,7 @@ pub async fn Client::lan_alerts(Self, Int32, timeout_ms? : Int32) -> LanAlerts
 pub async fn Client::lan_alerts_auto(Self, timeout_ms? : Int32) -> (Int32, LanAlerts)
 pub async fn Client::lan_bad_password_policy(Self, channel? : Int32) -> LanBadPasswordPolicy
 pub async fn Client::lan_channel_info(Self, Int32) -> ChannelInfo
+pub async fn Client::lan_channel_info_response(Self, Int32) -> Response
 pub async fn Client::lan_cipher_configuration(Self, Int32, timeout_ms? : Int32) -> LanCipherConfiguration
 pub async fn Client::lan_configuration(Self, Int32, timeout_ms? : Int32) -> Array[LanParameterResult]
 pub async fn Client::lan_configuration_auto(Self, timeout_ms? : Int32) -> (Int32, Array[LanParameterResult])

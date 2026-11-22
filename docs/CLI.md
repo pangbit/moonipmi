@@ -284,14 +284,20 @@ community bytes use C-string semantics: output stops at the first NUL without
 requiring UTF-8. Counted cipher IDs are capped at sixteen; invalid oversized ID,
 privilege and password-policy layouts print `None` or `Not Available` and continue.
 Non-VLAN completion failures retain previous stdout and exit 1; VLAN completion
-failures are ignored. Expected failures close the session. A ten-second overall
-bound and explicit errors for responses too short to read safely are retained;
+failures are ignored. A failed selected-channel check stops before any
+configuration read. The initial check reports an invalid channel and the second
+reports that the channel is unsuitable for LAN. Get Channel Info completion
+code 0xcc produces just the channel message. Other nonzero codes also report
+the completion reason. Expected failures close the session. A ten-second overall bound and
+explicit errors for responses too short to read safely are retained;
 the reference's out-of-bounds tail reads are not reproduced. See the
 [decision register](PARITY_DECISIONS.md).
 
 `lan print`/`printconf` 现已按参考顺序输出全部 21 项。SNMP community 按 C 字符串在首个
 NUL 停止，保留非 UTF-8 字节；计数套件 ID 最多十六项，超长 ID、权限和密码策略布局分别显示
 `None`/`Not Available` 后继续。非 VLAN 完成码失败保留已有 stdout 并退出 1，VLAN 失败忽略；
+所选通道检查失败时停止读取配置。首次检查报告通道无效，第二次报告通道不适用 LAN。
+Get Channel Info 返回 0xcc 时只打印该阶段的通道错误，其他非零完成码还会打印完成原因。
 预期失败路径关闭会话。整体十秒上限及短数据安全错误继续保留，不复制参考越过返回字节的读取。
 详见[裁决记录](PARITY_DECISIONS.md)。
 
@@ -611,15 +617,18 @@ python3 tools/user_check.py --cli \
   --output _build/user-cli-comparison.json
 ```
 
-The `lan print` checker runs 42 executions across 22 leaves. Twenty leaves compare
-complete stdout/stderr/exit/read order for normal, discovery, alias, CSV, raw SNMP,
-VLAN, fatal-completion and special-layout cases; two assert safe local errors for
-short required fields and missing counted IDs. It checks both explicit channels
-1..14 and automatic discovery, not real hardware or unspecified tail bytes.
+The LAN print checker has 52 executions across 27 cases. Twenty-five compare
+stdout, stderr, exit status and read order for normal, discovery, alias, CSV,
+synthetic SNMP, VLAN, fatal-completion, special-layout and channel-check cases.
+Two check safe local errors for short required fields and missing counted IDs. Add `--channel-checks` to the LAN print
+checker command to run only the six paired channel-check cases. They cover a
+successful explicit read with an empty synthetic SNMP field and five
+Get Channel Info completion failures.
 
-`lan print` 检查器包含 42 次执行、22 个叶项：20 项完整对照正常、发现、别名、CSV、SNMP 原始字节、
-VLAN、致命完成码及特殊布局的 stdout/stderr/退出/读取顺序，另两项验证必需字段和计数 ID 缺失时的
-安全错误。覆盖显式通道 1..14 与自动发现，不涉及实机或未定义尾部字节。
+LAN print 检查器包含 52 次执行、27 个用例。25 项对照 stdout、stderr、退出码和读取顺序。
+两项验证必需字段太短和计数 ID 缺失时的安全错误。给 LAN print 检查命令加上
+`--channel-checks` 可单独运行六组通道检查对照，包括 SNMP 字段为空的正常显式读取和五种
+Get Channel Info 完成码失败用例。
 
 The focused checker uses the actual CLI argv and synthetic environment credentials
 against a fixed localhost peer, independently resetting each client. It records

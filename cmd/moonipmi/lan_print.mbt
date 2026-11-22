@@ -297,10 +297,25 @@ async fn lan_print_body(client : @ipmi.Client, channel : Int32?) -> Int32 {
       }
   }
   for attempt in 0..<2 {
-    let info = client.lan_channel_info(selected) catch {
+    let response = client.lan_channel_info_response(selected) catch {
       _ => return invalid_lan_channel(selected)
     }
-    if info.medium != 4 && info.medium != 6 {
+    let is_lan = match response.completion_code {
+      0 => {
+        let info = response.channel_info() catch {
+          _ => return invalid_lan_channel(selected)
+        }
+        info.medium == 4 || info.medium == 6
+      }
+      0xcc => false
+      code => {
+        @stdio.stderr.write(
+          "Get Channel Info command failed: \{completion_text(code, uppercase_hex=true)}\n",
+        )
+        false
+      }
+    }
+    if !is_lan {
       if attempt == 0 {
         return invalid_lan_channel(selected)
       }

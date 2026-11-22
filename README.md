@@ -59,8 +59,9 @@ Use only on explicitly authorised systems and isolated management networks.
   complete raw fields. [LAN IPv4 header and ARP reads](docs/LAN_IPV4_HEADER_ARP.md).
 - Single or bounded combined acquisition of all 21 `lan print` parameter blocks,
   retaining raw values, including SNMP/ARP/authentication/cipher policy. The read-only
-  `lan print`/`printconf` CLI matches reference text and defined failure behavior;
-  unsafe short-response reads remain explicit errors. See [LAN configuration acquisition](docs/LAN_CONFIGURATION.md).
+  `lan print`/`printconf` CLI follows reference field order and reports which channel
+  check failed, including privilege denials. Fields too short to decode safely
+  produce explicit errors. See [LAN configuration acquisition](docs/LAN_CONFIGURATION.md).
 - [Typed LAN cipher/lockout policy reads](docs/LAN_POLICY.md) decode counted IDs,
   fifteen fixed-suite privilege nibbles and threshold/intervals, retaining raw
   fields. These independent reads do not access SNMP; the CLI provides `lan print`.

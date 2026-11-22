@@ -46,8 +46,8 @@
 - [类型化 LAN 套件/锁定策略读取](docs/LAN_POLICY.md)解码计数 ID、15 项固定套件权限及阈值/时间，
   保留原始字段；独立读取不访问 SNMP，CLI 已提供 `lan print`。
 - 单项或有界组合采集 `lan print` 的全部 21 项参数，保留 SNMP/ARP/认证/套件策略等原始值；
-  只读 `lan print`/`printconf` CLI 对齐参考文本及已定义失败行为，不安全的短响应读取仍明确报错。
-  见 [LAN 配置采集](docs/LAN_CONFIGURATION.md)。
+  只读 `lan print`/`printconf` CLI 按参考顺序输出字段，并区分两次通道检查的失败阶段，报告权限不足等原因。
+  对无法安全解码的短字段明确报错。见 [LAN 配置采集](docs/LAN_CONFIGURATION.md)。
 - LAN 告警目的地编号范围、单项读取和有界枚举，解释确认/重试及 IPv4/MAC 字段，保留失败项，见 [LAN 告警读取](docs/LAN_ALERTS.md)。
 - 在已连接 BMC 内自动选择 LAN 通道，衔接完整参数采集、告警枚举和不清零统计，见 [LAN 通道发现](docs/LAN_DISCOVERY.md)。
 - 机箱能力/重启原因、有界基础 FRU 清单与 SEL 记录，限制总量与整体时长。SEL 信息保留所有版本字节，

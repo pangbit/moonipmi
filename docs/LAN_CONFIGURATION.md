@@ -91,13 +91,13 @@ outside this implementation/evidence.
 
 The [read-only CLI](CLI.md) now implements `lan print` and `printconf`, including
 reference SNMP `%s` bytes, counted IDs, partial text and completion/exit behavior.
-A separate 42-execution / 22-leaf checker compares stdout, stderr, exit status and
-read order. Short responses that would make the reference read beyond returned
-bytes remain explicit safe errors rather than copied undefined behavior.
+The original field comparison covered 42 executions / 22 cases. The
+[CLI checker](CLI.md) also covers failures at both selected-channel checks.
+Fields too short to decode safely produce explicit errors.
 
 [只读 CLI](CLI.md)现已实现 `lan print`/`printconf`，保留参考的 SNMP `%s` 字节、计数 ID、
-部分文本及完成码/退出行为。独立检查器以 42 次执行、22 个叶项对照 stdout、stderr、退出码和读取顺序。
-短响应若会导致参考越过实际返回字节读取，本库仍明确报错，不复制未定义行为。
+部分文本及完成码/退出行为。原字段对照覆盖 42 次执行、22 个用例。
+[CLI 检查器](CLI.md)也覆盖两次所选通道检查的失败。无法安全解码的短字段会明确报错。
 
 ## Focused evidence / 针对性证据
 

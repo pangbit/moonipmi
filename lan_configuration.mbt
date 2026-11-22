@@ -125,8 +125,22 @@ pub async fn Client::lan_channel_info(
   self : Client,
   channel : Int32,
 ) -> ChannelInfo {
+  self.lan_channel_info_response(channel).channel_info()
+}
+
+///|
+/// Read Get Channel Info for a LAN operation on channels 1..14.
+/// Returns the completion code and raw data for command-specific diagnostics.
+///
+/// ```mbt nocheck
+/// let response = client.lan_channel_info_response(14)
+/// ```
+pub async fn Client::lan_channel_info_response(
+  self : Client,
+  channel : Int32,
+) -> Response {
   validate_lan_ipv4_channel(channel)
-  self.exchange(6, 0x42, Bytes::from_array([byte(channel)])).channel_info()
+  self.exchange(6, 0x42, Bytes::from_array([byte(channel)]))
 }
 
 ///|

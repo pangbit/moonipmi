@@ -20,7 +20,7 @@ fn guid_timestamp(seconds : Int64) -> Bytes raise {
 }
 
 ///|
-fn completion_text(code : Int32) -> String {
+fn completion_text(code : Int32, uppercase_hex~ : Bool = false) -> String {
   match code {
     0 => "Command completed normally"
     0xc0 => "Node busy"
@@ -47,7 +47,11 @@ fn completion_text(code : Int32) -> String {
     0xd5 => "Command not supported in present state"
     0xd6 => "Cannot execute command, command disabled"
     0xff => "Unspecified error"
-    _ => "Unknown (0x\{code.to_byte().to_hex()})"
+    _ => {
+      let hex = code.to_byte().to_hex()
+      let formatted = if uppercase_hex { hex.to_upper() } else { hex }
+      "Unknown (0x\{formatted})"
+    }
   }
 }
 

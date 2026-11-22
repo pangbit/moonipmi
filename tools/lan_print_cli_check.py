@@ -5,7 +5,8 @@ import json
 
 from lan_cli_check import execute_cli
 from lan_discovery_check import Discovery, expected_requests
-from lan_ipv4_check import DATA, PRINT_ORDER, LanIpv4, requests
+from lan_ipv4_check import PRINT_ORDER, LanIpv4, requests
+from network_status_check import channel_info
 import reference_profile
 
 
@@ -22,10 +23,41 @@ def expected_print_requests(model):
     return result
 
 
+def check_channel_completions(compare):
+    lan_info = (channel_info(14), 0)
+    alternate_lan_info = (channel_info(14, 6), 0)
+    compare("explicit",
+            lambda: LanIpv4(infos=[lan_info, alternate_lan_info], responses={16: (b"\x11" + bytes(18), 0)}),
+            ["lan", "print", "14"])
+
+    for stage, completion, detail in [
+        (1, 0xcc, b""),
+        (2, 0xcc, b""),
+        (1, 0xd4, b"Insufficient privilege level"),
+        (2, 0xd4, b"Insufficient privilege level"),
+        (2, 0x8a, b"Unknown (0x8A)"),
+    ]:
+        infos = [lan_info] * (stage - 1) + [(b"", completion)]
+        if stage == 1:
+            command = ["lan", "print", "14"]
+            error = b"Invalid channel: 14\n"
+        else:
+            command = ["lan", "printconf", "14"]
+            error = b"Channel 14 is not a LAN channel\n"
+        if detail:
+            error = b"Get Channel Info command failed: " + detail + b"\n" + error
+        compare(f"channel-check-{stage}-{completion:02x}",
+                lambda replies=infos: LanIpv4(infos=replies), command,
+                expected=lambda model, count=stage: requests(model.channel, [])[:count],
+                code=1, expected_error=error)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--moon-client", required=True)
     parser.add_argument("--output", required=True)
+    parser.add_argument("--channel-checks", action="store_true",
+                        help="only compare the selected-channel checks and one successful print")
     reference_profile.add_arguments(parser)
     args = parser.parse_args()
     ipmitool, reference = reference_profile.resolve(args)
@@ -49,18 +81,38 @@ def main():
         leaves.append({"id": "C04.lan-print-cli." + name, "status": status, "executions": ids, **details})
         print(status, name, flush=True)
 
-    def compare(name, factory, command, *, expected=expected_print_requests, options=None, code=0):
+    def compare(name, factory, command, *, expected=expected_print_requests, options=None,
+                code=0, expected_error=None):
         models = [factory(), factory()]
         moon, mid = run(models[0], True, command, options=options)
         ref, rid = run(models[1], False, command, options=options)
         assert moon.returncode == ref.returncode == code, (name, moon.stdout, moon.stderr, ref.stdout, ref.stderr)
         assert moon.stdout == ref.stdout, name
-        assert moon.stderr == ref.stderr, name
+        assert moon.stderr == ref.stderr, (name, moon.stderr, ref.stderr)
+        if expected_error is not None:
+            assert moon.stdout == b"" and moon.stderr == expected_error, name
         assert models[0].requests == models[1].requests == expected(models[0]), name
         assert executions[mid]["trace"]["closed"] and executions[rid]["trace"]["closed"], name
         record(name, "PASS_STDOUT_STDERR_EXIT_AND_READS", [mid, rid])
 
-    compare("explicit", LanIpv4, ["lan", "print", "14"])
+    check_channel_completions(compare)
+    if not args.channel_checks:
+        check_print_fields(compare, run, record)
+
+    assert len({leaf["id"] for leaf in leaves}) == len(leaves)
+    summary = {status: sum(leaf["status"] == status for leaf in leaves) for status in sorted({leaf["status"] for leaf in leaves})}
+    scope = "Actual moonipmi/ipmitool lan print CLI, synthetic suite17/User+ loopback"
+    if args.channel_checks:
+        scope += ". Successful explicit print and selected-channel completion cases."
+    with open(args.output, "w") as output:
+        json.dump({"scope": scope,
+                   "reference": reference, "implementation": reference_profile.implementation(args.moon_client),
+                   "summary": summary, "leaves": leaves, "executions": executions}, output, indent=2)
+        output.write("\n")
+    print(f"PASS: {len(executions)} executions / {len(leaves)} leaves; {summary}")
+
+
+def check_print_fields(compare, run, record):
     compare("printconf-alias", LanIpv4, ["lan", "printconf", "14"])
     compare("csv-ignored", LanIpv4, ["lan", "print", "14"], options=COMPACT)
     compare("reserved-lan-channel", lambda: LanIpv4(channel=13), ["lan", "print", "13"])
@@ -106,15 +158,6 @@ def main():
     assert result.returncode == 1 and b"shorter than the advertised count" in result.stderr
     assert model.requests == requests(14, PRINT_ORDER[:PRINT_ORDER.index(23) + 1])
     record("short-counted-ciphers-safe-error", "PASS_SAFE_LOCAL_BOUNDARY", [mid])
-
-    assert len({leaf["id"] for leaf in leaves}) == len(leaves)
-    summary = {status: sum(leaf["status"] == status for leaf in leaves) for status in sorted({leaf["status"] for leaf in leaves})}
-    with open(args.output, "w") as output:
-        json.dump({"scope": "Actual moonipmi/ipmitool lan print CLI, synthetic suite17/User+ loopback only; unsafe short-response reads are safe local boundaries",
-                   "reference": reference, "implementation": reference_profile.implementation(args.moon_client),
-                   "summary": summary, "leaves": leaves, "executions": executions}, output, indent=2)
-        output.write("\n")
-    print(f"PASS: {len(executions)} executions / {len(leaves)} leaves; {summary}")
 
 
 if __name__ == "__main__":
