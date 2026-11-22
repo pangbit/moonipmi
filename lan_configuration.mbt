@@ -217,6 +217,22 @@ pub async fn Client::lan6_static_address_response(
 }
 
 ///|
+/// Read one raw IPv6 Dynamic Address record (parameter 59) on channel 1..14.
+/// The index is the one-byte set selector. The response retains the completion
+/// code and revision-prefixed record.
+///
+/// ```mbt nocheck
+/// let response = client.lan6_dynamic_address_response(14, 2)
+/// ```
+pub async fn Client::lan6_dynamic_address_response(
+  self : Client,
+  channel : Int32,
+  index : Byte,
+) -> Response {
+  self.lan_parameter_response_for_selector(59, channel, set_selector=index)
+}
+
+///|
 async fn Client::lan_parameter_response_for_selector(
   self : Client,
   selector : Byte,

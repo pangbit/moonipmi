@@ -4,6 +4,7 @@ enum Lan6Field {
   AddressingEnables
   AddressStatus
   StaticAddress(Byte)
+  DynamicAddress(Byte)
 }
 
 ///|
@@ -36,6 +37,31 @@ fn lan6_flag_text(flags : Int32, mask : Int32) -> String {
 }
 
 ///|
+fn lan6_address_record_text(
+  name : String,
+  index : Byte,
+  first_line : String,
+  data : Bytes,
+) -> String raise {
+  let address = ipv6_text(data[3:19])
+  let prefix = data[19].to_int()
+  let status = match data[20].to_int() & 15 {
+    0 => "active"
+    1 => "disabled"
+    2 => "pending"
+    3 => "failed"
+    4 => "deprecated"
+    5 => "invalid"
+    code => channel_unknown(code)
+  }
+  "\{name} \{index.to_int()}:\n" +
+  first_line +
+  "\n" +
+  "    Address:        \{address}/\{prefix}\n" +
+  "    Status:         \{status}\n"
+}
+
+///|
 async fn run_lan6_print(
   client : @ipmi.Client,
   field : Lan6Field,
@@ -52,6 +78,12 @@ async fn run_lan6_print(
         "IPv6 Static Address",
         21,
         client.lan6_static_address_response(channel, index),
+      )
+    DynamicAddress(index) =>
+      (
+        "IPv6 Dynamic Address",
+        21,
+        client.lan6_dynamic_address_response(channel, index),
       )
   }
   if response.completion_code != 0 {
@@ -95,23 +127,27 @@ async fn run_lan6_print(
       "    SLAAC support:       \{lan6_flag_text(flags, 2)}\n"
     }
     StaticAddress(index) => {
-      let flags = response.data[2].to_int()
-      let address = ipv6_text(response.data[3:19])
-      let prefix = response.data[19].to_int()
-      let status_code = response.data[20].to_int() & 15
-      let status = match status_code {
-        0 => "active"
-        1 => "disabled"
-        2 => "pending"
-        3 => "failed"
-        4 => "deprecated"
-        5 => "invalid"
-        _ => channel_unknown(status_code)
+      let enabled = lan6_flag_text(response.data[2].to_int(), 0x80)
+      lan6_address_record_text(
+        name,
+        index,
+        "    Enabled:        \{enabled}",
+        response.data,
+      )
+    }
+    DynamicAddress(index) => {
+      let source = match response.data[2].to_int() & 15 {
+        0 => "static"
+        1 => "SLAAC"
+        2 => "DHCPv6"
+        code => channel_unknown(code)
       }
-      "\{name} \{index.to_int()}:\n" +
-      "    Enabled:        \{lan6_flag_text(flags, 0x80)}\n" +
-      "    Address:        \{address}/\{prefix}\n" +
-      "    Status:         \{status}\n"
+      lan6_address_record_text(
+        name,
+        index,
+        "    Source/Type:    \{source}",
+        response.data,
+      )
     }
   }
   @stdio.stdout.write(output)

@@ -39,10 +39,10 @@ def status_text(static_max, dynamic_max, dhcpv6, slaac):
     ).encode()
 
 
-def static_address_text(index, enabled, address, prefix, status):
+def address_record_text(field_name, index, first_line, address, prefix, status):
     return (
-        f"IPv6 Static Address {index}:\n"
-        f"    Enabled:        {enabled}\n"
+        f"{field_name} {index}:\n"
+        f"{first_line}\n"
         f"    Address:        {address}/{prefix}\n"
         f"    Status:         {status}\n"
     ).encode()
@@ -52,7 +52,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--moon-client", required=True)
     parser.add_argument("--output", required=True)
-    parser.add_argument("--selector", choices=("support", "enables", "status", "static_addr"), default="support")
+    parser.add_argument("--selector", choices=("support", "enables", "status", "static_addr", "dynamic_addr"),
+                        default="support")
     reference_profile.add_arguments(parser)
     args = parser.parse_args()
     ipmitool, reference = reference_profile.resolve(args)
@@ -62,6 +63,7 @@ def main():
         "enables": (51, "IPv6/IPv4 Addressing Enables"),
         "status": (55, "IPv6 Status"),
         "static_addr": (56, "IPv6 Static Address"),
+        "dynamic_addr": (59, "IPv6 Dynamic Address"),
     }[args.selector]
 
     def check(name, channel, data, completion, stdout, error=b"", *,
@@ -110,21 +112,32 @@ def main():
     elif args.selector == "static_addr":
         address = "2001:db8:0:1::20"
         active_record = b"\x11\x02\x80" + IPv6Address(address).packed + b"\x40\x00"
-        check("active", 14, active_record, 0, static_address_text(2, "yes", address, 64, "active"), index=2)
+        stdout = address_record_text(field_name, 2, "    Enabled:        yes", address, 64, "active")
+        check("active", 14, active_record, 0, stdout, index=2)
         empty_record = b"\x11\x00\x00" + bytes(16) + b"\x00\x01"
-        check("unconfigured", 1, empty_record, 0, static_address_text(0, "no", "::", 0, "disabled"), index=0)
+        stdout = address_record_text(field_name, 0, "    Enabled:        no", "::", 0, "disabled")
+        check("unconfigured", 1, empty_record, 0, stdout, index=0)
+    elif args.selector == "dynamic_addr":
+        address = "2001:db8:0:1::32"
+        active_record = b"\x11\x02\x01" + IPv6Address(address).packed + b"\x40\x00"
+        stdout = address_record_text(field_name, 2, "    Source/Type:    SLAAC", address, 64, "active")
+        check("slaac-active", 14, active_record, 0, stdout, index=2)
+        address = "2001:db8:0:2::44"
+        deprecated_record = b"\x11\x03\x02" + IPv6Address(address).packed + b"\x80\x04"
+        stdout = address_record_text(field_name, 3, "    Source/Type:    DHCPv6", address, 128, "deprecated")
+        check("dhcpv6-deprecated", 1, deprecated_record, 0, stdout, index=3)
     else:
         check("dual-stack", 1, b"\x11\xfa", 0, support_text("no", "yes", "no"))
         check("ipv6-and-alerts", 14, b"\x21\xfd\x99", 0, support_text("yes", "no", "yes"), token="0x0e")
     check("unsupported", 1, b"", 0x80, b"", b"Parameter not supported",
-          index=2 if args.selector == "static_addr" else None)
+          index=2 if args.selector in ("static_addr", "dynamic_addr") else None)
     if args.selector == "support":
         check("unavailable-channel", 14, b"", 0xcc, b"", b"Invalid data field in request")
         check("missing-flags", 1, b"\x11", 0, b"", b"invalid response length", reference_peer=False)
     elif args.selector == "status":
         check("missing-status-flags", 14, b"\x11\x02\x07", 0, b"", b"invalid response length",
               reference_peer=False)
-    elif args.selector == "static_addr":
+    elif args.selector in ("static_addr", "dynamic_addr"):
         check("short-record", 14, active_record[:-1], 0, b"", b"invalid response length",
               index=2, reference_peer=False)
 

@@ -73,7 +73,7 @@
 | C35 `ekanalyzer` [源码][ekanalyzer] | FRU 文件 frushow、print carrier/power/all、summary match/unmatch/all | N | 各文件角色、拓扑/链接配对、电源预算、截断/坏 FRU、输出顺序与错误；离线输出也要完整一致 | F/V 数据格式；P3 |
 | C36 `ime` [源码][ime] | info/update/rollback | N | Intel ME 镜像和状态/升级模式、分块、失败恢复、回滚、硬件版本限制 | R/W/F/V、Intel ME；P6 |
 | C37 `vita` [源码][vita] | properties/frucontrol/addrinfo/activate/deactivate/policy get/set/LED prop/cap/get/set | N | VITA 46.11 group/FRU/site、策略掩码、LED 与激活、副作用和不支持完成码 | R/W/V；P3/P6 |
-| C38 `lan6` [源码][lan6] | print/save/set（nolock）/lock/commit/discard；support/enables/traffic_class/hops/flow_label/status/地址/DUID/DHCPv6/router 配置表 | P。`lan6 print <channel>` 支持 `support`、`enables`、`status` 和 `static_addr <index>`，读取参数 50、51、55 和 56 | 能力位、配置模式、IPv6 地址容量上限、单条静态地址及完成码错误。其余参数、枚举和 block selector 仍待覆盖 | R/W/F；P3/P4 |
+| C38 `lan6` [源码][lan6] | print/save/set（nolock）/lock/commit/discard；support/enables/traffic_class/hops/flow_label/status/地址/DUID/DHCPv6/router 配置表 | P。`lan6 print <channel>` 支持 `support`、`enables`、`status`、`static_addr <index>` 和 `dynamic_addr <index>`，读取参数 50、51、55、56 和 59 | 能力位、配置模式、IPv6 地址容量上限、单条静态及动态地址和完成码错误。其余参数、枚举和 block selector 仍待覆盖 | R/W/F；P3/P4 |
 | C39 `help` [源码][main] | 通用 help、命令目录及未知命令 | N | 条件命令、隐藏描述/别名、空命令、stdout/stderr/退出码；不能按手册示例硬编码清单 | F；P2 |
 
 ## 接口与平台 / Interfaces

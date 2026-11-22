@@ -368,6 +368,8 @@ fn invocation(args : Array[String]) -> Invocation raise {
       ("enables", 4) => AddressingEnables
       ("status", 4) => AddressStatus
       ("static_addr", 5) => StaticAddress(number(command[4], 0, 255).to_byte())
+      ("dynamic_addr", 5) =>
+        DynamicAddress(number(command[4], 0, 255).to_byte())
       _ => raise CliError("unsupported read command; see -h")
     }
     Lan6Print(field, number(command[2], 1, 14))

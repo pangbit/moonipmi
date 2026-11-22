@@ -102,7 +102,8 @@ python3 tools/interop.py _build/native/debug/build/examples/loopback/loopback.ex
 `lan alert print [channel [destination]]`。`lan6 print <channel> support` 显示指定通道的 IPv4/IPv6 支持能力，
 `lan6 print <channel> enables` 显示配置的地址启用模式，
 `lan6 print <channel> status` 显示 IPv6 地址容量上限及 DHCPv6/SLAAC 支持情况。
-`lan6 print <channel> static_addr <index>` 显示一条静态 IPv6 地址记录。
+`lan6 print <channel> static_addr <index>` 和 `lan6 print <channel> dynamic_addr <index>`
+分别显示一条静态或动态 IPv6 地址记录。
 [在合成通道上查询支持能力和启用模式](docs/DEMO.md#lan6)。
 
 另支持

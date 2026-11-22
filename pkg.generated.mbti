@@ -258,6 +258,7 @@ pub async fn Client::fru_info(Self, Byte) -> FruInfo
 pub async fn Client::fru_inventory(Self, Byte, max_bytes? : Int32, timeout_ms? : Int32) -> FruInventory
 pub async fn Client::global_enables(Self) -> GlobalEnables
 pub async fn Client::identify(Self, IdentifyRequest) -> Response
+pub async fn Client::lan6_dynamic_address_response(Self, Int32, Byte) -> Response
 pub async fn Client::lan6_enables_response(Self, Int32) -> Response
 pub async fn Client::lan6_static_address_response(Self, Int32, Byte) -> Response
 pub async fn Client::lan6_status_response(Self, Int32) -> Response
