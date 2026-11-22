@@ -135,6 +135,8 @@ with `moon build cmd/moonipmi --target native`. It supports `lan print`/`printco
 `lan stats get [channel]` and `lan alert print [channel [destination]]`.
 `lan6 print <channel> support` shows IPv4/IPv6 capabilities on an explicit channel.
 `lan6 print <channel> enables` shows the configured addressing mode.
+[Try both LAN6 reads on one synthetic channel](docs/DEMO.md#lan6).
+
 It also supports `mc getenables`,
 `mc watchdog get` and `mc selftest` (also via `bmc`), and `chassis selftest`.
 [`mc info` / `bmc info`](docs/MC_INFO_CLI.md) print complete normal Device ID

@@ -75,8 +75,9 @@ discovers OpenSSL 3 and supplies the native link settings.
 From the Git source checkout, run the read-only CLI walkthrough for Device ID,
 chassis power status, SDR listing and temperature. It uses a synthetic loopback
 BMC. The optional comparison uses the fixed ipmitool 1.8.19 reference.
-[CLI walkthrough and reference commands](DEMO.md).
+The LAN6 demo shows supported addressing modes and the configured mode on the
+same synthetic channel. [CLI walkthrough](DEMO.md) · [LAN6 demo](DEMO.md#lan6).
 
 从 Git 源码检出运行只读 CLI 演示，查看设备标识、机箱电源状态、SDR 列表和温度。
 演示使用本机回环上的合成 BMC，可选固定 ipmitool 1.8.19 对照。
-[CLI 演示与参考命令](DEMO.md)。
+LAN6 演示在同一个合成通道上展示支持的地址能力和配置的启用模式。[CLI 演示与参考命令](DEMO.md) · [LAN6 演示](DEMO.md#lan6)。

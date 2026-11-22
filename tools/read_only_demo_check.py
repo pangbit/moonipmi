@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from lan6_support_check import support_text
 from lan_cli_check import execute_cli
 from lan_print_cli_check import COMPACT
 import reference_profile
@@ -24,8 +25,33 @@ CASES = [
 ]
 
 
-def selected_output(family, output):
+LAN6_CHANNEL = 14
+LAN6_FIELDS = {
+    "support": (0x32, b"\x11\x03", support_text("yes", "yes", "no")),
+    "enables": (0x33, b"\x11\x00", b"IPv6/IPv4 Addressing Enables: ipv4\n"),
+}
+
+
+class Lan6Demo:
+    def __init__(self):
+        self.replies = {
+            bytes([LAN6_CHANNEL, selector, 0, 0]): data
+            for selector, data, _ in LAN6_FIELDS.values()
+        }
+
+    def command(self, netfn, command, request):
+        if (netfn, command) == (12, 2):
+            return self.replies[request], 0
+        return None
+
+
+def selected_output(command, output):
+    family = command[0]
     text = output.decode("utf-8")
+    if family == "lan6":
+        _, _, expected = LAN6_FIELDS[command[3]]
+        assert output == expected, (command, text)
+        return text.rstrip("\n")
     if family == "mc":
         fields = {key.strip(): value.strip() for key, value in
                   (line.split(":", 1) for line in text.splitlines() if ":" in line)}
@@ -47,16 +73,18 @@ def selected_output(family, output):
     return f"{name}, {float(value):g}"
 
 
-def read(executable, command, expected_reads, *, reference=False, registry=None):
-    repository = Repository()
-    repository.records = {1: repository.records[1]}
-    repository.ids = [1]
-    repository.readings = {0x30: repository.readings[0x30]}
+def read(executable, command, expected_reads, *, reference=False, registry=None, fixture=None):
+    if fixture is None:
+        fixture = Repository()
+        fixture.records = {1: fixture.records[1]}
+        fixture.ids = [1]
+        fixture.readings = {0x30: fixture.readings[0x30]}
     result, trace, elapsed = execute_cli(
-        executable, repository, command, iana_file=registry,
+        executable, fixture, command, iana_file=registry,
         options=COMPACT if command[0] in ("sdr", "sensor") else None, max_exchanges=24,
     )
-    assert result.returncode == 0 and not result.stderr, (command, result.returncode, result.stderr)
+    stderr = b"Getting parameter(s)...\n" if command[0] == "lan6" else b""
+    assert result.returncode == 0 and result.stderr == stderr, (command, result.returncode, result.stderr)
     assert trace["authenticated"] and trace["closed"], command
     assert trace["open_privilege"] == trace["rakp_role"] == 2, command
     requests = [(row["netfn"], row["command"]) for row in trace["commands"]]
@@ -65,6 +93,11 @@ def read(executable, command, expected_reads, *, reference=False, registry=None)
     assert requests[-1] == (6, 0x3c), requests
     if command[0] == "mc":
         assert requests.count((6, 1)) == (2 if reference else 1), requests
+    if command[0] == "lan6":
+        selector, _, _ = LAN6_FIELDS[command[3]]
+        lan_reads = [row["request_data"] for row in trace["commands"]
+                     if (row["netfn"], row["command"]) == (12, 2)]
+        assert lan_reads == [bytes([LAN6_CHANNEL, selector, 0, 0]).hex()], lan_reads
     if (4, 0x2d) in expected_reads:
         sensors = [row["request_data"] for row in trace["commands"]
                    if (row["netfn"], row["command"]) == (4, 0x2d)]
@@ -72,7 +105,7 @@ def read(executable, command, expected_reads, *, reference=False, registry=None)
     return {
         "client": "ipmitool" if reference else "moonipmi",
         "command": command,
-        "projection": selected_output(command[0], result.stdout),
+        "projection": selected_output(command, result.stdout),
         "trace": trace,
         "elapsed_seconds": elapsed,
     }
@@ -82,35 +115,53 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--moon-client", required=True, type=Path)
     parser.add_argument("--output", type=Path, help="optional JSON evidence path")
+    parser.add_argument("--lan6", action="store_true",
+                        help="show LAN6 capabilities and the configured addressing mode")
     reference_profile.add_arguments(parser)
     args = parser.parse_args()
 
     ipmitool, reference = (
         reference_profile.resolve(args) if args.reference_profile or args.ipmitool else (None, None)
     )
+    commands = CASES
+    fixture = None
+    if args.lan6:
+        fixture = Lan6Demo()
+        commands = [
+            (["lan6", "print", str(LAN6_CHANNEL), field], {(12, 2)})
+            for field in LAN6_FIELDS
+        ]
+    case_count = 1 if args.lan6 else len(CASES)
     runs = []
     with TemporaryDirectory(prefix="moonipmi-demo-") as directory:
-        registry = Path(directory) / "enterprise-numbers"
-        registry.write_bytes(b"343\n  Synthetic fixture vendor\n")
-        for command, expected_reads in CASES:
-            moon = read(str(args.moon_client.resolve()), command, expected_reads, registry=registry)
+        registry = None
+        if not args.lan6:
+            registry = Path(directory) / "enterprise-numbers"
+            registry.write_bytes(b"343\n  Synthetic fixture vendor\n")
+        for command, expected_reads in commands:
+            moon = read(str(args.moon_client.resolve()), command, expected_reads,
+                        registry=registry, fixture=fixture)
             runs.append(moon)
             if ipmitool:
-                peer = read(ipmitool, command, expected_reads, reference=True)
+                peer = read(ipmitool, command, expected_reads, reference=True, fixture=fixture)
                 assert moon["projection"] == peer["projection"], command
                 runs.append(peer)
             print(f"{' '.join(command)} -> {moon['projection']}")
 
     if args.output:
         report = {
-            "scope": "Four selected read-only CLI cases on a synthetic IPv4 loopback BMC",
+            "scope": (
+                "LAN6 support and addressing mode on one synthetic loopback configuration"
+                if args.lan6 else "Four selected read-only CLI cases on a synthetic IPv4 loopback BMC"
+            ),
             "implementation": reference_profile.implementation(args.moon_client),
             "reference": reference,
-            "cases": len(CASES),
+            "cases": case_count,
             "executions": runs,
         }
         args.output.write_text(json.dumps(report, indent=2) + "\n")
-    result = f"PASS: {len(CASES)} read-only cases, {len(runs)} loopback sessions"
+    summary = "LAN6 addressing demo" if args.lan6 else f"{case_count} read-only cases"
+    result = f"PASS: {summary}, {len(runs)} loopback sessions"
     if reference is not None:
         result += f", ipmitool 1.8.19 ({reference['status']})"
     print(result)

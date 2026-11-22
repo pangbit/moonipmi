@@ -69,6 +69,35 @@ The go-ipmi server check below retains its separate Get Sensor Reading limitatio
 此模式执行八个合成会话。显式传入 `--ipmitool` 二进制时仅核对版本，并标记为
 `UNFROZEN_VERSION_ONLY`。下文的 go-ipmi 服务端检查仍有独立的 Get Sensor Reading 限制。
 
+## LAN6
+
+Synthetic channel 14 supports IPv6-only and dual-stack addressing. Its configured
+mode is IPv4. Run both read commands together with the native CLI built above.
+
+合成通道 14 支持仅 IPv6 和双栈，当前配置为仅 IPv4。构建上文的原生 CLI 后，一次运行两条查询。
+
+```sh
+python3 tools/read_only_demo_check.py --lan6 \
+  --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe
+```
+
+```text
+lan6 print 14 support -> IPv6/IPv4 Support:
+    IPv6 only: yes
+    IPv4 and IPv6: yes
+    IPv6 Destination Addresses for LAN alerting: no
+lan6 print 14 enables -> IPv6/IPv4 Addressing Enables: ipv4
+PASS: LAN6 addressing demo, 2 loopback sessions
+```
+
+Each command opens a separate loopback session with the same fixture configuration.
+The demo checks the exact parameter 50 and 51 requests and verifies both sessions
+close. Add `--reference-profile _build/ipmitool-reference/profile.json` for the
+optional fixed ipmitool comparison.
+
+两条命令各自打开一个回环会话，使用同一份合成配置。演示核对参数 50 和 51 的请求及两次会话关闭。
+加上 `--reference-profile _build/ipmitool-reference/profile.json` 可选用固定 ipmitool 对照。
+
 ## Protocol loopback example / 协议回环示例
 
 From the repository root / 在仓库根目录运行：
