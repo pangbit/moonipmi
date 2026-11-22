@@ -155,12 +155,31 @@ pub async fn Client::lan_parameter_response(
   parameter : LanParameter,
   channel~ : Int32 = 14,
 ) -> Response {
+  self.lan_parameter_response_for_selector(parameter.selector(), channel)
+}
+
+///|
+/// Read the raw IPv6/IPv4 Support parameter (50) on an explicit channel 1..14.
+/// The response retains the completion code and the revision-prefixed data.
+///
+/// ```mbt nocheck
+/// let response = client.lan6_support_response(14)
+/// ```
+pub async fn Client::lan6_support_response(
+  self : Client,
+  channel : Int32,
+) -> Response {
+  self.lan_parameter_response_for_selector(50, channel)
+}
+
+///|
+async fn Client::lan_parameter_response_for_selector(
+  self : Client,
+  selector : Byte,
+  channel : Int32,
+) -> Response {
   validate_lan_ipv4_channel(channel)
-  self.exchange(
-    12,
-    2,
-    Bytes::from_array([byte(channel), parameter.selector(), 0, 0]),
-  )
+  self.exchange(12, 2, Bytes::from_array([byte(channel), selector, 0, 0]))
 }
 
 ///|

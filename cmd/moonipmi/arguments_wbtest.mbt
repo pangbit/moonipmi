@@ -713,6 +713,32 @@ test "CLI parses LAN print and printconf with explicit or automatic channels" {
 }
 
 ///|
+test "CLI parses only explicit LAN6 support reads" {
+  let prefix = ["-E", "-H127.0.0.1", "-Utester"]
+  guard invocation(prefix + ["lan6", "PRINT", "0x0e", "SUPPORT"])
+    is Read(options, Lan6Support(14)) else {
+    fail("expected explicit LAN6 support")
+  }
+  assert_eq(options.channel, None)
+  for
+    args in [
+      ["lan6", "print"],
+      ["lan6", "print", "14"],
+      ["lan6", "print", "0", "support"],
+      ["lan6", "print", "15", "support"],
+      ["lan6", "print", "invalid", "support"],
+      ["lan6", "print", "14", "enables"],
+      ["lan6", "print", "14", "support", "0"],
+      ["lan6", "set", "14", "support"],
+    ] {
+    let result = Ok(invocation(prefix + args)) catch { error => Err(error) }
+    guard result is Err(_) else {
+      fail("unsupported LAN6 invocation was accepted")
+    }
+  }
+}
+
+///|
 test "CLI parses alert enumeration and explicit destinations" {
   let prefix = ["-E", "-H127.0.0.1", "-Utester"]
   guard invocation(prefix + ["lan", "alert", "print"])

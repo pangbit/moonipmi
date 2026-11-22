@@ -54,6 +54,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | Input / 输入 | Implemented behavior / 已实现行为 |
 |---|---|
 | `lan print` / `lan printconf` | First LAN in 1..13 when omitted, explicit 1..14 otherwise; two selected-channel checks and all 21 reference fields, with reference text and defined completion behavior / 省略时自动发现，显式通道 1..14；两次介质检查及全部 21 项，保留参考文本和已定义完成码行为 |
+| `lan6 print <channel> support` | Explicit channel 1..14. One `0c/02 [channel, 0x32, 0, 0]` read reports IPv6-only, dual-stack and IPv6 LAN alerting support / 显式指定 1..14，一次读取返回 IPv6-only、双栈和 IPv6 LAN 告警支持能力 |
 | `lan stats get` | First LAN in 1..13, two selected-channel rechecks, then `0c/04 [channel, 00]` / 发现 1..13 中首个 LAN，复查两次，再不清零读取 |
 | `lan stats get <channel>` | Explicit 1..14, including 12/13/14; two rechecks and the same read / 显式 1..14（含 12/13/14），复查两次后读取 |
 | `lan alert print` | First LAN in 1..13, one recheck, parameter 17, then parameters 18/19 for selectors 0..maximum (at most 16 entries) / 发现 1..13 中首个 LAN，复查一次，读取参数 17，再按 0..最大编号读取 18/19，最多 16 项 |
@@ -322,6 +323,14 @@ the whole-second display of an interval stored in half-second units.
 [IPv4 头和 ARP SDK](LAN_IPV4_HEADER_ARP.md)解码参数 7、10、11。对照涵盖三行参考显示，
 包括按半秒存储的间隔在参考工具中的整秒显示。
 
+`lan6 print <channel> support` reports capability flags for a single explicit
+channel. The three flags use bits 0 through 2 after the revision byte. The CLI
+prints the reference's request notice to stderr on success and reports the
+completion reason on rejection. A response missing the flags fails locally.
+
+`lan6 print <channel> support` 读取指定通道的一个能力参数。修订字节后的第 0 至 2 位对应三项能力。
+正常读取和拒绝均会向 stderr 输出参考的读取提示，拒绝时追加完成码原因。缺少能力字节时会报错。
+
 ## Chassis power control / 机箱电源控制
 
 `chassis power on|up|off|down|cycle|reset|diag|soft|acpi` and the corresponding
@@ -541,6 +550,10 @@ python3 tools/lan_print_cli_check.py \
   --reference-profile _build/ipmitool-reference/profile.json \
   --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
   --output _build/lan-print-cli-comparison.json
+python3 tools/lan6_support_check.py \
+  --reference-profile _build/ipmitool-reference/profile.json \
+  --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
+  --output _build/lan6-support-comparison.json
 python3 tools/lan_alert_cli_check.py \
   --reference-profile _build/ipmitool-reference/profile.json \
   --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \

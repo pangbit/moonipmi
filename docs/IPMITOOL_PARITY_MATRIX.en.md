@@ -72,7 +72,7 @@ G1 includes help, empty invocation and argument-error behavior for every entry. 
 | C35 `ekanalyzer` [source][ekanalyzer] | FRU-file frushow, print carrier/power/all, summary match/unmatch/all | N | File roles/topology/link matching/power budgets, malformed/truncated FRU, output order/errors; offline output also requires parity | F/V formats; P3 |
 | C36 `ime` [source][ime] | info/update/rollback | N | Intel ME image/state/modes/chunks/failure recovery/rollback and hardware-version restrictions | R/W/F/V, Intel ME; P6 |
 | C37 `vita` [source][vita] | properties/frucontrol/addrinfo/activate/deactivate/policy get/set/LED prop/cap/get/set | N | VITA 46.11 group/FRU/site, policy masks, LEDs/activation/effects/unsupported completion codes | R/W/V; P3/P6 |
-| C38 `lan6` [source][lan6] | print/save/set nolock/lock/commit/discard; support/enables/traffic_class/hops/flow_label/address/DUID/DHCPv6/router tables | N | Every configuration parameter/set/block selector, IPv6 byte order, read-only fields, transaction locks/commit/discard, save scripts/post-failure state | R/W/F; P3/P4 |
+| C38 `lan6` [source][lan6] | print/save/set nolock/lock/commit/discard; support/enables/traffic_class/hops/flow_label/address/DUID/DHCPv6/router tables | P. `lan6 print <channel> support` reads parameter 50 for an explicit channel | Support flags, unsupported parameter and unavailable channel. Remaining parameters, set/block selectors and full command coverage are open | R/W/F; P3/P4 |
 | C39 `help` [source][main] | Generic help, command list, unknown commands | N | Conditional entries/hidden descriptions/aliases, no command, output channels/status; do not hardcode manual examples | F; P2 |
 
 ## Interfaces and platforms

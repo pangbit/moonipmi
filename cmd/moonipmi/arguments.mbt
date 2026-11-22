@@ -23,6 +23,7 @@ enum Invocation {
 ///|
 enum ReadCommand {
   LanPrint
+  Lan6Support(Int32)
   Statistics
   Alerts(Int32?)
   Enables
@@ -359,6 +360,11 @@ fn invocation(args : Array[String]) -> Invocation raise {
     command[0] == "lan" &&
     (command[1] == "print" || command[1] == "printconf") {
     LanPrint
+  } else if command.length() == 4 &&
+    command[0] == "lan6" &&
+    command[1].to_lower() == "print" &&
+    command[3].to_lower() == "support" {
+    Lan6Support(number(command[2], 1, 14))
   } else if (command.length() == 3 || command.length() == 4) &&
     command[0] == "lan" &&
     command[1] == "stats" &&
@@ -394,6 +400,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
       }
     // Reference MC/chassis dispatchers ignore trailing arguments to these reads.
     DeviceInfo
+    | Lan6Support(_)
     | DeviceGuid(_)
     | SystemInfo(_)
     | Enables
