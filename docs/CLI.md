@@ -57,6 +57,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `lan6 print <channel> support` | Explicit channel 1..14. One `0c/02 [channel, 0x32, 0, 0]` read reports IPv6-only, dual-stack and IPv6 LAN alerting support / 显式指定 1..14，一次读取返回 IPv6-only、双栈和 IPv6 LAN 告警支持能力 |
 | `lan6 print <channel> enables` | Explicit channel 1..14. One `0c/02 [channel, 0x33, 0, 0]` read reports the configured mode as `ipv4`, `ipv6` or `both` / 显式指定 1..14，一次读取显示配置的地址启用模式 `ipv4`、`ipv6` 或 `both` |
 | `lan6 print <channel> status` | Explicit channel 1..14. One `0c/02 [channel, 0x37, 0, 0]` read reports static and dynamic IPv6 address limits and DHCPv6/SLAAC support / 显式指定 1..14，一次读取显示静态与动态 IPv6 地址容量上限及 DHCPv6/SLAAC 支持位 |
+| `lan6 print <channel> static_addr <index>` | Explicit channel 1..14 and index 0..255. One `0c/02 [channel, 0x38, index, 0]` read reports enablement, IPv6 address/prefix and status / 显式指定通道 1..14、索引 0..255，一次读取显示启用状态、IPv6 地址及前缀和记录状态 |
 | `lan stats get` | First LAN in 1..13, two selected-channel rechecks, then `0c/04 [channel, 00]` / 发现 1..13 中首个 LAN，复查两次，再不清零读取 |
 | `lan stats get <channel>` | Explicit 1..14, including 12/13/14; two rechecks and the same read / 显式 1..14（含 12/13/14），复查两次后读取 |
 | `lan alert print` | First LAN in 1..13, one recheck, parameter 17, then parameters 18/19 for selectors 0..maximum (at most 16 entries) / 发现 1..13 中首个 LAN，复查一次，读取参数 17，再按 0..最大编号读取 18/19，最多 16 项 |
@@ -347,6 +348,15 @@ The CLI requires all three data bytes after the revision.
 `lan6 print <channel> status` 显示静态和动态 IPv6 地址的容量上限。第三个数据字节含
 DHCPv6 和 SLAAC 支持位。CLI 要求修订字节后有完整的三个数据字节。
 
+`lan6 print <channel> static_addr <index>` requires a one-byte record index.
+A complete reply carries 20 bytes after the revision. For example, the synthetic
+record at index 2 displays `Enabled: yes`, `2001:db8:0:1::20/64` and
+`Status: active`.
+
+`lan6 print <channel> static_addr <index>` 必须指定一个字节的记录索引，完整响应在修订字节后有
+20 个字节。例如索引 2 的合成记录显示 `Enabled: yes`、`2001:db8:0:1::20/64` 和
+`Status: active`。
+
 ## Chassis power control / 机箱电源控制
 
 `chassis power on|up|off|down|cycle|reset|diag|soft|acpi` and the corresponding
@@ -578,6 +588,10 @@ python3 tools/lan6_support_check.py --selector status \
   --reference-profile _build/ipmitool-reference/profile.json \
   --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
   --output _build/lan6-status-comparison.json
+python3 tools/lan6_support_check.py --selector static_addr \
+  --reference-profile _build/ipmitool-reference/profile.json \
+  --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
+  --output _build/lan6-static-address-comparison.json
 python3 tools/lan_alert_cli_check.py \
   --reference-profile _build/ipmitool-reference/profile.json \
   --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \

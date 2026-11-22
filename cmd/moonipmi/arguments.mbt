@@ -360,13 +360,14 @@ fn invocation(args : Array[String]) -> Invocation raise {
     command[0] == "lan" &&
     (command[1] == "print" || command[1] == "printconf") {
     LanPrint
-  } else if command.length() == 4 &&
+  } else if (command.length() == 4 || command.length() == 5) &&
     command[0] == "lan6" &&
     command[1].to_lower() == "print" {
-    let field = match command[3].to_lower() {
-      "support" => Lan6Field::Support
-      "enables" => AddressingEnables
-      "status" => AddressStatus
+    let field = match (command[3].to_lower(), command.length()) {
+      ("support", 4) => Lan6Field::Support
+      ("enables", 4) => AddressingEnables
+      ("status", 4) => AddressStatus
+      ("static_addr", 5) => StaticAddress(number(command[4], 0, 255).to_byte())
       _ => raise CliError("unsupported read command; see -h")
     }
     Lan6Print(field, number(command[2], 1, 14))

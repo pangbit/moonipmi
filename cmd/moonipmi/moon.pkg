@@ -13,7 +13,7 @@ import {
 pkgtype(kind: "executable")
 
 options(
-  "native-stub": [ "boot_time.c", "iana_paths.c" ],
+  "native-stub": [ "boot_time.c", "iana_paths.c", "ipv6.c" ],
   link: { "native": { "stub-cc-flags": "${build.IANA_CFLAGS}" } },
   supported_targets: "native",
 )

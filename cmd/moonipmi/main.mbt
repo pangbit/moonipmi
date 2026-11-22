@@ -2,6 +2,7 @@
 let usage : String =
   #|Usage: moonipmi [options] lan print|printconf [channel]
   #|       moonipmi [options] lan6 print <channel> support|enables|status
+  #|       moonipmi [options] lan6 print <channel> static_addr <index>
   #|       moonipmi [options] lan stats get [channel]
   #|       moonipmi [options] lan alert print [channel [destination]]
   #|       moonipmi [options] mc getenables

@@ -136,6 +136,7 @@ with `moon build cmd/moonipmi --target native`. It supports `lan print`/`printco
 `lan6 print <channel> support` shows IPv4/IPv6 capabilities on an explicit channel.
 `lan6 print <channel> enables` shows the configured addressing mode.
 `lan6 print <channel> status` shows IPv6 address limits and DHCPv6/SLAAC support.
+`lan6 print <channel> static_addr <index>` shows one static IPv6 address record.
 [Try the capability and mode reads on one synthetic channel](docs/DEMO.md#lan6).
 
 It also supports `mc getenables`,

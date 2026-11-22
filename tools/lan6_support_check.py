@@ -2,14 +2,15 @@
 """Compare LAN6 read selectors with fixed ipmitool on synthetic loopback."""
 import argparse
 import json
+from ipaddress import IPv6Address
 
 from lan_cli_check import execute_cli
 import reference_profile
 
 
 class Lan6Parameter:
-    def __init__(self, channel, selector, data, completion):
-        self.request = bytes([channel, selector, 0, 0])
+    def __init__(self, channel, selector, data, completion, *, index=None):
+        self.request = bytes([channel, selector, 0 if index is None else index, 0])
         self.reply = data, completion
 
     def command(self, netfn, command, request):
@@ -38,11 +39,20 @@ def status_text(static_max, dynamic_max, dhcpv6, slaac):
     ).encode()
 
 
+def static_address_text(index, enabled, address, prefix, status):
+    return (
+        f"IPv6 Static Address {index}:\n"
+        f"    Enabled:        {enabled}\n"
+        f"    Address:        {address}/{prefix}\n"
+        f"    Status:         {status}\n"
+    ).encode()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--moon-client", required=True)
     parser.add_argument("--output", required=True)
-    parser.add_argument("--selector", choices=("support", "enables", "status"), default="support")
+    parser.add_argument("--selector", choices=("support", "enables", "status", "static_addr"), default="support")
     reference_profile.add_arguments(parser)
     args = parser.parse_args()
     ipmitool, reference = reference_profile.resolve(args)
@@ -51,11 +61,15 @@ def main():
         "support": (50, "IPv6/IPv4 Support"),
         "enables": (51, "IPv6/IPv4 Addressing Enables"),
         "status": (55, "IPv6 Status"),
+        "static_addr": (56, "IPv6 Static Address"),
     }[args.selector]
 
-    def check(name, channel, data, completion, stdout, error=b"", *, token=None, reference_peer=True):
-        model = Lan6Parameter(channel, selector, data, completion)
+    def check(name, channel, data, completion, stdout, error=b"", *,
+              token=None, index=None, reference_peer=True):
+        model = Lan6Parameter(channel, selector, data, completion, index=index)
         command = ["lan6", "print", token if token is not None else str(channel), args.selector]
+        if index is not None:
+            command.append(str(index))
         stderr = b"Getting parameter(s)...\n"
         if error:
             stderr += f"Failed to get {field_name}: ".encode() + error + b"\n"
@@ -93,16 +107,26 @@ def main():
     elif args.selector == "status":
         check("dhcpv6", 14, b"\x11\x02\x07\xfd", 0, status_text(2, 7, "yes", "no"))
         check("slaac", 1, b"\x11\x00\xff\x02", 0, status_text(0, 255, "no", "yes"))
+    elif args.selector == "static_addr":
+        address = "2001:db8:0:1::20"
+        active_record = b"\x11\x02\x80" + IPv6Address(address).packed + b"\x40\x00"
+        check("active", 14, active_record, 0, static_address_text(2, "yes", address, 64, "active"), index=2)
+        empty_record = b"\x11\x00\x00" + bytes(16) + b"\x00\x01"
+        check("unconfigured", 1, empty_record, 0, static_address_text(0, "no", "::", 0, "disabled"), index=0)
     else:
         check("dual-stack", 1, b"\x11\xfa", 0, support_text("no", "yes", "no"))
         check("ipv6-and-alerts", 14, b"\x21\xfd\x99", 0, support_text("yes", "no", "yes"), token="0x0e")
-    check("unsupported", 1, b"", 0x80, b"", b"Parameter not supported")
+    check("unsupported", 1, b"", 0x80, b"", b"Parameter not supported",
+          index=2 if args.selector == "static_addr" else None)
     if args.selector == "support":
         check("unavailable-channel", 14, b"", 0xcc, b"", b"Invalid data field in request")
         check("missing-flags", 1, b"\x11", 0, b"", b"invalid response length", reference_peer=False)
     elif args.selector == "status":
         check("missing-status-flags", 14, b"\x11\x02\x07", 0, b"", b"invalid response length",
               reference_peer=False)
+    elif args.selector == "static_addr":
+        check("short-record", 14, active_record[:-1], 0, b"", b"invalid response length",
+              index=2, reference_peer=False)
 
     with open(args.output, "w") as output:
         json.dump({

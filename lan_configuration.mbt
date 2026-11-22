@@ -201,13 +201,34 @@ pub async fn Client::lan6_status_response(
 }
 
 ///|
+/// Read one raw IPv6 Static Address record (parameter 56) on channel 1..14.
+/// The index is the one-byte set selector. The response retains the completion
+/// code and revision-prefixed record.
+///
+/// ```mbt nocheck
+/// let response = client.lan6_static_address_response(14, 2)
+/// ```
+pub async fn Client::lan6_static_address_response(
+  self : Client,
+  channel : Int32,
+  index : Byte,
+) -> Response {
+  self.lan_parameter_response_for_selector(56, channel, set_selector=index)
+}
+
+///|
 async fn Client::lan_parameter_response_for_selector(
   self : Client,
   selector : Byte,
   channel : Int32,
+  set_selector~ : Byte = 0,
 ) -> Response {
   validate_lan_ipv4_channel(channel)
-  self.exchange(12, 2, Bytes::from_array([byte(channel), selector, 0, 0]))
+  self.exchange(
+    12,
+    2,
+    Bytes::from_array([byte(channel), selector, set_selector, 0]),
+  )
 }
 
 ///|

@@ -3,6 +3,27 @@ enum Lan6Field {
   Support
   AddressingEnables
   AddressStatus
+  StaticAddress(Byte)
+}
+
+///|
+#borrow(address, out)
+extern "C" fn ipv6_text_ffi(
+  address : Bytes,
+  length : Int32,
+  out : FixedArray[Byte],
+  capacity : Int32,
+) -> Int32 = "moonipmi_ipv6_text"
+
+///|
+fn ipv6_text(address : BytesView) -> String raise {
+  let input = Bytes::from_array(address.to_array())
+  let out : FixedArray[Byte] = FixedArray::make(46, 0)
+  let length = ipv6_text_ffi(input, input.length(), out, out.length())
+  guard length > 0 && length < out.length() else {
+    raise CliError("IPv6 address could not be formatted")
+  }
+  @utf8.decode(Bytes::from_array(out[:length]))
 }
 
 ///|
@@ -26,6 +47,12 @@ async fn run_lan6_print(
     AddressingEnables =>
       ("IPv6/IPv4 Addressing Enables", 2, client.lan6_enables_response(channel))
     AddressStatus => ("IPv6 Status", 4, client.lan6_status_response(channel))
+    StaticAddress(index) =>
+      (
+        "IPv6 Static Address",
+        21,
+        client.lan6_static_address_response(channel, index),
+      )
   }
   if response.completion_code != 0 {
     let reason = match response.completion_code {
@@ -66,6 +93,25 @@ async fn run_lan6_print(
       "    Dynamic address max: \{dynamic_max}\n" +
       "    DHCPv6 support:      \{lan6_flag_text(flags, 1)}\n" +
       "    SLAAC support:       \{lan6_flag_text(flags, 2)}\n"
+    }
+    StaticAddress(index) => {
+      let flags = response.data[2].to_int()
+      let address = ipv6_text(response.data[3:19])
+      let prefix = response.data[19].to_int()
+      let status_code = response.data[20].to_int() & 15
+      let status = match status_code {
+        0 => "active"
+        1 => "disabled"
+        2 => "pending"
+        3 => "failed"
+        4 => "deprecated"
+        5 => "invalid"
+        _ => channel_unknown(status_code)
+      }
+      "\{name} \{index.to_int()}:\n" +
+      "    Enabled:        \{lan6_flag_text(flags, 0x80)}\n" +
+      "    Address:        \{address}/\{prefix}\n" +
+      "    Status:         \{status}\n"
     }
   }
   @stdio.stdout.write(output)
