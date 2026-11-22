@@ -29,6 +29,21 @@ LAN6_CHANNEL = 14
 LAN6_FIELDS = {
     "support": (0x32, b"\x11\x03", support_text("yes", "yes", "no")),
     "enables": (0x33, b"\x11\x00", b"IPv6/IPv4 Addressing Enables: ipv4\n"),
+    "traffic_class": (0x34, b"\x11\xb8", b"IPv6 Header Traffic Class: 184\n"),
+    "static_hops": (0x35, b"\x11\xff", b"IPv6 Header Static Hop Limit: 255\n"),
+    "flow_label": (0x36, b"\x11\x0a\xbc\xde", b"IPv6 Header Flow Label: 703710\n"),
+}
+LAN6_SCENARIOS = {
+    "addressing": (
+        ("support", "enables"),
+        "LAN6 addressing demo",
+        "LAN6 support and addressing mode on one synthetic loopback configuration",
+    ),
+    "headers": (
+        ("traffic_class", "static_hops", "flow_label"),
+        "LAN6 header configuration demo",
+        "LAN6 IPv6 header configuration reads on one synthetic loopback BMC",
+    ),
 }
 
 
@@ -115,8 +130,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--moon-client", required=True, type=Path)
     parser.add_argument("--output", type=Path, help="optional JSON evidence path")
-    parser.add_argument("--lan6", action="store_true",
-                        help="show LAN6 capabilities and the configured addressing mode")
+    parser.add_argument("--lan6", nargs="?", const="addressing", choices=LAN6_SCENARIOS,
+                        help="run the LAN6 addressing demo or read IPv6 header settings (headers)")
     reference_profile.add_arguments(parser)
     args = parser.parse_args()
 
@@ -125,13 +140,17 @@ def main():
     )
     commands = CASES
     fixture = None
+    case_count = len(CASES)
+    summary = f"{case_count} read-only cases"
+    scope = "Four selected read-only CLI cases on a synthetic IPv4 loopback BMC"
     if args.lan6:
+        fields, summary, scope = LAN6_SCENARIOS[args.lan6]
         fixture = Lan6Demo()
         commands = [
             (["lan6", "print", str(LAN6_CHANNEL), field], {(12, 2)})
-            for field in LAN6_FIELDS
+            for field in fields
         ]
-    case_count = 1 if args.lan6 else len(CASES)
+        case_count = 1
     runs = []
     with TemporaryDirectory(prefix="moonipmi-demo-") as directory:
         registry = None
@@ -150,17 +169,13 @@ def main():
 
     if args.output:
         report = {
-            "scope": (
-                "LAN6 support and addressing mode on one synthetic loopback configuration"
-                if args.lan6 else "Four selected read-only CLI cases on a synthetic IPv4 loopback BMC"
-            ),
+            "scope": scope,
             "implementation": reference_profile.implementation(args.moon_client),
             "reference": reference,
             "cases": case_count,
             "executions": runs,
         }
         args.output.write_text(json.dumps(report, indent=2) + "\n")
-    summary = "LAN6 addressing demo" if args.lan6 else f"{case_count} read-only cases"
     result = f"PASS: {summary}, {len(runs)} loopback sessions"
     if reference is not None:
         result += f", ipmitool 1.8.19 ({reference['status']})"

@@ -139,7 +139,7 @@ The `traffic_class`, `static_hops` and `flow_label` selectors show IPv6 header s
 `lan6 print <channel> status` shows IPv6 address limits and DHCPv6/SLAAC support.
 `lan6 print <channel> static_addr <index>` and `lan6 print <channel> dynamic_addr <index>`
 show individual IPv6 address records.
-[Try the capability and mode reads on one synthetic channel](docs/DEMO.md#lan6).
+[Try the addressing and IPv6 header configuration demos on a synthetic channel](docs/DEMO.md#lan6).
 
 It also supports `mc getenables`,
 `mc watchdog get` and `mc selftest` (also via `bmc`), and `chassis selftest`.

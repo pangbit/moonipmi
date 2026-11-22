@@ -98,6 +98,32 @@ optional fixed ipmitool comparison.
 两条命令各自打开一个回环会话，使用同一份合成配置。演示核对参数 50 和 51 的请求及两次会话关闭。
 加上 `--reference-profile _build/ipmitool-reference/profile.json` 可选用固定 ipmitool 对照。
 
+### IPv6 header configuration / IPv6 头部配置
+
+Run the optional header scenario to read the synthetic BMC's configured IPv6
+traffic class, static hop limit and flow label together.
+
+运行可选的 header 场景，一次查看合成 BMC 配置的 IPv6 流量类别、静态跳数限制和流标签。
+
+```sh
+python3 tools/read_only_demo_check.py --lan6 headers \
+  --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe
+```
+
+```text
+lan6 print 14 traffic_class -> IPv6 Header Traffic Class: 184
+lan6 print 14 static_hops -> IPv6 Header Static Hop Limit: 255
+lan6 print 14 flow_label -> IPv6 Header Flow Label: 703710
+PASS: LAN6 header configuration demo, 3 loopback sessions
+```
+
+The demo checks the exact reads of parameters 52, 53 and 54 and verifies that
+each session closes. The same optional reference profile compares all three
+configuration reads with the fixed ipmitool build.
+
+演示核对参数 52、53 和 54 的请求及每次会话关闭。可选用同一个参考 profile，
+让固定 ipmitool 构建对照这三项配置读数。
+
 ## Protocol loopback example / 协议回环示例
 
 From the repository root / 在仓库根目录运行：
