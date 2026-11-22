@@ -187,6 +187,34 @@ pub async fn Client::lan6_enables_response(
 }
 
 ///|
+/// Read the raw IPv6 Header Traffic Class parameter (52) on channel 1..14.
+/// The response retains the completion code and revision-prefixed byte.
+///
+/// ```mbt nocheck
+/// let response = client.lan6_traffic_class_response(14)
+/// ```
+pub async fn Client::lan6_traffic_class_response(
+  self : Client,
+  channel : Int32,
+) -> Response {
+  self.lan_parameter_response_for_selector(52, channel)
+}
+
+///|
+/// Read the raw IPv6 Header Static Hop Limit parameter (53) on channel 1..14.
+/// The response retains the completion code and revision-prefixed byte.
+///
+/// ```mbt nocheck
+/// let response = client.lan6_static_hops_response(14)
+/// ```
+pub async fn Client::lan6_static_hops_response(
+  self : Client,
+  channel : Int32,
+) -> Response {
+  self.lan_parameter_response_for_selector(53, channel)
+}
+
+///|
 /// Read the raw IPv6 Status parameter (55) on channel 1..14.
 /// The response retains the completion code and the revision-prefixed data.
 ///

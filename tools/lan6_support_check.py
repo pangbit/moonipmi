@@ -49,22 +49,24 @@ def address_record_text(field_name, index, first_line, address, prefix, status):
 
 
 def main():
+    parameters = {
+        "support": (50, "IPv6/IPv4 Support"),
+        "enables": (51, "IPv6/IPv4 Addressing Enables"),
+        "traffic_class": (52, "IPv6 Header Traffic Class"),
+        "static_hops": (53, "IPv6 Header Static Hop Limit"),
+        "status": (55, "IPv6 Status"),
+        "static_addr": (56, "IPv6 Static Address"),
+        "dynamic_addr": (59, "IPv6 Dynamic Address"),
+    }
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--moon-client", required=True)
     parser.add_argument("--output", required=True)
-    parser.add_argument("--selector", choices=("support", "enables", "status", "static_addr", "dynamic_addr"),
-                        default="support")
+    parser.add_argument("--selector", choices=parameters, default="support")
     reference_profile.add_arguments(parser)
     args = parser.parse_args()
     ipmitool, reference = reference_profile.resolve(args)
     executions, cases = [], []
-    selector, field_name = {
-        "support": (50, "IPv6/IPv4 Support"),
-        "enables": (51, "IPv6/IPv4 Addressing Enables"),
-        "status": (55, "IPv6 Status"),
-        "static_addr": (56, "IPv6 Static Address"),
-        "dynamic_addr": (59, "IPv6 Dynamic Address"),
-    }[args.selector]
+    selector, field_name = parameters[args.selector]
 
     def check(name, channel, data, completion, stdout, error=b"", *,
               token=None, index=None, reference_peer=True):
@@ -106,6 +108,9 @@ def main():
         for value, mode in [(0, "ipv4"), (1, "ipv6"), (2, "both")]:
             stdout = f"{field_name}: {mode}\n".encode()
             check(mode, 14, bytes([0x11, value]), 0, stdout)
+    elif args.selector in ("traffic_class", "static_hops"):
+        value = 184 if args.selector == "traffic_class" else 255
+        check("header-byte", 14, bytes([0x11, value]), 0, f"{field_name}: {value}\n".encode())
     elif args.selector == "status":
         check("dhcpv6", 14, b"\x11\x02\x07\xfd", 0, status_text(2, 7, "yes", "no"))
         check("slaac", 1, b"\x11\x00\xff\x02", 0, status_text(0, 255, "no", "yes"))

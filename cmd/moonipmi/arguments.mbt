@@ -366,6 +366,8 @@ fn invocation(args : Array[String]) -> Invocation raise {
     let field = match (command[3].to_lower(), command.length()) {
       ("support", 4) => Lan6Field::Support
       ("enables", 4) => AddressingEnables
+      ("traffic_class", 4) => TrafficClass
+      ("static_hops", 4) => StaticHops
       ("status", 4) => AddressStatus
       ("static_addr", 5) => StaticAddress(number(command[4], 0, 255).to_byte())
       ("dynamic_addr", 5) =>

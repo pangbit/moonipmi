@@ -2,6 +2,8 @@
 enum Lan6Field {
   Support
   AddressingEnables
+  TrafficClass
+  StaticHops
   AddressStatus
   StaticAddress(Byte)
   DynamicAddress(Byte)
@@ -72,6 +74,18 @@ async fn run_lan6_print(
     Support => ("IPv6/IPv4 Support", 2, client.lan6_support_response(channel))
     AddressingEnables =>
       ("IPv6/IPv4 Addressing Enables", 2, client.lan6_enables_response(channel))
+    TrafficClass =>
+      (
+        "IPv6 Header Traffic Class",
+        2,
+        client.lan6_traffic_class_response(channel),
+      )
+    StaticHops =>
+      (
+        "IPv6 Header Static Hop Limit",
+        2,
+        client.lan6_static_hops_response(channel),
+      )
     AddressStatus => ("IPv6 Status", 4, client.lan6_status_response(channel))
     StaticAddress(index) =>
       (
@@ -117,6 +131,7 @@ async fn run_lan6_print(
       }
       "\{name}: \{mode}\n"
     }
+    TrafficClass | StaticHops => "\{name}: \{value}\n"
     AddressStatus => {
       let dynamic_max = response.data[2].to_int()
       let flags = response.data[3].to_int()
