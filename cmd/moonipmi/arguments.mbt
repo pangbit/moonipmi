@@ -23,7 +23,7 @@ enum Invocation {
 ///|
 enum ReadCommand {
   LanPrint
-  Lan6Support(Int32)
+  Lan6Print(Lan6Field, Int32)
   Statistics
   Alerts(Int32?)
   Enables
@@ -362,9 +362,13 @@ fn invocation(args : Array[String]) -> Invocation raise {
     LanPrint
   } else if command.length() == 4 &&
     command[0] == "lan6" &&
-    command[1].to_lower() == "print" &&
-    command[3].to_lower() == "support" {
-    Lan6Support(number(command[2], 1, 14))
+    command[1].to_lower() == "print" {
+    let field = match command[3].to_lower() {
+      "support" => Lan6Field::Support
+      "enables" => AddressingEnables
+      _ => raise CliError("unsupported read command; see -h")
+    }
+    Lan6Print(field, number(command[2], 1, 14))
   } else if (command.length() == 3 || command.length() == 4) &&
     command[0] == "lan" &&
     command[1] == "stats" &&
@@ -400,7 +404,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
       }
     // Reference MC/chassis dispatchers ignore trailing arguments to these reads.
     DeviceInfo
-    | Lan6Support(_)
+    | Lan6Print(_, _)
     | DeviceGuid(_)
     | SystemInfo(_)
     | Enables

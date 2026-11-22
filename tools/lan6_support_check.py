@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare LAN6 support reads with fixed ipmitool on synthetic loopback."""
+"""Compare LAN6 support and enables with fixed ipmitool on synthetic loopback."""
 import argparse
 import json
 
@@ -7,9 +7,9 @@ from lan_cli_check import execute_cli
 import reference_profile
 
 
-class Support:
-    def __init__(self, channel, data, completion):
-        self.request = bytes([channel, 50, 0, 0])
+class Lan6Parameter:
+    def __init__(self, channel, selector, data, completion):
+        self.request = bytes([channel, selector, 0, 0])
         self.reply = data, completion
 
     def command(self, netfn, command, request):
@@ -32,18 +32,28 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--moon-client", required=True)
     parser.add_argument("--output", required=True)
+    parser.add_argument("--selector", choices=("support", "enables"), default="support")
     reference_profile.add_arguments(parser)
     args = parser.parse_args()
     ipmitool, reference = reference_profile.resolve(args)
     executions, cases = [], []
+    selector, field_name = {
+        "support": (50, "IPv6/IPv4 Support"),
+        "enables": (51, "IPv6/IPv4 Addressing Enables"),
+    }[args.selector]
 
-    def check(name, token, model, stdout, error=b"", *, reference_peer=True):
+    def check(name, channel, data, completion, stdout, error=b"", *, token=None, reference_peer=True):
+        model = Lan6Parameter(channel, selector, data, completion)
+        command = ["lan6", "print", token if token is not None else str(channel), args.selector]
+        stderr = b"Getting parameter(s)...\n"
+        if error:
+            stderr += f"Failed to get {field_name}: ".encode() + error + b"\n"
         clients = [("moonipmi", args.moon_client)]
         if reference_peer:
             clients.append(("ipmitool", ipmitool))
         indices = []
         for label, binary in clients:
-            result, trace, elapsed = execute_cli(binary, model, ["lan6", "print", token, "support"])
+            result, trace, elapsed = execute_cli(binary, model, command)
             allowed = {(6, 0x3b), (6, 0x3c), (12, 2)}
             if label == "ipmitool":
                 allowed |= {(6, 1), (0x2c, 0), (0x2c, 0x3e)}
@@ -53,9 +63,6 @@ def main():
             assert reads == [model.request.hex()], (name, label, reads)
             assert trace["authenticated"] and trace["closed"], (name, label)
             assert trace["open_privilege"] == 2 and trace["rakp_role"] == 2, (name, label)
-            stderr = b"Getting parameter(s)...\n"
-            if error:
-                stderr += b"Failed to get IPv6/IPv4 Support: " + error + b"\n"
             assert result.returncode == int(bool(error)), (name, label, result.returncode, result.stderr)
             assert result.stdout == stdout, (name, label, result.stdout)
             assert result.stderr == stderr, (name, label, result.stderr)
@@ -65,19 +72,24 @@ def main():
                 "stdout_hex": result.stdout.hex(), "stderr_hex": result.stderr.hex(),
                 "trace": trace, "elapsed_seconds": elapsed,
             })
-        cases.append({"id": "C38.support." + name, "executions": indices})
+        cases.append({"id": f"C38.{args.selector}.{name}", "executions": indices})
         print("PASS", name, flush=True)
 
-    check("dual-stack", "1", Support(1, b"\x11\xfa", 0), support_text("no", "yes", "no"))
-    check("ipv6-and-alerts", "0x0e", Support(14, b"\x21\xfd\x99", 0), support_text("yes", "no", "yes"))
-    check("unsupported", "1", Support(1, b"", 0x80), b"", b"Parameter not supported")
-    check("unavailable-channel", "14", Support(14, b"", 0xcc), b"", b"Invalid data field in request")
-    check("missing-flags", "1", Support(1, b"\x11", 0), b"", b"invalid response length",
-          reference_peer=False)
+    if args.selector == "enables":
+        for value, mode in [(0, "ipv4"), (1, "ipv6"), (2, "both")]:
+            stdout = f"{field_name}: {mode}\n".encode()
+            check(mode, 14, bytes([0x11, value]), 0, stdout)
+    else:
+        check("dual-stack", 1, b"\x11\xfa", 0, support_text("no", "yes", "no"))
+        check("ipv6-and-alerts", 14, b"\x21\xfd\x99", 0, support_text("yes", "no", "yes"), token="0x0e")
+    check("unsupported", 1, b"", 0x80, b"", b"Parameter not supported")
+    if args.selector == "support":
+        check("unavailable-channel", 14, b"", 0xcc, b"", b"Invalid data field in request")
+        check("missing-flags", 1, b"\x11", 0, b"", b"invalid response length", reference_peer=False)
 
     with open(args.output, "w") as output:
         json.dump({
-            "scope": "LAN6 support only. Synthetic suite17/User+ loopback.",
+            "scope": f"LAN6 {args.selector} only. Synthetic suite17/User+ loopback.",
             "reference": reference, "implementation": reference_profile.implementation(args.moon_client),
             "cases": cases, "executions": executions,
         }, output, indent=2)

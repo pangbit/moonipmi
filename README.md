@@ -133,7 +133,8 @@ our tested toolchain. Use the native target for the SDK and its C stubs.
 The unreleased checkout also builds a [management CLI with explicit chassis power controls](docs/CLI.md)
 with `moon build cmd/moonipmi --target native`. It supports `lan print`/`printconf`,
 `lan stats get [channel]` and `lan alert print [channel [destination]]`.
-`lan6 print <channel> support` shows IPv4/IPv6 support on an explicit channel.
+`lan6 print <channel> support` shows IPv4/IPv6 capabilities on an explicit channel.
+`lan6 print <channel> enables` shows the configured addressing mode.
 It also supports `mc getenables`,
 `mc watchdog get` and `mc selftest` (also via `bmc`), and `chassis selftest`.
 [`mc info` / `bmc info`](docs/MC_INFO_CLI.md) print complete normal Device ID

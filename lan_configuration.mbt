@@ -173,6 +173,20 @@ pub async fn Client::lan6_support_response(
 }
 
 ///|
+/// Read the raw IPv6/IPv4 Addressing Enables parameter (51) on channel 1..14.
+/// The response retains the completion code and the revision-prefixed mode.
+///
+/// ```mbt nocheck
+/// let response = client.lan6_enables_response(14)
+/// ```
+pub async fn Client::lan6_enables_response(
+  self : Client,
+  channel : Int32,
+) -> Response {
+  self.lan_parameter_response_for_selector(51, channel)
+}
+
+///|
 async fn Client::lan_parameter_response_for_selector(
   self : Client,
   selector : Byte,

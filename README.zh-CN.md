@@ -99,7 +99,8 @@ python3 tools/interop.py _build/native/debug/build/examples/loopback/loopback.ex
 
 未发布源码也可用 `moon build cmd/moonipmi --target native` 构建[含显式机箱电源控制的管理 CLI](docs/CLI.md)，
 支持 `lan print`/`printconf`、`lan stats get [channel]` 和
-`lan alert print [channel [destination]]`。`lan6 print <channel> support` 显示指定通道的 IPv4/IPv6 支持能力。
+`lan alert print [channel [destination]]`。`lan6 print <channel> support` 显示指定通道的 IPv4/IPv6 支持能力，
+`lan6 print <channel> enables` 显示配置的地址启用模式。
 另支持
 `mc getenables`、`mc watchdog get`、`mc selftest`（也接受 `bmc` 别名）及 `chassis selftest`。
 [`mc info` / `bmc info`](docs/MC_INFO_CLI.md)输出完整正常 Device ID 字段、选定 IANA 来源的

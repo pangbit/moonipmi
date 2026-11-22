@@ -1,7 +1,7 @@
 ///|
 let usage : String =
   #|Usage: moonipmi [options] lan print|printconf [channel]
-  #|       moonipmi [options] lan6 print <channel> support
+  #|       moonipmi [options] lan6 print <channel> support|enables
   #|       moonipmi [options] lan stats get [channel]
   #|       moonipmi [options] lan alert print [channel [destination]]
   #|       moonipmi [options] mc getenables
@@ -39,7 +39,7 @@ let usage : String =
   #|       moonipmi [options] chassis bootparam get <0..7> [set-selector]
   #|       moonipmi [options] chassis bootmbox get block <nonnegative-short>
   #|LAN, MC, chassis, SDR/sensor, FRU/SEL, channel/user/access/session and DCMI reads plus explicit chassis power control; bmc aliases mc.
-  #|LAN print, stats and alert reads can discover channels 1..13. LAN6 support takes an explicit channel 1..14.
+  #|LAN print, stats and alert reads can discover channels 1..13. LAN6 print takes an explicit channel 1..14 and a selector.
   #|  -H host       Single authorised BMC host or IP address (required)
   #|  -p port       UDP port (default 623)
   #|  -U username   User name (required, 1..16 UTF-8 bytes)
@@ -107,8 +107,8 @@ async fn run_cli() -> Int32 {
       let mut exit_code = 0
       match (command, options.channel) {
         (LanPrint, channel) => exit_code = run_lan_print(client, channel)
-        (Lan6Support(channel), _) =>
-          exit_code = run_lan6_support(client, channel)
+        (Lan6Print(field, channel), _) =>
+          exit_code = run_lan6_print(client, field, channel)
         (DeviceGuid(mode), _) => exit_code = run_guid(client, mode)
         (SystemInfo(name), _) => exit_code = run_system_info(client, name)
         (DeviceInfo, _) =>
