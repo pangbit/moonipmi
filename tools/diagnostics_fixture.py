@@ -89,6 +89,7 @@ class Diagnostics:
         self.info_reads = 0
         self.sel_info_response = None
         self.sel_allocation_response = None
+        self.sel_clock_time = 1700000000
         self.sel_records = list(SEL_RECORDS)
         self.fru = FRU
         if fault == "fru-checksum":
@@ -168,6 +169,9 @@ class Diagnostics:
             if self.fault == "sel-short":
                 record = record[:-1]
             return struct.pack("<H", next_id) + record, 0
+        if (netfn, command) == (0x0a, 0x48):
+            assert not data
+            return struct.pack("<I", self.sel_clock_time), 0
         return None
 
 

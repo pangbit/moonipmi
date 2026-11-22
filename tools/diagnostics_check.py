@@ -306,6 +306,47 @@ def cli_main(args, ipmitool, reference):
     print(f"PASS: {len(executions)} executions / {len(leaves)} leaves; {summary}")
 
 
+def sel_time_main(args, ipmitool, reference):
+    from lan_cli_check import execute_cli
+
+    command = ["sel", "time", "get"]
+    cases = [
+        ("clock-utc", 1700000000, "UTC", b"11/14/23 22:13:20 UTC\n"),
+        ("clock-local", 1700000000, "America/New_York", b"11/14/23 17:13:20 EST\n"),
+        ("relative", 65, "America/New_York", b"S+ 00:01:05\n"),
+        ("unspecified", 0xffffffff, "UTC", b"Unspecified\n"),
+    ]
+    executions = []
+    for name, stamp, timezone, expected in cases:
+        for label, binary in (("moonipmi", args.moon_client), ("ipmitool", ipmitool)):
+            model = fixture.Diagnostics()
+            model.sel_clock_time = stamp
+            result, trace, elapsed = execute_cli(binary, model, command, timezone=timezone,
+                                                 max_exchanges=24)
+            assert result.returncode == 0 and result.stdout == expected and not result.stderr, (
+                name, label, result.returncode, result.stdout, result.stderr)
+            assert trace["authenticated"] and trace["closed"], (name, label)
+            assert trace["open_privilege"] == trace["rakp_role"] == 2, (name, label)
+            allowed = {(6, 0x3b), (6, 0x3c), (0x0a, 0x48)}
+            if label == "ipmitool":
+                allowed |= {(6, 1), (0x2c, 0), (0x2c, 0x3e)}
+            assert all((row["netfn"], row["command"]) in allowed for row in trace["commands"])
+            reads = [row["request_data"] for row in trace["commands"]
+                     if (row["netfn"], row["command"]) == (0x0a, 0x48)]
+            assert reads == [""], (name, label, reads)
+            executions.append({"case": name, "client": label, "stamp": stamp, "timezone": timezone,
+                               "exit_code": result.returncode, "stdout_hex": result.stdout.hex(),
+                               "stderr_hex": result.stderr.hex(), "trace": trace, "elapsed_seconds": elapsed})
+        print(f"PASS {name}: {expected.decode().strip()}", flush=True)
+    if args.output:
+        with open(args.output, "w") as output:
+            json.dump({"scope": "SEL clock read on a synthetic loopback BMC",
+                       "reference": reference, "implementation": reference_profile.implementation(args.moon_client),
+                       "executions": executions}, output, indent=2)
+            output.write("\n")
+    print(f"PASS: {len(executions)} executions / {len(cases)} SEL clock cases")
+
+
 def dcmi_main(args, ipmitool, reference):
     from lan_cli_check import execute_cli
     from lan_print_cli_check import COMPACT
@@ -427,6 +468,7 @@ def dcmi_main(args, ipmitool, reference):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cli", action="store_true", help="compare cmd/moonipmi FRU/SEL CLIs instead of the SDK example")
+    parser.add_argument("--sel-time", action="store_true", help="compare the read-only SEL clock CLI")
     parser.add_argument("--dcmi", action="store_true", help="compare cmd/moonipmi DCMI discover/get_temp_reading instead of the SDK example")
     parser.add_argument("--moon-client", required=True)
     parser.add_argument("--output")
@@ -435,6 +477,9 @@ def main():
     ipmitool, reference = reference_profile.resolve(args)
     if args.dcmi:
         dcmi_main(args, ipmitool, reference)
+        return
+    if args.sel_time:
+        sel_time_main(args, ipmitool, reference)
         return
     if args.cli:
         cli_main(args, ipmitool, reference)

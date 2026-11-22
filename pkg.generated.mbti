@@ -294,6 +294,7 @@ pub async fn Client::restart_cause(Self) -> RestartCause
 pub async fn Client::sdr_records(Self, max_records? : Int32) -> Array[SdrRecord]
 pub async fn Client::sdr_repository_info(Self) -> SdrRepositoryInfo
 pub async fn Client::sel_allocation_info(Self) -> SelAllocationInfo
+pub async fn Client::sel_clock_time(Self) -> UInt32
 pub async fn Client::sel_info(Self) -> SelInfo
 pub async fn Client::sel_records(Self, max_records? : Int32, timeout_ms? : Int32) -> Array[SelRecord]
 pub async fn Client::self_test(Self) -> SelfTestResult
@@ -885,6 +886,7 @@ pub fn Response::power_restore_policies(Self) -> PowerRestorePolicies raise Prot
 pub fn Response::restart_cause(Self) -> RestartCause raise ProtocolError
 pub fn Response::sdr_repository_info(Self) -> SdrRepositoryInfo raise ProtocolError
 pub fn Response::sel_allocation_info(Self) -> SelAllocationInfo raise ProtocolError
+pub fn Response::sel_clock_time(Self) -> UInt32 raise ProtocolError
 pub fn Response::sel_info(Self) -> SelInfo raise ProtocolError
 pub fn Response::self_test(Self) -> SelfTestResult raise ProtocolError
 pub fn Response::sensor_reading(Self) -> SensorReading raise ProtocolError

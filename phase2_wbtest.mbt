@@ -140,6 +140,25 @@ test "SEL allocation info retains units and validates the complete response" {
 }
 
 ///|
+test "SEL clock time decodes four little-endian bytes and rejects failed reads" {
+  let stamp = Response::{ completion_code: 0, data: b"\x00\xf1\x53\x65", }.sel_clock_time()
+  assert_eq(stamp, 1700000000U)
+  assert_eq(sel_time(stamp), UnixSeconds(1700000000U))
+  let unspecified = Response::{ completion_code: 0, data: b"\xff\xff\xff\xff", }.sel_clock_time()
+  assert_eq(sel_time(unspecified), Unspecified)
+  for size in [0, 3, 5] {
+    rejected(() => {
+      ignore(
+        Response::{ completion_code: 0, data: Bytes::make(size, 0), }.sel_clock_time(),
+      )
+    })
+  }
+  rejected(() => {
+    ignore(Response::{ completion_code: 0xc1, data: b"", }.sel_clock_time())
+  })
+}
+
+///|
 test "SEL generic discrete descriptions stay within defined Physical Security offsets" {
   let event : SelEvent = {
     timestamp: 0,

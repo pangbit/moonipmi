@@ -43,6 +43,7 @@ enum ReadCommand {
   FruPrint(String)
   SelInfo
   SelList
+  SelTimeGet
   UserSummary(Int32)
   UserList(Int32)
   ChannelGetAccess(Int32, Int32?)
@@ -291,6 +292,11 @@ fn invocation(args : Array[String]) -> Invocation raise {
     )
   } else if command.length() == 2 && command[0] == "sel" && command[1] == "list" {
     SelList
+  } else if command.length() == 3 &&
+    command[0] == "sel" &&
+    command[1] == "time" &&
+    command[2] == "get" {
+    SelTimeGet
   } else if command.length() >= 1 &&
     command[0] == "sel" &&
     (command.length() == 1 || command[1] == "info") {
@@ -428,6 +434,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | FruPrint(_)
     | SelInfo
     | SelList
+    | SelTimeGet
     | UserSummary(_)
     | UserList(_)
     | ChannelGetAccess(_, _)

@@ -127,6 +127,12 @@ a strict nine-byte response, preserving allocation units, size, free units,
 largest free block and maximum record size. It is used only when advertised by
 the SEL operation flags and never modifies the repository.
 
+`client.sel_clock_time()` reads the current SEL clock with one `0a/48` request
+and validates the four-byte response. It returns the raw `UInt32` for classification
+with `sel_time`. The `sel time get` CLI uses the reference numeric format, including
+the process timezone for absolute times, `S+` for relative times and `Unspecified`
+for `0xffffffff`. A failed read produces a nonzero exit.
+
 Defaults are 256 records and a 10-second overall deadline; allowed limits are
 1..4096 records (16 bytes each) and 1..60000 ms. Repository count is checked before
 entries are read. Whole-record reads use reservation zero and do not reserve,
@@ -153,6 +159,10 @@ SEL 信息在完整 14 字节布局中保留任意版本字节，与参考接受
 `client.sel_allocation_info()` 通过只读 `0a/41` 获取可选分配信息，严格要求九字节响应，
 保留分配单元数、单元大小、空闲单元、最大空闲块和最大记录长度；仅在操作位声明支持时调用，
 不修改仓库。
+
+`client.sel_clock_time()` 通过单次 `0a/48` 读取当前 SEL 时钟，校验四字节响应后返回
+原始 `UInt32`，可用 `sel_time` 分类。`sel time get` 按参考格式显示进程时区下的绝对时间、
+`S+` 相对时间和 `Unspecified`（`0xffffffff`）。读取失败时退出码非零。
 
 默认最多 256 条、整体 10 秒；范围为 1..4096 条（每条 16 字节）与 1..60000 毫秒。
 读取前先检查记录数。完整记录使用零预留 ID，不执行预留、清除、删除、添加、修复或改时间。
@@ -257,6 +267,20 @@ the original SDK comparison.
 两项采集差异、11 项故障无部分输出及七项本地安全边界。覆盖 FRU 两个别名和访问单位、Extra、压缩 ASCII、时间、
 全部阈值转换和 Physical Security 偏移、文本/CSV、OEM 布局、分配信息、非法参数及畸形响应。
 两项差异为 FRU 短读进展和 SEL 分配完成码失败。CI 与原 SDK 对照一起在双平台运行该检查器。
+
+The targeted `--sel-time` check compares four synthetic clock cases with the
+fixed reference. It checks UTC, local time, relative time and the unspecified
+value, plus one `0a/48` read and a graceful close in each session.
+
+定向 `--sel-time` 检查与固定参考对照四个合成时钟场景，覆盖 UTC、当地时区、相对时间和未指定值，
+并核对每次会话中的单次 `0a/48` 读取及会话正常关闭。
+
+```sh
+python3 tools/diagnostics_check.py --sel-time \
+  --reference-profile _build/ipmitool-reference/profile.json \
+  --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
+  --output _build/sel-time-comparison.json
+```
 
 The field checker covers **31 direct projections across 41 executions**. Cases
 include five- and six-byte capabilities, reserved bits, restart cause and

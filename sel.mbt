@@ -91,6 +91,15 @@ pub fn Response::sel_allocation_info(
 }
 
 ///|
+pub fn Response::sel_clock_time(self : Response) -> UInt32 raise ProtocolError {
+  let data = command_data(self, "Get SEL Time")
+  guard data.length() == 4 else {
+    raise invalid("SEL Time must contain 4 bytes")
+  }
+  u32(data, 0)
+}
+
+///|
 /// Every 16-byte record is retained verbatim, including OEM/unknown formats.
 #derive(Eq, @debug.Debug)
 pub struct SelRecord {
@@ -210,6 +219,12 @@ pub async fn Client::sel_info(self : Client) -> SelInfo {
 /// Read allocation metadata only when the caller selects this read-only command.
 pub async fn Client::sel_allocation_info(self : Client) -> SelAllocationInfo {
   self.exchange(0x0a, 0x41, b"").sel_allocation_info()
+}
+
+///|
+/// Read the raw 32-bit timestamp from the SEL clock.
+pub async fn Client::sel_clock_time(self : Client) -> UInt32 {
+  self.exchange(0x0a, 0x48, b"").sel_clock_time()
 }
 
 ///|

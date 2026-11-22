@@ -257,7 +257,7 @@ test "CLI parses explicit FRU reads and rejects discovery or writes" {
 }
 
 ///|
-test "CLI parses SEL information and rejects mutations" {
+test "CLI parses SEL reads and rejects mutations" {
   let prefix = ["-E", "-H127.0.0.1", "-Utester"]
   for args in [["sel"], ["sel", "info"], ["sel", "info", "ignored"]] {
     guard invocation(prefix + args) is Read(options, SelInfo) else {
@@ -270,6 +270,10 @@ test "CLI parses SEL information and rejects mutations" {
   }
   assert_eq(options.channel, None)
   assert_eq(options.csv, true)
+  guard invocation(prefix + ["sel", "time", "get"]) is Read(options, SelTimeGet) else {
+    fail("expected SEL clock read")
+  }
+  assert_eq(options.channel, None)
   for
     args in [
       ["sel", "clear"],

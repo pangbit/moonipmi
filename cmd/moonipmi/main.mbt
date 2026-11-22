@@ -25,6 +25,7 @@ let usage : String =
   #|       moonipmi [options] fru print|list <id>
   #|       moonipmi [options] sel [info]
   #|       moonipmi [options] sel list
+  #|       moonipmi [options] sel time get
   #|       moonipmi [options] user summary [channel]
   #|       moonipmi [options] user list [channel]
   #|       moonipmi [options] channel getaccess <channel> [id]
@@ -145,6 +146,10 @@ async fn run_cli() -> Int32 {
         (FruPrint(argument), _) => exit_code = run_fru_print(client, argument)
         (SelInfo, _) => run_sel_info(client)
         (SelList, _) => run_sel_list(client, options.csv)
+        (SelTimeGet, _) =>
+          @stdio.stdout.write(
+            boot_timestamp(client.sel_clock_time(), context="SEL clock") + b"\n",
+          )
         (UserSummary(channel), _) =>
           run_user_summary(client, channel, options.csv)
         (UserList(channel), _) => run_user_list(client, channel, options.csv)
