@@ -184,15 +184,63 @@ fn sdr_list_text(result : SensorResult) -> String raise {
 }
 
 ///|
+fn sdr_extended_status(result : SensorResult) -> String {
+  match result.sensor.state(result.reading) {
+    Unavailable | ScanningDisabled => "ns"
+    Threshold(mask) => {
+      for
+        (bit, label) in [
+          (4, "lnr"),
+          (32, "unr"),
+          (2, "lcr"),
+          (16, "ucr"),
+          (1, "lnc"),
+          (8, "unc"),
+        ] {
+        if (mask & bit) != 0 {
+          return label
+        }
+      }
+      "ok"
+    }
+    Discrete(_) | MissingStatus => "ok"
+  }
+}
+
+///|
+fn sdr_extended_text(result : SensorResult) -> String {
+  let sensor = result.sensor
+  let value = if !result.reading.scanning_enabled {
+    "Disabled"
+  } else if !result.reading.reading_available {
+    "No Reading"
+  } else {
+    sensor_event_text(sensor, result.reading.status_bits)
+  }
+  let name = sensor.name.unwrap().pad_end(16, ' ')
+  let number = sensor.number.to_hex().to_upper()
+  let status = sdr_extended_status(result).pad_end(3, ' ')
+  let entity = sensor.entity_id.to_string().pad_start(2, ' ')
+  "\{name} | \{number}h | \{status} | \{entity}.\{sensor.entity_instance} | \{value}\n"
+}
+
+///|
 async fn run_sdr_list(
   client : @ipmi.Client,
   filter : SdrFilter,
   csv~ : Bool,
+  extended~ : Bool = false,
 ) -> Unit {
   let results = read_sensor_results(client, filter~)
   for result in results {
     if !csv {
-      @stdio.stdout.write(sdr_list_text(result))
+      @stdio.stdout.write(
+        if extended {
+          sdr_extended_text(result)
+        } else {
+          sdr_list_text(result)
+        },
+      )
       continue
     }
     let sensor = result.sensor

@@ -63,6 +63,8 @@ jobs:
         run: python3 tools/sdr_cli_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/sdr-cli-comparison.json
       - name: Compare the Compact Sensor listing with ipmitool
         run: python3 tools/sdr_cli_check.py --sdr-compact --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/sdr-compact-comparison.json
+      - name: Compare the extended Compact Sensor listing with ipmitool
+        run: python3 tools/sdr_cli_check.py --sdr-elist-compact --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/sdr-elist-compact-comparison.json
       - name: Compare bounded chassis FRU and SEL diagnostics with ipmitool
         run: python3 tools/diagnostics_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/examples/diagnostics/diagnostics.exe --output _build/diagnostics-comparison.json
       - name: Compare read-only FRU and SEL CLIs with ipmitool

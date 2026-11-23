@@ -45,6 +45,7 @@ enum ReadCommand {
   Identify(String)
   SdrInfo
   SdrList(SdrFilter)
+  SdrExtendedList(SdrFilter)
   SensorList
   SensorReading(Array[String])
   FruPrint(String)
@@ -325,6 +326,8 @@ fn invocation(args : Array[String]) -> Invocation raise {
     command[0] == "sensor" &&
     command[1] == "list" {
     SensorList
+  } else if command is ["sdr", "elist", "compact"] {
+    SdrExtendedList(Compact)
   } else if (command.length() == 2 || command.length() == 3) &&
     command[0] == "sdr" &&
     command[1] == "list" {
@@ -440,6 +443,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | Identify(_)
     | SdrInfo
     | SdrList(_)
+    | SdrExtendedList(_)
     | SensorList
     | SensorReading(_)
     | FruPrint(_)

@@ -115,7 +115,9 @@ Both read only matching sensors in repository order, print the short text table
 by default and use CSV with `-c`. No matching records yields no output. An
 unavailable Compact sensor shows `Not Readable` in text and a discrete sensor
 shows `No Reading` in CSV. Unrecognized event masks without any known labels
-retain a numeric fallback. `sdr list` and `sdr list all` use CSV.
+retain a numeric fallback. `sdr elist compact` shows the hexadecimal sensor
+number, lower/upper threshold status, entity and asserted event names. A valid
+reading without asserted events has an empty final column. `sdr list` and `sdr list all` use CSV.
 
 `sensor list` prints three-decimal analog values and reads threshold settings for
 local Full threshold sensors through `04/27`. The columns use LNR/bit 2,
@@ -143,7 +145,9 @@ Full/Compact 记录，名称须为可打印 ASCII、单位须已知，模拟量 
 
 `sdr list full` 选择类型 `0x01`，`sdr list compact` 选择类型 `0x02`。两者均按仓库顺序
 仅读取对应传感器，默认输出文本简表，`-c` 输出 CSV。无匹配记录时无输出。Compact 读数不可用时，
-文本显示 `Not Readable`，离散传感器 CSV 显示 `No Reading`。没有任何已知标签的非零事件掩码保留数值。`sdr list` 与 `sdr list all` 输出 CSV。
+文本显示 `Not Readable`，离散传感器 CSV 显示 `No Reading`。没有任何已知标签的非零事件掩码保留数值。
+`sdr elist compact` 列出十六进制传感器编号、区分上下限的阈值状态、实体和已触发事件。
+有效读数没有触发事件时，末列留空。`sdr list` 与 `sdr list all` 输出 CSV。
 
 `sensor list` 模拟量固定三位小数，并通过 `04/27` 读取本地 Full 阈值传感器的设置值。
 六列依次为 LNR/位 2、LCR/位 1、LNC/位 0、UNC/位 3、UCR/位 4、UNR/位 5，
@@ -186,10 +190,12 @@ python3 tools/sdr_cli_check.py --sdr-full \
 
 Use `--sdr-compact` in place of `--sdr-full` for the mixed-repository Compact
 text/CSV and Full-only no-match comparisons. The checker verifies the order of
-sensor reads and that neither client requests thresholds.
+sensor reads and that neither client requests thresholds. `--sdr-elist-compact`
+compares the extended table, CSV, a no-match repository and all six threshold severities.
 
 将 `--sdr-full` 换为 `--sdr-compact`，可对照混合仓库的 Compact 文本和 CSV，以及仅含 Full
 记录时的空输出。检查器验证传感器读取顺序和阈值请求数为零。
+`--sdr-elist-compact` 另对照扩展表、CSV、无匹配记录及六种阈值状态。
 
 The runner opens a fresh loopback BMC/session for each client/command. All receive
 identical synthetic SDR and reading bytes; the fixture does not identify clients.

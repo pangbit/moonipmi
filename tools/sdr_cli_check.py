@@ -16,6 +16,7 @@ def main():
     listing = parser.add_mutually_exclusive_group()
     listing.add_argument("--sdr-full", action="store_true", help="compare the Full Sensor listing")
     listing.add_argument("--sdr-compact", action="store_true", help="compare the Compact Sensor listing")
+    listing.add_argument("--sdr-elist-compact", action="store_true", help="compare the extended Compact Sensor listing")
     parser.add_argument("--moon-client", required=True)
     parser.add_argument("--output", required=True)
     reference_profile.add_arguments(parser)
@@ -61,8 +62,8 @@ def main():
             output.write("\n")
         print(f"PASS: {len(executions)} executions / {len(leaves)} leaves; {summary}")
 
-    def compare_listing(name, models, selector, options, reads):
-        command = ["sdr", "list", selector]
+    def compare_listing(name, models, selector, options, reads, *, action="list"):
+        command = ["sdr", action, selector]
         moon, mid = run(models[0], True, command, options=None if selector == "all" else options)
         ref, rid = run(models[1], False, command, options=options)
         assert moon.returncode == ref.returncode == 0
@@ -72,9 +73,10 @@ def main():
         assert threshold_requests(mid) == threshold_requests(rid) == []
         assert all(executions[i]["trace"]["authenticated"] and executions[i]["trace"]["closed"]
                    for i in (mid, rid))
-        record("sdr list." + name, "PASS_STDOUT_STDERR_EXIT_AND_READS", [mid, rid])
+        record(f"sdr {action}.{name}", "PASS_STDOUT_STDERR_EXIT_AND_READS", [mid, rid])
 
-    if args.sdr_compact:
+    if args.sdr_compact or args.sdr_elist_compact:
+        action = "elist" if args.sdr_elist_compact else "list"
         # Place Full records around the Compact records to check filtering and read order.
         sensors = [
             (0x3a, "Intrusion", 5, 0x6f, b"\x07\xc0\x03\x00"),
@@ -93,13 +95,27 @@ def main():
                 model.records = {1: model.records[1]}
                 if matches:
                     for record_id, (number, label, kind, event, reading) in enumerate(sensors, 2):
-                        model.records[record_id] = sdr_fixture.compact(record_id, number, label, kind, event)
+                        entity = (23, 0x80 | 12) if label == "Presence" else (7, 1)
+                        model.records[record_id] = sdr_fixture.compact(record_id, number, label, kind, event,
+                                                                       entity=entity)
                         model.readings[number] = reading
                 model.records[19] = sdr_fixture.full(19, 0x39, "Critical")
                 model.ids = list(model.records)
             reads = [f"{sensor[0]:02x}" for sensor in sensors] if matches else []
-            compare_listing("compact-" + name, models, "compact", options, reads)
-        finish("Compact Sensor text and CSV on mixed and Full-only synthetic SDR repositories")
+            compare_listing("compact-" + name, models, "compact", options, reads, action=action)
+        if args.sdr_elist_compact:
+            # Cover all six severity codes and priority when multiple bits are set.
+            masks = (0, 1, 8, 2, 16, 4, 32, 63)
+            models = [sdr_fixture.Repository(), sdr_fixture.Repository()]
+            for model in models:
+                model.records = {}
+                for idx, mask in enumerate(masks, 1):
+                    model.records[idx] = sdr_fixture.compact(idx, idx, f"Threshold {idx}", 1, 1)
+                    model.readings[idx] = bytes([0, 0xc0, mask, 0])
+                model.ids = list(model.records)
+            compare_listing("compact-severities", models, "compact", None,
+                            [f"{idx:02x}" for idx in range(1, len(masks) + 1)], action=action)
+        finish(f"sdr {action} compact text and CSV on mixed and Full-only synthetic SDR repositories")
         return
 
     if args.sdr_full:

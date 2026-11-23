@@ -191,6 +191,12 @@ test "CLI parses SDR info and sensor list reads" {
     }
     assert_eq(options.channel, None)
     assert_eq(options.csv, csv)
+    guard invocation(prefix + extra + ["sdr", "elist", "compact"])
+      is Read(options, SdrExtendedList(Compact)) else {
+      fail("expected extended Compact SDR list")
+    }
+    assert_eq(options.channel, None)
+    assert_eq(options.csv, csv)
   }
   guard invocation(prefix + ["sdr", "info", "ignored"])
     is Read(options, SdrInfo) else {
