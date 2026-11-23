@@ -55,6 +55,24 @@ def fru_with_extras():
     )
 
 
+def fru_with_bcd_plus():
+    product = PRODUCT_FIELDS.copy()
+    product[4] = (1, bytes.fromhex("0123456789abcdef"))
+    return make_fru(
+        chassis_fields=[(1, b"\x00"), CHASSIS_FIELDS[1]],
+        board_fields=BOARD_FIELDS + [(1, b"\xba")],
+        product_fields=product,
+    )
+
+
+def fru_with_binary():
+    return make_fru(
+        chassis_fields=[(0, b""), CHASSIS_FIELDS[1]],
+        board_fields=BOARD_FIELDS + [(0, b"\x00\xaf\x80\xff")],
+        product_fields=PRODUCT_FIELDS + [(0, bytes(range(63)))],
+    )
+
+
 def update_area(fru, header_index, update):
     data = bytearray(fru)
     start = data[header_index] * 8

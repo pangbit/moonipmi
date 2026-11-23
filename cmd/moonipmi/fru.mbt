@@ -49,8 +49,11 @@ fn fru_field_line(
   label : String,
   field : @ipmi.FruField,
 ) -> Unit raise {
-  guard field.text is Some(text) else {
-    raise CliError("unsupported FRU field encoding")
+  let text = match field.text {
+    Some(text) => text
+    None if field.encoding == 0 =>
+      [ for byte in field.raw => byte.to_hex() ].join("")
+    None => raise CliError("unsupported FRU field encoding")
   }
   if !text.is_empty() {
     fru_line(output, label, text)

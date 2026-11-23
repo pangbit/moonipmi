@@ -123,6 +123,26 @@ def cli_main(args, ipmitool, reference):
         assert executions[mid]["trace"]["closed"] and executions[rid]["trace"]["closed"]
         record(family + name, "PASS_STDOUT_STDERR_EXIT", [mid, rid], acquisition=acquisition)
 
+    def finish(scope):
+        assert len({leaf["id"] for leaf in leaves}) == len(leaves)
+        summary = {status: sum(leaf["status"] == status for leaf in leaves) for status in sorted({leaf["status"] for leaf in leaves})}
+        if args.output:
+            with open(args.output, "w") as output:
+                json.dump({"scope": scope,
+                           "reference": reference, "implementation": reference_profile.implementation(args.moon_client),
+                           "summary": summary, "leaves": leaves, "executions": executions}, output, indent=2)
+                output.write("\n")
+        print(f"PASS: {len(executions)} executions / {len(leaves)} leaves; {summary}")
+
+    if args.fru_fields:
+        for encoding, image in [("bcd-plus", fixture.fru_with_bcd_plus()),
+                                ("binary", fixture.fru_with_binary())]:
+            for word, alias in [(False, "print"), (True, "list")]:
+                compare(encoding + "." + alias, ["fru", alias, "0"], word=word,
+                        configure=lambda model: setattr(model, "fru", image))
+        finish("BCD Plus and binary fields on synthetic byte- and word-access FRUs")
+        return
+
     for word in (False, True):
         for alias in ("print", "list"):
             compare(("word" if word else "byte") + "." + alias, ["fru", alias, "0"], word=word)
@@ -295,15 +315,8 @@ def cli_main(args, ipmitool, reference):
         assert result.returncode != 0 and not result.stdout
         record(sel_family + "list." + fault, "PASS_NO_PARTIAL_INVENTORY", [mid])
 
-    assert len({leaf["id"] for leaf in leaves}) == len(leaves)
-    summary = {status: sum(leaf["status"] == status for leaf in leaves) for status in sorted({leaf["status"] for leaf in leaves})}
-    if args.output:
-        with open(args.output, "w") as output:
-            json.dump({"scope": "Actual read-only FRU/SEL CLIs against fixed ipmitool; acquisition differences separately retained; no hardware contacted",
-                       "reference": reference, "implementation": reference_profile.implementation(args.moon_client),
-                       "summary": summary, "leaves": leaves, "executions": executions}, output, indent=2)
-            output.write("\n")
-    print(f"PASS: {len(executions)} executions / {len(leaves)} leaves; {summary}")
+    finish("Actual read-only FRU/SEL CLIs against fixed ipmitool; acquisition differences separately retained; no hardware contacted")
+
 
 
 def sel_time_main(args, ipmitool, reference):
@@ -468,6 +481,7 @@ def dcmi_main(args, ipmitool, reference):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cli", action="store_true", help="compare cmd/moonipmi FRU/SEL CLIs instead of the SDK example")
+    parser.add_argument("--fru-fields", action="store_true", help="compare BCD Plus and binary FRU fields")
     parser.add_argument("--sel-time", action="store_true", help="compare the read-only SEL clock CLI")
     parser.add_argument("--dcmi", action="store_true", help="compare cmd/moonipmi DCMI discover/get_temp_reading instead of the SDK example")
     parser.add_argument("--moon-client", required=True)
@@ -481,7 +495,7 @@ def main():
     if args.sel_time:
         sel_time_main(args, ipmitool, reference)
         return
-    if args.cli:
+    if args.cli or args.fru_fields:
         cli_main(args, ipmitool, reference)
         return
     version = reference["version"]

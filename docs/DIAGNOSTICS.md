@@ -57,7 +57,8 @@ fields, terminators and padding are validated. Field ordering:
 - Product: manufacturer, name, part/model number, version, serial number, asset tag,
   FRU file ID, custom fields.
 
-`FruField.raw` and `.encoding` always remain available. `.text` expands type-2
+`FruField.raw` and `.encoding` always remain available. `.text` decodes type-1 BCD Plus high nibble first using
+`0123456789 -.:,_` and expands type-2
 packed 6-bit ASCII independently of the area language. As in ipmitool 1.8.19,
 a short final group is zero-filled to four characters. Type-3 fields provide text
 for printable ASCII in chassis or language-code-zero areas. Other encodings and
@@ -77,7 +78,8 @@ BMC 可能保留远端会话直到其空闲超时。
 校验头部/区域版本、偏移、重叠、长度、校验和、必需字段、结束标记和填充。
 字段按规范顺序保留：机箱为部件号/序列号；主板为厂商/产品/序列号/部件号/FRU 文件 ID；
 产品为厂商/名称/型号/版本/序列号/资产标签/FRU 文件 ID，其后为自定义字段。
-保留字段编码和原始字节。type-2 压缩 6 位 ASCII 的解码独立于区域语言，最后不足三字节的一组
+保留字段编码和原始字节。type-1 BCD Plus 从高半字节开始，按 `0123456789 -.:,_` 解码。
+它和 type-2 压缩 6 位 ASCII 的解码均独立于区域语言，最后不足三字节的一组
 按 ipmitool 1.8.19 的方式补零并输出四个字符。机箱或语言码零区域的 type-3 可打印 ASCII 也可解码为文本。
 不支持的编码或语言返回 `None`。制造时间保留从 1996-01-01 起的分钟数，零表示未指定。
 内部区和多记录区保留原始数据，不解释语义；多记录区仍校验结构和校验和。不提供 FRU 写入。
@@ -180,10 +182,10 @@ FRU 标识和 SEL 数据可能敏感，默认勿记录原始内容。
 ## Restricted diagnostic CLI / 受限诊断 CLI
 
 `fru print/list <id>` requires an explicit local FRU ID and never performs SDR
-locator discovery or bridging. It renders printable and packed 6-bit ASCII
-fields from validated Chassis, Board and Product areas, including nonempty Extra
-fields, plus the standard chassis-type table and
-reference manufacturing timestamps. Byte and word access use the existing bounded
+locator discovery or bridging. It prints BCD Plus and ASCII fields as text and
+type-0 binary fields as lowercase hex. This applies to the named and nonempty
+Extra fields in validated Chassis, Board and Product areas. The CLI also prints
+the standard chassis type and reference manufacturing time. Byte and word access use the existing bounded
 whole-inventory reader. Unsupported encodings and malformed areas fail before
 stdout. FRU files, internal-use/multirecord semantics and all writes remain absent.
 
@@ -207,8 +209,8 @@ FRU progress can succeed here while the reference reports an offset error and
 retains partial output. Output matches are not marked as identical request flows.
 
 `fru print/list <id>` 必须显式指定本地 FRU ID，不执行 SDR Locator 发现或桥接。
-输出已校验的 Chassis/Board/Product 区域中的可打印 ASCII、压缩 6 位 ASCII 和非空 Extra，
-以及标准机箱类型表和参考制造时间。
+已校验的 Chassis/Board/Product 区域中，BCD Plus、可打印 ASCII 和压缩 6 位 ASCII 显示为文本，
+type-0 二进制字段显示为小写十六进制。输出包括非空 Extra 字段、标准机箱类型和参考制造时间。
 byte/word 访问沿用有界整仓读取；不支持的编码和畸形区域在 stdout 前失败。不支持 FRU 文件、
 内部区/多记录语义或任何写入。
 
@@ -267,6 +269,13 @@ the original SDK comparison.
 两项采集差异、11 项故障无部分输出及七项本地安全边界。覆盖 FRU 两个别名和访问单位、Extra、压缩 ASCII、时间、
 全部阈值转换和 Physical Security 偏移、文本/CSV、OEM 布局、分配信息、非法参数及畸形响应。
 两项差异为 FRU 短读进展和 SEL 分配完成码失败。CI 与原 SDK 对照一起在双平台运行该检查器。
+
+The `--fru-fields` check compares complete CLI output and exit status for BCD Plus
+and binary fields with byte-access `fru print 0` and word-access `fru list 0`.
+The images cover all 16 BCD Plus symbols and empty and 63-byte binary fields.
+
+定向 `--fru-fields` 检查对照字节访问的 `fru print 0` 和字访问的 `fru list 0`
+的完整输出与退出码，覆盖全部 16 个 BCD Plus 字符、空二进制字段及 63 字节二进制字段。
 
 The targeted `--sel-time` check compares four synthetic clock cases with the
 fixed reference. It checks UTC, local time, relative time and the unspecified

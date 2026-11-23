@@ -160,8 +160,8 @@ sensors, including readable threshold settings. `sdr list full` filters to Full
 Sensor records and offers text or `-c` CSV. `sensor reading <id>...`
 provides named analog readings in reference text or CSV form. Other record
 types, `sensor get`/threshold writes and wider SDR/sensor commands remain
-unsupported. `fru print/list <id>` renders inventory fields with printable or
-packed 6-bit ASCII. `sel info` and `sel list` provide allocation metadata and
+unsupported. `fru print/list <id>` renders BCD Plus, printable and packed 6-bit ASCII fields,
+and shows binary fields in hexadecimal. `sel info` and `sel list` provide allocation metadata and
 restricted threshold/discrete/OEM output. `sel time get` reads the BMC's SEL clock.
 Discovery, full encodings/event tables and all FRU/SEL writes remain unsupported. `user summary`, `user list` and `channel getaccess` add reference
 user/access output, both enumeration modes and matching read sequences for

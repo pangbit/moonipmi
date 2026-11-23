@@ -68,7 +68,7 @@ test "FRU chassis board product retain fields and raw image" {
 
 ///|
 test "FRU unsupported field encodings and language remain raw" {
-  for encoding in [0, 1, 3] {
+  for encoding in [0, 3] {
     let d = fru_test_image(4, language=1)
     d[11] = byte((encoding << 6) | 2)
     fru_test_checksum(d, 8, 32)
@@ -85,6 +85,23 @@ test "FRU unsupported field encodings and language remain raw" {
     fail("missing product")
   }
   assert_eq(area.fields[0].text, None)
+}
+
+///|
+test "FRU BCD Plus decodes both nibbles regardless of language" {
+  for
+    (field, text) in [
+      (b"\x40", ""),
+      (b"\x41\xa0", " 0"),
+      (b"\x48\x01\x23\x45\x67\x89\xab\xcd\xef", "0123456789 -.:,_"),
+    ] {
+    let data = fru_test_image(4, language=1, first_field=field)
+    let inventory = decode_fru_inventory(Bytes::from_array(data))
+    guard inventory.product is Some(area) else { fail("missing product") }
+    assert_eq(area.fields[0].text, Some(text))
+    assert_eq(area.fields[0].encoding, 1)
+    assert_eq(area.fields[0].raw, slice(field, 1, field.length()))
+  }
 }
 
 ///|
