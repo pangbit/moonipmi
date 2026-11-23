@@ -123,6 +123,15 @@ test "Compact Sensor does not invent analog values or shared instances" {
   assert_eq(s.state(reading_test(0, status=b"\x01\x80")), Discrete(1))
   assert_eq(s.discrete_state_name(0), Some("General Chassis intrusion"))
   assert_eq(s.discrete_state_name(7), None)
+  let processor = { ..s, sensor_type: 7, }
+  assert_eq(processor.discrete_state_name(1), Some("Thermal Trip"))
+  assert_eq(
+    processor.discrete_state_name(12),
+    Some("Correctable machine check error"),
+  )
+  for offset in [13, 14, 15] {
+    assert_eq(processor.discrete_state_name(offset), None)
+  }
   let shared = { ..s, sharing_count: 2, }
   assert_true(shared.read_support() != None)
   assert_eq(

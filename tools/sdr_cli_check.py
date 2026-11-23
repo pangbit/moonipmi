@@ -115,10 +115,28 @@ def main():
         generic_cpu = sdr_fixture.compact(1, 0x30, "CPU", 7, 8, entity=(3, 1))
         check("sdr list.processor-generic-presence", generic_cpu, asserted, ["sdr", "list", "compact"],
               COMPACT, cpu_csv + "Device Absent\n")
-        for mask, moon_event, ref_event in [(0, "", ""), (2, "0x2", "Thermal Trip"),
-                                           (3, "0x3", "IERR, Thermal Trip")]:
-            check(f"sdr list.processor-mask-{mask}", cpu, bytes([0, 0xc0, mask]),
+        for mask, moon_event, ref_event in [(0, "", ""), (2, "Thermal Trip", "Thermal Trip"),
+                                           (3, "IERR, Thermal Trip", "IERR, Thermal Trip"),
+                                           (0x2000, "0x2000", ""), (0x4003, "0x4003", "IERR, Thermal Trip")]:
+            check(f"sdr list.processor-mask-{mask}", cpu, bytes([0, 0xc0, mask & 255, mask >> 8]),
                   ["sdr", "list", "compact"], COMPACT, cpu_csv + moon_event + "\n", cpu_csv + ref_event + "\n")
+
+        # Read each defined offset and a combination spanning both state bytes.
+        for batch in ([1 << offset for offset in range(7)],
+                      [1 << offset for offset in range(7, 13)] + [0x1103]):
+            models = [sdr_fixture.Repository(), sdr_fixture.Repository()]
+            for model in models:
+                model.records = {}
+                for index, mask in enumerate(batch, 1):
+                    number = 0x30 + index
+                    model.records[index] = sdr_fixture.compact(index, number, f"CPU {index}", 7, 0x6f,
+                                                               entity=(3, index))
+                    model.readings[number] = bytes([0, 0xc0, mask & 255, mask >> 8])
+                model.ids = list(model.records)
+            reads = [f"{0x30 + index:02x}" for index in models[0].ids]
+            for options, mode in [(None, "text"), (COMPACT, "csv")]:
+                compare_listing(f"processor-{batch[0]:04x}-{mode}", models, "compact", options, reads,
+                                action="elist")
 
         full = sdr_fixture.full(1, 0x30, "Temp")
 
@@ -143,7 +161,7 @@ def main():
         for selector in ([], ["all"]):
             check("sdr list.explicit-csv-" + ("all" if selector else "default"), full, valid,
                   ["sdr", "list"] + selector, COMPACT, csv_row)
-        finish("Compact Processor IERR, Full threshold status and unfiltered list defaults")
+        finish("Compact Processor states, Full threshold status and unfiltered list defaults")
         return
 
     if args.unit_labels:

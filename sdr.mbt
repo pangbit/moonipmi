@@ -424,6 +424,26 @@ pub fn SdrSensor::discrete_state_name(
     } else {
       None
     }
+  } else if self.record_type == 2 &&
+    self.event_type == 0x6f &&
+    self.sensor_type == 0x07 {
+    // IPMI table 42-3, Processor sensor-specific offsets.
+    match offset {
+      0 => Some("IERR")
+      1 => Some("Thermal Trip")
+      2 => Some("FRB1/BIST failure")
+      3 => Some("FRB2/Hang in POST failure")
+      4 => Some("FRB3/Processor startup/init failure")
+      5 => Some("Configuration Error")
+      6 => Some("SM BIOS Uncorrectable CPU-complex Error")
+      7 => Some("Presence detected")
+      8 => Some("Disabled")
+      9 => Some("Terminator presence detected")
+      10 => Some("Throttled")
+      11 => Some("Uncorrectable machine check exception")
+      12 => Some("Correctable machine check error")
+      _ => None
+    }
   } else if self.event_type == 0x6f && self.sensor_type == 0x08 {
     let names = [
       "Presence detected", "Failure detected", "Predictive failure", "Power Supply AC lost",
