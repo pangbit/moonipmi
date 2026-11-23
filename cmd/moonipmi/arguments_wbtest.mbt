@@ -178,6 +178,14 @@ test "CLI parses SDR info and sensor list reads" {
     }
     assert_eq(options.channel, None)
   }
+  for (extra, csv) in [([], false), (["-c"], true)] {
+    guard invocation(prefix + extra + ["sdr", "list", "full"])
+      is Read(options, SdrListFull) else {
+      fail("expected Full SDR list")
+    }
+    assert_eq(options.channel, None)
+    assert_eq(options.csv, csv)
+  }
   guard invocation(prefix + ["sdr", "info", "ignored"])
     is Read(options, SdrInfo) else {
     fail("expected SDR info")
@@ -212,7 +220,7 @@ test "CLI parses SDR info and sensor list reads" {
   for
     args in [
       ["sdr", "elist"],
-      ["sdr", "list", "full"],
+      ["sdr", "list", "compact"],
       ["sdr", "fill", "sensors"],
       ["sensor", "get", "Temp"],
       ["sensor", "thresh", "Temp", "upper", "80"],

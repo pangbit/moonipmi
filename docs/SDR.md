@@ -100,15 +100,20 @@ Do not silently rerun an inconsistent snapshot.
 
 ## Restricted SDR and sensor CLI / 受限 SDR 与传感器 CLI
 
-`cmd/moonipmi` supports `sdr info`, `sdr list`, `sdr list all`, `sensor list`
-and `sensor reading <id>...`. `sdr info` uses one repository-info request and
+`cmd/moonipmi` supports `sdr info`, `sdr list`, `sdr list all`, `sdr list full`,
+`sensor list` and `sensor reading <id>...`. `sdr info` uses one repository-info request and
 prints all reference fields, including free-space sentinels, operation flags and
 capability-dependent timestamps. List commands validate the complete repository,
-acquire all readings and only then emit CSV, within a 10-second overall
+acquire the selected readings before writing output, within a 10-second overall
 acquisition limit. Repository, routing or conversion failures produce no partial
 inventory. Supported inputs are local owner `0x20`, channel 0/LUN 0, non-shared
 Full/Compact records with printable ASCII names and known units; analog Full
 records must use linear conversion.
+
+`sdr list full` selects type `0x01` Full Sensor records in repository order
+before reading sensor values. It prints the reference short text table by default
+and uses CSV with `-c`. A repository containing only Compact records produces no
+rows. `sdr list` and `sdr list all` use CSV.
 
 `sensor list` prints three-decimal analog values and reads threshold settings for
 local Full threshold sensors through `04/27`. The columns use LNR/bit 2,
@@ -128,11 +133,14 @@ transport errors remain fail-closed and extra reading bytes are a strict local
 boundary. Empty repositories return no rows and are never rebuilt, deliberately
 avoiding ipmitool 1.8.19's rebuild attempt.
 
-`cmd/moonipmi` 支持 `sdr info`、`sdr list`、`sdr list all`、`sensor list` 与
+`cmd/moonipmi` 支持 `sdr info`、`sdr list`、`sdr list all`、`sdr list full`、`sensor list` 与
 `sensor reading <id>...`。`sdr info` 单次读取并输出全部参考字段，包括空间特殊值、操作位和
-依赖能力的时间戳。清单命令在 10 秒整体时限内先验证完整仓库并读取全部传感器，再输出 CSV；
+依赖能力的时间戳。清单命令在 10 秒整体时限内先验证完整仓库并读取所选传感器，再输出结果。
 仓库、路由或换算失败时不输出半份清单。仅支持 owner=`0x20`、channel=0、LUN=0 的本地非共享
 Full/Compact 记录，名称须为可打印 ASCII、单位须已知，模拟量 Full 记录还须使用线性换算。
+
+`sdr list full` 按仓库顺序选择类型 `0x01` 的 Full Sensor 记录，再读取对应传感器。默认输出参考
+文本简表，`-c` 输出 CSV。仅含 Compact 记录的仓库无输出行。`sdr list` 与 `sdr list all` 输出 CSV。
 
 `sensor list` 模拟量固定三位小数，并通过 `04/27` 读取本地 Full 阈值传感器的设置值。
 六列依次为 LNR/位 2、LCR/位 1、LNC/位 0、UNC/位 3、UCR/位 4、UNR/位 5，
@@ -159,6 +167,18 @@ python3 tools/sdr_check.py \
 python3 tools/sdr_cli_check.py \
   --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
   --output _build/sdr-cli-comparison.json
+```
+
+Use the focused Full Sensor check to compare mixed-repository text and CSV,
+a Compact-only repository, and the existing CSV listing.
+
+定向 Full Sensor 检查覆盖混合仓库的文本与 CSV、仅含 Compact 的仓库及既有 CSV 清单。
+
+```sh
+python3 tools/sdr_cli_check.py --sdr-full \
+  --reference-profile _build/ipmitool-reference/profile.json \
+  --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
+  --output _build/sdr-full-comparison.json
 ```
 
 The runner opens a fresh loopback BMC/session for each client/command. All receive

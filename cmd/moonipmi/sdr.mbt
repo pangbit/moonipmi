@@ -70,10 +70,16 @@ fn discrete_reading_hex(reading : @ipmi.SensorReading) -> String {
 }
 
 ///|
-async fn read_sdr_sensors(client : @ipmi.Client) -> Array[@ipmi.SdrSensor] {
+async fn read_sdr_sensors(
+  client : @ipmi.Client,
+  full_only~ : Bool = false,
+) -> Array[@ipmi.SdrSensor] {
   let records = client.sdr_records(max_records=64)
   let sensors = []
   for record in records {
+    if full_only && record.record_type != 1 {
+      continue
+    }
     if record.record_type != 1 && record.record_type != 2 {
       raise CliError("unsupported SDR record type \{record.record_type}")
     }
@@ -101,9 +107,10 @@ async fn read_sdr_sensors(client : @ipmi.Client) -> Array[@ipmi.SdrSensor] {
 async fn read_sensor_results(
   client : @ipmi.Client,
   read_thresholds~ : Bool = false,
+  full_only~ : Bool = false,
 ) -> Array[SensorResult] {
   @async.with_timeout(10000, async fn() {
-    let sensors = read_sdr_sensors(client)
+    let sensors = read_sdr_sensors(client, full_only~)
     let results = []
     for sensor in sensors {
       let reading = client.read_sensor(sensor)
@@ -136,9 +143,34 @@ fn sdr_status(result : SensorResult) -> String {
 }
 
 ///|
-async fn run_sdr_list(client : @ipmi.Client) -> Unit {
-  let results = read_sensor_results(client)
+fn sdr_full_text(result : SensorResult) -> String raise {
+  let sensor = result.sensor
+  let reading = match sensor.value(result.reading) {
+    Numeric(value) => {
+      let decimals = if value.to_int().to_double() == value { 0 } else { 2 }
+      "\{double_text(value, decimals)} \{sensor.unit().unwrap()}"
+    }
+    Discrete => "0x" + sensor_hex(result.reading.raw_reading, 2)
+    _ => if result.reading.scanning_enabled { "no reading" } else { "disabled" }
+  }
+  // The reference limits the reading to 15 bytes in a 17-column field.
+  let value = reading[:reading.length().min(15)].to_owned()
+  let name = sensor.name.unwrap()
+  "\{name.pad_end(16, ' ')} | \{value.pad_end(17, ' ')} | \{sdr_status(result)}\n"
+}
+
+///|
+async fn run_sdr_list(
+  client : @ipmi.Client,
+  full_only~ : Bool = false,
+  csv~ : Bool = true,
+) -> Unit {
+  let results = read_sensor_results(client, full_only~)
   for result in results {
+    if !csv {
+      @stdio.stdout.write(sdr_full_text(result))
+      continue
+    }
     let sensor = result.sensor
     match sensor.value(result.reading) {
       Numeric(value) =>

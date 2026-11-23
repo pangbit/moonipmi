@@ -156,7 +156,8 @@ implement on/off/cycle/reset/diag/soft with reference output and close behavior.
 `chassis identify` supports default, timed/off and force identification.
 `sdr info` prints repository metadata; `sdr list [all]` and `sensor list`
 provide reference CSV formatting for local, non-shared linear Full/Compact
-sensors, including readable threshold settings. `sensor reading <id>...`
+sensors, including readable threshold settings. `sdr list full` filters to Full
+Sensor records and offers text or `-c` CSV. `sensor reading <id>...`
 provides named analog readings in reference text or CSV form. Other record
 types, `sensor get`/threshold writes and wider SDR/sensor commands remain
 unsupported. `fru print/list <id>` renders inventory fields with printable or

@@ -13,6 +13,7 @@ from sdr_check import FAULTS, verify_trace
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--sdr-full", action="store_true", help="compare the Full Sensor listing")
     parser.add_argument("--moon-client", required=True)
     parser.add_argument("--output", required=True)
     reference_profile.add_arguments(parser)
@@ -46,6 +47,46 @@ def main():
     def reading_requests(index):
         return [row["request_data"] for row in executions[index]["trace"]["commands"]
                 if (row["netfn"], row["command"]) == (4, 0x2d)]
+
+    def finish(scope):
+        assert len({leaf["id"] for leaf in leaves}) == len(leaves)
+        summary = {status: sum(leaf["status"] == status for leaf in leaves)
+                   for status in sorted({leaf["status"] for leaf in leaves})}
+        with open(args.output, "w") as output:
+            json.dump({"scope": scope, "reference": reference,
+                       "implementation": reference_profile.implementation(args.moon_client),
+                       "summary": summary, "leaves": leaves, "executions": executions}, output, indent=2)
+            output.write("\n")
+        print(f"PASS: {len(executions)} executions / {len(leaves)} leaves; {summary}")
+
+    if args.sdr_full:
+        cases = [
+            ("full-text", "full", None, False, ["30", "36", "37", "39", "3b"]),
+            ("full-csv", "full", COMPACT, False, ["30", "36", "37", "39", "3b"]),
+            ("full-no-matches", "full", None, True, []),
+            ("all-compatibility", "all", COMPACT, False, ["30", "36", "37", "39", "3a", "3b"]),
+        ]
+        for name, selector, options, compact_only, reads in cases:
+            models = [sdr_fixture.Repository(), sdr_fixture.Repository()]
+            for model in models:
+                ids = [21] if compact_only else [1, 13, 15, 19, 21, 23]
+                model.records[23] = sdr_fixture.full(23, 0x3b, "Latency", unit=20, exp=0xf0)
+                model.records = {record_id: model.records[record_id] for record_id in ids}
+                model.ids = ids
+                model.readings[0x3b] = bytes([42, 0xc0, 0, 0])
+            command = ["sdr", "list", selector]
+            moon, mid = run(models[0], True, command, options=None if selector == "all" else options)
+            ref, rid = run(models[1], False, command, options=options)
+            assert moon.returncode == ref.returncode == 0
+            assert moon.stdout == ref.stdout and moon.stderr == ref.stderr == b"", (moon.stdout, ref.stdout)
+            assert moon.stdout.count(b"\n") == len(reads)
+            assert reading_requests(mid) == reading_requests(rid) == reads
+            assert threshold_requests(mid) == threshold_requests(rid) == []
+            assert all(executions[i]["trace"]["authenticated"] and executions[i]["trace"]["closed"]
+                       for i in (mid, rid))
+            record("sdr list." + name, "PASS_STDOUT_STDERR_EXIT_AND_READS", [mid, rid])
+        finish("Full Sensor listing on synthetic mixed and Compact-only SDR repositories")
+        return
 
     info_cases = [
         ("default", 0x51, 0xffff, 0, 0, 2, [], "UTC"),
@@ -258,14 +299,7 @@ def main():
     unknown_repo.ids = [1]
     local_unsupported("record-type", unknown_repo)
 
-    assert len({leaf["id"] for leaf in leaves}) == len(leaves)
-    summary = {status: sum(leaf["status"] == status for leaf in leaves) for status in sorted({leaf["status"] for leaf in leaves})}
-    with open(args.output, "w") as output:
-        json.dump({"scope": "Actual SDR info/list and sensor list/reading CLIs against fixed ipmitool; local linear Full/Compact subset and threshold-setting reads; no hardware contacted",
-                   "reference": reference, "implementation": reference_profile.implementation(args.moon_client),
-                   "summary": summary, "leaves": leaves, "executions": executions}, output, indent=2)
-        output.write("\n")
-    print(f"PASS: {len(executions)} executions / {len(leaves)} leaves; {summary}")
+    finish("Actual SDR info/list and sensor list/reading CLIs against fixed ipmitool; local linear Full/Compact subset and threshold-setting reads; no hardware contacted")
 
 
 if __name__ == "__main__":
