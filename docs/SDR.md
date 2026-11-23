@@ -306,11 +306,24 @@ Threshold **writes** are not implemented. Go-ipmi is not part of this comparison
 | Status / 状态 | Local repository behavior / 本地仓库行为 |
 |---|---|
 | Reference matches / 已对照 | Short Full and Compact tables, extended mixed and type-filtered tables, and Event-Only metadata match the pinned reference on the fixtures above. The checks compare stdout, stderr, exit code, record-header order and selected sensor queries. / 上述样例对照 Full、Compact 短表，混合及分类扩展表，以及 Event-Only 元数据，同时检查输出、错误、退出码、记录头顺序与所选传感器的请求。 |
-| Default presentation / 已知差异 | Bare `sdr list` produces CSV here. The reference defaults to a text table. Compare the unfiltered short list with reference `-c`. / 本项目的裸 `sdr list` 默认输出 CSV，参考默认输出文本。未筛选短表按参考的 `-c` 验收。 |
-| Missing threshold status / 已知差异 | With a valid two-byte reading `2a c0`, short `sdr list full` reports `ns`; the reference prints `ok`. Both extended tables print `ok`. The SDK retains `MissingStatus`. / 两字节读数 `2a c0` 带有效数值但缺少状态字节，Full 短表显示 `ns`，参考显示 `ok`。扩展表均显示 `ok`，SDK 保留 `MissingStatus`。 |
-| Partial event vocabulary / 已知差异 | For a Compact Processor sensor (type `07h`, event type `6Fh`, bit 0 asserted), extended text and short CSV show `0x1`. The reference labels this event `IERR`. / Compact Processor 传感器（类型 `07h`、事件类型 `6Fh`）置位 bit 0 时，扩展文本和短表 CSV 显示 `0x1`，参考显示 `IERR`。 |
+| Processor event / 已对照 | When bit 0 alone is asserted on a Compact Processor sensor (sensor type `07h`, event type `6Fh`), the CLI prints `IERR` in extended text and in short or extended CSV. / Compact Processor 专用事件仅置位 bit 0 时，扩展文本、短表 CSV 和扩展表 CSV 均显示 `IERR`。 |
+| Remaining Processor labels / 未实现 | Other Processor labels remain outside the supported vocabulary. With bit 1 set, the CLI preserves the whole mask (`0x2` or `0x3` with bit 0 also set). The reference names Thermal Trip and any asserted IERR. / 其他 Processor 标签尚未实现。bit 1 单独置位时保留 `0x2`，与 bit 0 同时置位时保留 `0x3`。参考给出相应事件名称。 |
+| Default presentation / 兼容性取舍 | Bare `sdr list` defaults to CSV here and to text in the reference. CSV consumers can use `-c sdr list` or `-c sdr list all` with either CLI. The read-only demo already passes `-c` explicitly. / 裸 `sdr list` 在本项目默认输出 CSV，参考默认输出文本。解析 CSV 的脚本可在两个 CLI 上显式使用 `-c sdr list` 或 `-c sdr list all`。仓库内的只读演示已经显式传入 `-c`。 |
+| Missing threshold status / 兼容性取舍 | With reading `2a c0`, short `sdr list full` prints the value and `ns`. The reference prints `ok`. The comparison byte is absent, so the SDK retains `MissingStatus`. An explicit clear mask yields `ok`, upper critical yields `cr`, and unavailable or disabled readings yield `ns` in both short tables. / `2a c0` 含读数但缺阈值比较字节，Full 短表报告数值与 `ns`，参考报告 `ok`，SDK 保留 `MissingStatus`。明确返回零掩码、上限严重、不可用和停扫时，两者分别显示 `ok`、`cr`、`ns`、`ns`。 |
 | Local boundaries / 本地边界 | Empty repositories stay empty. Traversal errors yield no partial inventory. The checks above distinguish these outcomes from reference output matches. / 空仓库保持为空，遍历失败不返回部分清单。上述检查单列这些结果。 |
 | Outside this subset / 本轮范围外 | Hardware behavior, bridged or shared sensors, Device SDRs, locator tables, and additional commands such as `sdr type`, `entity` and `get` are outside this local listing comparison. / 实机行为、桥接与共享传感器、Device SDR、定位记录表和 `sdr type`、`entity`、`get` 等命令超出本地清单对照范围。 |
+
+Run the checker above with `--listing-states` for the Processor, threshold-status and CSV-default cases.
+It asserts each client's exact output for documented differences and records those cases separately.
+The `--sdr-full` regression also checks the legacy `sdr list all` invocation without `-c`.
+For the missing-byte case, the extended table in both clients displays `ok`. Applications needing
+the threshold comparison state can inspect `sensor.state(reading)`.
+The threshold byte and Processor event are defined in Tables 35-15 and 42-3 of the [IPMI specification](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf).
+
+将上述检查器选项换为 `--listing-states` 可复现 Processor 事件、Full 阈值状态及默认 CSV 三组场景。
+对已知差异，检查器分别断言两个 CLI 的完整输出，并在报告中单列。
+`--sdr-full` 回归还覆盖了旧脚本省略 `-c` 调用 `sdr list all` 的形式。
+缺少比较字节时，两个客户端的扩展表都显示 `ok`。需要判断阈值比较状态的应用可读取 `sensor.state(reading)`。
 
 ## References / 参考
 

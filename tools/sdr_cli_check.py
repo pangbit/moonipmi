@@ -20,6 +20,7 @@ def main():
     listing.add_argument("--sdr-elist", action="store_true", help="compare the default and Full extended listings")
     listing.add_argument("--sdr-event", action="store_true", help="compare Event-Only metadata listings")
     listing.add_argument("--unit-labels", action="store_true", help="compare sensor unit labels with rate flags")
+    listing.add_argument("--listing-states", action="store_true", help="check Processor events, missing threshold status and CSV defaults")
     parser.add_argument("--moon-client", required=True)
     parser.add_argument("--output", required=True)
     reference_profile.add_arguments(parser)
@@ -65,12 +66,16 @@ def main():
             output.write("\n")
         print(f"PASS: {len(executions)} executions / {len(leaves)} leaves; {summary}")
 
-    def compare_table(name, models, command, moon_options, options, reads, thresholds, rows):
+    def compare_table(name, models, command, moon_options, options, reads, thresholds, rows, *, expected=None):
         moon, mid = run(models[0], True, command, options=moon_options)
         ref, rid = run(models[1], False, command, options=options)
         assert moon.returncode == ref.returncode == 0
-        assert moon.stdout == ref.stdout and moon.stderr == ref.stderr == b"", (moon.stdout, ref.stdout)
-        assert moon.stdout.count(b"\n") == rows
+        assert moon.stderr == ref.stderr == b"", (moon.stderr, ref.stderr)
+        if expected is None:
+            assert moon.stdout == ref.stdout, (moon.stdout, ref.stdout)
+        else:
+            assert (moon.stdout, ref.stdout) == expected, (name, moon.stdout, ref.stdout)
+        assert moon.stdout.count(b"\n") == ref.stdout.count(b"\n") == rows
         assert reading_requests(mid) == reading_requests(rid) == reads
         assert threshold_requests(mid) == threshold_requests(rid) == thresholds
         for i, model in zip((mid, rid), models):
@@ -80,7 +85,8 @@ def main():
                       if (row["netfn"], row["command"]) == (0x0a, 0x23)]
             headers = [int.from_bytes(chunk[2:4], "little") for chunk in chunks if chunk[4] == 0]
             assert headers == [0, *model.ids[1:]]
-        record(name, "PASS_STDOUT_STDERR_EXIT_AND_READS", [mid, rid])
+        status = "PASS_STDOUT_STDERR_EXIT_AND_READS" if moon.stdout == ref.stdout else "DOCUMENTED_DISPLAY_DIFFERENCE"
+        record(name, status, [mid, rid])
 
     def compare_listing(name, models, selector, options, reads, *, action="list", rows=None):
         command = ["sdr", action]
@@ -88,6 +94,57 @@ def main():
             command.append(selector)
         compare_table(f"sdr {action}.{name}", models, command, None if selector == "all" else options,
                       options, reads, [], len(reads) if rows is None else rows)
+
+    if args.listing_states:
+        def check(name, record_data, reading, command, options, moon_row, ref_row=None):
+            models = [sdr_fixture.Repository(), sdr_fixture.Repository()]
+            for model in models:
+                model.records, model.ids, model.readings = {1: record_data}, [1], {0x30: reading}
+            expected = (moon_row.encode(), (moon_row if ref_row is None else ref_row).encode())
+            compare_table(name, models, command, options, options, ["30"], [], 1, expected=expected)
+
+        cpu = sdr_fixture.compact(1, 0x30, "CPU", 7, 0x6f, entity=(3, 1))
+        cpu_csv = "CPU,30h,ok,3.1,"
+        asserted = bytes([0, 0xc0, 1])
+        check("sdr list.processor-ierr-csv", cpu, asserted, ["sdr", "list", "compact"], COMPACT,
+              cpu_csv + "IERR\n")
+        check("sdr elist.processor-ierr-text", cpu, asserted, ["sdr", "elist", "compact"], None,
+              f"{'CPU':16} | 30h | ok  |  3.1 | IERR\n")
+        check("sdr elist.processor-ierr-csv", cpu, asserted, ["sdr", "elist", "compact"], COMPACT,
+              cpu_csv + "IERR\n")
+        generic_cpu = sdr_fixture.compact(1, 0x30, "CPU", 7, 8, entity=(3, 1))
+        check("sdr list.processor-generic-presence", generic_cpu, asserted, ["sdr", "list", "compact"],
+              COMPACT, cpu_csv + "Device Absent\n")
+        for mask, moon_event, ref_event in [(0, "", ""), (2, "0x2", "Thermal Trip"),
+                                           (3, "0x3", "IERR, Thermal Trip")]:
+            check(f"sdr list.processor-mask-{mask}", cpu, bytes([0, 0xc0, mask]),
+                  ["sdr", "list", "compact"], COMPACT, cpu_csv + moon_event + "\n", cpu_csv + ref_event + "\n")
+
+        full = sdr_fixture.full(1, 0x30, "Temp")
+
+        def short_row(value, status):
+            return f"{'Temp':16} | {value:17} | {status}\n"
+
+        for name, payload, value, moon_status, ref_status in [
+            ("missing", "2a c0", "42 degrees C", "ns", "ok"),
+            ("clear", "2a c0 c0", "42 degrees C", "ok", "ok"),
+            ("upper-critical", "2a c0 d0", "42 degrees C", "cr", "cr"),
+            ("unavailable", "2a e0", "no reading", "ns", "ns"),
+            ("disabled", "2a 80", "disabled", "ns", "ns"),
+        ]:
+            check("sdr list.full-status-" + name, full, bytes.fromhex(payload), ["sdr", "list", "full"], None,
+                  short_row(value, moon_status), short_row(value, ref_status))
+        check("sdr elist.full-status-missing", full, bytes.fromhex("2a c0"), ["sdr", "elist", "full"], None,
+              f"{'Temp':16} | 30h | ok  |  7.1 | 42 degrees C\n")
+
+        valid = bytes.fromhex("2a c0 c0")
+        csv_row = "Temp,42,degrees C,ok\n"
+        check("sdr list.legacy-default", full, valid, ["sdr", "list"], None, csv_row, short_row("42 degrees C", "ok"))
+        for selector in ([], ["all"]):
+            check("sdr list.explicit-csv-" + ("all" if selector else "default"), full, valid,
+                  ["sdr", "list"] + selector, COMPACT, csv_row)
+        finish("Compact Processor IERR, Full threshold status and unfiltered list defaults")
+        return
 
     if args.unit_labels:
         # Base unit, rate (bits 5:3), percentage/relation flags, modifier unit.
