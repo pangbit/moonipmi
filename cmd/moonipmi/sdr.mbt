@@ -92,6 +92,9 @@ async fn read_sdr_sensors(
       continue
     }
     if record.record_type != 1 && record.record_type != 2 {
+      if filter is Sensors {
+        continue
+      }
       raise CliError("unsupported SDR record type \{record.record_type}")
     }
     guard record.sensor() is Some(sensor) else {
@@ -155,13 +158,18 @@ fn sdr_status(result : SensorResult, missing~ : String = "ns") -> String {
 }
 
 ///|
+fn sdr_analog_text(value : Double, unit : String) -> String raise {
+  let decimals = if value.to_int().to_double() == value { 0 } else { 2 }
+  let text = "\{double_text(value, decimals)} \{unit}"
+  // The reference uses a 16-byte buffer for the reading and unit together.
+  text[:text.length().min(15)].to_owned()
+}
+
+///|
 fn sdr_list_text(result : SensorResult) -> String raise {
   let sensor = result.sensor
   let reading = match sensor.value(result.reading) {
-    Numeric(value) => {
-      let decimals = if value.to_int().to_double() == value { 0 } else { 2 }
-      "\{double_text(value, decimals)} \{sensor.unit().unwrap()}"
-    }
+    Numeric(value) => sdr_analog_text(value, sensor.unit().unwrap())
     Discrete => "0x" + sensor_hex(result.reading.raw_reading, 2)
     _ =>
       if sensor.record_type == 2 {
@@ -172,15 +180,13 @@ fn sdr_list_text(result : SensorResult) -> String raise {
         "disabled"
       }
   }
-  // The reference limits the reading to 15 bytes in a 17-column field.
-  let value = reading[:reading.length().min(15)].to_owned()
   let name = sensor.name.unwrap()
   // Compact sensors can return a valid raw reading with no optional state bytes.
   let status = sdr_status(
     result,
     missing=if sensor.record_type == 2 { "ok" } else { "ns" },
   )
-  "\{name.pad_end(16, ' ')} | \{value.pad_end(17, ' ')} | \{status}\n"
+  "\{name.pad_end(16, ' ')} | \{reading.pad_end(17, ' ')} | \{status}\n"
 }
 
 ///|
@@ -208,14 +214,16 @@ fn sdr_extended_status(result : SensorResult) -> String {
 }
 
 ///|
-fn sdr_extended_text(result : SensorResult) -> String {
+fn sdr_extended_text(result : SensorResult) -> String raise {
   let sensor = result.sensor
   let value = if !result.reading.scanning_enabled {
     "Disabled"
-  } else if !result.reading.reading_available {
-    "No Reading"
   } else {
-    sensor_event_text(sensor, result.reading.status_bits)
+    match sensor.value(result.reading) {
+      Numeric(value) => sdr_analog_text(value, sensor.unit().unwrap())
+      Discrete => sensor_event_text(sensor, result.reading.status_bits)
+      _ => "No Reading"
+    }
   }
   let name = sensor.name.unwrap().pad_end(16, ' ')
   let number = sensor.number.to_hex().to_upper()
@@ -245,10 +253,16 @@ async fn run_sdr_list(
     }
     let sensor = result.sensor
     match sensor.value(result.reading) {
-      Numeric(value) =>
+      Numeric(value) => {
+        let status = if extended {
+          sdr_extended_status(result)
+        } else {
+          sdr_status(result)
+        }
         @stdio.stdout.write(
-          "\{sensor.name.unwrap()},\{sensor_number(value, false)},\{sensor.unit().unwrap()},\{sdr_status(result)}\n",
+          "\{sensor.name.unwrap()},\{sensor_number(value, false)},\{sensor.unit().unwrap()},\{status}\n",
         )
+      }
       Discrete =>
         @stdio.stdout.write(
           "\{sensor.name.unwrap()},\{sensor.number.to_hex().to_upper()}h,ok,\{sensor.entity_id}.\{sensor.entity_instance},\{sensor_event_text(sensor, result.reading.status_bits)}\n",

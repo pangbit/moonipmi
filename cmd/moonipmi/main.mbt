@@ -20,7 +20,7 @@ let usage : String =
   #|       moonipmi [options] chassis identify [interval|force]
   #|       moonipmi [options] sdr info
   #|       moonipmi [options] sdr list [all|full|compact]
-  #|       moonipmi [options] sdr elist compact
+  #|       moonipmi [options] sdr elist [full|compact]
   #|       moonipmi [options] sensor list
   #|       moonipmi [options] sensor reading <id>...
   #|       moonipmi [options] fru print|list <id>
@@ -54,7 +54,7 @@ let usage : String =
   #|  -L USER[+]    Fixed User privilege; RAKP role remains 0x02
   #|  -N seconds    Per-exchange timeout, 1..60 (default 2); multi-read LAN, SDR/sensor, FRU, SEL-list, user, channel-cipher, session-enumeration and DCMI-temperature acquisitions have a 10-second total
   #|  -R 1          One attempt; no automatic retry
-  #|  -c            Accepted; sdr list full/compact, sdr elist compact, sensor reading, sel list, user summary/list, channel getciphers and session info use CSV, other reads retain current output
+  #|  -c            Accepted; sdr list full/compact, sdr elist, sensor reading, sel list, user summary/list, channel getciphers and session info use CSV, other reads retain current output
   #|  -h / -V       This help / moonipmi version
   #|  IPMI_IANA_FILE  Optional override; otherwise user then configured system registry
   #|Options precede the command. Attached values and short flag clusters work.

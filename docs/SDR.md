@@ -101,7 +101,7 @@ Do not silently rerun an inconsistent snapshot.
 ## Restricted SDR and sensor CLI / 受限 SDR 与传感器 CLI
 
 `cmd/moonipmi` supports `sdr info`, `sdr list`, `sdr list all`, `sdr list full`, `sdr list compact`,
-`sensor list` and `sensor reading <id>...`. `sdr info` uses one repository-info request and
+`sdr elist [full|compact]`, `sensor list` and `sensor reading <id>...`. `sdr info` uses one repository-info request and
 prints all reference fields, including free-space sentinels, operation flags and
 capability-dependent timestamps. List commands validate the complete repository,
 acquire the selected readings before writing output, within a 10-second overall
@@ -115,9 +115,13 @@ Both read only matching sensors in repository order, print the short text table
 by default and use CSV with `-c`. No matching records yields no output. An
 unavailable Compact sensor shows `Not Readable` in text and a discrete sensor
 shows `No Reading` in CSV. Unrecognized event masks without any known labels
-retain a numeric fallback. `sdr elist compact` shows the hexadecimal sensor
-number, lower/upper threshold status, entity and asserted event names. A valid
-reading without asserted events has an empty final column. `sdr list` and `sdr list all` use CSV.
+retain a numeric fallback. `sdr list` and `sdr list all` use CSV.
+
+`sdr elist` lists Full and Compact sensors in repository order, skipping other
+record types. `full` or `compact` selects one type. The extended table shows the
+hexadecimal sensor number, lower/upper threshold status and entity. For analog
+readings the final column shows the value and unit, limited to 15 characters.
+For discrete readings it lists asserted events and is empty when none are asserted.
 
 `sensor list` prints three-decimal analog values and reads threshold settings for
 local Full threshold sensors through `04/27`. The columns use LNR/bit 2,
@@ -146,8 +150,11 @@ Full/Compact 记录，名称须为可打印 ASCII、单位须已知，模拟量 
 `sdr list full` 选择类型 `0x01`，`sdr list compact` 选择类型 `0x02`。两者均按仓库顺序
 仅读取对应传感器，默认输出文本简表，`-c` 输出 CSV。无匹配记录时无输出。Compact 读数不可用时，
 文本显示 `Not Readable`，离散传感器 CSV 显示 `No Reading`。没有任何已知标签的非零事件掩码保留数值。
-`sdr elist compact` 列出十六进制传感器编号、区分上下限的阈值状态、实体和已触发事件。
-有效读数没有触发事件时，末列留空。`sdr list` 与 `sdr list all` 输出 CSV。
+`sdr list` 与 `sdr list all` 输出 CSV。
+
+`sdr elist` 按仓库顺序列出 Full 和 Compact 传感器，跳过其他记录类型。可用 `full` 或 `compact` 选择一种。
+扩展表显示十六进制编号、区分上下限的阈值状态和实体。模拟读数末列显示读数与单位，最多 15 个字符。
+离散读数末列列出已触发事件，没有事件时留空。
 
 `sensor list` 模拟量固定三位小数，并通过 `04/27` 读取本地 Full 阈值传感器的设置值。
 六列依次为 LNR/位 2、LCR/位 1、LNC/位 0、UNC/位 3、UCR/位 4、UNR/位 5，
@@ -192,10 +199,13 @@ Use `--sdr-compact` in place of `--sdr-full` for the mixed-repository Compact
 text/CSV and Full-only no-match comparisons. The checker verifies the order of
 sensor reads and that neither client requests thresholds. `--sdr-elist-compact`
 compares the extended table, CSV, a no-match repository and all six threshold severities.
+`--sdr-elist` compares the default and Full-only extended listings, including a
+repository with only an Entity Association record.
 
 将 `--sdr-full` 换为 `--sdr-compact`，可对照混合仓库的 Compact 文本和 CSV，以及仅含 Full
 记录时的空输出。检查器验证传感器读取顺序和阈值请求数为零。
 `--sdr-elist-compact` 另对照扩展表、CSV、无匹配记录及六种阈值状态。
+`--sdr-elist` 对照默认及仅 Full 的扩展清单，包含仅有实体关联记录的仓库。
 
 The runner opens a fresh loopback BMC/session for each client/command. All receive
 identical synthetic SDR and reading bytes; the fixture does not identify clients.

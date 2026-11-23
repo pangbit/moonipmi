@@ -17,6 +17,7 @@ def main():
     listing.add_argument("--sdr-full", action="store_true", help="compare the Full Sensor listing")
     listing.add_argument("--sdr-compact", action="store_true", help="compare the Compact Sensor listing")
     listing.add_argument("--sdr-elist-compact", action="store_true", help="compare the extended Compact Sensor listing")
+    listing.add_argument("--sdr-elist", action="store_true", help="compare the default and Full extended listings")
     parser.add_argument("--moon-client", required=True)
     parser.add_argument("--output", required=True)
     reference_profile.add_arguments(parser)
@@ -63,7 +64,9 @@ def main():
         print(f"PASS: {len(executions)} executions / {len(leaves)} leaves; {summary}")
 
     def compare_listing(name, models, selector, options, reads, *, action="list"):
-        command = ["sdr", action, selector]
+        command = ["sdr", action]
+        if selector is not None:
+            command.append(selector)
         moon, mid = run(models[0], True, command, options=None if selector == "all" else options)
         ref, rid = run(models[1], False, command, options=options)
         assert moon.returncode == ref.returncode == 0
@@ -118,23 +121,49 @@ def main():
         finish(f"sdr {action} compact text and CSV on mixed and Full-only synthetic SDR repositories")
         return
 
-    if args.sdr_full:
+    if args.sdr_full or args.sdr_elist:
+        action = "elist" if args.sdr_elist else "list"
+        mixed_reads = ["30", "36", "37", "39", "3b"]
+        if args.sdr_elist:
+            mixed_reads.extend(["3c", "3d"])
         cases = [
-            ("full-text", "full", None, False, ["30", "36", "37", "39", "3b"]),
-            ("full-csv", "full", COMPACT, False, ["30", "36", "37", "39", "3b"]),
+            ("full-text", "full", None, False, mixed_reads),
+            ("full-csv", "full", COMPACT, False, mixed_reads),
             ("full-no-matches", "full", None, True, []),
-            ("all-compatibility", "all", COMPACT, False, ["30", "36", "37", "39", "3a", "3b"]),
         ]
+        if args.sdr_full:
+            cases.append(("all-compatibility", "all", COMPACT, False, ["30", "36", "37", "39", "3a", "3b"]))
         for name, selector, options, compact_only, reads in cases:
             models = [sdr_fixture.Repository(), sdr_fixture.Repository()]
             for model in models:
                 ids = [21] if compact_only else [1, 13, 15, 19, 21, 23]
                 model.records[23] = sdr_fixture.full(23, 0x3b, "Latency", unit=20, exp=0xf0)
+                if args.sdr_elist and not compact_only:
+                    ids.extend([24, 25])
+                    model.records[24] = sdr_fixture.full(24, 0x3c, "Discrete", fmt=3)
+                    model.readings[0x3c] = bytes([0, 0xc0, 4, 0])
+                    model.records[25] = sdr_fixture.full(25, 0x3d, "Offset", fmt=2, exp=0xe0)
+                    model.readings[0x3d] = bytes([249, 0xc0, 0x20])
                 model.records = {record_id: model.records[record_id] for record_id in ids}
                 model.ids = ids
                 model.readings[0x3b] = bytes([42, 0xc0, 0, 0])
-            compare_listing(name, models, selector, options, reads)
-        finish("Full Sensor listing on synthetic mixed and Compact-only SDR repositories")
+            compare_listing(name, models, selector, options, reads, action=action)
+        if args.sdr_elist:
+            for name, options, matching in [("mixed-text", None, True), ("mixed-csv", COMPACT, True),
+                                            ("no-sensors", None, False)]:
+                models = [sdr_fixture.Repository(), sdr_fixture.Repository()]
+                for model in models:
+                    # System chassis 23.1 contains system board 7.1. This is an
+                    # Entity Association record (08h), not a sensor to read.
+                    body = bytes([23, 1, 0, 7, 1, 0, 0, 0, 0, 0, 0])
+                    model.records[22] = struct.pack("<HBBB", 22, 0x51, 8, len(body)) + body
+                    ids = [1, 22, 21, 19] if matching else [22]
+                    model.records = {record_id: model.records[record_id] for record_id in ids}
+                    model.ids = ids
+                compare_listing("default-" + name, models, None, options,
+                                ["30", "3a", "39"] if matching else [], action=action)
+        finish("Default and Full extended sensor listings" if args.sdr_elist else
+               "Full Sensor listing on synthetic mixed and Compact-only SDR repositories")
         return
 
     info_cases = [

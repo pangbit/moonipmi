@@ -197,6 +197,16 @@ test "CLI parses SDR info and sensor list reads" {
     }
     assert_eq(options.channel, None)
     assert_eq(options.csv, csv)
+    guard invocation(prefix + extra + ["sdr", "elist", "full"])
+      is Read(options, SdrExtendedList(Full)) else {
+      fail("expected extended Full SDR list")
+    }
+    assert_eq(options.csv, csv)
+    guard invocation(prefix + extra + ["sdr", "elist"])
+      is Read(options, SdrExtendedList(Sensors)) else {
+      fail("expected extended Full and Compact SDR list")
+    }
+    assert_eq(options.csv, csv)
   }
   guard invocation(prefix + ["sdr", "info", "ignored"])
     is Read(options, SdrInfo) else {
@@ -231,7 +241,8 @@ test "CLI parses SDR info and sensor list reads" {
   assert_eq(options.csv, true)
   for
     args in [
-      ["sdr", "elist"],
+      ["sdr", "elist", "all"],
+      ["sdr", "elist", "event"],
       ["sdr", "list", "event"],
       ["sdr", "list", "compact", "all"],
       ["sdr", "fill", "sensors"],

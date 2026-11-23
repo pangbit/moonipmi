@@ -157,8 +157,9 @@ implement on/off/cycle/reset/diag/soft with reference output and close behavior.
 `sdr info` prints repository metadata; `sdr list [all]` and `sensor list`
 provide reference CSV formatting for local, non-shared linear Full/Compact
 sensors, including readable threshold settings. `sdr list full` and `sdr list compact` select
-one record type and offer text or `-c` CSV. `sdr elist compact` adds the sensor
-number, entity and asserted event names to the text listing. `sensor reading <id>...`
+one record type and offer text or `-c` CSV. `sdr elist [full|compact]` shows the sensor
+number, entity, status and analog reading or asserted events. Without a selector
+it lists both sensor types in repository order. `sensor reading <id>...`
 provides named analog readings in reference text or CSV form. Other record
 types, `sensor get`/threshold writes and wider SDR/sensor commands remain
 unsupported. `fru print/list <id>` renders BCD Plus, printable and packed 6-bit ASCII fields,

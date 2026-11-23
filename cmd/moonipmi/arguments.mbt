@@ -23,6 +23,7 @@ enum Invocation {
 ///|
 priv enum SdrFilter {
   All
+  Sensors
   Full
   Compact
 }
@@ -326,8 +327,15 @@ fn invocation(args : Array[String]) -> Invocation raise {
     command[0] == "sensor" &&
     command[1] == "list" {
     SensorList
-  } else if command is ["sdr", "elist", "compact"] {
-    SdrExtendedList(Compact)
+  } else if command.length() >= 2 &&
+    command[0] == "sdr" &&
+    command[1] == "elist" {
+    match command[2:] {
+      [] => SdrExtendedList(Sensors)
+      ["full"] => SdrExtendedList(Full)
+      ["compact"] => SdrExtendedList(Compact)
+      _ => raise CliError("unsupported read command; see -h")
+    }
   } else if (command.length() == 2 || command.length() == 3) &&
     command[0] == "sdr" &&
     command[1] == "list" {
