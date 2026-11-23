@@ -21,6 +21,13 @@ enum Invocation {
 }
 
 ///|
+priv enum SdrFilter {
+  All
+  Full
+  Compact
+}
+
+///|
 enum ReadCommand {
   LanPrint
   Lan6Print(Lan6Field, Int32)
@@ -37,8 +44,7 @@ enum ReadCommand {
   PowerOnHours
   Identify(String)
   SdrInfo
-  SdrList
-  SdrListFull
+  SdrList(SdrFilter)
   SensorList
   SensorReading(Array[String])
   FruPrint(String)
@@ -321,14 +327,13 @@ fn invocation(args : Array[String]) -> Invocation raise {
     SensorList
   } else if (command.length() == 2 || command.length() == 3) &&
     command[0] == "sdr" &&
-    command[1] == "list" &&
-    (command.length() == 2 || command[2] == "all") {
-    SdrList
-  } else if command.length() == 3 &&
-    command[0] == "sdr" &&
-    command[1] == "list" &&
-    command[2] == "full" {
-    SdrListFull
+    command[1] == "list" {
+    match command[2:] {
+      [] | ["all"] => SdrList(All)
+      ["full"] => SdrList(Full)
+      ["compact"] => SdrList(Compact)
+      _ => raise CliError("unsupported read command; see -h")
+    }
   } else if command.length() >= 2 &&
     command[0] == "chassis" &&
     command[1] == "identify" {
@@ -434,8 +439,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | PowerOnHours
     | Identify(_)
     | SdrInfo
-    | SdrList
-    | SdrListFull
+    | SdrList(_)
     | SensorList
     | SensorReading(_)
     | FruPrint(_)

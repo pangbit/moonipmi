@@ -398,10 +398,19 @@ pub fn SdrSensor::discrete_state_name(
   self : SdrSensor,
   offset : Int32,
 ) -> String? {
-  if self.event_type == 0x09 {
+  if self.event_type == 0x01 &&
+    (self.record_type == 2 || self.analog_format == 3) {
+    threshold_event_description(offset)
+  } else if self.event_type == 0x08 {
     match offset {
       0 => Some("Device Absent")
       1 => Some("Device Present")
+      _ => None
+    }
+  } else if self.event_type == 0x09 {
+    match offset {
+      0 => Some("Device Disabled")
+      1 => Some("Device Enabled")
       _ => None
     }
   } else if self.event_type == 0x6f && self.sensor_type == 0x05 {
@@ -419,6 +428,7 @@ pub fn SdrSensor::discrete_state_name(
     let names = [
       "Presence detected", "Failure detected", "Predictive failure", "Power Supply AC lost",
       "AC lost or out-of-range", "AC out-of-range, but present", "Config Error",
+      "Power Supply Inactive",
     ]
     if offset >= 0 && offset < names.length() {
       Some(names[offset])

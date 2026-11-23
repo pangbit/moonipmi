@@ -22,11 +22,11 @@ def full(record_id, number, name, unit=1, sensor_type=1, m=1, b=0, exp=0, fmt=0,
     return struct.pack("<HBBB", record_id, 0x51, 1, len(body)) + body
 
 
-def compact(record_id, number):
-    name = b"Intrusion"
+def compact(record_id, number, name="Intrusion", sensor_type=5, event_type=0x6f):
+    name = name.encode("ascii")
     body = bytearray(27)
     body[0:5] = bytes([0x20, 0, number, 7, 1])
-    body[5:9] = bytes([0x63, 0x40, 5, 0x6f])
+    body[5:9] = bytes([0x63, 0x40, sensor_type, event_type])
     body[9:15] = bytes.fromhex("7f007f007f00")
     body[15] = 0xc0
     body[26] = 0xc0 | len(name)

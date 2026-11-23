@@ -40,17 +40,27 @@ fn sensor_hex(value : Int32, width : Int32) -> String {
 }
 
 ///|
-fn sensor_event_text(sensor : @ipmi.SdrSensor, mask : Int32) -> String {
+fn sensor_event_text(sensor : @ipmi.SdrSensor, status : Bytes) -> String {
+  let low = if status.length() >= 1 { status[0].to_int() } else { 0 }
+  let high = if status.length() >= 2 { status[1].to_int() & 0x7f } else { 0 }
+  let mask = low | (high << 8)
   let names = []
   for offset in 0..<15 {
     if (mask & (1 << offset)) != 0 {
       match sensor.discrete_state_name(offset) {
-        Some(name) => names.push(name)
+        Some(name) =>
+          names.push(
+            if sensor.event_type == 1 && offset % 2 == 0 {
+              name + " "
+            } else {
+              name
+            },
+          )
         None => ()
       }
     }
   }
-  if names.is_empty() {
+  if mask != 0 && names.is_empty() {
     "0x" + sensor_hex(mask, 1)
   } else {
     names.join(", ")
@@ -72,12 +82,13 @@ fn discrete_reading_hex(reading : @ipmi.SensorReading) -> String {
 ///|
 async fn read_sdr_sensors(
   client : @ipmi.Client,
-  full_only~ : Bool = false,
+  filter~ : SdrFilter = All,
 ) -> Array[@ipmi.SdrSensor] {
   let records = client.sdr_records(max_records=64)
   let sensors = []
   for record in records {
-    if full_only && record.record_type != 1 {
+    if (filter is Full && record.record_type != 1) ||
+      (filter is Compact && record.record_type != 2) {
       continue
     }
     if record.record_type != 1 && record.record_type != 2 {
@@ -107,10 +118,10 @@ async fn read_sdr_sensors(
 async fn read_sensor_results(
   client : @ipmi.Client,
   read_thresholds~ : Bool = false,
-  full_only~ : Bool = false,
+  filter~ : SdrFilter = All,
 ) -> Array[SensorResult] {
   @async.with_timeout(10000, async fn() {
-    let sensors = read_sdr_sensors(client, full_only~)
+    let sensors = read_sdr_sensors(client, filter~)
     let results = []
     for sensor in sensors {
       let reading = client.read_sensor(sensor)
@@ -133,17 +144,18 @@ async fn read_sensor_results(
 }
 
 ///|
-fn sdr_status(result : SensorResult) -> String {
+fn sdr_status(result : SensorResult, missing~ : String = "ns") -> String {
   match result.sensor.state(result.reading) {
     Threshold(mask) =>
       @ipmi.SensorState::Threshold(mask).threshold_status().unwrap_or("ok")
-    Unavailable | ScanningDisabled | MissingStatus => "ns"
+    Unavailable | ScanningDisabled => "ns"
+    MissingStatus => missing
     Discrete(_) => "ok"
   }
 }
 
 ///|
-fn sdr_full_text(result : SensorResult) -> String raise {
+fn sdr_list_text(result : SensorResult) -> String raise {
   let sensor = result.sensor
   let reading = match sensor.value(result.reading) {
     Numeric(value) => {
@@ -151,24 +163,36 @@ fn sdr_full_text(result : SensorResult) -> String raise {
       "\{double_text(value, decimals)} \{sensor.unit().unwrap()}"
     }
     Discrete => "0x" + sensor_hex(result.reading.raw_reading, 2)
-    _ => if result.reading.scanning_enabled { "no reading" } else { "disabled" }
+    _ =>
+      if sensor.record_type == 2 {
+        "Not Readable"
+      } else if result.reading.scanning_enabled {
+        "no reading"
+      } else {
+        "disabled"
+      }
   }
   // The reference limits the reading to 15 bytes in a 17-column field.
   let value = reading[:reading.length().min(15)].to_owned()
   let name = sensor.name.unwrap()
-  "\{name.pad_end(16, ' ')} | \{value.pad_end(17, ' ')} | \{sdr_status(result)}\n"
+  // Compact sensors can return a valid raw reading with no optional state bytes.
+  let status = sdr_status(
+    result,
+    missing=if sensor.record_type == 2 { "ok" } else { "ns" },
+  )
+  "\{name.pad_end(16, ' ')} | \{value.pad_end(17, ' ')} | \{status}\n"
 }
 
 ///|
 async fn run_sdr_list(
   client : @ipmi.Client,
-  full_only~ : Bool = false,
-  csv~ : Bool = true,
+  filter : SdrFilter,
+  csv~ : Bool,
 ) -> Unit {
-  let results = read_sensor_results(client, full_only~)
+  let results = read_sensor_results(client, filter~)
   for result in results {
     if !csv {
-      @stdio.stdout.write(sdr_full_text(result))
+      @stdio.stdout.write(sdr_list_text(result))
       continue
     }
     let sensor = result.sensor
@@ -178,13 +202,13 @@ async fn run_sdr_list(
           "\{sensor.name.unwrap()},\{sensor_number(value, false)},\{sensor.unit().unwrap()},\{sdr_status(result)}\n",
         )
       Discrete =>
-        match sensor.state(result.reading) {
-          Discrete(mask) =>
-            @stdio.stdout.write(
-              "\{sensor.name.unwrap()},\{sensor.number.to_hex().to_upper()}h,ok,\{sensor.entity_id}.\{sensor.entity_instance},\{sensor_event_text(sensor, mask)}\n",
-            )
-          _ => @stdio.stdout.write("\{sensor.name.unwrap()},,,ns\n")
-        }
+        @stdio.stdout.write(
+          "\{sensor.name.unwrap()},\{sensor.number.to_hex().to_upper()}h,ok,\{sensor.entity_id}.\{sensor.entity_instance},\{sensor_event_text(sensor, result.reading.status_bits)}\n",
+        )
+      Unavailable | ScanningDisabled if sensor.event_type != 1 =>
+        @stdio.stdout.write(
+          "\{sensor.name.unwrap()},\{sensor.number.to_hex().to_upper()}h,ns,\{sensor.entity_id}.\{sensor.entity_instance},No Reading\n",
+        )
       Unavailable | ScanningDisabled | Unsupported(_) =>
         @stdio.stdout.write("\{sensor.name.unwrap()},,,ns\n")
     }

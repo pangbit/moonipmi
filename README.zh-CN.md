@@ -117,7 +117,7 @@ python3 tools/interop.py _build/native/debug/build/examples/loopback/loopback.ex
 显式 `chassis power` 与 `power` 支持 on/off/cycle/reset/diag/soft，并保留参考输出和关闭行为。
 `chassis poh` 提供参考通电计数文本和单精度舍入；`chassis identify` 支持默认、定时关闭和强制识别。
 `sdr info` 输出仓库元数据；`sdr list [all]` 与 `sensor list` 为本地非共享线性
-Full/Compact 传感器提供参考 CSV 格式及可读阈值设置值。`sdr list full` 筛选 Full Sensor 记录，
+Full/Compact 传感器提供参考 CSV 格式及可读阈值设置值。`sdr list full` 与 `sdr list compact` 分别筛选 Full 与 Compact Sensor 记录，
 支持文本和 `-c` CSV。`sensor reading <id>...`
 按名称输出参考文本或 CSV 模拟读数。其他记录类型、`sensor get`/阈值写入及更完整的
 SDR/sensor 命令仍不支持。`fru print/list <id>` 显示 BCD Plus、可打印和压缩 6 位 ASCII 清单字段，并以十六进制显示二进制字段；`sel info` 与 `sel list`

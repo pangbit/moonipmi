@@ -173,15 +173,21 @@ test "CLI accepts chassis status and explicit power controls" {
 test "CLI parses SDR info and sensor list reads" {
   let prefix = ["-E", "-H127.0.0.1", "-Utester"]
   for args in [["sdr", "list"], ["sdr", "list", "all"]] {
-    guard invocation(prefix + args) is Read(options, SdrList) else {
+    guard invocation(prefix + args) is Read(options, SdrList(All)) else {
       fail("expected SDR list")
     }
     assert_eq(options.channel, None)
   }
   for (extra, csv) in [([], false), (["-c"], true)] {
     guard invocation(prefix + extra + ["sdr", "list", "full"])
-      is Read(options, SdrListFull) else {
+      is Read(options, SdrList(Full)) else {
       fail("expected Full SDR list")
+    }
+    assert_eq(options.channel, None)
+    assert_eq(options.csv, csv)
+    guard invocation(prefix + extra + ["sdr", "list", "compact"])
+      is Read(options, SdrList(Compact)) else {
+      fail("expected Compact SDR list")
     }
     assert_eq(options.channel, None)
     assert_eq(options.csv, csv)
@@ -220,7 +226,8 @@ test "CLI parses SDR info and sensor list reads" {
   for
     args in [
       ["sdr", "elist"],
-      ["sdr", "list", "compact"],
+      ["sdr", "list", "event"],
+      ["sdr", "list", "compact", "all"],
       ["sdr", "fill", "sensors"],
       ["sensor", "get", "Temp"],
       ["sensor", "thresh", "Temp", "upper", "80"],

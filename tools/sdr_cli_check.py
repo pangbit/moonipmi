@@ -13,7 +13,9 @@ from sdr_check import FAULTS, verify_trace
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--sdr-full", action="store_true", help="compare the Full Sensor listing")
+    listing = parser.add_mutually_exclusive_group()
+    listing.add_argument("--sdr-full", action="store_true", help="compare the Full Sensor listing")
+    listing.add_argument("--sdr-compact", action="store_true", help="compare the Compact Sensor listing")
     parser.add_argument("--moon-client", required=True)
     parser.add_argument("--output", required=True)
     reference_profile.add_arguments(parser)
@@ -59,6 +61,47 @@ def main():
             output.write("\n")
         print(f"PASS: {len(executions)} executions / {len(leaves)} leaves; {summary}")
 
+    def compare_listing(name, models, selector, options, reads):
+        command = ["sdr", "list", selector]
+        moon, mid = run(models[0], True, command, options=None if selector == "all" else options)
+        ref, rid = run(models[1], False, command, options=options)
+        assert moon.returncode == ref.returncode == 0
+        assert moon.stdout == ref.stdout and moon.stderr == ref.stderr == b"", (moon.stdout, ref.stdout)
+        assert moon.stdout.count(b"\n") == len(reads)
+        assert reading_requests(mid) == reading_requests(rid) == reads
+        assert threshold_requests(mid) == threshold_requests(rid) == []
+        assert all(executions[i]["trace"]["authenticated"] and executions[i]["trace"]["closed"]
+                   for i in (mid, rid))
+        record("sdr list." + name, "PASS_STDOUT_STDERR_EXIT_AND_READS", [mid, rid])
+
+    if args.sdr_compact:
+        # Place Full records around the Compact records to check filtering and read order.
+        sensors = [
+            (0x3a, "Intrusion", 5, 0x6f, b"\x07\xc0\x03\x00"),
+            (0x3b, "Presence", 5, 8, b"\x00\xc0\x02"),
+            (0x3c, "Enablement", 5, 9, b"\x00\xc0\x01"),
+            (0x3d, "Unavailable", 5, 0x6f, b"\xff\xe0\x00"),
+            (0x3e, "Disabled", 5, 0x6f, b"\xff\x80\x00"),
+            (0x3f, "No events", 5, 0x6f, b"\x00\xc0"),
+            (0x40, "Threshold", 1, 1, b"\x00\xc0\x01\x02"),
+            (0x41, "Power Supply", 8, 0x6f, b"\x00\xc0\x80"),
+        ]
+        for name, options, matches in [("mixed-text", None, True), ("mixed-csv", COMPACT, True),
+                                       ("no-matches", None, False)]:
+            models = [sdr_fixture.Repository(), sdr_fixture.Repository()]
+            for model in models:
+                model.records = {1: model.records[1]}
+                if matches:
+                    for record_id, (number, label, kind, event, reading) in enumerate(sensors, 2):
+                        model.records[record_id] = sdr_fixture.compact(record_id, number, label, kind, event)
+                        model.readings[number] = reading
+                model.records[19] = sdr_fixture.full(19, 0x39, "Critical")
+                model.ids = list(model.records)
+            reads = [f"{sensor[0]:02x}" for sensor in sensors] if matches else []
+            compare_listing("compact-" + name, models, "compact", options, reads)
+        finish("Compact Sensor text and CSV on mixed and Full-only synthetic SDR repositories")
+        return
+
     if args.sdr_full:
         cases = [
             ("full-text", "full", None, False, ["30", "36", "37", "39", "3b"]),
@@ -74,17 +117,7 @@ def main():
                 model.records = {record_id: model.records[record_id] for record_id in ids}
                 model.ids = ids
                 model.readings[0x3b] = bytes([42, 0xc0, 0, 0])
-            command = ["sdr", "list", selector]
-            moon, mid = run(models[0], True, command, options=None if selector == "all" else options)
-            ref, rid = run(models[1], False, command, options=options)
-            assert moon.returncode == ref.returncode == 0
-            assert moon.stdout == ref.stdout and moon.stderr == ref.stderr == b"", (moon.stdout, ref.stdout)
-            assert moon.stdout.count(b"\n") == len(reads)
-            assert reading_requests(mid) == reading_requests(rid) == reads
-            assert threshold_requests(mid) == threshold_requests(rid) == []
-            assert all(executions[i]["trace"]["authenticated"] and executions[i]["trace"]["closed"]
-                       for i in (mid, rid))
-            record("sdr list." + name, "PASS_STDOUT_STDERR_EXIT_AND_READS", [mid, rid])
+            compare_listing(name, models, selector, options, reads)
         finish("Full Sensor listing on synthetic mixed and Compact-only SDR repositories")
         return
 

@@ -170,7 +170,12 @@ pub fn SelEvent::threshold_description(self : SelEvent) -> String? {
   if self.revision != 4 || self.event_type != 1 || self.event_data.length() != 3 {
     return None
   }
-  match self.event_data[0].to_int() & 15 {
+  threshold_event_description(self.event_data[0].to_int() & 15)
+}
+
+///|
+fn threshold_event_description(offset : Int32) -> String? {
+  match offset {
     0 => Some("Lower Non-critical going low")
     1 => Some("Lower Non-critical going high")
     2 => Some("Lower Critical going low")

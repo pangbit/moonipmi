@@ -7,7 +7,7 @@ for `lan print`/`printconf`, `lan stats get [channel]` and
 `chassis power status`, `power status`, `chassis policy list`, `chassis restart_cause`
 and `chassis bootparam get <0..7> [set-selector]` plus explicit hex
 `chassis bootmbox get block n` (parameter 7 with the selected IANA data),
-`sdr info`, `sdr list [all|full]`, `sensor list` and `sensor reading <id>...`,
+`sdr info`, `sdr list [all|full|compact]`, `sensor list` and `sensor reading <id>...`,
 `fru print/list <id>`, `sel [info]`, `sel list`, `sel time get`, `user summary`, `user list`,
 `channel authcap`, `channel getaccess`, `channel info`,
 `channel getciphers <ipmi|sol> [channel]`, `session info active/all/id/handle`,
@@ -22,7 +22,7 @@ C04/C05/C06/C08/C09/C10/C11/C12/C14/C19/C20/C21/C22 acceptance.
 `mc selftest`、`mc guid`、`mc getsysinfo`、[`mc info`](MC_INFO_CLI.md)（也接受 `bmc`）、`chassis selftest`、`chassis status`、`chassis power status` 和
 `power status`、`chassis policy list`、`chassis restart_cause` 和启动参数读取
 `chassis bootparam get <0..7> [set-selector]` 及显式十六进制 `chassis bootmbox get block n`
-（参数 7 名称取决于指定 IANA 数据），并接入 `sdr info`、`sdr list [all|full]`、`sensor list`、
+（参数 7 名称取决于指定 IANA 数据），并接入 `sdr info`、`sdr list [all|full|compact]`、`sensor list`、
 `sensor reading <id>...`、`fru print/list <id>`、`sel [info]`、`sel list`、`sel time get`、
 `user summary`、`user list`、`channel authcap`、`channel getaccess`、`channel info`、
 `channel getciphers <ipmi|sol> [channel]`、`session info active/all/id/handle`、
@@ -78,7 +78,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `chassis identify [interval|force]` | Default 15s, timed/off and force via `00/04`, including force warning and reference help/exit behavior / 默认 15 秒、定时关闭及强制识别，保留 force 警告和参考帮助/退出行为 |
 | `sdr info` | One repository-info read; complete reference fields, free-space sentinels, operation flags and timestamps / 单次仓库信息读取，输出完整参考字段、空间特殊值、操作位和时间 |
 | `sdr list [all]` | Complete validated traversal, then reference CSV for local unshared linear Full/Compact sensors; no partial output or empty-repository rebuild / 完整验证遍历后输出本地非共享线性 Full/Compact 传感器的参考 CSV，不输出部分结果或重建空仓库 |
-| `sdr list full` | Read only Full sensors in repository order and display the reference short table or `-c` CSV / 按仓库顺序仅读取 Full 传感器并输出参考简表或 `-c` CSV |
+| `sdr list full` / `sdr list compact` | Read only the selected sensor type in repository order and display the reference short table or `-c` CSV / 按仓库顺序仅读取选定类型的传感器并输出参考简表或 `-c` CSV |
 | `sensor list` | Three-decimal analog values plus six threshold-setting columns from read-only `04/27`; unavailable settings remain `na`, `get`/`thresh` unsupported / 模拟量固定三位小数，通过只读 `04/27` 输出六项阈值设置值；不可用设置为 `na`，不支持 `get`/`thresh` |
 | `sensor reading <id>...` | Case-sensitive named analog readings, one repository traversal and only selected reads; reference text/CSV, multiple-name continuation and exits / 大小写敏感的命名模拟读数，一次仓库遍历且仅读取所选项，保留参考文本/CSV、多名称继续处理和退出行为 |
 | `fru print/list <id>` | Explicit-ID byte/word inventory with BCD Plus, binary hex, printable and packed 6-bit ASCII, Extra fields and manufacturing time; bounded whole-inventory validation, no discovery or writes / 显式 ID 的 byte/word 清单，支持 BCD Plus、二进制十六进制、可打印 ASCII、压缩 6 位 ASCII、Extra 和制造时间，有界整仓校验，不支持发现或写入 |
@@ -434,7 +434,7 @@ Full/Compact sensors are accepted, and empty repositories are never rebuilt.
 reference case-sensitive lookup, text/CSV formatting, repeated and missing names,
 Compact/discrete/unavailable branches and recoverable exit behavior. Transport
 failures remain fail-closed; extra reading bytes retain a strict local error.
-Other records, routes, encodings, non-CSV list output, `sensor get` and threshold
+Other records, routes, encodings, unfiltered non-CSV list output, `sensor get` and threshold
 writes remain unsupported. See [SDR scope and evidence](SDR.md) for exact
 formatting and the **85-execution/52-leaf** checker.
 
@@ -445,7 +445,7 @@ formatting and the **85-execution/52-leaf** checker.
 
 `sensor reading <id>...` 一次遍历且仅读取命名传感器，对齐参考大小写查找、文本/CSV、重复/缺失名称、
 Compact/离散/不可用分支及可恢复退出行为；传输失败仍中止，多余读数字节保留严格本地错误。
-其他记录、路由、编码、非 CSV 清单、`sensor get` 和阈值写入仍不支持。精确格式及每平台
+其他记录、路由、编码、未筛选清单的非 CSV 输出、`sensor get` 和阈值写入仍不支持。精确格式及每平台
 **85 次执行、52 个叶项**的检查见 [SDR 范围与证据](SDR.md)。
 
 ## FRU and SEL diagnostics / FRU 与 SEL 诊断
