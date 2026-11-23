@@ -82,7 +82,7 @@ The offline example and CLI help both run without a BMC or credentials.
 离线示例和 CLI 帮助均无需 BMC 或凭据。
 
 ```sh
-unzip -q pangbit-moonipmi-0.1.0.zip -d moonipmi-local
+python3 -m zipfile -e pangbit-moonipmi-0.1.0.zip moonipmi-local
 cd moonipmi-local
 moon run examples/offline --target native --deny-warn
 moon run cmd/moonipmi --target native --deny-warn -- -h
