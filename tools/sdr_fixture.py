@@ -34,6 +34,14 @@ def compact(record_id, number, name="Intrusion", sensor_type=5, event_type=0x6f,
     return struct.pack("<HBBB", record_id, 0x51, 2, len(body)) + body
 
 
+def event_only(record_id, number, name, entity):
+    name = name.encode("ascii")
+    assert len(name) <= 16
+    code = 0xc0 | len(name) if name else 0
+    body = bytes([0x20, 0, number, *entity, 5, 0x6f, 0, 0, 0, 0, code]) + name
+    return struct.pack("<HBBB", record_id, 0x51, 3, len(body)) + body
+
+
 RECORDS = [
     full(1, 0x30, "Temp"),
     full(3, 0x31, "Voltage", unit=4, sensor_type=2, exp=0xf0),

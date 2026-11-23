@@ -119,7 +119,8 @@ python3 tools/interop.py _build/native/debug/build/examples/loopback/loopback.ex
 `sdr info` 输出仓库元数据；`sdr list [all]` 与 `sensor list` 为本地非共享线性
 Full/Compact 传感器提供参考 CSV 格式及可读阈值设置值。`sdr list full` 与 `sdr list compact` 分别筛选 Full 与 Compact Sensor 记录，
 支持文本和 `-c` CSV。`sdr elist [full|compact]` 显示编号、实体、状态和模拟读数或已触发事件。
-省略选择器时按仓库顺序列出两类传感器。`sensor reading <id>...`
+省略选择器时按仓库顺序列出两类传感器。`sdr list event` 和 `sdr elist event` 以文本或 CSV
+显示 Event-Only 记录的元数据，无需读取传感器。`sensor reading <id>...`
 按名称输出参考文本或 CSV 模拟读数。其他记录类型、`sensor get`/阈值写入及更完整的
 SDR/sensor 命令仍不支持。`fru print/list <id>` 显示 BCD Plus、可打印和压缩 6 位 ASCII 清单字段，并以十六进制显示二进制字段；`sel info` 与 `sel list`
 提供分配信息及受限阈值/离散/OEM 输出。`sel time get` 读取 BMC 的 SEL 时钟。

@@ -233,6 +233,51 @@ fn sdr_extended_text(result : SensorResult) -> String raise {
 }
 
 ///|
+fn sdr_event_row(data : Bytes, extended~ : Bool, csv~ : Bool) -> String raise {
+  guard data.length() >= 12 else { raise CliError("truncated Event-Only SDR") }
+  // The Event-Only layout places the type/length byte directly after the OEM byte.
+  let code = data[11].to_int()
+  let length = code & 31
+  guard length <= 16 && data.length() == 12 + length else {
+    raise CliError("invalid Event-Only sensor ID length")
+  }
+  let id = data[12:]
+  guard (code == 0 || code >> 6 == 3) &&
+    id.iter().all(b => b >= 0x20 && b <= 0x7e) else {
+    raise CliError("unsupported sensor ID encoding")
+  }
+  let name = @utf8.decode(id)
+  let number = data[2].to_hex().to_upper()
+  let entity = data[3].to_int()
+  let instance = data[4].to_int() & 0x7f
+  if csv {
+    "\{name},\{number}h,ns,\{entity}.\{instance},Event-Only\n"
+  } else if extended {
+    "\{name.pad_end(16, ' ')} | \{number}h | ns  | \{entity.to_string().pad_start(2, ' ')}.\{instance} | Event-Only\n"
+  } else {
+    "\{name.pad_end(16, ' ')} | Event-Only        | ns\n"
+  }
+}
+
+///|
+async fn run_sdr_event_list(
+  client : @ipmi.Client,
+  extended~ : Bool,
+  csv~ : Bool,
+) -> Unit {
+  let output = @async.with_timeout(10000, async fn() {
+    let rows = []
+    for record in client.sdr_records(max_records=64) {
+      if record.record_type == 3 {
+        rows.push(sdr_event_row(record.data, extended~, csv~))
+      }
+    }
+    rows.join("")
+  })
+  @stdio.stdout.write(output)
+}
+
+///|
 async fn run_sdr_list(
   client : @ipmi.Client,
   filter : SdrFilter,

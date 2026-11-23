@@ -45,6 +45,7 @@ enum ReadCommand {
   PowerOnHours
   Identify(String)
   SdrInfo
+  SdrEventList(extended~ : Bool)
   SdrList(SdrFilter)
   SdrExtendedList(SdrFilter)
   SensorList
@@ -334,6 +335,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
       [] => SdrExtendedList(Sensors)
       ["full"] => SdrExtendedList(Full)
       ["compact"] => SdrExtendedList(Compact)
+      ["event"] => SdrEventList(extended=true)
       _ => raise CliError("unsupported read command; see -h")
     }
   } else if (command.length() == 2 || command.length() == 3) &&
@@ -343,6 +345,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
       [] | ["all"] => SdrList(All)
       ["full"] => SdrList(Full)
       ["compact"] => SdrList(Compact)
+      ["event"] => SdrEventList(extended=false)
       _ => raise CliError("unsupported read command; see -h")
     }
   } else if command.length() >= 2 &&
@@ -450,6 +453,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | PowerOnHours
     | Identify(_)
     | SdrInfo
+    | SdrEventList(_)
     | SdrList(_)
     | SdrExtendedList(_)
     | SensorList

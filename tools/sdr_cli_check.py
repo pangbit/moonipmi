@@ -18,6 +18,7 @@ def main():
     listing.add_argument("--sdr-compact", action="store_true", help="compare the Compact Sensor listing")
     listing.add_argument("--sdr-elist-compact", action="store_true", help="compare the extended Compact Sensor listing")
     listing.add_argument("--sdr-elist", action="store_true", help="compare the default and Full extended listings")
+    listing.add_argument("--sdr-event", action="store_true", help="compare Event-Only metadata listings")
     parser.add_argument("--moon-client", required=True)
     parser.add_argument("--output", required=True)
     reference_profile.add_arguments(parser)
@@ -63,7 +64,7 @@ def main():
             output.write("\n")
         print(f"PASS: {len(executions)} executions / {len(leaves)} leaves; {summary}")
 
-    def compare_listing(name, models, selector, options, reads, *, action="list"):
+    def compare_listing(name, models, selector, options, reads, *, action="list", rows=None):
         command = ["sdr", action]
         if selector is not None:
             command.append(selector)
@@ -71,12 +72,35 @@ def main():
         ref, rid = run(models[1], False, command, options=options)
         assert moon.returncode == ref.returncode == 0
         assert moon.stdout == ref.stdout and moon.stderr == ref.stderr == b"", (moon.stdout, ref.stdout)
-        assert moon.stdout.count(b"\n") == len(reads)
+        assert moon.stdout.count(b"\n") == (len(reads) if rows is None else rows)
         assert reading_requests(mid) == reading_requests(rid) == reads
         assert threshold_requests(mid) == threshold_requests(rid) == []
-        assert all(executions[i]["trace"]["authenticated"] and executions[i]["trace"]["closed"]
-                   for i in (mid, rid))
+        for i, model in zip((mid, rid), models):
+            trace = executions[i]["trace"]
+            assert trace["authenticated"] and trace["closed"]
+            chunks = [bytes.fromhex(row["request_data"]) for row in trace["commands"]
+                      if (row["netfn"], row["command"]) == (0x0a, 0x23)]
+            headers = [int.from_bytes(chunk[2:4], "little") for chunk in chunks if chunk[4] == 0]
+            assert headers == [0, *model.ids[1:]]
         record(f"sdr {action}.{name}", "PASS_STDOUT_STDERR_EXIT_AND_READS", [mid, rid])
+
+    if args.sdr_event:
+        for action in ("list", "elist"):
+            for csv in (False, True):
+                for mixed in (True, False):
+                    models = [sdr_fixture.Repository(), sdr_fixture.Repository()]
+                    for model in models:
+                        model.records[22] = sdr_fixture.event_only(22, 0x0a, "Door,Event", (7, 2))
+                        model.records[23] = sdr_fixture.event_only(23, 0xae, "Local Event 1234", (23, 0x8c))
+                        model.records[24] = sdr_fixture.event_only(24, 0xf0, "", (7, 1))
+                        model.ids = [1, 23, 21, 22, 24] if mixed else [21, 1]
+                        model.records = {key: model.records[key] for key in model.ids}
+                    case = "mixed" if mixed else "no-matches"
+                    mode = "csv" if csv else "text"
+                    compare_listing(f"event-{case}-{mode}", models, "event", COMPACT if csv else None,
+                                    [], action=action, rows=3 if mixed else 0)
+        finish("Event-Only metadata on synthetic mixed and Full/Compact repositories")
+        return
 
     if args.sdr_compact or args.sdr_elist_compact:
         action = "elist" if args.sdr_elist_compact else "list"

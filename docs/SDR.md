@@ -123,6 +123,11 @@ hexadecimal sensor number, lower/upper threshold status and entity. For analog
 readings the final column shows the value and unit, limited to 15 characters.
 For discrete readings it lists asserted events and is empty when none are asserted.
 
+`sdr list event` and `sdr elist event` select type `0x03` Event-Only records.
+Both read only repository metadata, in record order. The short table shows the
+name, `Event-Only` and `ns`. Extended text and `-c` CSV also show the sensor
+number and entity ID/instance. An absent ID string prints an empty name.
+
 `sensor list` prints three-decimal analog values and reads threshold settings for
 local Full threshold sensors through `04/27`. The columns use LNR/bit 2,
 LCR/bit 1, LNC/bit 0, UNC/bit 3, UCR/bit 4 and UNR/bit 5 in that output order,
@@ -155,6 +160,10 @@ Full/Compact 记录，名称须为可打印 ASCII、单位须已知，模拟量 
 `sdr elist` 按仓库顺序列出 Full 和 Compact 传感器，跳过其他记录类型。可用 `full` 或 `compact` 选择一种。
 扩展表显示十六进制编号、区分上下限的阈值状态和实体。模拟读数末列显示读数与单位，最多 15 个字符。
 离散读数末列列出已触发事件，没有事件时留空。
+
+`sdr list event` 和 `sdr elist event` 选择类型 `0x03`，按仓库顺序仅读取 Event-Only 记录元数据。
+短表显示名称、`Event-Only` 和 `ns`。扩展文本和 `-c` CSV 还显示传感器编号、实体 ID 和实例。
+记录没有名称时，名称列留空。
 
 `sensor list` 模拟量固定三位小数，并通过 `04/27` 读取本地 Full 阈值传感器的设置值。
 六列依次为 LNR/位 2、LCR/位 1、LNC/位 0、UNC/位 3、UCR/位 4、UNR/位 5，
@@ -201,11 +210,15 @@ sensor reads and that neither client requests thresholds. `--sdr-elist-compact`
 compares the extended table, CSV, a no-match repository and all six threshold severities.
 `--sdr-elist` compares the default and Full-only extended listings, including a
 repository with only an Entity Association record.
+`--sdr-event` compares both Event-Only commands in text and CSV on mixed and
+no-match repositories. It checks header traversal order and zero sensor or threshold queries.
 
 将 `--sdr-full` 换为 `--sdr-compact`，可对照混合仓库的 Compact 文本和 CSV，以及仅含 Full
 记录时的空输出。检查器验证传感器读取顺序和阈值请求数为零。
 `--sdr-elist-compact` 另对照扩展表、CSV、无匹配记录及六种阈值状态。
 `--sdr-elist` 对照默认及仅 Full 的扩展清单，包含仅有实体关联记录的仓库。
+`--sdr-event` 对照两个 Event-Only 命令在混合及无匹配仓库上的文本和 CSV，验证头部遍历顺序，
+并检查传感器读数与阈值请求均为零。
 
 The runner opens a fresh loopback BMC/session for each client/command. All receive
 identical synthetic SDR and reading bytes; the fixture does not identify clients.
