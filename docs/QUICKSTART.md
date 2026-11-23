@@ -70,6 +70,52 @@ discovers OpenSSL 3 and supplies the native link settings.
 预期打印 Get Device ID 请求和 32 字节的 Open Session 载荷长度。示例只在本地编码和解码字节。
 包内的 `build.py` 查找 OpenSSL 3 并提供原生链接设置。
 
+<a id="local-package"></a>
+
+## Run from a local source ZIP / 从本地源码 ZIP 运行
+
+From the directory containing the ZIP, unpack it into a new directory. Moon builds
+the unpacked source and fetches `moonbitlang/async` if it is missing from the cache.
+The offline example and CLI help both run without a BMC or credentials.
+
+在 ZIP 所在目录执行以下命令，解包到新目录。Moon 构建该目录中的源码，缓存中缺少 `moonbitlang/async` 时会下载它。
+离线示例和 CLI 帮助均无需 BMC 或凭据。
+
+```sh
+unzip -q pangbit-moonipmi-0.1.0.zip -d moonipmi-local
+cd moonipmi-local
+moon run examples/offline --target native --deny-warn
+moon run cmd/moonipmi --target native --deny-warn -- -h
+```
+
+The example prints the 32-byte Open Session payload length. The CLI help lists
+reads such as `mc info`, `chassis power status` and `sdr list`. For scripts, use
+`-c sdr list` for CSV on both moonipmi and ipmitool 1.8.19. Bare `sdr list`
+already prints CSV in moonipmi and prints text in ipmitool. [SDR output and status details](SDR.md#sdr-listing-acceptance--sdr-清单验收).
+
+示例显示 Open Session 载荷长度为 32 字节。CLI 帮助列出 `mc info`、`chassis power status`、
+`sdr list` 等只读命令。脚本在 moonipmi 和 ipmitool 1.8.19 上都可用 `-c sdr list` 指定 CSV。
+裸 `sdr list` 在 moonipmi 默认输出 CSV，在 ipmitool 默认输出文本。[SDR 输出与状态说明](SDR.md#sdr-listing-acceptance--sdr-清单验收)。
+
+To import this ZIP into a new application, return to the parent of `moonipmi-local`
+and create a workspace containing both modules.
+
+要在新应用中导入这个 ZIP，请回到 `moonipmi-local` 的上一级目录，创建包含两个模块的工作区。
+
+```sh
+moon new moonipmi-offline --user demo
+moon work init moonipmi-offline moonipmi-local
+```
+
+Add `import { "pangbit/moonipmi@0.1.0" }` to the new application's `moon.mod`
+and use the two `cmd/main` files shown above. The workspace resolves
+`pangbit/moonipmi` to the unpacked directory. From `moonipmi-offline`,
+run `moon run cmd/main --target native --deny-warn`.
+
+在新应用的 `moon.mod` 中加入 `import { "pangbit/moonipmi@0.1.0" }`，并使用上面的两个
+`cmd/main` 文件。工作区会从解包目录解析 SDK。在 `moonipmi-offline` 中执行
+`moon run cmd/main --target native --deny-warn` 即可运行。
+
 ## Try the current CLI / 体验当前 CLI
 
 From the Git source checkout, run the read-only CLI walkthrough for Device ID,

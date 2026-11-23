@@ -7,12 +7,13 @@
 协议与会话逻辑使用 MoonBit；薄 C 适配层调用 OpenSSL 3 提供 HMAC-SHA256、
 原始 AES-CBC、常量时间比较和安全随机数。
 
-**当前是经过测试的早期子集，不是完整 IPMI 实现。** 已通过 Linux/macOS CI 和独立合成本地 BMC
-交互；未测试真实硬件 BMC，未经过安全审计。仅用于明确授权的系统和隔离管理网络。
+**当前是经过测试的早期子集，不是完整 IPMI 实现。** 本地验收覆盖 Linux 和 macOS 原生构建，以及合成回环 BMC 的只读交互。CI 已配置这两个平台。
+未测试真实硬件 BMC，未经过安全审计。仅用于明确授权的系统和隔离管理网络。
 
 ## 快速入门
 
 - 在新模块中安装已发布的 `0.1.0` SDK 并运行离线示例。[原生 SDK 快速入门](docs/QUICKSTART.md)。
+- 已有本地源码 ZIP 时，可直接运行包内离线示例并构建 CLI。[本地包快速入门](docs/QUICKSTART.md#local-package)。
 - 构建当前 Git 源码并体验合成 BMC。[只读 CLI 演示](docs/DEMO.md)。
 
 ## 范围

@@ -8,13 +8,14 @@ Protocol and session logic are written in MoonBit; a small C adapter calls
 OpenSSL 3 for HMAC-SHA256, raw AES-CBC, constant-time comparison and secure randomness.
 
 **Status: an early, tested subset, not a complete IPMI implementation.**
-Linux/macOS CI and an independent synthetic loopback BMC exchange pass.
+Local checks cover native builds on Linux and macOS and read-only exchanges with a synthetic loopback BMC. CI is configured for both platforms.
 No real hardware BMC has been tested, and this is not a security-audited client.
 Use only on explicitly authorised systems and isolated management networks.
 
 ## Quickstart
 
 - Install the published `0.1.0` SDK in a new module and run an offline example. [Native SDK quickstart](docs/QUICKSTART.md).
+- Have a local source ZIP? Run its offline example and build the CLI directly. [Local package quickstart](docs/QUICKSTART.md#local-package).
 - Build the current Git checkout and try the synthetic BMC. [Read-only CLI walkthrough](docs/DEMO.md).
 
 ## Scope
