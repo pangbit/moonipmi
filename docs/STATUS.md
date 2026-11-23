@@ -278,8 +278,10 @@ in CI. The restricted direct CLI now supports `sdr info`, `sdr list [all]`,
 sensors, including read-only threshold settings. Its checker passed **85
 executions / 52 leaves** on both local macOS and Linux, and runs on both CI
 platforms: 33 stdout/stderr/exit/read-sequence matches, two no-rebuild empty
-cases, nine no-partial-output faults and eight safe local boundaries. See
-[scope and reproduction](SDR.md). These local results do not substitute for CI
+cases, nine no-partial-output faults and eight safe local boundaries. The
+[SDR listing acceptance table](SDR.md#sdr-listing-acceptance--sdr-清单验收) covers the later
+Full, Compact and Event-Only listings, unit display and observed differences.
+These local results do not substitute for CI
 on a specific commit.
 
 原 SDR 阶段在本地 macOS 通过 32 组 native 测试、moonipmi 与实际 ipmitool 1.8.19
@@ -287,7 +289,8 @@ on a specific commit.
 受限直接 CLI 现已支持本地非共享线性 Full/Compact 传感器的 `sdr info`、`sdr list [all]`、
 `sensor list` 与命名 `sensor reading`，并只读获取阈值设置值。检查器在本地 macOS/Linux 均通过
 **85 次执行、52 个叶项**，并接入双平台 CI：33 项输出/退出/读取序列对照、两项空仓库不重建、
-九项故障无部分输出及八项本地安全边界。范围及复现见 [SDR 文档](SDR.md)。
+九项故障无部分输出及八项本地安全边界。后续 Full、Compact、Event-Only 清单、单位显示和实测差异见
+[SDR 清单验收表](SDR.md#sdr-listing-acceptance--sdr-清单验收)。
 本地结果不替代确切提交的 CI 证据。
 
 ## DCMI capability and temperature reads / DCMI 能力与温度读取

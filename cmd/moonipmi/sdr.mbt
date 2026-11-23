@@ -158,6 +158,18 @@ fn sdr_status(result : SensorResult, missing~ : String = "ns") -> String {
 }
 
 ///|
+fn sdr_display_unit(sensor : @ipmi.SdrSensor) -> String {
+  let unit = sensor.unit().unwrap()
+  // For a rate, the SDK appends one final /time after the base and modifier.
+  // ipmitool prints the base and modifier, including any division between them.
+  if sensor.unit_flags >> 3 != 0 && unit.rev_find("/") is Some(index) {
+    unit[:index].to_owned()
+  } else {
+    unit
+  }
+}
+
+///|
 fn sdr_analog_text(value : Double, unit : String) -> String raise {
   let decimals = if value.to_int().to_double() == value { 0 } else { 2 }
   let text = "\{double_text(value, decimals)} \{unit}"
@@ -169,7 +181,7 @@ fn sdr_analog_text(value : Double, unit : String) -> String raise {
 fn sdr_list_text(result : SensorResult) -> String raise {
   let sensor = result.sensor
   let reading = match sensor.value(result.reading) {
-    Numeric(value) => sdr_analog_text(value, sensor.unit().unwrap())
+    Numeric(value) => sdr_analog_text(value, sdr_display_unit(sensor))
     Discrete => "0x" + sensor_hex(result.reading.raw_reading, 2)
     _ =>
       if sensor.record_type == 2 {
@@ -220,7 +232,7 @@ fn sdr_extended_text(result : SensorResult) -> String raise {
     "Disabled"
   } else {
     match sensor.value(result.reading) {
-      Numeric(value) => sdr_analog_text(value, sensor.unit().unwrap())
+      Numeric(value) => sdr_analog_text(value, sdr_display_unit(sensor))
       Discrete => sensor_event_text(sensor, result.reading.status_bits)
       _ => "No Reading"
     }
@@ -305,7 +317,7 @@ async fn run_sdr_list(
           sdr_status(result)
         }
         @stdio.stdout.write(
-          "\{sensor.name.unwrap()},\{sensor_number(value, false)},\{sensor.unit().unwrap()},\{status}\n",
+          "\{sensor.name.unwrap()},\{sensor_number(value, false)},\{sdr_display_unit(sensor)},\{status}\n",
         )
       }
       Discrete =>
@@ -395,7 +407,7 @@ async fn run_sensor_list(client : @ipmi.Client) -> Unit {
       Unavailable | ScanningDisabled | Unsupported(_) => ("na", "na")
     }
     let unit = match sensor.value(result.reading) {
-      Numeric(_) | Unavailable => sensor.unit().unwrap()
+      Numeric(_) | Unavailable => sdr_display_unit(sensor)
       ScanningDisabled => ""
       Discrete => "discrete"
       Unsupported(_) => ""

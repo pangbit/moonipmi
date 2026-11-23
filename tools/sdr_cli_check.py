@@ -19,6 +19,7 @@ def main():
     listing.add_argument("--sdr-elist-compact", action="store_true", help="compare the extended Compact Sensor listing")
     listing.add_argument("--sdr-elist", action="store_true", help="compare the default and Full extended listings")
     listing.add_argument("--sdr-event", action="store_true", help="compare Event-Only metadata listings")
+    listing.add_argument("--unit-labels", action="store_true", help="compare sensor unit labels with rate flags")
     parser.add_argument("--moon-client", required=True)
     parser.add_argument("--output", required=True)
     reference_profile.add_arguments(parser)
@@ -64,17 +65,14 @@ def main():
             output.write("\n")
         print(f"PASS: {len(executions)} executions / {len(leaves)} leaves; {summary}")
 
-    def compare_listing(name, models, selector, options, reads, *, action="list", rows=None):
-        command = ["sdr", action]
-        if selector is not None:
-            command.append(selector)
-        moon, mid = run(models[0], True, command, options=None if selector == "all" else options)
+    def compare_table(name, models, command, moon_options, options, reads, thresholds, rows):
+        moon, mid = run(models[0], True, command, options=moon_options)
         ref, rid = run(models[1], False, command, options=options)
         assert moon.returncode == ref.returncode == 0
         assert moon.stdout == ref.stdout and moon.stderr == ref.stderr == b"", (moon.stdout, ref.stdout)
-        assert moon.stdout.count(b"\n") == (len(reads) if rows is None else rows)
+        assert moon.stdout.count(b"\n") == rows
         assert reading_requests(mid) == reading_requests(rid) == reads
-        assert threshold_requests(mid) == threshold_requests(rid) == []
+        assert threshold_requests(mid) == threshold_requests(rid) == thresholds
         for i, model in zip((mid, rid), models):
             trace = executions[i]["trace"]
             assert trace["authenticated"] and trace["closed"]
@@ -82,7 +80,42 @@ def main():
                       if (row["netfn"], row["command"]) == (0x0a, 0x23)]
             headers = [int.from_bytes(chunk[2:4], "little") for chunk in chunks if chunk[4] == 0]
             assert headers == [0, *model.ids[1:]]
-        record(f"sdr {action}.{name}", "PASS_STDOUT_STDERR_EXIT_AND_READS", [mid, rid])
+        record(name, "PASS_STDOUT_STDERR_EXIT_AND_READS", [mid, rid])
+
+    def compare_listing(name, models, selector, options, reads, *, action="list", rows=None):
+        command = ["sdr", action]
+        if selector is not None:
+            command.append(selector)
+        compare_table(f"sdr {action}.{name}", models, command, None if selector == "all" else options,
+                      options, reads, [], len(reads) if rows is None else rows)
+
+    if args.unit_labels:
+        # Base unit, rate (bits 5:3), percentage/relation flags, modifier unit.
+        units = [(7, 0, 0, 0), (7, 1, 0, 0), (6, 2, 2, 4), (7, 3, 0, 0),
+                 (0, 4, 1, 0), (4, 5, 5, 5), (6, 6, 1, 0), (6, 0, 2, 4)]
+        reads = [f"{0x30 + i:02x}" for i in range(len(units))]
+        reads.append("40")
+        for command, options in [(["sdr", "list", "full"], None), (["sdr", "list", "full"], COMPACT),
+                                 (["sdr", "elist", "full"], None), (["sdr", "elist", "full"], COMPACT),
+                                 (["sensor", "list"], COMPACT)]:
+            models = [sdr_fixture.Repository(), sdr_fixture.Repository()]
+            for model in models:
+                model.records = {}
+                for i, (base, rate, flags, modifier) in enumerate(units):
+                    number = 0x30 + i
+                    model.records[i + 1] = sdr_fixture.full(i + 1, number, f"Unit {i}", unit=base,
+                                                            unit_flags=(rate << 3) | flags, modifier=modifier)
+                    model.readings[number] = bytes([42, 0xc0, 0, 0])
+                record_id = len(units) + 1
+                model.records[record_id] = sdr_fixture.full(record_id, 0x40, "Unavailable", unit=7,
+                                                            unit_flags=3 << 3)
+                model.readings[0x40] = bytes([42, 0xe0, 0, 0])
+                model.ids = list(model.records)
+            name = " ".join(command) + (".units-csv" if options else ".units-text")
+            compare_table(name, models, command, options, options, reads,
+                          reads if command[0] == "sensor" else [], len(reads))
+        finish("Read-only sensor unit display with percentage, modifier and all valid rate codes")
+        return
 
     if args.sdr_event:
         for action in ("list", "elist"):

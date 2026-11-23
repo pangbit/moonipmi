@@ -100,8 +100,8 @@ Do not silently rerun an inconsistent snapshot.
 
 ## Restricted SDR and sensor CLI / 受限 SDR 与传感器 CLI
 
-`cmd/moonipmi` supports `sdr info`, `sdr list`, `sdr list all`, `sdr list full`, `sdr list compact`,
-`sdr elist [full|compact]`, `sensor list` and `sensor reading <id>...`. `sdr info` uses one repository-info request and
+`cmd/moonipmi` supports `sdr info`, `sdr list [all|full|compact|event]`,
+`sdr elist [full|compact|event]`, `sensor list` and `sensor reading <id>...`. `sdr info` uses one repository-info request and
 prints all reference fields, including free-space sentinels, operation flags and
 capability-dependent timestamps. List commands validate the complete repository,
 acquire the selected readings before writing output, within a 10-second overall
@@ -146,7 +146,7 @@ transport errors remain fail-closed and extra reading bytes are a strict local
 boundary. Empty repositories return no rows and are never rebuilt, deliberately
 avoiding ipmitool 1.8.19's rebuild attempt.
 
-`cmd/moonipmi` 支持 `sdr info`、`sdr list`、`sdr list all`、`sdr list full`、`sdr list compact`、`sensor list` 与
+`cmd/moonipmi` 支持 `sdr info`、`sdr list [all|full|compact|event]`、`sdr elist [full|compact|event]`、`sensor list` 与
 `sensor reading <id>...`。`sdr info` 单次读取并输出全部参考字段，包括空间特殊值、操作位和
 依赖能力的时间戳。清单命令在 10 秒整体时限内先验证完整仓库并读取所选传感器，再输出结果。
 仓库、路由或换算失败时不输出半份清单。仅支持 owner=`0x20`、channel=0、LUN=0 的本地非共享
@@ -212,6 +212,10 @@ compares the extended table, CSV, a no-match repository and all six threshold se
 repository with only an Entity Association record.
 `--sdr-event` compares both Event-Only commands in text and CSV on mixed and
 no-match repositories. It checks header traversal order and zero sensor or threshold queries.
+`--unit-labels` compares all six rate codes, percentage and unit modifiers across
+the short and extended Full tables, their CSV output and `sensor list` CSV.
+The CLI displays the base unit and its modifier (e.g. `Joules` or `Watts/Volts`).
+The SDK also includes the encoded rate in `sensor.unit()` (e.g. `Joules/s`).
 
 将 `--sdr-full` 换为 `--sdr-compact`，可对照混合仓库的 Compact 文本和 CSV，以及仅含 Full
 记录时的空输出。检查器验证传感器读取顺序和阈值请求数为零。
@@ -219,6 +223,9 @@ no-match repositories. It checks header traversal order and zero sensor or thres
 `--sdr-elist` 对照默认及仅 Full 的扩展清单，包含仅有实体关联记录的仓库。
 `--sdr-event` 对照两个 Event-Only 命令在混合及无匹配仓库上的文本和 CSV，验证头部遍历顺序，
 并检查传感器读数与阈值请求均为零。
+`--unit-labels` 对照 Full 短表、扩展表、两者的 CSV 和 `sensor list` CSV，覆盖六种速率、
+百分比和复合单位。CLI 显示基本单位及其修饰（如 `Joules`、`Watts/Volts`），
+SDK 的 `sensor.unit()` 还显示记录标明的速率（如 `Joules/s`）。
 
 The runner opens a fresh loopback BMC/session for each client/command. All receive
 identical synthetic SDR and reading bytes; the fixture does not identify clients.
@@ -293,6 +300,17 @@ Threshold **writes** are not implemented. Go-ipmi is not part of this comparison
 完整厂商事件表、`sensor get`、阈值写入及未筛选清单的非 CSV 输出。原 fixture 默认报告无可读动态阈值，
 直接 CLI 检查器另行覆盖每个 readable 位及真实设置值；阈值**写入**仍未实现。
 此对照不包括 go-ipmi。
+
+## SDR listing acceptance / SDR 清单验收
+
+| Status / 状态 | Local repository behavior / 本地仓库行为 |
+|---|---|
+| Reference matches / 已对照 | Short Full and Compact tables, extended mixed and type-filtered tables, and Event-Only metadata match the pinned reference on the fixtures above. The checks compare stdout, stderr, exit code, record-header order and selected sensor queries. / 上述样例对照 Full、Compact 短表，混合及分类扩展表，以及 Event-Only 元数据，同时检查输出、错误、退出码、记录头顺序与所选传感器的请求。 |
+| Default presentation / 已知差异 | Bare `sdr list` produces CSV here. The reference defaults to a text table. Compare the unfiltered short list with reference `-c`. / 本项目的裸 `sdr list` 默认输出 CSV，参考默认输出文本。未筛选短表按参考的 `-c` 验收。 |
+| Missing threshold status / 已知差异 | With a valid two-byte reading `2a c0`, short `sdr list full` reports `ns`; the reference prints `ok`. Both extended tables print `ok`. The SDK retains `MissingStatus`. / 两字节读数 `2a c0` 带有效数值但缺少状态字节，Full 短表显示 `ns`，参考显示 `ok`。扩展表均显示 `ok`，SDK 保留 `MissingStatus`。 |
+| Partial event vocabulary / 已知差异 | For a Compact Processor sensor (type `07h`, event type `6Fh`, bit 0 asserted), extended text and short CSV show `0x1`. The reference labels this event `IERR`. / Compact Processor 传感器（类型 `07h`、事件类型 `6Fh`）置位 bit 0 时，扩展文本和短表 CSV 显示 `0x1`，参考显示 `IERR`。 |
+| Local boundaries / 本地边界 | Empty repositories stay empty. Traversal errors yield no partial inventory. The checks above distinguish these outcomes from reference output matches. / 空仓库保持为空，遍历失败不返回部分清单。上述检查单列这些结果。 |
+| Outside this subset / 本轮范围外 | Hardware behavior, bridged or shared sensors, Device SDRs, locator tables, and additional commands such as `sdr type`, `entity` and `get` are outside this local listing comparison. / 实机行为、桥接与共享传感器、Device SDR、定位记录表和 `sdr type`、`entity`、`get` 等命令超出本地清单对照范围。 |
 
 ## References / 参考
 
