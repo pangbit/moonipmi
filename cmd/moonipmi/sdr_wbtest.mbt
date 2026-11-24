@@ -60,24 +60,36 @@ test "Compact Entity Presence records render short, extended and CSV rows" {
 }
 
 ///|
-test "Compact Drive Slot rows distinguish presence and fault in assertion order" {
+test "Compact Drive Slot rows cover standard states and preserve unknown bits" {
   let sensor = compact_test_sensor(sensor_type=0x0d, entity=26, readable=0x1ff)
   assert_eq(sensor.read_support(), None)
-  assert_eq(sensor.discrete_state_name(0), Some("Drive Present"))
-  assert_eq(sensor.discrete_state_name(1), Some("Drive Fault"))
-  assert_eq(sensor.discrete_state_name(2), None)
   let command = @ipmi.ReadCommand::GetSensorReading(sensor.number)
   assert_eq(command.encode(0), b"\x20\x10\xd0\x81\x00\x2d\x31\x21")
+  let cases = [
+    (0, ""),
+    (3, "Drive Present, Drive Fault"),
+    (5, "Drive Present, Predictive Failure"),
+    (6, "Drive Fault, Predictive Failure"),
+    (7, "Drive Present, Drive Fault, Predictive Failure"),
+    (0xa1, "Drive Present, In Critical Array, Rebuild In Progress"),
+    (0x101, "Drive Present, Rebuild Aborted"),
+    (0x103, "Drive Present, Drive Fault, Rebuild Aborted"),
+    (0x200, "0x200"),
+    (0x201, "0x201"),
+    (0x4100, "0x4100"),
+  ]
   for
-    (mask, events) in [
-      (0, ""),
-      (3, "Drive Present, Drive Fault"),
-      (1, "Drive Present"),
-      (2, "Drive Fault"),
-      (4, "0x4"),
-      (5, "0x5"),
-      (0x101, "0x101"),
+    offset, name in [
+      "Drive Present", "Drive Fault", "Predictive Failure", "Hot Spare", "Parity Check In Progress",
+      "In Critical Array", "In Failed Array", "Rebuild In Progress", "Rebuild Aborted",
     ] {
+    assert_eq(sensor.discrete_state_name(offset), Some(name))
+    cases.push((1 << offset, name))
+  }
+  for offset in 9..<15 {
+    assert_eq(sensor.discrete_state_name(offset), None)
+  }
+  for (mask, events) in cases {
     let reading = compact_test_reading(command, mask)
     let result : SensorResult = { sensor, reading, thresholds: None, }
     assert_eq(

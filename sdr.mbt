@@ -459,6 +459,13 @@ pub fn SdrSensor::discrete_state_name(
     match (self.sensor_type, offset) {
       (0x0d, 0) => Some("Drive Present")
       (0x0d, 1) => Some("Drive Fault")
+      (0x0d, 2) => Some("Predictive Failure")
+      (0x0d, 3) => Some("Hot Spare")
+      (0x0d, 4) => Some("Parity Check In Progress")
+      (0x0d, 5) => Some("In Critical Array")
+      (0x0d, 6) => Some("In Failed Array")
+      (0x0d, 7) => Some("Rebuild In Progress")
+      (0x0d, 8) => Some("Rebuild Aborted")
       (0x25, 0) => Some("Present")
       (0x25, 1) => Some("Absent")
       (0x25, 2) => Some("Disabled")
