@@ -262,20 +262,31 @@ fn sdr_discrete_csv(result : SensorResult) -> String {
 }
 
 ///|
-fn sdr_event_row(data : Bytes, extended~ : Bool, csv~ : Bool) -> String raise {
-  guard data.length() >= 12 else { raise CliError("truncated Event-Only SDR") }
-  // The Event-Only layout places the type/length byte directly after the OEM byte.
-  let code = data[11].to_int()
-  let length = code & 31
-  guard length <= 16 && data.length() == 12 + length else {
-    raise CliError("invalid Event-Only sensor ID length")
+fn sdr_metadata_name(
+  data : Bytes,
+  id_offset : Int32,
+  kind : String,
+  id_kind : String,
+) -> String raise {
+  guard data.length() > id_offset else {
+    raise CliError("truncated \{kind} SDR")
   }
-  let id = data[12:]
+  let code = data[id_offset].to_int()
+  let length = code & 31
+  let id = data[id_offset + 1:]
+  guard length <= 16 && id.length() == length else {
+    raise CliError("invalid \{kind} \{id_kind} ID length")
+  }
   guard (code == 0 || code >> 6 == 3) &&
     id.iter().all(b => b >= 0x20 && b <= 0x7e) else {
-    raise CliError("unsupported sensor ID encoding")
+    raise CliError("unsupported \{id_kind} ID encoding")
   }
-  let name = @utf8.decode(id)
+  @utf8.decode(id)
+}
+
+///|
+fn sdr_event_row(data : Bytes, extended~ : Bool, csv~ : Bool) -> String raise {
+  let name = sdr_metadata_name(data, 11, "Event-Only", "sensor")
   let number = data[2].to_hex().to_upper()
   let entity = data[3].to_int()
   let instance = data[4].to_int() & 0x7f

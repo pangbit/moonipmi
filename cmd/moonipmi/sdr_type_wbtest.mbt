@@ -74,7 +74,7 @@ async test "SDR type preserves mixed record order and reads only matching live s
     command.decode(raw, 0).sensor_reading()
   }
   assert_eq(
-    sdr_type_rows(records, 4, read_sensor, csv=false),
+    sdr_inventory_rows(records, Some(4), read_sensor, csv=false),
     "Rear Fan         | 36h | ok  |  7.1 | 1200 RPM\n" +
     "Fan Alarm        | 39h | ns  |  7.1 | Event-Only\n" +
     "Fan Module       | 32h | ok  |  7.1 | Device Present\n" +
@@ -83,15 +83,15 @@ async test "SDR type preserves mixed record order and reads only matching live s
   assert_eq(reads, [b'\x36', b'\x32', b'\x30'])
   reads.clear()
   assert_eq(
-    sdr_type_rows(records, 4, read_sensor, csv=true),
+    sdr_inventory_rows(records, Some(4), read_sensor, csv=true),
     "Rear Fan,1200,RPM,ok\nFan Alarm,39h,ns,7.1,Event-Only\n" +
     "Fan Module,32h,ok,7.1,Device Present\nFront Fan,1800,RPM,ok\n",
   )
   assert_eq(reads, [b'\x36', b'\x32', b'\x30'])
   reads.clear()
-  assert_eq(sdr_type_rows(records, 2, read_sensor, csv=false), "")
+  assert_eq(sdr_inventory_rows(records, Some(2), read_sensor, csv=false), "")
   assert_eq(
-    sdr_type_rows(records, 5, read_sensor, csv=true),
+    sdr_inventory_rows(records, Some(5), read_sensor, csv=true),
     "Door Alarm,3Ah,ns,7.1,Event-Only\n",
   )
   assert_true(reads.is_empty())

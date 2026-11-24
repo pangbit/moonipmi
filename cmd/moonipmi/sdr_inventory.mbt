@@ -1,0 +1,75 @@
+///|
+fn sdr_locator_row(record : @ipmi.SdrRecord, csv~ : Bool) -> String raise {
+  let data = record.data
+  // All three standard locator layouts share the entity, OEM and ID offsets.
+  let name = sdr_metadata_name(data, 10, "locator", "device")
+  let entity = data[7].to_int()
+  let instance = data[8].to_int() & 0x7f
+  let status = if record.record_type == 0x12 { "ok" } else { "ns" }
+  if csv {
+    return "\{name},00h,\{status},\{entity}.\{instance}\n"
+  }
+  let detail = match record.record_type {
+    0x10 =>
+      "Generic Device @\{data[0].to_hex().to_upper()}h:\{data[1].to_hex().to_upper()}h.\{data[9].to_int()}"
+    0x11 => {
+      let kind = if (data[2] & 0x80) != 0 { "Logical" } else { "Physical" }
+      "\{kind} FRU @\{data[1].to_hex().to_upper()}h"
+    }
+    0x12 => {
+      let kind = if (data[2] & 0x20) != 0 { "Static" } else { "Dynamic" }
+      "\{kind} MC @ \{data[0].to_hex().to_upper()}h"
+    }
+    _ => raise CliError("expected a standard device locator")
+  }
+  "\{name.pad_end(16, ' ')} | 00h | \{status}  | \{entity.to_string().pad_start(2, ' ')}.\{instance} | \{detail}\n"
+}
+
+///|
+async fn sdr_inventory_rows(
+  records : Array[@ipmi.SdrRecord],
+  type_id : Int32?,
+  read_sensor : async (@ipmi.SdrSensor) -> @ipmi.SensorReading,
+  csv~ : Bool,
+) -> String {
+  let rows = []
+  for record in records {
+    if type_id is Some(_) && record.sensor_type() != type_id {
+      continue
+    }
+    match record.record_type {
+      1 | 2 => {
+        let sensor = checked_sdr_sensor(record)
+        let reading = read_sensor(sensor)
+        rows.push(
+          sdr_list_row(
+            { sensor, reading, thresholds: None, },
+            csv~,
+            extended=true,
+          ),
+        )
+      }
+      3 => rows.push(sdr_event_row(record.data, csv~, extended=true))
+      0x10 | 0x11 | 0x12 => rows.push(sdr_locator_row(record, csv~))
+      _ => continue
+    }
+  }
+  rows.join("")
+}
+
+///|
+async fn run_sdr_inventory(
+  client : @ipmi.Client,
+  type_id : Int32?,
+  csv~ : Bool,
+) -> Unit {
+  let rows = @async.with_timeout(10000, async fn() {
+    sdr_inventory_rows(
+      client.sdr_records(max_records=64),
+      type_id,
+      async fn(sensor) { client.read_sensor(sensor) },
+      csv~,
+    )
+  })
+  @stdio.stdout.write(rows)
+}

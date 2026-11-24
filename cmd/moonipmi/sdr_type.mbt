@@ -12,35 +12,6 @@ fn sdr_type_catalog() -> String {
 }
 
 ///|
-async fn sdr_type_rows(
-  records : Array[@ipmi.SdrRecord],
-  type_id : Int32,
-  read_sensor : async (@ipmi.SdrSensor) -> @ipmi.SensorReading,
-  csv~ : Bool,
-) -> String {
-  let rows = []
-  for record in records {
-    if record.sensor_type() != Some(type_id) {
-      continue
-    }
-    if record.record_type == 3 {
-      rows.push(sdr_event_row(record.data, csv~, extended=true))
-    } else {
-      let sensor = checked_sdr_sensor(record)
-      let reading = read_sensor(sensor)
-      rows.push(
-        sdr_list_row(
-          { sensor, reading, thresholds: None, },
-          csv~,
-          extended=true,
-        ),
-      )
-    }
-  }
-  rows.join("")
-}
-
-///|
 async fn run_sdr_type(
   client : @ipmi.Client,
   name : String?,
@@ -55,15 +26,7 @@ async fn run_sdr_type(
   // ipmitool 1.8.19 lists FRU State (2Ch), but stops its name lookup at 2Bh.
   for id in 1..<(sensor_type_names.length() - 1) {
     if sensor_type_names[id].to_lower() == key {
-      let rows = @async.with_timeout(10000, async fn() {
-        sdr_type_rows(
-          client.sdr_records(max_records=64),
-          id,
-          async fn(sensor) { client.read_sensor(sensor) },
-          csv~,
-        )
-      })
-      @stdio.stdout.write(rows)
+      run_sdr_inventory(client, Some(id), csv~)
       return 0
     }
   }

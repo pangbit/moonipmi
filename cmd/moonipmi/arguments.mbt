@@ -336,6 +336,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     command[1] == "elist" {
     match command[2:] {
       [] => SdrExtendedList(Sensors)
+      ["all"] => SdrExtendedList(All)
       ["full"] => SdrExtendedList(Full)
       ["compact"] => SdrExtendedList(Compact)
       ["event"] => SdrEventList(extended=true)

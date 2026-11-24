@@ -1,0 +1,65 @@
+///|
+async test "SDR elist all exports mixed records in wire order and reads only live sensors" {
+  let records = [
+    @ipmi.decode_sdr_record(
+      b"\x08\x00\x51\x10\x15\x20\xa4\x00\x00\x00\x0a\x00\x07\x83\x09\xcaSPD EEPROM",
+    ),
+    type_test_record(1, 4, 0x36, b"Rear Fan"),
+    @ipmi.decode_sdr_record(
+      b"\x0e\x00\x51\x11\x18\x20\x0a\x80\x00\x00\x10\x00\x0a\x82\x00\xcdPSU Inventory",
+    ),
+    @ipmi.decode_sdr_record(
+      b"\x06\x00\x51\x08\x0b\x07\x01\x00\x0a\x02\x00\x00\x00\x00\x00\x00",
+    ),
+    type_test_record(3, 4, 0x39, b"Fan Alarm"),
+    @ipmi.decode_sdr_record(
+      b"\x16\x00\x51\x12\x17\x20\x00\x20\x00\x00\x00\x00\x07\x01\x00\xccBaseboard MC",
+    ),
+    @ipmi.decode_sdr_record(
+      b"\x13\x00\x51\x11\x19\x20\xaa\x00\x00\x00\x0a\x00\x07\x03\x00\xceCarrier EEPROM",
+    ),
+    type_test_record(2, 4, 0x32, b"Fan Module"),
+    @ipmi.decode_sdr_record(
+      b"\x1e\x00\x51\x12\x17\x2c\x00\x40\x00\x00\x00\x00\x07\x04\x00\xccExpansion MC",
+    ),
+  ]
+  let reads = []
+  let read_sensor = async fn(sensor : @ipmi.SdrSensor) {
+    @async.pause()
+    reads.push(sensor.number)
+    let raw = match sensor.number {
+      b'\x36' => b"\x81\x14\x6b\x20\x00\x2d\x00\x14\xc0\x00\x00\xdf"
+      b'\x32' => b"\x81\x14\x6b\x20\x00\x2d\x00\x00\xc0\x02\x00\xf1"
+      _ => fail("unexpected sensor read")
+    }
+    @ipmi.ReadCommand::GetSensorReading(sensor.number)
+    .decode(raw, 0)
+    .sensor_reading()
+  }
+  assert_eq(
+    sdr_inventory_rows(records, None, read_sensor, csv=false),
+    "SPD EEPROM       | 00h | ns  |  7.3 | Generic Device @20h:A4h.9\n" +
+    "Rear Fan         | 36h | ok  |  7.1 | 1200 RPM\n" +
+    "PSU Inventory    | 00h | ns  | 10.2 | Logical FRU @0Ah\n" +
+    "Fan Alarm        | 39h | ns  |  7.1 | Event-Only\n" +
+    "Baseboard MC     | 00h | ok  |  7.1 | Static MC @ 20h\n" +
+    "Carrier EEPROM   | 00h | ns  |  7.3 | Physical FRU @AAh\n" +
+    "Fan Module       | 32h | ok  |  7.1 | Device Present\n" +
+    "Expansion MC     | 00h | ok  |  7.4 | Dynamic MC @ 2Ch\n",
+  )
+  assert_eq(reads, [b'\x36', b'\x32'])
+  reads.clear()
+  assert_eq(
+    sdr_inventory_rows(records, None, read_sensor, csv=true),
+    "SPD EEPROM,00h,ns,7.3\nRear Fan,1200,RPM,ok\n" +
+    "PSU Inventory,00h,ns,10.2\nFan Alarm,39h,ns,7.1,Event-Only\n" +
+    "Baseboard MC,00h,ok,7.1\nCarrier EEPROM,00h,ns,7.3\n" +
+    "Fan Module,32h,ok,7.1,Device Present\nExpansion MC,00h,ok,7.4\n",
+  )
+  assert_eq(reads, [b'\x36', b'\x32'])
+  reads.clear()
+  for csv in [false, true] {
+    assert_eq(sdr_inventory_rows([], None, read_sensor, csv~), "")
+  }
+  assert_true(reads.is_empty())
+}
