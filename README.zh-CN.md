@@ -126,9 +126,10 @@ Full/Compact 传感器提供参考 CSV 格式及可读阈值设置值。`sdr lis
 只有 Full 和 Compact 传感器需要读数。`sdr type Fan` 按仓库顺序汇总三类风扇记录，
 `-c sdr type Fan` 输出 CSV，只轮询匹配的 Full 和 Compact 传感器。`sensor reading <id>...`
 按名称输出参考文本或 CSV 模拟读数。其他记录类型、`sensor get`/阈值写入及更完整的
-SDR/sensor 命令仍不支持。`fru print/list <id>` 显示 BCD Plus、可打印和压缩 6 位 ASCII 清单字段，并以十六进制显示二进制字段；`sel info` 与 `sel list`
+SDR/sensor 命令仍不支持。`fru print` 汇总设备声明支持的内建 FRU 和 SDR 中的本地逻辑 FRU，
+可查看产品序列号和资产标签。`fru print/list <id>` 显示 BCD Plus、可打印和压缩 6 位 ASCII 清单字段，并以十六进制显示二进制字段；`sel info` 与 `sel list`
 提供分配信息及受限阈值/离散/OEM 输出。`sel time get` 读取 BMC 的 SEL 时钟。
-自动发现、完整编码/事件表和所有 FRU/SEL 写入仍不支持。
+跨设备发现、完整编码/事件表和所有 FRU/SEL 写入仍不支持。
 `user summary`、`user list` 与 `channel getaccess` 为可打印 ASCII 名字提供参考用户/权限输出、
 两种枚举及一致的读取序列；控制字符/非 ASCII 名字和账户修改仍不支持。
 `channel info` 与 `channel getciphers <ipmi|sol>` 新增参考通道/权限和套件文本/CSV，

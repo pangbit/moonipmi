@@ -23,7 +23,12 @@ pub fn Response::fru_info(self : Response) -> FruInfo raise ProtocolError {
 
 ///|
 pub async fn Client::fru_info(self : Client, device_id : Byte) -> FruInfo {
-  self.exchange(0x0a, 0x10, Bytes::from_array([device_id])).fru_info()
+  self.fru_info_response(device_id).fru_info()
+}
+
+///|
+async fn Client::fru_info_response(self : Client, device_id : Byte) -> Response {
+  self.exchange(0x0a, 0x10, Bytes::from_array([device_id]))
 }
 
 ///|
@@ -36,6 +41,27 @@ pub async fn Client::fru_inventory(
   max_bytes~ : Int32 = 8192,
   timeout_ms~ : Int32 = 10000,
 ) -> FruInventory {
+  match self.fru_inventory_result(device_id, max_bytes~, timeout_ms~) {
+    Ok(inventory) => inventory
+    Err(code) => {
+      self.abort()
+      raise invalid(
+        "Get FRU Inventory Area Info failed (completion code \{code})",
+      )
+    }
+  }
+}
+
+///|
+/// Read the same bounded local inventory, returning an Area Info completion
+/// code separately so a caller listing multiple FRUs can continue. Transport,
+/// invalid inventories and later data-read errors still raise.
+pub async fn Client::fru_inventory_result(
+  self : Client,
+  device_id : Byte,
+  max_bytes~ : Int32 = 8192,
+  timeout_ms~ : Int32 = 10000,
+) -> Result[FruInventory, Int32] {
   guard max_bytes >= 8 && max_bytes <= 65535 else {
     raise invalid("FRU byte limit must be in 8..65535")
   }
@@ -44,7 +70,11 @@ pub async fn Client::fru_inventory(
   }
   errdefer self.abort()
   @async.with_timeout(timeout_ms, async fn() {
-    let info = self.fru_info(device_id)
+    let response = self.fru_info_response(device_id)
+    if response.completion_code != 0 {
+      return Err(response.completion_code)
+    }
+    let info = response.fru_info()
     guard info.size_bytes >= 8 && info.size_bytes <= max_bytes else {
       raise invalid("FRU inventory exceeds byte limit or is too small")
     }
@@ -79,6 +109,6 @@ pub async fn Client::fru_inventory(
       }
       append(data, slice(chunk, 1, chunk.length()))
     }
-    decode_fru_inventory(Bytes::from_array(data))
+    Ok(decode_fru_inventory(Bytes::from_array(data)))
   })
 }

@@ -24,7 +24,7 @@ let usage : String =
   #|       moonipmi [options] sdr type [list|<sensor type name>]
   #|       moonipmi [options] sensor list
   #|       moonipmi [options] sensor reading <id>...
-  #|       moonipmi [options] fru print|list <id>
+  #|       moonipmi [options] fru print [id] | fru list <id>
   #|       moonipmi [options] sel [info]
   #|       moonipmi [options] sel list
   #|       moonipmi [options] sel time get
@@ -155,6 +155,7 @@ async fn run_cli() -> Int32 {
         (SensorReading(names), _) =>
           exit_code = run_sensor_reading(client, names, csv=options.csv)
         (FruPrint(argument), _) => exit_code = run_fru_print(client, argument)
+        (FruPrintAll, _) => exit_code = run_fru_print_all(client)
         (SelInfo, _) => run_sel_info(client)
         (SelList, _) => run_sel_list(client, options.csv)
         (SelTimeGet, _) =>

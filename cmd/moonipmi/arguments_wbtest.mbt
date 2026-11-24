@@ -269,7 +269,7 @@ test "CLI parses SDR info and sensor list reads" {
 }
 
 ///|
-test "CLI parses explicit FRU reads and rejects discovery or writes" {
+test "CLI parses local FRU inventory and explicit reads" {
   let prefix = ["-E", "-H127.0.0.1", "-Utester"]
   for name in ["print", "list"] {
     guard invocation(prefix + ["fru", name, "0x0", "ignored"])
@@ -284,10 +284,12 @@ test "CLI parses explicit FRU reads and rejects discovery or writes" {
     fail("expected FRU help")
   }
   assert_eq(argument, "help")
+  guard invocation(prefix + ["fru", "print"]) is Read(_, FruPrintAll) else {
+    fail("expected the local FRU asset list")
+  }
   for
     args in [
       ["fru"],
-      ["fru", "print"],
       ["fru", "list"],
       ["fru", "read", "0", "inventory.bin"],
       ["fru", "write", "0", "inventory.bin"],

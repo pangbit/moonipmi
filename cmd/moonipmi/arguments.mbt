@@ -52,6 +52,7 @@ enum ReadCommand {
   SensorList
   SensorReading(Array[String])
   FruPrint(String)
+  FruPrintAll
   SelInfo
   SelList
   SelTimeGet
@@ -315,10 +316,11 @@ fn invocation(args : Array[String]) -> Invocation raise {
   } else if command.length() >= 2 &&
     command[0] == "fru" &&
     (command[1] == "print" || command[1] == "list") {
-    guard command.length() >= 3 else {
-      raise CliError("only fru print/list <id> is supported")
+    match command.get(2) {
+      Some(argument) => FruPrint(argument)
+      None if command[1] == "print" => FruPrintAll
+      _ => raise CliError("fru list requires a local FRU ID")
     }
-    FruPrint(command[2])
   } else if command.length() >= 2 && command[0] == "sdr" && command[1] == "info" {
     SdrInfo
   } else if command.length() >= 2 &&
@@ -464,6 +466,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | SensorList
     | SensorReading(_)
     | FruPrint(_)
+    | FruPrintAll
     | SelInfo
     | SelList
     | SelTimeGet

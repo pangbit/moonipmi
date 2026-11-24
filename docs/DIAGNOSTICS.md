@@ -181,6 +181,27 @@ FRU 标识和 SEL 数据可能敏感，默认勿记录原始内容。
 
 ## Restricted diagnostic CLI / 受限诊断 CLI
 
+`fru print` collects the assets of one controller. It prints the built-in heading
+and reads ID 0 if Get Device ID advertises FRU inventory support. It then walks
+up to 64 SDR records in order. Each local logical inventory locator contributes
+its printable ASCII name, ID and decoded fields, including product name, serial number and asset
+tag when supplied. A locator for ID 0 is already covered. Two locators with the
+same nonzero ID each get their own heading and read.
+
+Eligible locators use address `20h`, channel, LUN and bus zero, and either device
+type `10h` with modifier 0 or 2, or type `08h`–`0Fh` with modifier 2. The
+command uses a 10-second overall deadline and the existing 8192-byte per-FRU
+limit. An empty repository requires only its info read. With no eligible FRUs,
+the command still prints the built-in heading and succeeds.
+
+A nonzero Get FRU Inventory Area Info completion prints the reference
+`Device not present` diagnostic under the corresponding heading. Listing
+continues and the last eligible entry sets the exit status. A later local ID 0
+locator counts as successful without a second read. Repository, transport and
+inventory-data errors stop the operation before stdout. The per-ID SDK method
+`fru_inventory_result` returns the Area Info completion code for callers that
+need to continue through a list.
+
 `fru print/list <id>` requires an explicit local FRU ID and never performs SDR
 locator discovery or bridging. It prints BCD Plus and ASCII fields as text and
 type-0 binary fields as lowercase hex. This applies to the named and nonempty
@@ -201,12 +222,21 @@ layouts and both text and `-c` CSV. Unsupported revisions, event meanings,
 auxiliary data and Linux panic records fail without partial output. An empty
 repository prints `SEL has no entries` to stderr and exits successfully.
 
-The CLI does not implement FRU discovery/bridging, SEL `elist/get` or filters,
+The CLI does not implement cross-device FRU discovery or bridging, SEL `elist/get` or filters,
 SDR-based event-name lookup, full vendor event tables, time changes, clear/delete/
 add, file export or any mutation. Acquisition differences are explicit: FRU uses
 whole-inventory reads rather than the reference's per-area reads, and valid short
 FRU progress can succeed here while the reference reports an offset error and
 retains partial output. Output matches are not marked as identical request flows.
+
+`fru print` 输出当前控制器的资产清单。命令先显示内建 FRU 标题，设备声明支持 FRU 时读取 ID 0，
+再按仓库顺序处理最多 64 条 SDR 记录。每个本地逻辑 FRU 显示可打印 ASCII 定位名称、ID 和实际提供的产品名、
+序列号及资产标签。重复的非零 ID 按各自的名称分别读取，ID 0 的定位记录不重复读取。
+清单只访问地址 `20h`、通道/LUN/总线均为零、类型和修饰符符合上述条件的逻辑 FRU。
+整次操作限时 10 秒，每个 FRU 最多 8192 字节。没有任何符合条件的 FRU 时，仅显示内建标题，退出成功。
+
+FRU 区域信息命令返回非零完成码时，在对应标题下显示参考诊断并继续，最后一个符合条件的条目决定退出码。
+如果该条目是 ID 0 的定位记录，则按成功处理。仓库、传输或库存数据错误会终止整次操作，报告错误且不输出部分清单。
 
 `fru print/list <id>` 必须显式指定本地 FRU ID，不执行 SDR Locator 发现或桥接。
 已校验的 Chassis/Board/Product 区域中，BCD Plus、可打印 ASCII 和压缩 6 位 ASCII 显示为文本，
@@ -221,7 +251,7 @@ byte/word 访问沿用有界整仓读取；不支持的编码和畸形区域在 
 原始 OEM 布局及文本/`-c` CSV。不支持的版本、事件语义、附加数据和 Linux panic 记录均不输出部分清单。
 空仓库在 stderr 输出 `SEL has no entries`，成功退出。
 
-本 CLI 不支持 FRU 发现/桥接、SEL `elist/get` 或筛选、SDR 事件名称联查、完整厂商事件表、
+本 CLI 不支持跨设备 FRU 发现或桥接、SEL `elist/get` 或筛选、SDR 事件名称联查、完整厂商事件表、
 时间修改、clear/delete/add、文件导出或任何修改。采集差异明确保留：FRU 使用整仓读取而非参考按区域读取，
 有效短读在本库可成功，而参考报告 offset 错误并保留部分输出；输出一致不标记为请求流程一致。
 

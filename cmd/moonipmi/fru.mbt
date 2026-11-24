@@ -139,3 +139,85 @@ async fn run_fru_print(client : @ipmi.Client, argument : String) -> Int32 {
   @stdio.stdout.write(fru_print_text(inventory))
   0
 }
+
+///|
+fn local_inventory_id(record : @ipmi.SdrRecord) -> Byte? raise {
+  if record.record_type != 0x11 {
+    return None
+  }
+  let d = record.data
+  guard d.length() >= 11 else { raise CliError("truncated FRU locator SDR") }
+  // Local controller, logical FRU, LUN/bus zero, channel zero.
+  if d[0] != 0x20 || (d[2] & 0x9f) != 0x80 || d[3] >> 4 != 0 {
+    return None
+  }
+  let inventory_device = match (d[5], d[6]) {
+    (0x10, 0 | 2) => true
+    (kind, 2) => kind >= 8 && kind <= 0x0f
+    _ => false
+  }
+  if !inventory_device {
+    return None
+  }
+  Some(d[1])
+}
+
+///|
+async fn fru_asset_inventory(
+  builtin~ : Bool,
+  load_records : async () -> Array[@ipmi.SdrRecord],
+  read_inventory : async (Byte) -> Result[@ipmi.FruInventory, Int32],
+) -> (Bytes, Int32) {
+  let output = b"FRU Device Description : Builtin FRU Device (ID 0)\n".to_array()
+  let append_asset = async fn(id) {
+    let result = read_inventory(id) catch {
+      @ipmi.ProtocolError(message) =>
+        raise CliError("FRU ID \{id.to_int()}: \{message}")
+      other => raise other
+    }
+    match result {
+      Ok(inventory) => {
+        fru_append(output, fru_print_text(inventory))
+        fru_append(output, b"\n")
+        0
+      }
+      Err(code) => {
+        fru_append(
+          output,
+          @utf8.encode(" Device not present (\{completion_text(code)})\n\n"),
+        )
+        1
+      }
+    }
+  }
+  let mut status = if builtin { append_asset(0) } else { 0 }
+  for record in load_records() {
+    guard local_inventory_id(record) is Some(id) else { continue }
+    if id == 0 {
+      // The built-in entry has already been considered.
+      status = 0
+      continue
+    }
+    let name = sdr_metadata_name(record.data, 10, "locator", "device")
+    fru_append(
+      output,
+      @utf8.encode("FRU Device Description : \{name} (ID \{id.to_int()})\n"),
+    )
+    status = append_asset(id)
+  }
+  (Bytes::from_array(output), status)
+}
+
+///|
+async fn run_fru_print_all(client : @ipmi.Client) -> Int32 {
+  let (output, status) = @async.with_timeout(10000, async fn() {
+    let device = client.read(GetDeviceId).device_id()
+    fru_asset_inventory(
+      builtin=(device.additional_device_support & 8) != 0,
+      async fn() { client.sdr_records(max_records=64) },
+      async fn(id) { client.fru_inventory_result(id) },
+    )
+  })
+  @stdio.stdout.write(output)
+  status
+}

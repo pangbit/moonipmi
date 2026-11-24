@@ -8,7 +8,7 @@ for `lan print`/`printconf`, `lan stats get [channel]` and
 and `chassis bootparam get <0..7> [set-selector]` plus explicit hex
 `chassis bootmbox get block n` (parameter 7 with the selected IANA data),
 `sdr info`, `sdr list [all|full|compact|event]`, `sdr elist [all|full|compact|event]`, `sdr type [name]`, `sensor list` and `sensor reading <id>...`,
-`fru print/list <id>`, `sel [info]`, `sel list`, `sel time get`, `user summary`, `user list`,
+`fru print [id]`, `fru list <id>`, `sel [info]`, `sel list`, `sel time get`, `user summary`, `user list`,
 `channel authcap`, `channel getaccess`, `channel info`,
 `channel getciphers <ipmi|sol> [channel]`, `session info active/all/id/handle`,
 `dcmi discover` and `dcmi get_temp_reading` read flows, and explicitly selected
@@ -23,7 +23,7 @@ C04/C05/C06/C08/C09/C10/C11/C12/C14/C19/C20/C21/C22 acceptance.
 `power status`、`chassis policy list`、`chassis restart_cause` 和启动参数读取
 `chassis bootparam get <0..7> [set-selector]` 及显式十六进制 `chassis bootmbox get block n`
 （参数 7 名称取决于指定 IANA 数据），并接入 `sdr info`、`sdr list [all|full|compact|event]`、`sdr elist [all|full|compact|event]`、`sdr type [name]`、`sensor list`、
-`sensor reading <id>...`、`fru print/list <id>`、`sel [info]`、`sel list`、`sel time get`、
+`sensor reading <id>...`、`fru print [id]`、`fru list <id>`、`sel [info]`、`sel list`、`sel time get`、
 `user summary`、`user list`、`channel authcap`、`channel getaccess`、`channel info`、
 `channel getciphers <ipmi|sol> [channel]`、`session info active/all/id/handle`、
 `dcmi discover` 与 `dcmi get_temp_reading` 只读流程及显式 `chassis power` / `power` 电源控制，使用类型化 LAN、管理状态、机箱、SDR、FRU、SEL、
@@ -85,6 +85,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `sdr type [name]` | Lists type names when omitted. A name such as `Fan` selects matching Full, Compact and Event-Only records in repository order, with extended text or `-c` CSV. / 省略名称时显示类型目录。按名称筛选三类记录，按仓库顺序输出扩展文本或 CSV。 |
 | `sensor list` | Three-decimal analog values plus six threshold-setting columns from read-only `04/27`; unavailable settings remain `na`, `get`/`thresh` unsupported / 模拟量固定三位小数，通过只读 `04/27` 输出六项阈值设置值；不可用设置为 `na`，不支持 `get`/`thresh` |
 | `sensor reading <id>...` | Case-sensitive named analog readings, one repository traversal and only selected reads; reference text/CSV, multiple-name continuation and exits / 大小写敏感的命名模拟读数，一次仓库遍历且仅读取所选项，保留参考文本/CSV、多名称继续处理和退出行为 |
+| `fru print` | Local asset inventory with locator names, product serials and asset tags. Reads the advertised built-in FRU first, then local logical FRUs in SDR order. / 本地资产清单，先读设备声明支持的内建 FRU，再按 SDR 顺序列出本地逻辑 FRU 的定位名称、产品序列号和资产标签 |
 | `fru print/list <id>` | Explicit-ID byte/word inventory with BCD Plus, binary hex, printable and packed 6-bit ASCII, Extra fields and manufacturing time; bounded whole-inventory validation, no discovery or writes / 显式 ID 的 byte/word 清单，支持 BCD Plus、二进制十六进制、可打印 ASCII、压缩 6 位 ASCII、Extra 和制造时间，有界整仓校验，不支持发现或写入 |
 | `sel` / `sel info` | Complete base information and optional read-only `0a/41` allocation metadata / 完整基础信息及可选只读 `0a/41` 分配信息 |
 | `sel list` | Bounded threshold/Physical Security/raw OEM output in text or CSV; empty repositories print the reference diagnostic / 有界阈值/Physical Security/原始 OEM 文本或 CSV 输出，空仓库输出参考诊断 |

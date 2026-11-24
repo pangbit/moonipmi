@@ -170,10 +170,12 @@ Use `sdr type Fan` to group Full, Compact and Event-Only fan records in reposito
 `sensor reading <id>...`
 provides named analog readings in reference text or CSV form. Other record
 types, `sensor get`/threshold writes and wider SDR/sensor commands remain
-unsupported. `fru print/list <id>` renders BCD Plus, printable and packed 6-bit ASCII fields,
+unsupported. `fru print` lists the built-in FRU when supported and local logical FRUs
+named in the SDR repository, including their product serial numbers and asset tags.
+`fru print/list <id>` renders BCD Plus, printable and packed 6-bit ASCII fields,
 and shows binary fields in hexadecimal. `sel info` and `sel list` provide allocation metadata and
 restricted threshold/discrete/OEM output. `sel time get` reads the BMC's SEL clock.
-Discovery, full encodings/event tables and all FRU/SEL writes remain unsupported. `user summary`, `user list` and `channel getaccess` add reference
+Cross-device discovery, full encodings/event tables and all FRU/SEL writes remain unsupported. `user summary`, `user list` and `channel getaccess` add reference
 user/access output, both enumeration modes and matching read sequences for
 printable-ASCII names; control/non-ASCII names and account changes are excluded.
 `channel info` and `channel getciphers <ipmi|sol>` add reference channel/access
