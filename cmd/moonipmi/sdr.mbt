@@ -85,6 +85,26 @@ fn discrete_reading_hex(reading : @ipmi.SensorReading) -> String {
 }
 
 ///|
+fn checked_sdr_sensor(record : @ipmi.SdrRecord) -> @ipmi.SdrSensor raise {
+  guard record.sensor() is Some(sensor) else {
+    raise CliError("unsupported SDR sensor layout")
+  }
+  if sensor.read_support() is Some(reason) {
+    raise CliError(reason)
+  }
+  if sensor.name is None {
+    raise CliError("unsupported sensor ID encoding")
+  }
+  if sensor.conversion is Some(conversion) && conversion.linearization != 0 {
+    raise CliError("nonlinear/OEM sensor conversion is not implemented")
+  }
+  if sensor.unit() is None {
+    raise CliError("unsupported sensor unit")
+  }
+  sensor
+}
+
+///|
 async fn read_sdr_sensors(
   client : @ipmi.Client,
   filter~ : SdrFilter = All,
@@ -102,22 +122,7 @@ async fn read_sdr_sensors(
       }
       raise CliError("unsupported SDR record type \{record.record_type}")
     }
-    guard record.sensor() is Some(sensor) else {
-      raise CliError("unsupported SDR sensor layout")
-    }
-    if sensor.read_support() is Some(reason) {
-      raise CliError(reason)
-    }
-    if sensor.name is None {
-      raise CliError("unsupported sensor ID encoding")
-    }
-    if sensor.conversion is Some(conversion) && conversion.linearization != 0 {
-      raise CliError("nonlinear/OEM sensor conversion is not implemented")
-    }
-    if sensor.unit() is None {
-      raise CliError("unsupported sensor unit")
-    }
-    sensors.push(sensor)
+    sensors.push(checked_sdr_sensor(record))
   }
   sensors
 }
@@ -310,36 +315,38 @@ async fn run_sdr_list(
 ) -> Unit {
   let results = read_sensor_results(client, filter~)
   for result in results {
-    if !csv {
-      @stdio.stdout.write(
-        if extended {
-          sdr_extended_text(result)
-        } else {
-          sdr_list_text(result)
-        },
-      )
-      continue
+    @stdio.stdout.write(sdr_list_row(result, csv~, extended~))
+  }
+}
+
+///|
+fn sdr_list_row(
+  result : SensorResult,
+  csv~ : Bool,
+  extended~ : Bool,
+) -> String raise {
+  if !csv {
+    return if extended {
+      sdr_extended_text(result)
+    } else {
+      sdr_list_text(result)
     }
-    let sensor = result.sensor
-    match sensor.value(result.reading) {
-      Numeric(value) => {
-        let status = if extended {
-          sdr_extended_status(result)
-        } else {
-          sdr_status(result)
-        }
-        @stdio.stdout.write(
-          "\{sensor.name.unwrap()},\{sensor_number(value, false)},\{sdr_display_unit(sensor)},\{status}\n",
-        )
+  }
+  let sensor = result.sensor
+  match sensor.value(result.reading) {
+    Numeric(value) => {
+      let status = if extended {
+        sdr_extended_status(result)
+      } else {
+        sdr_status(result)
       }
-      Discrete => @stdio.stdout.write(sdr_discrete_csv(result))
-      Unavailable | ScanningDisabled if sensor.event_type != 1 =>
-        @stdio.stdout.write(
-          "\{sensor.name.unwrap()},\{sensor.number.to_hex().to_upper()}h,ns,\{sensor.entity_id}.\{sensor.entity_instance},No Reading\n",
-        )
-      Unavailable | ScanningDisabled | Unsupported(_) =>
-        @stdio.stdout.write("\{sensor.name.unwrap()},,,ns\n")
+      "\{sensor.name.unwrap()},\{sensor_number(value, false)},\{sdr_display_unit(sensor)},\{status}\n"
     }
+    Discrete => sdr_discrete_csv(result)
+    Unavailable | ScanningDisabled if sensor.event_type != 1 =>
+      "\{sensor.name.unwrap()},\{sensor.number.to_hex().to_upper()}h,ns,\{sensor.entity_id}.\{sensor.entity_instance},No Reading\n"
+    Unavailable | ScanningDisabled | Unsupported(_) =>
+      "\{sensor.name.unwrap()},,,ns\n"
   }
 }
 

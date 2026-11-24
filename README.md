@@ -162,6 +162,8 @@ one record type and offer text or `-c` CSV. `sdr elist [full|compact]` shows the
 number, entity, status and analog reading or asserted events. Without a selector
 it lists both sensor types in repository order. `sdr list event` and
 `sdr elist event` print Event-Only metadata in text or CSV without polling sensors.
+Use `sdr type Fan` to group Full, Compact and Event-Only fan records in repository order.
+`-c sdr type Fan` produces CSV and polls only matching Full and Compact sensors.
 `sensor reading <id>...`
 provides named analog readings in reference text or CSV form. Other record
 types, `sensor get`/threshold writes and wider SDR/sensor commands remain

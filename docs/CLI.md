@@ -7,7 +7,7 @@ for `lan print`/`printconf`, `lan stats get [channel]` and
 `chassis power status`, `power status`, `chassis policy list`, `chassis restart_cause`
 and `chassis bootparam get <0..7> [set-selector]` plus explicit hex
 `chassis bootmbox get block n` (parameter 7 with the selected IANA data),
-`sdr info`, `sdr list [all|full|compact|event]`, `sdr elist [full|compact|event]`, `sensor list` and `sensor reading <id>...`,
+`sdr info`, `sdr list [all|full|compact|event]`, `sdr elist [full|compact|event]`, `sdr type [name]`, `sensor list` and `sensor reading <id>...`,
 `fru print/list <id>`, `sel [info]`, `sel list`, `sel time get`, `user summary`, `user list`,
 `channel authcap`, `channel getaccess`, `channel info`,
 `channel getciphers <ipmi|sol> [channel]`, `session info active/all/id/handle`,
@@ -22,7 +22,7 @@ C04/C05/C06/C08/C09/C10/C11/C12/C14/C19/C20/C21/C22 acceptance.
 `mc selftest`、`mc guid`、`mc getsysinfo`、[`mc info`](MC_INFO_CLI.md)（也接受 `bmc`）、`chassis selftest`、`chassis status`、`chassis power status` 和
 `power status`、`chassis policy list`、`chassis restart_cause` 和启动参数读取
 `chassis bootparam get <0..7> [set-selector]` 及显式十六进制 `chassis bootmbox get block n`
-（参数 7 名称取决于指定 IANA 数据），并接入 `sdr info`、`sdr list [all|full|compact|event]`、`sdr elist [full|compact|event]`、`sensor list`、
+（参数 7 名称取决于指定 IANA 数据），并接入 `sdr info`、`sdr list [all|full|compact|event]`、`sdr elist [full|compact|event]`、`sdr type [name]`、`sensor list`、
 `sensor reading <id>...`、`fru print/list <id>`、`sel [info]`、`sel list`、`sel time get`、
 `user summary`、`user list`、`channel authcap`、`channel getaccess`、`channel info`、
 `channel getciphers <ipmi|sol> [channel]`、`session info active/all/id/handle`、
@@ -81,6 +81,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `sdr list full` / `sdr list compact` | Read only the selected sensor type in repository order and display the reference short table or `-c` CSV / 按仓库顺序仅读取选定类型的传感器并输出参考简表或 `-c` CSV |
 | `sdr elist [full\|compact]` | Extended Full/Compact table with sensor number, status, entity and readings or events, or `-c` CSV / 显示编号、状态、实体和读数或事件的 Full/Compact 扩展表，支持 `-c` CSV |
 | `sdr list event` / `sdr elist event` | Event-Only record metadata in short text, extended text or CSV. No reading or threshold queries / 以短表、扩展表或 CSV 显示 Event-Only 元数据，读数和阈值查询均为零 |
+| `sdr type [name]` | Lists type names when omitted. A name such as `Fan` selects matching Full, Compact and Event-Only records in repository order, with extended text or `-c` CSV. / 省略名称时显示类型目录。按名称筛选三类记录，按仓库顺序输出扩展文本或 CSV。 |
 | `sensor list` | Three-decimal analog values plus six threshold-setting columns from read-only `04/27`; unavailable settings remain `na`, `get`/`thresh` unsupported / 模拟量固定三位小数，通过只读 `04/27` 输出六项阈值设置值；不可用设置为 `na`，不支持 `get`/`thresh` |
 | `sensor reading <id>...` | Case-sensitive named analog readings, one repository traversal and only selected reads; reference text/CSV, multiple-name continuation and exits / 大小写敏感的命名模拟读数，一次仓库遍历且仅读取所选项，保留参考文本/CSV、多名称继续处理和退出行为 |
 | `fru print/list <id>` | Explicit-ID byte/word inventory with BCD Plus, binary hex, printable and packed 6-bit ASCII, Extra fields and manufacturing time; bounded whole-inventory validation, no discovery or writes / 显式 ID 的 byte/word 清单，支持 BCD Plus、二进制十六进制、可打印 ASCII、压缩 6 位 ASCII、Extra 和制造时间，有界整仓校验，不支持发现或写入 |
@@ -104,7 +105,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `-U`, `-E` | Required username and environment-password flag; UTF-8 1..16 / 1..20 bytes; `IPMITOOL_PASSWORD` takes precedence over `IPMI_PASSWORD`, including an empty primary value that is rejected / 用户名及环境凭据开关必填，UTF-8 长度分别为 1..16 / 1..20 字节，首个变量优先，即使其为空也不改用后备值 |
 | `-I lanplus`, `-C 17`, `-L USER[+]` | Only supported interface/suite/privilege; current SDK defaults and RAKP role `0x02` retained / 仅支持该接口/套件/权限，保留当前 SDK 默认值与 RAKP role `0x02` |
 | `-N`, `-R` | Exchange seconds 1..60 (default 2); only `-R 1`; no retry; multi-read LAN, SDR/sensor, FRU, SEL-list, user, channel-cipher, session-enumeration and DCMI-temperature acquisitions also have a 10-second overall limit, excluding resolution/login/close; other commands use their documented request flows / 单次交换时限 1..60 秒（默认 2），只接受 `-R 1`、不重试；多次读取的 LAN、SDR/sensor、FRU、SEL 清单、用户、通道套件、会话枚举及 DCMI 温度采集另有 10 秒整体时限，不含解析/登录/关闭；其他命令使用各自文档定义的请求流程 |
-| `-c` | Selects CSV for filtered `sdr list` (full, compact, event), `sdr elist`, `sensor reading`, `sel list`, `user summary`, `user list`, `channel getciphers` and `session info`. Bare `sdr list` and `sdr list all` already print CSV. / SDR 分类短表（full、compact、event）、SDR 扩展表及前述传感器、SEL、用户、通道和会话命令均可用此选项输出 CSV。裸 `sdr list` 和 `sdr list all` 默认输出 CSV。 |
+| `-c` | Selects CSV for filtered `sdr list` (full, compact, event), `sdr elist`, `sdr type`, `sensor reading`, `sel list`, `user summary`, `user list`, `channel getciphers` and `session info`. Bare `sdr list` and `sdr list all` already print CSV. / SDR 分类短表（full、compact、event）、SDR 扩展表、按传感器类型筛选的清单及前述传感器、SEL、用户、通道和会话命令均可用此选项输出 CSV。裸 `sdr list` 和 `sdr list all` 默认输出 CSV。 |
 | `-h`, `-V` | Local help and moonipmi identity, with no connection; not ipmitool help/version equivalence / 本地帮助及 moonipmi 身份，不连接；尚非参考帮助/版本一致 |
 
 Options precede the command. Separate/attached values, short flag clusters, `--`

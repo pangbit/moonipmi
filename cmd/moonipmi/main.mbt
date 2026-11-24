@@ -21,6 +21,7 @@ let usage : String =
   #|       moonipmi [options] sdr info
   #|       moonipmi [options] sdr list [all|full|compact|event]
   #|       moonipmi [options] sdr elist [full|compact|event]
+  #|       moonipmi [options] sdr type [list|<sensor type name>]
   #|       moonipmi [options] sensor list
   #|       moonipmi [options] sensor reading <id>...
   #|       moonipmi [options] fru print|list <id>
@@ -54,7 +55,7 @@ let usage : String =
   #|  -L USER[+]    Fixed User privilege; RAKP role remains 0x02
   #|  -N seconds    Per-exchange timeout, 1..60 (default 2); multi-read LAN, SDR/sensor, FRU, SEL-list, user, channel-cipher, session-enumeration and DCMI-temperature acquisitions have a 10-second total
   #|  -R 1          One attempt; no automatic retry
-  #|  -c            Use CSV for sdr list full/compact/event, sdr elist, sensor reading, sel list, user summary/list, channel getciphers and session info. Bare sdr list and sdr list all already print CSV.
+  #|  -c            Use CSV for sdr list full/compact/event, sdr elist, sdr type, sensor reading, sel list, user summary/list, channel getciphers and session info. Bare sdr list and sdr list all already print CSV.
   #|  -h / -V       This help / moonipmi version
   #|  IPMI_IANA_FILE  Optional override; otherwise user then configured system registry
   #|Options precede the command. Attached values and short flag clusters work.
@@ -140,6 +141,8 @@ async fn run_cli() -> Int32 {
         (Identify(argument), _) => exit_code = run_identify(client, argument)
         (SdrInfo, _) =>
           @stdio.stdout.write(sdr_info_text(client.sdr_repository_info()))
+        (SdrType(name), _) =>
+          exit_code = run_sdr_type(client, name, csv=options.csv)
         (SdrEventList(extended~), _) =>
           run_sdr_event_list(client, extended~, csv=options.csv)
         (SdrList(filter), _) =>

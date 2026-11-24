@@ -101,7 +101,7 @@ Do not silently rerun an inconsistent snapshot.
 ## Restricted SDR and sensor CLI / 受限 SDR 与传感器 CLI
 
 `cmd/moonipmi` supports `sdr info`, `sdr list [all|full|compact|event]`,
-`sdr elist [full|compact|event]`, `sensor list` and `sensor reading <id>...`. `sdr info` uses one repository-info request and
+`sdr elist [full|compact|event]`, `sdr type [name]`, `sensor list` and `sensor reading <id>...`. `sdr info` uses one repository-info request and
 prints all reference fields, including free-space sentinels, operation flags and
 capability-dependent timestamps. List commands validate the complete repository,
 acquire the selected readings before writing output, within a 10-second overall
@@ -128,6 +128,15 @@ Both read only repository metadata, in record order. The short table shows the
 name, `Event-Only` and `ns`. Extended text and `-c` CSV also show the sensor
 number and entity ID/instance. An absent ID string prints an empty name.
 
+`sdr type Fan` lists matching Full, Compact and Event-Only records in repository order.
+It reads each matching Full or Compact sensor once and uses metadata alone for Event-Only rows.
+Text uses extended rows. Add `-c` for the same CSV formats as the corresponding `sdr elist` commands.
+A recognized type with no matches produces empty output and exits successfully.
+`sdr type`, `sdr type list` and `sdr type help` display the type names. Supply a full,
+case-insensitive name, quoting names with spaces, for example `sdr type "Power Supply"`.
+In ipmitool 1.8.19 the catalog includes `FRU State`, but the name lookup ends at
+`Version Change`. Unknown names and numeric strings such as `0x04` print a diagnostic and the catalog.
+
 `sensor list` prints three-decimal analog values and reads threshold settings for
 local Full threshold sensors through `04/27`. The columns use LNR/bit 2,
 LCR/bit 1, LNC/bit 0, UNC/bit 3, UCR/bit 4 and UNR/bit 5 in that output order,
@@ -146,7 +155,7 @@ transport errors remain fail-closed and extra reading bytes are a strict local
 boundary. Empty repositories return no rows and are never rebuilt, deliberately
 avoiding ipmitool 1.8.19's rebuild attempt.
 
-`cmd/moonipmi` 支持 `sdr info`、`sdr list [all|full|compact|event]`、`sdr elist [full|compact|event]`、`sensor list` 与
+`cmd/moonipmi` 支持 `sdr info`、`sdr list [all|full|compact|event]`、`sdr elist [full|compact|event]`、`sdr type [name]`、`sensor list` 与
 `sensor reading <id>...`。`sdr info` 单次读取并输出全部参考字段，包括空间特殊值、操作位和
 依赖能力的时间戳。清单命令在 10 秒整体时限内先验证完整仓库并读取所选传感器，再输出结果。
 仓库、路由或换算失败时不输出半份清单。仅支持 owner=`0x20`、channel=0、LUN=0 的本地非共享
@@ -164,6 +173,13 @@ Full/Compact 记录，名称须为可打印 ASCII、单位须已知，模拟量 
 `sdr list event` 和 `sdr elist event` 选择类型 `0x03`，按仓库顺序仅读取 Event-Only 记录元数据。
 短表显示名称、`Event-Only` 和 `ns`。扩展文本和 `-c` CSV 还显示传感器编号、实体 ID 和实例。
 记录没有名称时，名称列留空。
+
+`sdr type Fan` 按仓库顺序列出同类型的 Full、Compact 和 Event-Only 记录。每个匹配的
+Full 或 Compact 传感器读一次，Event-Only 行只取元数据。默认输出扩展表，`-c` 使用相应
+`sdr elist` 命令的 CSV 行格式。已知类型没有匹配记录时，输出为空且退出成功。
+`sdr type`、`sdr type list` 和 `sdr type help` 可查看类型名。名称须完整，忽略大小写，
+带空格时加引号，如 `sdr type "Power Supply"`。固定参考的目录列出 `FRU State`，
+名称查找止于 `Version Change`。无法识别的名称和 `0x04` 等数字字符串会输出诊断和类型目录。
 
 `sensor list` 模拟量固定三位小数，并通过 `04/27` 读取本地 Full 阈值传感器的设置值。
 六列依次为 LNR/位 2、LCR/位 1、LNC/位 0、UNC/位 3、UCR/位 4、UNR/位 5，
@@ -313,7 +329,7 @@ Threshold **writes** are not implemented. Go-ipmi is not part of this comparison
 | Default presentation / 兼容性取舍 | Bare `sdr list` defaults to CSV here and to text in the reference. CSV consumers can use `-c sdr list` or `-c sdr list all` with either CLI. The read-only demo already passes `-c` explicitly. / 裸 `sdr list` 在本项目默认输出 CSV，参考默认输出文本。解析 CSV 的脚本可在两个 CLI 上显式使用 `-c sdr list` 或 `-c sdr list all`。仓库内的只读演示已经显式传入 `-c`。 |
 | Missing threshold status / 兼容性取舍 | With reading `2a c0`, short `sdr list full` prints the value and `ns`. The reference prints `ok`. The comparison byte is absent, so the SDK retains `MissingStatus`. An explicit clear mask yields `ok`, upper critical yields `cr`, and unavailable or disabled readings yield `ns` in both short tables. / `2a c0` 含读数但缺阈值比较字节，Full 短表报告数值与 `ns`，参考报告 `ok`，SDK 保留 `MissingStatus`。明确返回零掩码、上限严重、不可用和停扫时，两者分别显示 `ok`、`cr`、`ns`、`ns`。 |
 | Local boundaries / 本地边界 | Empty repositories stay empty. Traversal errors yield no partial inventory. The checks above distinguish these outcomes from reference output matches. / 空仓库保持为空，遍历失败不返回部分清单。上述检查单列这些结果。 |
-| Outside this subset / 本轮范围外 | Hardware behavior, bridged or shared sensors, Device SDRs, locator tables, and additional commands such as `sdr type`, `entity` and `get` are outside this local listing comparison. / 实机行为、桥接与共享传感器、Device SDR、定位记录表和 `sdr type`、`entity`、`get` 等命令超出本地清单对照范围。 |
+| Outside this subset / 本轮范围外 | Hardware behavior, bridged or shared sensors, Device SDRs, locator tables, `sdr entity` and `sdr get` are outside this local listing comparison. / 实机行为、桥接与共享传感器、Device SDR、定位记录表及 `sdr entity`、`sdr get` 超出本地清单对照范围。 |
 
 Run the checker above with `--listing-states` for the Processor, threshold-status and CSV-default cases.
 It asserts each client's exact output for documented differences and records those cases separately.

@@ -34,6 +34,20 @@ pub fn decode_sdr_record(data : Bytes) -> SdrRecord raise ProtocolError {
 }
 
 ///|
+/// Sensor type for a Full, Compact or Event-Only record, without reading a sensor.
+pub fn SdrRecord::sensor_type(self : SdrRecord) -> Int32? raise ProtocolError {
+  let offset = match self.record_type {
+    1 | 2 => 7
+    3 => 5
+    _ => return None
+  }
+  guard self.data.length() > offset else {
+    raise invalid("missing SDR sensor type")
+  }
+  Some(self.data[offset].to_int())
+}
+
+///|
 /// Signed M/B and signed four-bit exponents from a Full Sensor record.
 #derive(Eq, @debug.Debug)
 pub struct SensorConversion {

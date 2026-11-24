@@ -45,6 +45,7 @@ enum ReadCommand {
   PowerOnHours
   Identify(String)
   SdrInfo
+  SdrType(String?)
   SdrEventList(extended~ : Bool)
   SdrList(SdrFilter)
   SdrExtendedList(SdrFilter)
@@ -328,6 +329,8 @@ fn invocation(args : Array[String]) -> Invocation raise {
     command[0] == "sensor" &&
     command[1] == "list" {
     SensorList
+  } else if command.length() >= 2 && command[0] == "sdr" && command[1] == "type" {
+    SdrType(command.get(2))
   } else if command.length() >= 2 &&
     command[0] == "sdr" &&
     command[1] == "elist" {
@@ -453,6 +456,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | PowerOnHours
     | Identify(_)
     | SdrInfo
+    | SdrType(_)
     | SdrEventList(_)
     | SdrList(_)
     | SdrExtendedList(_)

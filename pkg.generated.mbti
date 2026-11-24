@@ -917,6 +917,7 @@ pub struct SdrRecord {
 pub fn SdrRecord::equal(Self, Self) -> Bool
 pub fn SdrRecord::not_equal(Self, Self) -> Bool
 pub fn SdrRecord::sensor(Self) -> SdrSensor? raise ProtocolError
+pub fn SdrRecord::sensor_type(Self) -> Int32? raise ProtocolError
 pub fn SdrRecord::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)

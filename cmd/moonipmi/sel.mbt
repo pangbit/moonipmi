@@ -8,7 +8,7 @@ extern "C" fn sel_time_part_ffi(
 ) -> Int32 = "moonipmi_sel_time_part"
 
 ///|
-let sel_sensor_type_names : Array[String] = [
+let sensor_type_names : Array[String] = [
   "reserved", "Temperature", "Voltage", "Current", "Fan", "Physical Security", "Platform Security",
   "Processor", "Power Supply", "Power Unit", "Cooling Device", "Other", "Memory",
   "Drive Slot / Bay", "POST Memory Resize", "System Firmwares", "Event Logging Disabled",
@@ -22,8 +22,8 @@ let sel_sensor_type_names : Array[String] = [
 
 ///|
 fn sel_sensor_type(code : Int32) -> String raise {
-  if code >= 0 && code < sel_sensor_type_names.length() {
-    sel_sensor_type_names[code]
+  if code >= 0 && code < sensor_type_names.length() {
+    sensor_type_names[code]
   } else if code < 0xc0 {
     "Unknown"
   } else {
