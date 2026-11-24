@@ -89,7 +89,7 @@ async fn run_cli() -> Int32 {
       0
     }
     Version => {
-      @stdio.stdout.write("moonipmi 0.1.0 (unreleased management CLI)\n")
+      @stdio.stdout.write("moonipmi 0.2.0 (unreleased management CLI)\n")
       0
     }
     Read(options, command) => {

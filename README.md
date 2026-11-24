@@ -228,8 +228,8 @@ A completion-code failure is returned as `Response.completion_code`; typed
 successful-result decoders reject it. Network, framing, authentication or replay
 failures close the client, preventing uncertain retransmissions. `abort()` is
 idempotent and sends nothing; after it, the BMC session may remain until timeout.
-The registry still contains the original **0.1.0** release; later checkout changes
-are listed as [Unreleased](CHANGELOG.md) and are not published automatically.
+This checkout builds the local **0.2.0** candidate. See the [unreleased changes](CHANGELOG.md)
+and the [local ZIP quickstart](docs/QUICKSTART.md#local-package).
 In 0.1.0, use plain IPv4: mapped IPv6 forms can bypass non-peer destination checks.
 Install the original experimental release with `moon add pangbit/moonipmi@0.1.0`.
 Run the [read-only loopback CLI demo](docs/DEMO.md) from a Git source checkout.

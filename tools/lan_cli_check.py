@@ -170,7 +170,7 @@ def main():
         assert b"synthetic-password" not in moon.stdout + moon.stderr
         record(name, "PASS_MOON_LOCAL_BOUNDARY_ONLY", [mid])
 
-    for option, expected in [("-h", b"Usage: moonipmi"), ("-V", b"moonipmi 0.1.0")]:
+    for option, expected in [("-h", b"Usage: moonipmi"), ("-V", b"moonipmi 0.2.0")]:
         moon, mid = run(Discovery("stats"), True, [], options=[option], password="missing")
         assert moon.returncode == 0 and moon.stdout.startswith(expected) and not moon.stderr
         assert not executions[mid]["trace"]["authenticated"]

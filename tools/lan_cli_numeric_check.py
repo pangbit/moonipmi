@@ -32,7 +32,7 @@ def main():
             if expected_exit:
                 assert not result.stdout and result.stderr
             else:
-                expected = (b"moonipmi 0.1.0 (unreleased read-only CLI)\n" if client == "moonipmi"
+                expected = (b"moonipmi 0.2.0 (unreleased management CLI)\n" if client == "moonipmi"
                             else b"ipmitool version 1.8.19\n")
                 assert result.stdout == expected and not result.stderr
             ids.append(len(executions))

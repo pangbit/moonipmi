@@ -74,17 +74,16 @@ discovers OpenSSL 3 and supplies the native link settings.
 
 ## Run from a local source ZIP / 从本地源码 ZIP 运行
 
-The Mooncakes download and a ZIP produced by `moon package` from this checkout
-both declare version 0.1.0 and contain the SDK and its offline example.
+The published 0.1.0 archive and the local 0.2.0 candidate both contain the SDK and its offline example.
 From the directory containing your ZIP, set `archive` to its filename and unpack
 it into a new directory. Moon fetches `moonbitlang/async` if it is missing from
 the cache.
 
-Mooncakes 下载包和当前源码用 `moon package` 生成的 ZIP 都声明为 0.1.0，都包含 SDK 和离线示例。
+已发布的 0.1.0 包和从当前源码打出的本地 0.2.0 候选包都包含 SDK 和离线示例。
 在 ZIP 所在目录将 `archive` 设为实际文件名，再解包到新目录。缓存中缺少 `moonbitlang/async` 时，Moon 会下载它。
 
 ```sh
-archive=pangbit-moonipmi-0.1.0.zip
+archive=pangbit-moonipmi-0.2.0.zip
 python3 -m zipfile -e "$archive" moonipmi-local
 cd moonipmi-local
 moon run examples/offline --target native --deny-warn
@@ -121,12 +120,14 @@ moon new moonipmi-offline --user demo
 moon work init moonipmi-offline moonipmi-local
 ```
 
-Add `import { "pangbit/moonipmi@0.1.0" }` to the new application's `moon.mod`
+For the local candidate, add `import { "pangbit/moonipmi@0.2.0" }` to the new application's `moon.mod`
+(use `@0.1.0` for the registry archive)
 and use the two `cmd/main` files shown above. The workspace resolves
 `pangbit/moonipmi` to the unpacked directory. From `moonipmi-offline`,
 run `moon run cmd/main --target native --deny-warn`.
 
-在新应用的 `moon.mod` 中加入 `import { "pangbit/moonipmi@0.1.0" }`，并使用上面的两个
+使用本地候选包时，在新应用的 `moon.mod` 中加入 `import { "pangbit/moonipmi@0.2.0" }`
+（使用已发布的包时填写 `@0.1.0`），并使用上面的两个
 `cmd/main` 文件。工作区会从解包目录解析 SDK。在 `moonipmi-offline` 中执行
 `moon run cmd/main --target native --deny-warn` 即可运行。
 

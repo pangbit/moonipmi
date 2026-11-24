@@ -1,6 +1,6 @@
 # Changelog / 更新记录
 
-## Unreleased / 未发布
+## 0.2.0 (unreleased / 未发布)
 
 - Add strict DCMI capability decoding and read-only `dcmi discover` /
   `dcmi get_temp_reading` CLIs with reference selectors, output, signed

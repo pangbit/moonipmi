@@ -172,7 +172,7 @@ Device SDR 与 SDR 仓库是不同能力，这些只是设备自报信息，不�
 失败完成码保留在 `Response.completion_code`，类型化成功结果解析器会拒绝失败响应。
 网络、报文、认证或重放错误会关闭客户端，避免不确定状态下重发。
 `abort()` 可重复调用且不发送报文；BMC 端会话可能保留到其超时。
-包仓库仍为原始 **0.1.0**；后续源码改动列在[未发布记录](CHANGELOG.md)，不会自动发布。
+从本源码可构建本地 **0.2.0** 候选包。参见[未发布记录](CHANGELOG.md)和[本地 ZIP 快速入门](docs/QUICKSTART.md#local-package)。
 0.1.0 请使用普通 IPv4 地址：映射式 IPv6 表示可能绕过非单一对端地址限制。
 使用 `moon add pangbit/moonipmi@0.1.0` 安装原始实验性版本。
 可在 Git 源码检出中运行[只读 CLI 回环演示](docs/DEMO.md)。
