@@ -15,7 +15,7 @@ Use only on explicitly authorised systems and isolated management networks.
 ## Quickstart
 
 - Install the published `0.1.0` SDK in a new module and run an offline example. [Native SDK quickstart](docs/QUICKSTART.md).
-- Have a local source ZIP? Run its offline example and build the CLI directly. [Local package quickstart](docs/QUICKSTART.md#local-package).
+- Run the offline example from either source ZIP. The current checkout's ZIP also includes the CLI. [Local package quickstart](docs/QUICKSTART.md#local-package).
 - Follow a power supply through removal and replacement using two CLI reads on in-memory data. [Offline asset inventory replay](examples/power_supply_replacement/README.md).
 - Build the current Git checkout and try the synthetic BMC. [Read-only CLI walkthrough](docs/DEMO.md).
 

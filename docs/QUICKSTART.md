@@ -74,26 +74,40 @@ discovers OpenSSL 3 and supplies the native link settings.
 
 ## Run from a local source ZIP / 从本地源码 ZIP 运行
 
-From the directory containing the ZIP, unpack it into a new directory. Moon builds
-the unpacked source and fetches `moonbitlang/async` if it is missing from the cache.
-The offline example and CLI help both run without a BMC or credentials.
+The Mooncakes download and a ZIP produced by `moon package` from this checkout
+both declare version 0.1.0 and contain the SDK and its offline example.
+From the directory containing your ZIP, set `archive` to its filename and unpack
+it into a new directory. Moon fetches `moonbitlang/async` if it is missing from
+the cache.
 
-在 ZIP 所在目录执行以下命令，解包到新目录。Moon 构建该目录中的源码，缓存中缺少 `moonbitlang/async` 时会下载它。
-离线示例和 CLI 帮助均无需 BMC 或凭据。
+Mooncakes 下载包和当前源码用 `moon package` 生成的 ZIP 都声明为 0.1.0，都包含 SDK 和离线示例。
+在 ZIP 所在目录将 `archive` 设为实际文件名，再解包到新目录。缓存中缺少 `moonbitlang/async` 时，Moon 会下载它。
 
 ```sh
-python3 -m zipfile -e pangbit-moonipmi-0.1.0.zip moonipmi-local
+archive=pangbit-moonipmi-0.1.0.zip
+python3 -m zipfile -e "$archive" moonipmi-local
 cd moonipmi-local
 moon run examples/offline --target native --deny-warn
+```
+
+The example prints a 32-byte Open Session payload. To try CLI help, check the
+unpacked directory for `cmd/moonipmi/moon.pkg`. The checkout ZIP includes this
+entry point. With the Mooncakes 0.1.0 ZIP, continue directly to the application
+import steps below. Both paths run offline once dependencies are installed.
+
+示例会打印 32 字节的 Open Session 载荷长度。要查看 CLI 帮助，请检查解包目录中是否有
+`cmd/moonipmi/moon.pkg`。当前源码包包含这个入口。使用 Mooncakes 0.1.0 下载包时，直接继续下方的
+仓外应用导入步骤。依赖就绪后，两条路径均可离线运行。
+
+```sh
 moon run cmd/moonipmi --target native --deny-warn -- -h
 ```
 
-The example prints the 32-byte Open Session payload length. The CLI help lists
-reads such as `mc info`, `chassis power status` and `sdr list`. For scripts, use
+The CLI help lists reads such as `mc info`, `chassis power status` and `sdr list`. For scripts, use
 `-c sdr list` for CSV on both moonipmi and ipmitool 1.8.19. Bare `sdr list`
 already prints CSV in moonipmi and prints text in ipmitool. [SDR output and status details](SDR.md#sdr-listing-acceptance--sdr-清单验收).
 
-示例显示 Open Session 载荷长度为 32 字节。CLI 帮助列出 `mc info`、`chassis power status`、
+CLI 帮助列出 `mc info`、`chassis power status`、
 `sdr list` 等只读命令。脚本在 moonipmi 和 ipmitool 1.8.19 上都可用 `-c sdr list` 指定 CSV。
 裸 `sdr list` 在 moonipmi 默认输出 CSV，在 ipmitool 默认输出文本。[SDR 输出与状态说明](SDR.md#sdr-listing-acceptance--sdr-清单验收)。
 
