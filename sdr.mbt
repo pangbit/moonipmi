@@ -455,6 +455,15 @@ pub fn SdrSensor::discrete_state_name(
     } else {
       None
     }
+  } else if self.record_type == 2 &&
+    self.event_type == 0x6f &&
+    self.sensor_type == 0x25 {
+    match offset {
+      0 => Some("Present")
+      1 => Some("Absent")
+      2 => Some("Disabled")
+      _ => None
+    }
   } else {
     None
   }

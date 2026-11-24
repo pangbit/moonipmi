@@ -253,6 +253,13 @@ fn sdr_extended_text(result : SensorResult) -> String raise {
 }
 
 ///|
+fn sdr_discrete_csv(result : SensorResult) -> String {
+  let sensor = result.sensor
+  let events = sensor_event_text(sensor, result.reading.status_bits)
+  "\{sensor.name.unwrap()},\{sensor.number.to_hex().to_upper()}h,ok,\{sensor.entity_id}.\{sensor.entity_instance},\{events}\n"
+}
+
+///|
 fn sdr_event_row(data : Bytes, extended~ : Bool, csv~ : Bool) -> String raise {
   guard data.length() >= 12 else { raise CliError("truncated Event-Only SDR") }
   // The Event-Only layout places the type/length byte directly after the OEM byte.
@@ -328,10 +335,7 @@ async fn run_sdr_list(
           "\{sensor.name.unwrap()},\{sensor_number(value, false)},\{sdr_display_unit(sensor)},\{status}\n",
         )
       }
-      Discrete =>
-        @stdio.stdout.write(
-          "\{sensor.name.unwrap()},\{sensor.number.to_hex().to_upper()}h,ok,\{sensor.entity_id}.\{sensor.entity_instance},\{sensor_event_text(sensor, result.reading.status_bits)}\n",
-        )
+      Discrete => @stdio.stdout.write(sdr_discrete_csv(result))
       Unavailable | ScanningDisabled if sensor.event_type != 1 =>
         @stdio.stdout.write(
           "\{sensor.name.unwrap()},\{sensor.number.to_hex().to_upper()}h,ns,\{sensor.entity_id}.\{sensor.entity_instance},No Reading\n",
