@@ -1,0 +1,131 @@
+{
+  "reference_commit": "19d78782d795d0cf4ceefe655f616210c9143e62",
+  "device_id": "01 00 00 00 02 02 00 00 00 00 00",
+  "sdr_records": [
+    "01 00 51 11 18 20 0a 80 00 00 10 00 0a 01 00 cd 50 53 55 20 69 6e 76 65 6e 74 6f 72 79",
+    "02 00 51 02 29 20 00 31 0a 01 63 40 25 6f 07 00 07 00 07 00 c0 00 00 00 00 00 00 00 00 00 00 ce 50 53 55 20 31 20 70 72 65 73 65 6e 63 65",
+    "03 00 51 11 19 20 0a 80 00 00 10 00 0a 01 00 ce 50 53 55 20 73 6c 6f 74 20 61 6c 69 61 73"
+  ],
+  "snapshots": {
+    "original": {
+      "sensor_reading": "00 c0 01 00",
+      "fru_info_completion": 0,
+      "fru_image": "01 00 00 00 01 00 00 fe 01 06 00 c5 4c 61 62 43 6f cc 4c 61 62 20 50 53 55 20 35 35 30 57 c0 c0 c6 53 4e 2d 30 31 30 cb 41 54 2d 4f 52 49 47 49 4e 41 4c c0 c1 00 00 67",
+      "expected": {
+        "sdr elist all": {
+          "stdout": [
+            "PSU inventory    | 00h | ns  | 10.1 | Logical FRU @0Ah\n",
+            "PSU 1 presence   | 31h | ok  | 10.1 | Present\n",
+            "PSU slot alias   | 00h | ns  | 10.1 | Logical FRU @0Ah\n"
+          ],
+          "exit": 0
+        },
+        "fru print": {
+          "stdout": [
+            "FRU Device Description : Builtin FRU Device (ID 0)\n",
+            "FRU Device Description : PSU inventory (ID 10)\n",
+            " Product Manufacturer  : LabCo\n",
+            " Product Name          : Lab PSU 550W\n",
+            " Product Serial        : SN-010\n",
+            " Product Asset Tag     : AT-ORIGINAL\n",
+            "\n",
+            "FRU Device Description : PSU slot alias (ID 10)\n",
+            " Product Manufacturer  : LabCo\n",
+            " Product Name          : Lab PSU 550W\n",
+            " Product Serial        : SN-010\n",
+            " Product Asset Tag     : AT-ORIGINAL\n",
+            "\n"
+          ],
+          "exit": 0
+        }
+      }
+    },
+    "empty-slot": {
+      "sensor_reading": "00 c0 02 00",
+      "fru_info_completion": 203,
+      "fru_image": null,
+      "expected": {
+        "sdr elist all": {
+          "stdout": [
+            "PSU inventory    | 00h | ns  | 10.1 | Logical FRU @0Ah\n",
+            "PSU 1 presence   | 31h | ok  | 10.1 | Absent\n",
+            "PSU slot alias   | 00h | ns  | 10.1 | Logical FRU @0Ah\n"
+          ],
+          "exit": 0
+        },
+        "fru print": {
+          "stdout": [
+            "FRU Device Description : Builtin FRU Device (ID 0)\n",
+            "FRU Device Description : PSU inventory (ID 10)\n",
+            " Device not present (Requested sensor, data, or record not found)\n",
+            "\n",
+            "FRU Device Description : PSU slot alias (ID 10)\n",
+            " Device not present (Requested sensor, data, or record not found)\n",
+            "\n"
+          ],
+          "exit": 1
+        }
+      }
+    },
+    "replacement": {
+      "sensor_reading": "00 c0 01 00",
+      "fru_info_completion": 0,
+      "fru_image": "01 00 00 00 01 00 00 fe 01 06 00 c5 4c 61 62 43 6f cc 4c 61 62 20 50 53 55 20 35 35 30 57 c0 c0 c6 53 4e 2d 30 32 30 c6 41 54 2d 4e 45 57 c0 c1 00 00 00 00 00 00 00 d6",
+      "expected": {
+        "sdr elist all": {
+          "stdout": [
+            "PSU inventory    | 00h | ns  | 10.1 | Logical FRU @0Ah\n",
+            "PSU 1 presence   | 31h | ok  | 10.1 | Present\n",
+            "PSU slot alias   | 00h | ns  | 10.1 | Logical FRU @0Ah\n"
+          ],
+          "exit": 0
+        },
+        "fru print": {
+          "stdout": [
+            "FRU Device Description : Builtin FRU Device (ID 0)\n",
+            "FRU Device Description : PSU inventory (ID 10)\n",
+            " Product Manufacturer  : LabCo\n",
+            " Product Name          : Lab PSU 550W\n",
+            " Product Serial        : SN-020\n",
+            " Product Asset Tag     : AT-NEW\n",
+            "\n",
+            "FRU Device Description : PSU slot alias (ID 10)\n",
+            " Product Manufacturer  : LabCo\n",
+            " Product Name          : Lab PSU 550W\n",
+            " Product Serial        : SN-020\n",
+            " Product Asset Tag     : AT-NEW\n",
+            "\n"
+          ],
+          "exit": 0
+        }
+      }
+    },
+    "original-fru-unreadable": {
+      "sensor_reading": "00 c0 01 00",
+      "fru_info_completion": 203,
+      "fru_image": null,
+      "expected": {
+        "sdr elist all": {
+          "stdout": [
+            "PSU inventory    | 00h | ns  | 10.1 | Logical FRU @0Ah\n",
+            "PSU 1 presence   | 31h | ok  | 10.1 | Present\n",
+            "PSU slot alias   | 00h | ns  | 10.1 | Logical FRU @0Ah\n"
+          ],
+          "exit": 0
+        },
+        "fru print": {
+          "stdout": [
+            "FRU Device Description : Builtin FRU Device (ID 0)\n",
+            "FRU Device Description : PSU inventory (ID 10)\n",
+            " Device not present (Requested sensor, data, or record not found)\n",
+            "\n",
+            "FRU Device Description : PSU slot alias (ID 10)\n",
+            " Device not present (Requested sensor, data, or record not found)\n",
+            "\n"
+          ],
+          "exit": 1
+        }
+      }
+    }
+  }
+}

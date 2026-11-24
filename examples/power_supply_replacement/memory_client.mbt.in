@@ -1,0 +1,37 @@
+///|
+/// Transport for the temporary example build. Each pair contains a complete
+/// IPMI request and its response, including sequence and both checksums.
+pub struct Client {
+  priv exchanges : Array[(Bytes, Bytes)]
+  priv mut next : Int32
+}
+
+///|
+async fn Client::exchange(
+  self : Client,
+  netfn : Int32,
+  command : Int32,
+  data : Bytes,
+) -> Response {
+  guard self.next < self.exchanges.length() else { abort("extra fixture request") }
+  let (expected, response) = self.exchanges[self.next]
+  let sequence = self.next & 63
+  guard encode_request(netfn, command, sequence, data) == expected else {
+    abort("unexpected fixture request at exchange " + self.next.to_string())
+  }
+  self.next += 1
+  decode_response(response, netfn, command, sequence)
+}
+
+///|
+pub async fn Client::close(self : Client) -> Unit {
+  guard self.next == self.exchanges.length() else { abort("fixture reads missing") }
+}
+
+///|
+pub fn Client::abort(_self : Client) -> Unit { () }
+
+///|
+pub async fn Client::close_response(_self : Client) -> Response {
+  abort("operation outside this example")
+}

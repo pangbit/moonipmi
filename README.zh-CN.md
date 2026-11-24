@@ -14,6 +14,7 @@
 
 - 在新模块中安装已发布的 `0.1.0` SDK 并运行离线示例。[原生 SDK 快速入门](docs/QUICKSTART.md)。
 - 已有本地源码 ZIP 时，可直接运行包内离线示例并构建 CLI。[本地包快速入门](docs/QUICKSTART.md#local-package)。
+- 用两条只读命令核对电源的原件、空槽和更换件，并区分库存读取失败。[离线资产盘点示例](examples/power_supply_replacement/README.md)。
 - 构建当前 Git 源码并体验合成 BMC。[只读 CLI 演示](docs/DEMO.md)。
 
 ## 范围

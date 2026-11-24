@@ -1,0 +1,114 @@
+/* In-process adapter for the pinned ipmitool FRU and SDR command handlers. */
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ipmitool/ipmi_fru.h>
+#include <ipmitool/ipmi_intf.h>
+#include <ipmitool/ipmi_sdr.h>
+
+struct blob { const uint8_t *data; size_t size; };
+struct snapshot { struct blob reading, fru; uint8_t fru_completion; };
+#include "replacement_data.h"
+
+int verbose, csv_output;
+static const struct snapshot *snapshot;
+static unsigned sensor_reads, fru_info_reads;
+
+static void require(int condition) {
+    if (!condition) {
+        fputs("unexpected request for the replacement fixture\n", stderr);
+        exit(2);
+    }
+}
+
+static struct ipmi_rs *respond(struct ipmi_intf *intf, struct ipmi_rq *request) {
+    static struct ipmi_rs reply;
+    const uint8_t *data = request->msg.data;
+    int length = request->msg.data_len;
+    require(intf->target_addr == 0x20 && intf->target_channel == 0 &&
+            intf->target_lun == 0 && request->msg.lun == 0);
+    memset(&reply, 0, sizeof(reply));
+    switch (request->msg.netfn << 8 | request->msg.cmd) {
+    case 0x0601:
+        require(length == 0);
+        memcpy(reply.data, device_id.data, device_id.size);
+        reply.data_len = device_id.size;
+        break;
+    case 0x0a20:
+        require(length == 0);
+        memcpy(reply.data, repo_info.data, repo_info.size);
+        reply.data_len = repo_info.size;
+        break;
+    case 0x0a22:
+        require(length == 0);
+        reply.data[0] = 1;
+        reply.data_len = 2;
+        break;
+    case 0x0a23: {
+        require(length == 6 && data[0] == 1 && data[1] == 0);
+        unsigned selector = data[2] | ((unsigned)data[3] << 8);
+        size_t count = sizeof(records) / sizeof(records[0]);
+        size_t index = selector == 0 ? 0 : selector - 1;
+        require(index < count);
+        struct blob record = records[index];
+        require(data[4] + data[5] <= record.size);
+        if (index + 1 == count) {
+            reply.data[0] = reply.data[1] = 0xff;
+        } else {
+            memcpy(reply.data, records[index + 1].data, 2);
+        }
+        memcpy(reply.data + 2, record.data + data[4], data[5]);
+        reply.data_len = 2 + data[5];
+        break;
+    }
+    case 0x042d:
+        require(length == 1 && data[0] == 0x31);
+        ++sensor_reads;
+        memcpy(reply.data, snapshot->reading.data, snapshot->reading.size);
+        reply.data_len = snapshot->reading.size;
+        break;
+    case 0x0a10:
+        require(length == 1 && data[0] == 10);
+        ++fru_info_reads;
+        reply.ccode = snapshot->fru_completion;
+        if (reply.ccode == 0) {
+            reply.data[0] = snapshot->fru.size & 0xff;
+            reply.data[1] = snapshot->fru.size >> 8;
+            reply.data_len = 3;
+        }
+        break;
+    case 0x0a11: {
+        require(length == 4 && data[0] == 10 && snapshot->fru_completion == 0);
+        unsigned offset = data[1] | ((unsigned)data[2] << 8);
+        require(offset + data[3] <= snapshot->fru.size);
+        reply.data[0] = data[3];
+        memcpy(reply.data + 1, snapshot->fru.data + offset, data[3]);
+        reply.data_len = 1 + data[3];
+        break;
+    }
+    default:
+        require(0);
+    }
+    return &reply;
+}
+
+int main(int argc, char **argv) {
+    require(argc >= 4);
+    unsigned index = (unsigned)strtoul(argv[1], NULL, 10);
+    require(index < sizeof(snapshots) / sizeof(snapshots[0]));
+    snapshot = &snapshots[index];
+    struct ipmi_intf intf = { .name = "memory", .my_addr = 0x20, .target_addr = 0x20,
+                              .max_response_data_size = 32, .sendrecv = respond };
+    int status;
+    if (strcmp(argv[2], "sdr") == 0) {
+        require(argc == 5 && strcmp(argv[3], "elist") == 0 && strcmp(argv[4], "all") == 0);
+        status = ipmi_sdr_main(&intf, 2, argv + 3);
+        require(sensor_reads == 1 && fru_info_reads == 0);
+    } else {
+        require(argc == 4 && strcmp(argv[2], "fru") == 0 && strcmp(argv[3], "print") == 0);
+        status = ipmi_fru_main(&intf, 1, argv + 3);
+        require(sensor_reads == 0 && fru_info_reads == 2);
+    }
+    return status < 0 ? 1 : 0;
+}
