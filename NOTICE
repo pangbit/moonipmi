@@ -20,7 +20,7 @@ Runtime dependencies / 运行时依赖:
   OpenSSL 通过已安装的系统库链接，本仓库不内置其源码。
 
 Optional validation tool / 可选验证工具:
-  ipmitool: https://github.com/ipmitool/ipmitool
+  ipmitool 1.8.19 (BSD-3-Clause): https://github.com/ipmitool/ipmitool
   The source checkout uses ipmitool for comparison. Its optional in-memory
   adapter links to command handlers from a separately built ipmitool 1.8.19
   (revision 19d78782d795d0cf4ceefe655f616210c9143e62). The Mooncakes archive
@@ -32,9 +32,9 @@ Adapted OEM product-name data / 改编的 OEM 产品名数据:
   cmd/moonipmi/oem_products.mbt adapts ipmi_oem_product_info from ipmitool
   lib/ipmi_strings.c at commit 19d78782d795d0cf4ceefe655f616210c9143e62 (1.8.19).
   Copyright (c) 2003 Sun Microsystems, Inc. All Rights Reserved.
-  BSD license conditions and full disclaimer: licenses/ipmitool-BSD.txt.
+  BSD-3-Clause conditions and full disclaimer: licenses/ipmitool-BSD.txt.
   Retain that notice and license with source and binary distributions.
   This software table is separate from the external IANA registry, which is
   not included. No affiliation or endorsement is implied.
-  产品名表来自上述固定源码，保留 BSD 版权、条件及免责声明；分发源码或二进制时均需附带。
+  产品名表来自上述固定源码，保留 BSD-3-Clause 版权声明、条件及免责声明；分发源码或二进制时均需附带。
   它与未附带的外部 IANA 注册表分开，不表示关联或背书。

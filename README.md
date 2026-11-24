@@ -245,8 +245,10 @@ See the [three use scenarios](docs/SCENARIOS.md), [reproducible demo](docs/DEMO.
 The protocol source is the **IPMI v2.0 specification**, especially §13 RMCP+,
 §20.1 Get Device ID, §28.2 Get Chassis Status, §33 SDR Repository,
 §35.14 Get Sensor Reading and §43 Sensor Data Records.
-The primary functional baseline is [ipmitool 1.8.19](https://codeberg.org/IPMITool/ipmitool),
-within the implemented read-only, SDR and diagnostics subset, not all ipmitool commands.
+Tests for the implemented read-only, SDR and diagnostics subset use a separately built
+[ipmitool 1.8.19](https://github.com/ipmitool/ipmitool/tree/19d78782d795d0cf4ceefe655f616210c9143e62) (BSD-3-Clause).
+The Mooncakes package excludes ipmitool binaries and includes the adapted OEM product-name table
+with its [copyright notice and license](licenses/ipmitool-BSD.txt).
 The auxiliary comparison implementation is [bougou/go-ipmi](https://github.com/bougou/go-ipmi),
 Apache-2.0, reviewed at
 [`d4fb9c6`](https://github.com/bougou/go-ipmi/tree/d4fb9c6923cb22f7e3c982590e57f1f2c3b58ce6).

@@ -183,8 +183,10 @@ Device SDR 与 SDR 仓库是不同能力，这些只是设备自报信息，不�
 `moon info` / `moon doc` 可生成 API 描述与文档。
 
 协议依据是 **IPMI v2.0 规范**，重点包括第 13 节 RMCP+、20.1 Get Device ID、
-28.2 Get Chassis Status、33 SDR Repository、35.14 Get Sensor Reading、43 Sensor Data Records。主要功能基线是
-[ipmitool 1.8.19](https://codeberg.org/IPMITool/ipmitool)，仅限已实现的只读与 SDR 子集，不表示支持其全部命令。辅助对照项目是
+28.2 Get Chassis Status、33 SDR Repository、35.14 Get Sensor Reading、43 Sensor Data Records。已实现的只读、SDR 和诊断功能使用单独构建的
+[ipmitool 1.8.19](https://github.com/ipmitool/ipmitool/tree/19d78782d795d0cf4ceefe655f616210c9143e62)（BSD-3-Clause）做测试对照。
+Mooncakes 包不含 ipmitool 二进制。包内的 OEM 产品名称表改编自该项目，随附[版权声明和许可全文](licenses/ipmitool-BSD.txt)。
+辅助对照项目是
 [bougou/go-ipmi](https://github.com/bougou/go-ipmi)，Apache-2.0，查阅版本
 [`d4fb9c6`](https://github.com/bougou/go-ipmi/tree/d4fb9c6923cb22f7e3c982590e57f1f2c3b58ce6)。
 它是参考，不是运行时依赖或背书。固定版本参考 BMC 将响应请求者地址硬编码为 `0x20`，
