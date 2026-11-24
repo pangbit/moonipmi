@@ -1,35 +1,51 @@
 ///|
-test "Compact Entity Presence records render short, extended and CSV rows" {
-  // Compact SDR for sensor 31h ("Bay"), local owner 20h, entity 7.2.
-  let record = @ipmi.decode_sdr_record(
-    Bytes::from_array([
-      1, 0, 0x51, 2, 30, 0x20, 0, 0x31, 7, 2, 0, 0, 0x25, 0x6f, 0, 0, 0, 0, 7, 0,
-      0xc0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xc3, b'B', b'a', b'y',
-    ]),
-  )
+fn compact_test_sensor(
+  sensor_type~ : Byte,
+  entity~ : Byte,
+  readable~ : Int32,
+) -> @ipmi.SdrSensor raise {
+  // Sensor 31h, owner 20h, entity instance 2, sensor-specific discrete events.
+  let body : Array[Byte] = Array::make(26, 0)
+  body[0] = 0x20
+  body[2] = 0x31
+  body[3] = entity
+  body[4] = 2
+  body[7] = sensor_type
+  body[8] = 0x6f
+  body[13] = (readable & 0xff).to_byte()
+  body[14] = (readable >> 8).to_byte()
+  body[15] = 0xc0
+  body.append(b"\xc3Bay".to_array())
+  let wire : Array[Byte] = [1, 0, 0x51, 2, body.length().to_byte()]
+  wire.append(body)
+  let record = @ipmi.decode_sdr_record(Bytes::from_array(wire))
   guard record.sensor() is Some(sensor) else { fail("missing Compact sensor") }
+  sensor
+}
+
+///|
+fn compact_test_reading(
+  command : @ipmi.ReadCommand,
+  mask : Int32,
+) -> @ipmi.SensorReading raise {
+  let low = mask & 0xff
+  let high = mask >> 8
+  // Successful Get Sensor Reading, sequence zero, scanning enabled and raw value zero.
+  let wire = b"\x81\x14\x6b\x20\x00\x2d\x00\x00\xc0".to_array()
+  wire.append([low.to_byte(), high.to_byte(), (0xf3 - low - high).to_byte()])
+  command.decode(Bytes::from_array(wire), 0).sensor_reading()
+}
+
+///|
+test "Compact Entity Presence records render short, extended and CSV rows" {
+  let sensor = compact_test_sensor(sensor_type=0x25, entity=7, readable=7)
   assert_eq(sensor.read_support(), None)
   assert_eq(sensor.discrete_state_name(3), None)
   assert_eq(sensor_event_text(sensor, b"\x08"), "0x8")
   let command = @ipmi.ReadCommand::GetSensorReading(sensor.number)
   assert_eq(command.encode(0), b"\x20\x10\xd0\x81\x00\x2d\x31\x21")
   for (mask, label) in [(0, ""), (1, "Present"), (2, "Absent"), (4, "Disabled")] {
-    // Successful Get Sensor Reading, raw value zero and scanning enabled.
-    let wire = Bytes::from_array([
-      0x81,
-      0x14,
-      0x6b,
-      0x20,
-      0,
-      0x2d,
-      0,
-      0,
-      0xc0,
-      mask.to_byte(),
-      0,
-      (0xf3 - mask).to_byte(),
-    ])
-    let reading = command.decode(wire, 0).sensor_reading()
+    let reading = compact_test_reading(command, mask)
     let result : SensorResult = { sensor, reading, thresholds: None, }
     assert_eq(
       sdr_list_text(result),
@@ -41,4 +57,45 @@ test "Compact Entity Presence records render short, extended and CSV rows" {
     )
     assert_eq(sdr_discrete_csv(result), "Bay,31h,ok,7.2,\{label}\n")
   }
+}
+
+///|
+test "Compact Drive Slot rows distinguish presence and fault in assertion order" {
+  let sensor = compact_test_sensor(sensor_type=0x0d, entity=26, readable=0x1ff)
+  assert_eq(sensor.read_support(), None)
+  assert_eq(sensor.discrete_state_name(0), Some("Drive Present"))
+  assert_eq(sensor.discrete_state_name(1), Some("Drive Fault"))
+  assert_eq(sensor.discrete_state_name(2), None)
+  let command = @ipmi.ReadCommand::GetSensorReading(sensor.number)
+  assert_eq(command.encode(0), b"\x20\x10\xd0\x81\x00\x2d\x31\x21")
+  for
+    (mask, events) in [
+      (0, ""),
+      (3, "Drive Present, Drive Fault"),
+      (1, "Drive Present"),
+      (2, "Drive Fault"),
+      (4, "0x4"),
+      (5, "0x5"),
+      (0x101, "0x101"),
+    ] {
+    let reading = compact_test_reading(command, mask)
+    let result : SensorResult = { sensor, reading, thresholds: None, }
+    assert_eq(
+      sdr_list_text(result),
+      "Bay              | 0x00              | ok\n",
+    )
+    assert_eq(
+      sdr_extended_text(result),
+      "Bay              | 31h | ok  | 26.2 | \{events}\n",
+    )
+    assert_eq(sdr_discrete_csv(result), "Bay,31h,ok,26.2,\{events}\n")
+  }
+}
+
+///|
+test "Compact Processor retains the whole mask for unnamed offsets" {
+  let sensor = compact_test_sensor(sensor_type=0x07, entity=3, readable=0x1fff)
+  assert_eq(sensor_event_text(sensor, b"\x03\x00"), "IERR, Thermal Trip")
+  assert_eq(sensor_event_text(sensor, b"\x00\x20"), "0x2000")
+  assert_eq(sensor_event_text(sensor, b"\x01\x40"), "0x4001")
 }

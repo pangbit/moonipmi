@@ -44,14 +44,6 @@ fn sensor_event_text(sensor : @ipmi.SdrSensor, status : Bytes) -> String {
   let low = if status.length() >= 1 { status[0].to_int() } else { 0 }
   let high = if status.length() >= 2 { status[1].to_int() & 0x7f } else { 0 }
   let mask = low | (high << 8)
-  // Processor offsets 13 and 14 have no standard label. Preserve every
-  // asserted bit if the mask contains either of them.
-  if sensor.record_type == 2 &&
-    sensor.sensor_type == 0x07 &&
-    sensor.event_type == 0x6f &&
-    (mask & 0x6000) != 0 {
-    return "0x" + sensor_hex(mask, 1)
-  }
   let names = []
   for offset in 0..<15 {
     if (mask & (1 << offset)) != 0 {
@@ -64,6 +56,11 @@ fn sensor_event_text(sensor : @ipmi.SdrSensor, status : Bytes) -> String {
               name
             },
           )
+        // A partial Processor or Drive Slot label can hide an asserted state.
+        None if sensor.record_type == 2 &&
+          sensor.event_type == 0x6f &&
+          (sensor.sensor_type == 0x07 || sensor.sensor_type == 0x0d) =>
+          return "0x" + sensor_hex(mask, 1)
         None => ()
       }
     }
