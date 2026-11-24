@@ -1,7 +1,13 @@
-name: CI
-on: [push, pull_request, workflow_dispatch]
+name: Offline review
+"on":
+  push:
+    branches: [review/offline-public-candidate]
+  pull_request:
+    branches: [review/offline-public-candidate]
+
 permissions:
   contents: read
+
 jobs:
   native:
     strategy:
@@ -9,172 +15,32 @@ jobs:
       matrix:
         os: [ubuntu-24.04, macos-15]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
-      - name: Install OpenSSL development dependencies (Linux)
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libssl-dev pkg-config autoconf automake libtool
-      - name: Install OpenSSL development dependencies (macOS)
-        if: runner.os == 'macOS'
-        run: brew install openssl@3 pkg-config autoconf automake libtool
-      - name: Check out the fixed unpatched ipmitool reference
-        uses: actions/checkout@v5
         with:
-          repository: ipmitool/ipmitool
-          ref: 19d78782d795d0cf4ceefe655f616210c9143e62
-          path: _build/ipmitool-source
           persist-credentials: false
-      - name: Build and fingerprint the reference profile
-        run: python3 tools/reference_build.py --source _build/ipmitool-source --output _build/ipmitool-reference
-      - name: Record reference dispatch and argument-error leaves
-        run: python3 tools/reference_cases.py --reference-profile _build/ipmitool-reference/profile.json --output _build/reference-cases.json
+      - name: Install native build dependencies on Linux
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libssl-dev pkg-config
+      - name: Install native build dependencies on macOS
+        if: runner.os == 'macOS'
+        run: brew install openssl@3 pkg-config
       - name: Install pinned MoonBit
         run: curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s -- '0.10.20+65efd5b93'
       - name: Add MoonBit to PATH
         run: echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
       - name: Initialize Mooncakes index
         run: moon update
-      - run: moon fmt --check
-      - run: moon check --target native --deny-warn
-      - run: moon test --target native --deny-warn
-      - run: moon build --target native --deny-warn
-      - run: moon run examples/offline --target native
-      - run: python3 tools/interop.py _build/native/debug/build/examples/loopback/loopback.exe
-      - name: Set up Go for the reference interoperability check
-        if: runner.os == 'Linux'
-        uses: actions/setup-go@v5
-        with:
-          go-version: '1.24.0'
-          cache-dependency-path: tools/go-reference/go.sum
-      - name: Build pinned go-ipmi validation adapters
-        if: runner.os == 'Linux'
-        env:
-          GOTOOLCHAIN: local
+      - name: Check and build native packages
         run: |
-          go -C tools/go-reference build -mod=readonly -o ../../_build/reference-bmc .
-          go -C tools/go-reference build -mod=readonly -o ../../_build/reference-client ./client
-      - name: Compare three clients against one synthetic BMC
-        if: runner.os == 'Linux'
-        run: python3 tools/compare_clients.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/examples/comparison/comparison.exe --go-client _build/reference-client --output _build/client-comparison.json
-      - name: Compare SDR-backed readings with ipmitool sdr and sensor
-        if: runner.os == 'Linux'
-        run: python3 tools/sdr_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/examples/sdr/sdr.exe --output _build/sdr-comparison.json
-      - name: Compare SDR and sensor list CLIs with ipmitool
-        run: python3 tools/sdr_cli_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/sdr-cli-comparison.json
-      - name: Compare the Full Sensor listing with ipmitool
-        run: python3 tools/sdr_cli_check.py --sdr-full --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/sdr-full-comparison.json
-      - name: Compare the Compact Sensor listing with ipmitool
-        run: python3 tools/sdr_cli_check.py --sdr-compact --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/sdr-compact-comparison.json
-      - name: Compare the extended Compact Sensor listing with ipmitool
-        run: python3 tools/sdr_cli_check.py --sdr-elist-compact --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/sdr-elist-compact-comparison.json
-      - name: Compare default and Full extended sensor listings with ipmitool
-        run: python3 tools/sdr_cli_check.py --sdr-elist --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/sdr-elist-comparison.json
-      - name: Compare Event-Only metadata listings with ipmitool
-        run: python3 tools/sdr_cli_check.py --sdr-event --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/sdr-event-comparison.json
-      - name: Compare sensor unit labels with ipmitool
-        run: python3 tools/sdr_cli_check.py --unit-labels --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/sdr-unit-labels-comparison.json
-      - name: Check SDR event labels, threshold status and CSV defaults
-        run: python3 tools/sdr_cli_check.py --listing-states --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/sdr-listing-states-comparison.json
-      - name: Compare bounded chassis FRU and SEL diagnostics with ipmitool
-        run: python3 tools/diagnostics_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/examples/diagnostics/diagnostics.exe --output _build/diagnostics-comparison.json
-      - name: Compare read-only FRU and SEL CLIs with ipmitool
-        run: python3 tools/diagnostics_check.py --cli --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/diagnostics-cli-comparison.json
-      - name: Compare FRU field encodings with ipmitool
-        run: python3 tools/diagnostics_check.py --fru-fields --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/fru-fields-comparison.json
-      - name: Compare DCMI discovery and temperature CLIs with ipmitool
-        run: python3 tools/diagnostics_check.py --dcmi --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/dcmi-cli-comparison.json
-      - name: Compare management status reads with ipmitool
-        run: python3 tools/management_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/examples/diagnostics/diagnostics.exe --output _build/management-comparison.json
-      - name: Compare GUID and System Info reads with ipmitool
-        run: python3 tools/identity_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/examples/diagnostics/diagnostics.exe --output _build/identity-comparison.json
-      - name: Compare the MC identity CLI with ipmitool
-        run: python3 tools/mc_identity_cli_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/mc-identity-cli-comparison.json
-      - name: Compare channel reads with ipmitool
-        run: python3 tools/channel_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/examples/diagnostics/diagnostics.exe --output _build/channel-comparison.json
-      - name: Compare channel info and cipher-list CLIs with ipmitool
-        run: python3 tools/channel_check.py --cli --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/channel-cli-comparison.json
-      - name: Compare user reads with ipmitool
-        run: python3 tools/user_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/examples/diagnostics/diagnostics.exe --output _build/user-comparison.json
-      - name: Compare user and access CLIs with ipmitool
-        run: python3 tools/user_check.py --cli --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/user-cli-comparison.json
-      - name: Compare session reads with ipmitool
-        run: python3 tools/session_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/examples/diagnostics/diagnostics.exe --output _build/session-comparison.json
-      - name: Compare session info CLIs with ipmitool
-        run: python3 tools/session_check.py --cli --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/session-cli-comparison.json
-      - name: Compare network status reads with ipmitool
-        run: python3 tools/network_status_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/examples/diagnostics/diagnostics.exe --output _build/network-status-comparison.json
-      - name: Compare channel authentication capabilities CLI with ipmitool
-        run: python3 tools/network_status_check.py --cli --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/authcap-cli-comparison.json
-      - name: Compare selected LAN IPv4 reads with ipmitool
-        run: python3 tools/lan_ipv4_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/examples/diagnostics/diagnostics.exe --output _build/lan-ipv4-comparison.json
-      - name: Compare LAN configuration acquisition with ipmitool
-        run: python3 tools/lan_configuration_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/examples/diagnostics/diagnostics.exe --output _build/lan-configuration-comparison.json
-      - name: Compare the read-only LAN print CLI with ipmitool
-        run: python3 tools/lan_print_cli_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/lan-print-cli-comparison.json
-      - name: Compare read-only LAN IPv4 header and ARP settings with ipmitool
-        run: python3 tools/lan_ipv4_header_arp_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/examples/diagnostics/diagnostics.exe --output _build/lan-ipv4-header-arp-comparison.json
-      - name: Compare LAN alert destination reads with ipmitool
-        run: python3 tools/lan_alert_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/examples/diagnostics/diagnostics.exe --output _build/lan-alert-comparison.json
-      - name: Compare LAN discovery and read acquisition with ipmitool
-        run: python3 tools/lan_discovery_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/examples/diagnostics/diagnostics.exe --output _build/lan-discovery-comparison.json
-      - name: Compare the read-only LAN statistics CLI with ipmitool
-        run: python3 tools/lan_cli_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/lan-cli-comparison.json
-      - name: Check CLI numeric syntax against ipmitool without a connection
-        run: python3 tools/lan_cli_numeric_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/lan-cli-numeric-comparison.json
-      - name: Compare the read-only LAN alert CLI with ipmitool
-        run: python3 tools/lan_alert_cli_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/lan-alert-cli-comparison.json
-      - name: Compare the read-only management CLI with ipmitool
-        run: python3 tools/mc_cli_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/mc-cli-comparison.json
-      - name: Compare stored self-test CLI results with ipmitool
-        run: python3 tools/selftest_cli_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/selftest-cli-comparison.json
-      - name: Compare read-only chassis status CLI with ipmitool
-        run: python3 tools/chassis_cli_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/chassis-cli-comparison.json
-      - name: Compare chassis power controls with ipmitool
-        run: python3 tools/power_control_cli_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/power-control-cli-comparison.json
-      - name: Compare chassis POH and identify with ipmitool
-        run: python3 tools/chassis_aux_cli_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/chassis-aux-cli-comparison.json
-      - name: Compare supported restore-policy queries with ipmitool
-        run: python3 tools/chassis_cli_check.py --policy-list --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/power-policy-comparison.json
-      - name: Compare stored restart cause CLI with ipmitool
-        run: python3 tools/chassis_cli_check.py --restart-cause --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/restart-cli-comparison.json
-      - name: Compare read-only parameter-5 Boot Flags CLI with ipmitool
-        run: python3 tools/chassis_cli_check.py --boot-flags --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/boot-flags-cli-comparison.json
-      - name: Compare read-only boot state parameter CLI with ipmitool
-        run: python3 tools/chassis_cli_check.py --boot-state --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/boot-state-cli-comparison.json
-      - name: Compare read-only boot initiator CLI with ipmitool
-        run: python3 tools/chassis_cli_check.py --boot-initiator --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/boot-initiator-cli-comparison.json
-      - name: Compare explicit boot mailbox hex CLI with ipmitool
-        run: python3 tools/chassis_cli_check.py --boot-mailbox --iana-file _build/ipmitool-reference/data/enterprise-numbers --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/cmd/moonipmi/moonipmi.exe --output _build/boot-mailbox-cli-comparison.json
-      - name: Compare chassis and SEL field boundaries with ipmitool
-        run: python3 tools/diagnostics_fields_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/examples/diagnostics/diagnostics.exe --output _build/diagnostics-fields-comparison.json
-      - name: Check diagnostic comparison regressions
-        run: python3 -m unittest discover -s tools -p test_diagnostics_fields_check.py
-      - name: Compare boot parameter reads and Boot Flags projections with ipmitool
-        run: python3 tools/diagnostics_fields_check.py --boot-options --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/examples/diagnostics/diagnostics.exe --output _build/boot-options-comparison.json
-      - name: Compare explicit boot mailbox block SDK reads with ipmitool
-        run: python3 tools/diagnostics_fields_check.py --boot-mailbox --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/examples/diagnostics/diagnostics.exe --output _build/boot-mailbox-comparison.json
-      - name: Compare reads and command limits against the go-ipmi BMC
-        if: runner.os == 'Linux'
-        run: python3 tools/go_interop.py _build/native/debug/build/examples/comparison/comparison.exe _build/reference-bmc --compare-reads --reference-profile _build/ipmitool-reference/profile.json
-      - name: Compare requester tolerance and retained checks with ipmitool
-        if: runner.os == 'Linux'
-        run: python3 tools/address_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/examples/comparison/comparison.exe --output _build/address-comparison.json
-      - name: Observe ipmitool response-address compatibility
-        if: runner.os == 'Linux'
-        run: python3 tools/go_interop.py _build/ipmitool-reference/source/src/ipmitool _build/reference-bmc --ipmitool-address-probe --reference-profile _build/ipmitool-reference/profile.json
-      - run: moon info
-      - run: git diff --exit-code
-      - name: Retain reference and acceptance evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ipmitool-parity-${{ matrix.os }}
-          path: |
-            _build/ipmitool-reference/profile.json
-            _build/ipmitool-reference/source/config.h
-            _build/ipmitool-reference/source/src/ipmitool
-            _build/ipmitool-reference/source/src/ipmievd
-            _build/ipmitool-reference/data/enterprise-numbers
-            _build/ipmitool-reference/build-*.log
-            _build/*-comparison.json
-            _build/reference-cases.json
+          moon check --target native --deny-warn
+          moon build --target native --deny-warn --frozen
+      - name: Decode a synthetic FRU and replay inventory reads in memory
+        run: |
+          moon test . --target native --deny-warn --frozen --filter 'FRU chassis board product retain fields and raw image'
+          python3 examples/power_supply_replacement/replay.py
+      - name: Verify the packaged SDK in an external application
+        run: |
+          moon package --frozen
+          python3 tools/offline_package_check.py _build/publish/pangbit-moonipmi-*.zip

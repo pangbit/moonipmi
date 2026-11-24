@@ -1,5 +1,9 @@
 # Scope and evidence / 范围与证据
 
+The review branch uses the [offline checks](QUICKSTART.md#offline-review). The comparison runs and CI coverage below describe earlier commits.
+
+本审阅分支使用[离线检查](QUICKSTART.md#offline-review)。下文的对照记录及 CI 覆盖说明对应此前提交。
+
 ## Implemented / 已实现
 
 Suite 17 RAKP authentication, protected RMCP+ packets, replay/identity validation,

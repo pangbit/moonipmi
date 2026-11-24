@@ -108,6 +108,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reference-profile", type=Path, help="existing pinned reference profile.json")
     options = parser.parse_args()
+    if options.reference_profile and not (EXAMPLE / "reference.py").is_file():
+        parser.error("--reference-profile requires a Git source checkout with the comparison adapter")
     if not (ROOT / ".mooncakes/moonbitlang/async").is_dir():
         raise SystemExit("The checkout needs its existing MoonBit dependencies before offline replay.")
     fixture = json.loads((EXAMPLE / "snapshots.json").read_text())

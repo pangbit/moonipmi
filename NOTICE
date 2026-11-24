@@ -21,9 +21,12 @@ Runtime dependencies / 运行时依赖:
 
 Optional validation tool / 可选验证工具:
   ipmitool: https://github.com/ipmitool/ipmitool
-  Invoked as an independently installed client to cross-check the synthetic BMC.
-  The executable is not a runtime dependency.
-  使用独立安装的客户端交叉检查合成 BMC，其可执行程序不是运行时依赖。
+  The source checkout uses ipmitool for comparison. Its optional in-memory
+  adapter links to command handlers from a separately built ipmitool 1.8.19
+  (revision 19d78782d795d0cf4ceefe655f616210c9143e62). The Mooncakes archive
+  excludes the adapter sources and reference binaries. The SDK links to neither.
+  源码检出中的可选内存对照适配器链接到单独构建的上述固定版 ipmitool 命令处理函数。
+  Mooncakes 包不含适配器源码和参考程序二进制，SDK 也无需链接它们。
 
 Adapted OEM product-name data / 改编的 OEM 产品名数据:
   cmd/moonipmi/oem_products.mbt adapts ipmi_oem_product_info from ipmitool

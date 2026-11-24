@@ -8,6 +8,12 @@ Replay one synthetic controller, one power supply bay and three snapshots taken 
 python3 examples/power_supply_replacement/replay.py
 ```
 
+The source ZIP includes the replay and recorded results. The optional comparison
+adapter and its build script are available in the Git checkout. Use that
+checkout for the `--reference-profile` command below.
+
+源码 ZIP 包含回放和预期结果。使用下方的 `--reference-profile` 选项时，请从含对照适配器和构建脚本的 Git 源码检出运行。
+
 The replay prints `sdr elist all` and `fru print` for each case. It checks the SDK's outgoing requests and compares both commands' stdout, stderr and exit status with the recorded ipmitool 1.8.19 results. To repeat the comparison against the command handlers from an existing pinned reference build, pass its profile.
 
 默认回放对照随例保存的参考输出。如果本地已有固定参考构建，可在同一次回放中用同一份合成数据运行参考实现。将下例中的路径换成已有的 profile 文件。[Reference build](../../docs/IPMITOOL_REFERENCE.md)

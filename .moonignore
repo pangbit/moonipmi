@@ -1,4 +1,4 @@
-.git/
+.git
 .github/
 _build/
 .mooncakes/
@@ -13,6 +13,8 @@ _build/
 **/*.pyc
 
 # Reference validation and vector generation run from the Git source checkout.
+examples/power_supply_replacement/reference.c
+examples/power_supply_replacement/reference.py
 tools/vectors.py
 tools/go-reference/
 tools/go_interop.py

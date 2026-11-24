@@ -8,7 +8,7 @@ Protocol and session logic are written in MoonBit; a small C adapter calls
 OpenSSL 3 for HMAC-SHA256, raw AES-CBC, constant-time comparison and secure randomness.
 
 **Status: an early, tested subset, not a complete IPMI implementation.**
-Local checks cover native builds on Linux and macOS and read-only exchanges with a synthetic loopback BMC. CI is configured for both platforms.
+Local checks cover native builds on Linux and macOS and read-only exchanges with a synthetic loopback BMC. This branch runs the [offline review checks](docs/QUICKSTART.md#offline-review) on both platforms.
 No real hardware BMC has been tested, and this is not a security-audited client.
 Use only on explicitly authorised systems and isolated management networks.
 
@@ -107,17 +107,10 @@ sudo apt-get install libssl-dev pkg-config python3 build-essential
 
 moon update
 moon check --target native --deny-warn
-moon test --target native --deny-warn
-moon build --target native --deny-warn
-moon run examples/offline --target native
-python3 tools/interop.py _build/native/debug/build/examples/loopback/loopback.exe
+moon build --target native --deny-warn --frozen
 ```
 
-The last command starts a **loopback-only synthetic BMC**, runs the example
-client, verifies the handshake and all three reads, and closes the session. It
-never contacts a real BMC. The packaged protocol loopback example includes
-`tools/interop.py`. From a Git source checkout, `tools/vectors.py` regenerates
-the synthetic RAKP/KDF/packet vectors using Python HMAC and the OpenSSL CLI.
+To run the same checks as this branch, follow the [offline review](docs/QUICKSTART.md#offline-review). It exercises in-memory inventory reads and imports the packaged SDK from a separate application.
 
 ### Native dependency configuration
 

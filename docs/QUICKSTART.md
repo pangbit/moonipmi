@@ -130,6 +130,36 @@ run `moon run cmd/main --target native --deny-warn`.
 `cmd/main` 文件。工作区会从解包目录解析 SDK。在 `moonipmi-offline` 中执行
 `moon run cmd/main --target native --deny-warn` 即可运行。
 
+<a id="offline-review"></a>
+
+## Reproduce the offline review / 复现离线检查
+
+From the source checkout, use the native toolchain and dependencies listed above.
+The first check resolves the MoonBit dependencies if needed. The replay uses
+recorded outputs from ipmitool 1.8.19. The last command creates a temporary
+application outside the checkout, imports the unpacked ZIP and verifies the
+replacement power supply's serial number and asset tag.
+
+从源码检出目录使用上文所列原生工具和依赖。首条命令会按需解析 MoonBit 依赖。
+回放使用固定版 ipmitool 1.8.19 的已记录输出。最后一条命令在仓外新建临时应用，
+从 ZIP 导入 SDK，核对更换件序列号和资产标签。
+
+```sh
+moon check --target native --deny-warn
+moon build --target native --deny-warn --frozen
+moon test . --target native --deny-warn --frozen --filter 'FRU chassis board product retain fields and raw image'
+python3 examples/power_supply_replacement/replay.py
+moon package --frozen
+python3 tools/offline_package_check.py _build/publish/pangbit-moonipmi-*.zip
+```
+
+The offline review workflow runs these checks on macOS and Ubuntu for pushes
+to its review branch and pull requests targeting that branch. Earlier CI receipts
+describe the workflow at their own commits.
+
+离线审阅工作流在审阅分支收到推送或作为 PR 目标时运行上述 macOS 和 Ubuntu 检查。
+历史 CI 回执对应各自提交当时的工作流。
+
 ## Try the current CLI / 体验当前 CLI
 
 From the Git source checkout, run the read-only CLI walkthrough for Device ID,

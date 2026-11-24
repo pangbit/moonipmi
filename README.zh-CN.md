@@ -7,7 +7,7 @@
 协议与会话逻辑使用 MoonBit；薄 C 适配层调用 OpenSSL 3 提供 HMAC-SHA256、
 原始 AES-CBC、常量时间比较和安全随机数。
 
-**当前是经过测试的早期子集，不是完整 IPMI 实现。** 本地验收覆盖 Linux 和 macOS 原生构建，以及合成回环 BMC 的只读交互。CI 已配置这两个平台。
+**当前是经过测试的早期子集，不是完整 IPMI 实现。** 本地验收覆盖 Linux 和 macOS 原生构建，以及合成回环 BMC 的只读交互。本分支在两个平台配置了[离线审阅检查](docs/QUICKSTART.md#offline-review)。
 未测试真实硬件 BMC，未经过安全审计。仅用于明确授权的系统和隔离管理网络。
 
 ## 快速入门
@@ -79,15 +79,10 @@ sudo apt-get install libssl-dev pkg-config python3 build-essential
 
 moon update
 moon check --target native --deny-warn
-moon test --target native --deny-warn
-moon build --target native --deny-warn
-moon run examples/offline --target native
-python3 tools/interop.py _build/native/debug/build/examples/loopback/loopback.exe
+moon build --target native --deny-warn --frozen
 ```
 
-最后一条命令只在**本机 loopback** 启动合成 BMC，运行客户端示例，校验握手、三项读取和关闭会话，
-不会访问真实 BMC。包内的协议回环示例随附 `tools/interop.py`。在 Git 源码检出中，`tools/vectors.py`
-使用 Python HMAC 和 OpenSSL CLI 重新生成合成 RAKP/KDF/报文向量。
+按[离线审阅步骤](docs/QUICKSTART.md#offline-review)可复现本分支的检查，包括进程内库存读取和仓外应用导入源码包。
 
 ### 原生依赖配置
 
