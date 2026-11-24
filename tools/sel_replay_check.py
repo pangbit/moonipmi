@@ -39,9 +39,31 @@ def check_archive(path, role, expected):
         )
 
 
+def check_capture_files(root, expected):
+    mismatches = {}
+    for role, files in expected.items():
+        try:
+            actual = {p.name: sha(p.read_bytes()) for p in (root / role).iterdir()}
+        except OSError as exc:
+            raise SystemExit(f"Cannot read captures/{role}: {exc.strerror}. Restore it from the replay kit.") from None
+        if actual != files:
+            mismatches[role] = actual
+    if not mismatches:
+        return
+    if (mismatches.get("original") == expected["replacement"]
+            and mismatches.get("replacement") == expected["original"]):
+        raise SystemExit(
+            "captures/original and captures/replacement are swapped. "
+            "Exchange these two directories and run verification again."
+        )
+    paths = ", ".join(f"captures/{role}" for role in mismatches)
+    raise SystemExit(f"Capture files differ from manifest.json in {paths}. Restore them from the replay kit.")
+
+
 def check_inputs(kit, manifest, package, source):
     check_archive(package, "SDK", manifest["sdk_zip_sha256"])
     check_archive(source, "Source", manifest["source_archive_sha256"])
+    check_capture_files(kit / "captures", manifest["captures"])
     if not __debug__:
         raise SystemExit("Replay checks require assertions. Remove -O/-OO and unset PYTHONOPTIMIZE.")
     sel = (kit / "sel-fixture.json").read_bytes()
@@ -62,9 +84,8 @@ def check_inputs(kit, manifest, package, source):
     inventory = json.loads(fixture)
     saved = json.loads(sel)
     assert inventory["sdr_records"] == saved["sdr_records"]
-    for label, files in manifest["captures"].items():
+    for label in manifest["captures"]:
         folder = kit / "captures" / label
-        assert {p.name: sha(p.read_bytes()) for p in folder.iterdir()} == files
         selected = saved["sel_records"][:saved["snapshots"][label]["sel_entries"]]
         assert (folder / "sel.bin").read_bytes() == b"".join(bytes.fromhex(rec) for rec in selected)
         assert (folder / "sdr.bin").read_bytes() == b"".join(bytes.fromhex(rec) for rec in inventory["sdr_records"])
