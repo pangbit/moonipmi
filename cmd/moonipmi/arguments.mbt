@@ -115,6 +115,7 @@ enum ReadCommand {
   ChannelGetAccess(Int32, Int32?)
   ChannelInfo(Int32)
   ChannelPayloadSupport(Int32)
+  ChannelPayloadVersion(Int32, @ipmi.StandardPayload)
   ChannelGetCiphers(@ipmi.CipherPayload, Int32)
   ChannelAuthCapabilities(Int32, Int32)
   DcmiDiscover
@@ -153,6 +154,15 @@ fn number(text : StringView, minimum : Int32, maximum : Int32) -> Int32 raise {
     raise CliError("numeric argument out of supported range")
   }
   value
+}
+
+///|
+fn payload_channel_selector(text : String) -> Int32 raise {
+  let channel = number(text, 0, 15)
+  guard channel != 12 && channel != 13 else {
+    raise CliError("payload channel must be 0..11, 14 or 15")
+  }
+  channel
 }
 
 ///|
@@ -392,11 +402,15 @@ fn invocation(args : Array[String]) -> Invocation raise {
     command[2] == "handle" {
     SessionHandle(session_number(command[3]))
   } else if command.length() == 3 && command[0] == "channel" && command[1] == "payload-support" {
-    let channel = number(command[2], 0, 15)
-    guard channel != 12 && channel != 13 else {
-      raise CliError("payload channel must be 0..11, 14 or 15")
+    ChannelPayloadSupport(payload_channel_selector(command[2]))
+  } else if command.length() == 4 && command[0] == "channel" && command[1] == "payload-version" {
+    let channel = payload_channel_selector(command[2])
+    let kind : @ipmi.StandardPayload = match command[3] {
+      "ipmi" => IpmiMessaging
+      "sol" => SerialOverLan
+      _ => raise CliError("payload version requires ipmi or sol")
     }
-    ChannelPayloadSupport(channel)
+    ChannelPayloadVersion(channel, kind)
   } else if command.length() == 4 &&
     command[0] == "channel" &&
     command[1] == "authcap" {
@@ -748,6 +762,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | ChannelGetAccess(_, _)
     | ChannelInfo(_)
     | ChannelPayloadSupport(_)
+    | ChannelPayloadVersion(_, _)
     | ChannelGetCiphers(_, _)
     | ChannelAuthCapabilities(_, _)
     | DcmiDiscover

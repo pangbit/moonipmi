@@ -129,6 +129,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `channel getaccess <channel> [id]` | Single-user or bounded `InitialMaximum` detail, not channel-wide policy / 单用户或有界 `InitialMaximum` 详情，不读取通道级策略 |
 | `channel info [channel]` | Complete medium/protocol/session/vendor fields plus volatile and nonvolatile settings for LAN media / 完整介质/协议/会话/厂商字段，LAN 介质另读活动与持久策略 |
 | `channel payload-support <channel>` | One declared capability read for an explicit standard selector, no payload activation or user access inference / 只读指定通道的负载声明，不激活，也不推断用户权限 |
+| `channel payload-version <channel> <ipmi\|sol>` | Read one reported standard payload format version; no session or payload changes / 读取一个标准负载报告的格式版本，不改会话或负载状态 |
 | `channel getciphers <ipmi\|sol> [channel]` | Bounded pages and reference text/CSV with first-12 display; full SDK results retained / 有界分页与参考文本/CSV，前 12 条显示，SDK 保留完整结果 |
 | `session info active` / `session info all` | Current or bounded slot enumeration with valid count/header/LAN/Serial layouts / 当前或有界槽位枚举，支持有效计数/头部/LAN/Serial 布局 |
 | `session info id <uint32>` | Full uint32 ID including `0xffffffff` / 完整 uint32 ID，包含 `0xffffffff` |

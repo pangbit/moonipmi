@@ -28,3 +28,24 @@ test "channel payload support rejects invalid lengths and failed replies" {
     _ => fail("expected the failure completion")
   }
 }
+
+///|
+test "channel payload format version validates both BCD digits" {
+  for i in 0..<256 {
+    let raw = i.to_byte()
+    let major = i >> 4
+    let minor = i & 15
+    let reply = Response::{ completion_code: 0, data: Bytes::from_array([raw]) }
+    try reply.channel_payload_version() catch {
+      ProtocolError(message) => {
+        assert_true(major > 9 || minor > 9)
+        assert_eq(message, "channel payload format version is not valid BCD")
+      }
+    } noraise {
+      result => {
+        assert_true(major <= 9 && minor <= 9)
+        assert_eq((result.major, result.minor, result.raw), (major, minor, raw))
+      }
+    }
+  }
+}

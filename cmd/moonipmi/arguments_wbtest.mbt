@@ -244,6 +244,27 @@ test "CLI channel payload support accepts an explicit nonreserved selector" {
 }
 
 ///|
+test "CLI channel payload format version selects only standard IPMI or SOL" {
+  let opts = ["-E", "-Hfixture.invalid", "-Ufixture"]
+  let command = ["channel", "payload-version"]
+  guard invocation(opts + command + ["0x0e", "ipmi"])
+    is Read(_, ChannelPayloadVersion(14, IpmiMessaging)) else {
+    fail("expected a reported IPMI format version")
+  }
+  guard invocation(opts + command + ["0", "sol"])
+    is Read(_, ChannelPayloadVersion(0, SerialOverLan)) else {
+    fail("expected a reported SOL format version")
+  }
+  for args in [
+    ["1"], ["1", "oem"], ["1", "all"], ["12", "sol"], ["13", "ipmi"],
+    ["1", "ipmi", "activate"],
+  ] {
+    let result = Ok(invocation(opts + command + args)) catch { e => Err(e) }
+    guard result is Err(_) else { fail("invalid payload version invocation accepted") }
+  }
+}
+
+///|
 test "CLI distinguishes MC and chassis stored self-test reads" {
   let prefix = ["-E", "-H127.0.0.1", "-Utester"]
   for name in ["mc", "bmc", "chassis"] {

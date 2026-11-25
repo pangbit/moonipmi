@@ -37,6 +37,16 @@ on another channel. Unsupported results stay errors. SDK:
 `channel payload-support <channel>` 仅查询一个明确的通道选择值，不发现通道、不改路由或权限。
 分别展示标准、会话设置、OEM 和保留位；IPMI/SOL 声明不代表用户可用或已经激活，不支持保持报错。
 
+`channel payload-version <channel> <ipmi|sol>` reads one `06/4F` reported
+format version (§24.9) for the selected standard payload and same explicit
+channel selector. The two BCD digits must both be valid. A failed or
+unsupported read is not retried with another type and no payload is activated.
+SDK: `Client::channel_payload_version(channel, payload)`; in-memory CLI:
+`python3 tools/channel_payload_version_check.py`.
+
+`channel payload-version <channel> <ipmi|sol>` 只读一个明确标准负载的格式版本，校验两个 BCD
+位；不能读取时不切换负载/通道，不改变会话或激活负载。
+
 ## Capability query / 认证能力查询
 
 Channels default to 14 and accept 0..11, 14 and 15. The queried privilege accepts

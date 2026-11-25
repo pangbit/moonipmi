@@ -23,3 +23,17 @@ fn channel_payload_support_text(
   }
   lines.join("")
 }
+
+///|
+fn channel_payload_version_text(
+  channel : Int32,
+  payload : @ipmi.StandardPayload,
+  version : @ipmi.ChannelPayloadVersion,
+) -> String {
+  let name = match payload {
+    IpmiMessaging => "IPMI Messaging"
+    SerialOverLan => "Serial over LAN"
+  }
+  "Channel \{channel} \{name} payload format version (reported)\n" +
+  "  Version : \{version.major}.\{version.minor} (raw 0x\{version.raw.to_hex()})\n"
+}
