@@ -439,10 +439,50 @@ async fn run_sdr_thresholds(client : @ipmi.Client, name : String) -> Unit {
 }
 
 ///|
+fn sensor_get_presence_text(
+  sensor : @ipmi.SdrSensor,
+  reading : @ipmi.SensorReading,
+) -> String {
+  let text = match sensor.entity_presence(reading) {
+    None => return ""
+    Some(Present) => "Present"
+    Some(Absent) => "Absent"
+    Some(EntityDisabled) => "Entity disabled (reported present)"
+    Some(ReadingUnavailable) => "Unknown (reading unavailable)"
+    Some(ScanningDisabled) => "Unknown (scanning disabled)"
+    Some(NoStatus) => "Unknown (no status bytes)"
+    Some(NoAssertedState) => "Unknown (no asserted state)"
+    Some(ConflictingStates(mask)) =>
+      "Unknown (conflicting states 0x\{sensor_hex(mask, 1)})"
+    Some(UnrecognizedMask(mask)) =>
+      "Unknown (unrecognized mask 0x\{sensor_hex(mask, 1)})"
+  }
+  "Entity Presence: \{text}\n"
+}
+
+///|
 async fn run_sensor_get(client : @ipmi.Client, name : String) -> Unit {
   let output = @async.with_timeout(10000, async fn() {
     let record = named_sdr_read_record(client, name)
-    let scope = "sensor get requires a standard Full analog threshold sensor"
+    let scope = "sensor get requires a local Full analog threshold or Compact discrete sensor"
+    if record.record_type == 2 {
+      guard record.sensor() is Some(sensor) &&
+        sensor.name == Some(name) &&
+        (
+          (sensor.event_type >= 2 && sensor.event_type <= 0x0c) ||
+          sensor.event_type == 0x6f
+        ) &&
+        sensor.sensor_type > 0 &&
+        sensor.sensor_type < sensor_type_names.length() else {
+        raise CliError(scope)
+      }
+      guard sensor.number != 0xff else {
+        raise CliError("reserved sensor number")
+      }
+      let reading = client.read_sensor(sensor)
+      return sdr_get_text(record, sensor, reading, csv=false) +
+        sensor_get_presence_text(sensor, reading)
+    }
     guard record.record_type == 1 else { raise CliError(scope) }
     let sensor = checked_sdr_sensor(record)
     guard sensor.event_type == 1 &&
@@ -450,6 +490,9 @@ async fn run_sensor_get(client : @ipmi.Client, name : String) -> Unit {
       sensor.sensor_type > 0 &&
       sensor.sensor_type < sensor_type_names.length() else {
       raise CliError(scope)
+    }
+    guard sensor.number != 0xff else {
+      raise CliError("reserved sensor number")
     }
     let reading = client.read_sensor(sensor)
     let thresholds = client.read_advertised_sensor_thresholds(record)

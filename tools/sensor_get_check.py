@@ -1,4 +1,4 @@
-"""Check the actual one-name sensor get path with a synthetic read transport."""
+"""Check the one-name analog and discrete sensor get path in memory."""
 
 import importlib.util
 import json
@@ -22,6 +22,12 @@ def main():
                 if (data := bytes.fromhex(text))[3] == 1 and data.endswith(NAME.encode()))
     compact = next(data for text in fixtures["get-drive-slot"]["sdr_records"]
                    if (data := bytes.fromhex(text))[3] == 2)
+    presence = next(data for text in fixtures["get-original"]["sdr_records"]
+                    if (data := bytes.fromhex(text))[3] == 2 and data.endswith(b"PSU 1 presence"))
+    generic_presence = presence[:13] + b"\x08" + presence[14:]
+    shared_presence = presence[:23] + bytes([(presence[23] & 0xf0) | 2]) + presence[24:]
+    foreign_presence = presence[:5] + b"\x22" + presence[6:]
+    reserved_presence = presence[:7] + b"\xff" + presence[8:]
     leading_metadata = [bytes.fromhex(row) for row in fixtures["named-metadata-first"]["sdr_records"]]
 
     def declared(access, *, owner=0x20, record_id=None, number=0x42):
@@ -49,8 +55,20 @@ def main():
         "threshold-short": ([declared(1)], value, (0, b"\x00"), NAME),
         "foreign": ([declared(1, owner=0x22)], None, None, NAME),
         "metadata-first": (leading_metadata, None, None, NAME),
-        "compact": ([compact], None, None, "Bay 1 drive"),
         "missing": ([declared(3)], None, None, "outlet temp"),
+        "compact-drive": ([compact], (0, b"\xa5\xc0\x03\x00"), None, "Bay 1 drive"),
+        "compact-present": ([presence], (0, b"\x00\xc0\x01"), None, "PSU 1 presence"),
+        "compact-absent": ([presence], (0, b"\x00\xc0\x02"), None, "PSU 1 presence"),
+        "compact-entity-disabled": ([presence], (0, b"\x00\xc0\x04"), None, "PSU 1 presence"),
+        "compact-conflict": ([presence], (0, b"\x00\xc0\x03"), None, "PSU 1 presence"),
+        "compact-unavailable": ([presence], (0, b"\x00\xe0\x02"), None, "PSU 1 presence"),
+        "compact-no-status": ([presence], (0, b"\x00\xc0"), None, "PSU 1 presence"),
+        "compact-unknown-mask": ([presence], (0, b"\x00\xc0\x09"), None, "PSU 1 presence"),
+        "compact-generic": ([generic_presence], (0, b"\x00\xc0\x02"), None, "PSU 1 presence"),
+        "compact-shared": ([shared_presence], None, None, "PSU 1 presence"),
+        "compact-foreign": ([foreign_presence], None, None, "PSU 1 presence"),
+        "compact-reserved": ([reserved_presence], None, None, "PSU 1 presence"),
+        "full-reserved": ([declared(1, number=0xff)], None, None, NAME),
     }
 
     def exchanges(_fixture, snapshot, _command):
@@ -58,7 +76,7 @@ def main():
         yield from replay.repository_reads(records)
         if reading is not None:
             code, data = reading
-            yield 4, 0x2d, b"\x42", code, data
+            yield 4, 0x2d, bytes([records[0][7]]), code, data
         if threshold is not None:
             code, data = threshold
             yield 4, 0x27, b"\x42", code, data
@@ -112,14 +130,35 @@ def main():
             ("threshold-failed", "Get Sensor Thresholds failed (completion code 193)"),
             ("threshold-short", "Get Sensor Thresholds payload must contain 7 bytes"),
             ("foreign", "unsupported sensor owner/channel/LUN"),
-            ("metadata-first", "sensor get requires a standard Full analog threshold sensor"),
-            ("compact", "sensor get requires a standard Full analog threshold sensor"),
+            ("metadata-first", "sensor get requires a local Full analog threshold or Compact discrete sensor"),
             ("missing", "Unable to find sensor id"),
+            ("compact-shared", "shared Compact Sensor expansion is not implemented"),
+            ("compact-foreign", "unsupported sensor owner/channel/LUN"),
+            ("compact-reserved", "reserved sensor number"),
+            ("full-reserved", "reserved sensor number"),
         ):
             result = run(state)
             if result.returncode != 1 or result.stdout or message not in result.stderr:
                 raise SystemExit(str(result))
-    print("Passed 14 in-memory native sensor get cases; no new route or writes.")
+        drive = run("compact-drive")
+        want_drive = "".join(fixtures["get-drive-slot"]["commands"]['sdr get "Bay 1 drive"']["stdout"])
+        if (drive.returncode, drive.stdout, drive.stderr) != (0, want_drive, ""):
+            raise SystemExit(str(drive))
+        for state, text in (
+            ("compact-present", "Present"),
+            ("compact-absent", "Absent"),
+            ("compact-entity-disabled", "Entity disabled (reported present)"),
+            ("compact-conflict", "Unknown (conflicting states 0x3)"),
+            ("compact-unavailable", "Unknown (reading unavailable)"),
+            ("compact-no-status", "Unknown (no status bytes)"),
+            ("compact-unknown-mask", "Unknown (unrecognized mask 0x9)"),
+            ("compact-generic", "Present"),
+        ):
+            result = run(state)
+            marks = [line for line in result.stdout.splitlines() if line.startswith("Entity Presence:")]
+            if (result.returncode, result.stderr, marks) != (0, "", [f"Entity Presence: {text}"]):
+                raise SystemExit(str(result))
+    print("Passed 26 in-memory native sensor get cases; no new route or writes.")
 
 
 if __name__ == "__main__":

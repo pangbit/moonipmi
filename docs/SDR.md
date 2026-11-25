@@ -233,15 +233,18 @@ There is no setter, measurement or conversion in this view. SDK:
 固定值从 SDR 中取，可读值只发一次 Get，按对应掩码区分缺项与零值。不会设置、测量或换算。
 
 `sensor get <name>` combines one named local Full analog threshold reading
-and the same declared-source raw thresholds. It is text-only, supports one
+and the same declared-source raw thresholds, or one Compact discrete reading
+without a threshold query. Known Compact presence layouts include a separate
+classification which preserves unknown, disabled and conflicting states. It is text-only, supports one
 case-sensitive exact name, and stops at the first matching SDR. No fallback
 for metadata, foreign, shared, or unsupported sensors. On required read or
 parse failure it sends no partial display. It does not set thresholds or
 claim ipmitool's full verbose output. Validate with
 `python3 tools/sensor_get_check.py`.
 
-`sensor get <name>` 只读一个精确命名的本地 Full 模拟阈值传感器，并显示同规则的原始阈值；
-不跳过不支持的同名项、不设置阈值；必要读取失败不输出半份结果。这不是完整参考 verbose 对齐。
+`sensor get <name>` 只读一个精确命名的本地 Full 模拟阈值或 Compact 离散传感器。Full 按规则取
+原始阈值，Compact 不查阈值；已识别的在位布局会单列明确状态，不将未知当空槽。不跳过不支持的
+同名项、不设置阈值；必要读取失败不输出半份结果。这不是完整参考 verbose 对齐。
 
 `sdr allocation` reads the basic repository flags first. If supported, it
 reads optional allocation information via `0A/21` without loading records
