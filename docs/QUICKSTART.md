@@ -10,6 +10,13 @@ OpenSSL 3 development headers and libraries. These steps use
 以下步骤使用 `moonc v0.10.20+65efd5b93`。macOS 可用 Homebrew 安装 `openssl@3` 和
 `pkg-config`。Debian 或 Ubuntu 可安装 `libssl-dev`、`pkg-config`、`python3` 和 `build-essential`。
 
+If the native build reports that it cannot find OpenSSL 3, first check
+`pkg-config --modversion libcrypto`. On Homebrew macOS the build also tries
+the `openssl@3` formula prefix. It never installs a missing dependency.
+
+若原生构建提示找不到 OpenSSL 3，先核对 `pkg-config --modversion libcrypto`。
+在 macOS 上还会尝试 Homebrew 的 `openssl@3` 安装位置，但不会自动安装依赖。
+
 ## Run the published SDK offline / 离线运行已发布的 SDK
 
 Create an independent module and install the published `0.1.0` SDK. With an
