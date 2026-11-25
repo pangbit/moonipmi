@@ -22,6 +22,8 @@ def main():
     supply = raw[:10] + b"\x08\x31\xef\xc6\x1b\xa5"
     qualified = supply[:13] + b"\x36\xff\x03"
     vendor = supply[:13] + b"\x26\xff\x03"
+    threshold = raw[:10] + b"\x01\x31\x01\x59\xff\x00"
+    no_reading_tag = threshold[:13] + b"\x19\xff\x00"
     raw_rows = "0x0021,0x02," + raw.hex() + "\n0x0017,0xf0," + opaque.hex() + "\n"
 
     with tempfile.TemporaryDirectory(prefix="moonipmi-sel-readraw-") as tmp:
@@ -67,6 +69,13 @@ def main():
               qualification.stdout.count("Event Qualifier  : Supply wattage rating mismatch") == 1 and
               qualification.stdout.count("Description      : PSU configuration error") == 2 and
               qualified.hex() in qualification.stdout and vendor.hex() in qualification.stdout, qualification)
+        threshold_details = run(make("threshold-samples.bin", threshold + no_reading_tag))
+        check((threshold_details.returncode, threshold_details.stderr) == (0, "") and
+              threshold_details.stdout.count("Description      : Upper Critical going high") == 2 and
+              threshold_details.stdout.count("Trigger Reading Raw   : 0xff") == 1 and
+              threshold_details.stdout.count("Trigger Threshold Raw : 0x00") == 1 and
+              threshold.hex() in threshold_details.stdout and no_reading_tag.hex() in threshold_details.stdout,
+              threshold_details)
         empty = run(make("empty.bin", b""))
         check((empty.returncode, empty.stdout, empty.stderr) == (0, "", "SEL capture is empty\n"), empty)
         limit = run(make("maximum.bin", raw * 4096), "-c")
@@ -88,7 +97,7 @@ def main():
             result = run(path, *options)
             check(result.returncode == 1 and not result.stdout and expected in result.stderr, result)
         assert capture.read_bytes() == raw + opaque
-    print("Passed 15 native SEL file cases; no credentials, BMC connection, or file modification.")
+    print("Passed 16 native SEL file cases; no credentials, BMC connection, or file modification.")
 
 
 if __name__ == "__main__":

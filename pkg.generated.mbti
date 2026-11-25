@@ -1040,6 +1040,7 @@ pub fn SelEvent::equal(Self, Self) -> Bool
 pub fn SelEvent::not_equal(Self, Self) -> Bool
 pub fn SelEvent::psu_configuration_issue(Self) -> SelPsuConfigurationIssue?
 pub fn SelEvent::threshold_description(Self) -> String?
+pub fn SelEvent::threshold_samples(Self) -> SelThresholdSamples?
 pub fn SelEvent::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
@@ -1077,6 +1078,15 @@ pub fn SelRecord::equal(Self, Self) -> Bool
 pub fn SelRecord::event(Self) -> SelEvent? raise ProtocolError
 pub fn SelRecord::not_equal(Self, Self) -> Bool
 pub fn SelRecord::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct SelThresholdSamples {
+  trigger_reading : Byte
+  trigger_threshold : Byte?
+}
+pub fn SelThresholdSamples::equal(Self, Self) -> Bool
+pub fn SelThresholdSamples::not_equal(Self, Self) -> Bool
+pub fn SelThresholdSamples::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub(all) enum SelTime {

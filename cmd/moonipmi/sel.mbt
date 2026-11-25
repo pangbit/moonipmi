@@ -385,6 +385,18 @@ fn sel_get_text(record : @ipmi.SelRecord, csv : Bool) -> Bytes raise {
     if description is Some(text) {
       sel_text(output, "Description      : \{text}\n")
     }
+    if event.threshold_samples() is Some(samples) {
+      sel_text(
+        output,
+        "Trigger Reading Raw   : 0x\{samples.trigger_reading.to_hex()}\n",
+      )
+      if samples.trigger_threshold is Some(raw_threshold) {
+        sel_text(
+          output,
+          "Trigger Threshold Raw : 0x\{raw_threshold.to_hex()}\n",
+        )
+      }
+    }
     if event.psu_configuration_issue() is Some(issue) {
       let detail = match issue {
         VendorMismatch => "Vendor compatibility mismatch"

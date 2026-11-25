@@ -342,3 +342,40 @@ test "SEL PSU configuration qualifiers require a standard extension marker" {
   assert_eq(SelEvent::{ ..event, sensor_type: 9, }.psu_configuration_issue(), None)
   assert_eq(SelEvent::{ ..event, event_type: 0x0a, }.psu_configuration_issue(), None)
 }
+
+///|
+test "SEL threshold samples require both standard tags in the right order" {
+  let event : SelEvent = {
+    timestamp: 0,
+    generator_id: 0x20,
+    revision: 4,
+    sensor_type: 1,
+    sensor_number: 0x31,
+    event_type: 1,
+    deassertion: false,
+    event_data: b"\x59\xff\x00",
+  }
+  assert_eq(
+    event.threshold_samples(),
+    Some(SelThresholdSamples::{ trigger_reading: 0xff, trigger_threshold: Some(0), }),
+  )
+  for data in [b"\x49\x00\x7c", b"\x69\x00\x7c", b"\x79\x00\x7c"] {
+    assert_eq(
+      SelEvent::{ ..event, event_data: data, }.threshold_samples(),
+      Some(SelThresholdSamples::{ trigger_reading: 0, trigger_threshold: None, }),
+    )
+  }
+  for data in [
+    b"\x09\x01\x7c", // neither tag
+    b"\x19\x01\x7c", // threshold tag without a reading
+    b"\x99\x01\x7c", // OEM reading tag
+    b"\xd9\x01\x7c", // extension in place of a reading
+    b"\x5c\x01\x7c", // undefined threshold offset
+    b"\x59\x01",     // malformed
+  ] {
+    assert_eq(SelEvent::{ ..event, event_data: data, }.threshold_samples(), None)
+  }
+  assert_eq(SelEvent::{ ..event, revision: 3, }.threshold_samples(), None)
+  assert_eq(SelEvent::{ ..event, event_type: 2, }.threshold_samples(), None)
+  assert_eq(SelEvent::{ ..event, deassertion: true, }.threshold_samples(), event.threshold_samples())
+}

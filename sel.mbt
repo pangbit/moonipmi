@@ -197,6 +197,38 @@ pub fn SelEvent::threshold_description(self : SelEvent) -> String? {
 }
 
 ///|
+/// Raw values saved in a threshold event, independent of today's SDR or sensor.
+#derive(Eq, @debug.Debug)
+pub struct SelThresholdSamples {
+  trigger_reading : Byte
+  trigger_threshold : Byte?
+}
+
+///|
+pub extend SelThresholdSamples with Eq::{equal, not_equal}
+
+///|
+pub extend SelThresholdSamples with @debug.Debug::{to_repr}
+
+///|
+/// Decode only values explicitly marked as a reading or threshold in a defined
+/// revision-4 threshold event. Unknown auxiliary bytes remain in event_data.
+pub fn SelEvent::threshold_samples(self : SelEvent) -> SelThresholdSamples? {
+  guard self.threshold_description() is Some(_) else { return None }
+  let flags = self.event_data[0]
+  // IPMI v2.0 rev. 1.1 section 29.7: a threshold needs a trigger reading.
+  guard (flags & 0xc0) == 0x40 else { return None }
+  Some({
+    trigger_reading: self.event_data[1],
+    trigger_threshold: if (flags & 0x30) == 0x10 {
+      Some(self.event_data[2])
+    } else {
+      None
+    },
+  })
+}
+
+///|
 fn threshold_event_description(offset : Int32) -> String? {
   match offset {
     0 => Some("Lower Non-critical going low")
