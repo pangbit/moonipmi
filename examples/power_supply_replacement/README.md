@@ -37,6 +37,23 @@ An inventory read failure leaves the serial and tag unknown. The empty bay is co
 
 ## Replay saved SEL, SDR and FRU snapshots / 回放保存的 SEL、SDR 和 FRU 快照
 
+Run both the independent SDK consumer and the normal native CLI in one step
+from a checkout with its build dependencies installed:
+
+```sh
+python3 examples/power_supply_replacement/check_offline.py --expect-commit "$(git rev-parse HEAD)"
+```
+
+The optional argument requires a clean checkout at that exact Git commit;
+omit it for local experiments. The script reports the generated ZIP digest,
+uses temporary build targets and local synthetic captures, and never connects
+to a device or publishes an archive. The separate commands below are useful
+when you want to keep the built files.
+
+已安装本地构建依赖时，可用这一条命令复跑独立 SDK 应用和正常 CLI。可选参数要求
+开始和结束均为该精确干净提交；普通本地实验可省略。脚本输出本次 ZIP 摘要，
+只用临时目录和本地合成文件，不发布或连接设备。要保留产物，使用下面分步命令。
+
 The saved replay uses only the synthetic fixtures in this checkout. With MoonBit
 native, OpenSSL development files and the project's dependencies already
 installed, build a new SDK ZIP and import it into an independent native app:
