@@ -50,7 +50,7 @@ let usage : String =
   #|       moonipmi [options] fru print [id] | fru list <id>
   #|       moonipmi [options] fru info <0..254>
   #|       moonipmi [options] fru power <id> | fru rails <id>
-  #|       moonipmi fru decode <file> [inventory|power|input|rails|rail-voltage|system-guid]
+  #|       moonipmi fru decode <file> [inventory|power|input|rails|rail-voltage|system-guid|compatibility]
   #|       moonipmi fru compare-identity <before-file> <after-file>
   #|       moonipmi [options] fru retry-busy <0..254>
   #|       moonipmi [options] sel [info]

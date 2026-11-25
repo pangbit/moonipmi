@@ -576,6 +576,29 @@ pub fn FruArea::not_equal(Self, Self) -> Bool
 pub fn FruArea::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
+pub struct FruCompatibilityDeclaration {
+  kind : FruCompatibilityKind
+  defining_vendor_raw : Bytes
+  entity_id : Byte
+  base_code : Byte
+  start_code_raw : Byte
+  range_mask_raw : Bytes
+}
+pub fn FruCompatibilityDeclaration::equal(Self, Self) -> Bool
+pub fn FruCompatibilityDeclaration::not_equal(Self, Self) -> Bool
+pub fn FruCompatibilityDeclaration::start_code(Self) -> Byte?
+pub fn FruCompatibilityDeclaration::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum FruCompatibilityKind {
+  BaseCompatibility
+  ExtendedCompatibility
+}
+pub fn FruCompatibilityKind::equal(Self, Self) -> Bool
+pub fn FruCompatibilityKind::not_equal(Self, Self) -> Bool
+pub fn FruCompatibilityKind::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
 pub struct FruField {
   encoding : Int32
   raw : Bytes
@@ -612,6 +635,7 @@ pub struct FruInventory {
   internal_use : Bytes?
   multirecord : Bytes?
 }
+pub fn FruInventory::compatibility_declarations(Self) -> Array[FruCompatibilityDeclaration] raise ProtocolError
 pub fn FruInventory::equal(Self, Self) -> Bool
 pub fn FruInventory::not_equal(Self, Self) -> Bool
 pub fn FruInventory::power_input_specs(Self) -> Array[FruPowerInput] raise ProtocolError

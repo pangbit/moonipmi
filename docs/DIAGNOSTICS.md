@@ -177,6 +177,18 @@ management controller GUID. SDK: `FruInventory::recorded_system_guids()`.
 区分全零未提供和全 FF 未设置，保留重复记录与顺序。不会解释或访问地址，也不替换产品序列号、资产标签，
 或将系统 GUID 当成管理控制器的标识。
 
+### FRU compatibility declarations / FRU 兼容性声明
+
+`fru decode <file> compatibility` shows saved Base (`0x04`) and Extended
+(`0x05`) records separately (FRU §18.5–6). It keeps defining vendor bytes,
+entity, base code, raw start, mask bytes, order and duplicates. An unattached
+Extended record is still a recorded declaration. No mask expansion,
+vendor-specific interpretation, cross-record matching or equipment
+compatibility decision is made. SDK: `FruInventory::compatibility_declarations()`.
+
+`fru decode <file> compatibility` 单列 Base/Extended 历史声明，保留厂商原码、实体、代码、
+掩码及重复顺序。不合并声明、不展开或解释厂商掩码，也不判定设备能否兼容或用于更换。
+
 ### FRU area metadata / FRU 区信息
 
 `fru info <id>` sends a single Get FRU Inventory Area Info request (`0A/10`,

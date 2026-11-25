@@ -77,6 +77,26 @@ def main():
         no_guid = run(old_path, "system-guid")
         require((no_guid.returncode, no_guid.stderr, no_guid.stdout) ==
                 (0, "", "FRU image: no SMBIOS System Unique ID records\n"), no_guid)
+        declared = record(4, b"\x34\x12\x90\x0a\x55\x06\x81\x00\x80", False)
+        extended = record(5, b"\x57\x01\x00\x0a\x55\x86\x82", True)
+        compatibility = image(declared, declared, extended)
+        compatibility_path = make("compatibility declarations.bin", compatibility)
+        caps = run(compatibility_path, "compatibility")
+        require((caps.returncode, caps.stderr) == (0, "") and
+                [line.strip() for line in caps.stdout.splitlines() if line.startswith("  ")] ==
+                ["1: Base", "Defining Vendor (raw): 341290", "Entity ID            : 0x0a",
+                 "Compatibility Base   : 0x55", "Start Code           : 0x06", "Range Mask (raw)     : 810080",
+                 "2: Base", "Defining Vendor (raw): 341290", "Entity ID            : 0x0a",
+                 "Compatibility Base   : 0x55", "Start Code           : 0x06", "Range Mask (raw)     : 810080",
+                 "3: Extended", "Defining Vendor (raw): 570100", "Entity ID            : 0x0a",
+                 "Compatibility Base   : 0x55", "Start Code           : unrecognized (raw 0x86)",
+                 "Range Mask (raw)     : 82"] and "not a compatibility check" in caps.stdout, caps)
+        only_extended = run(make("extended only.bin", image(extended)), "compatibility")
+        require((only_extended.returncode, only_extended.stderr) == (0, "") and
+                "1: Extended" in only_extended.stdout and "1: Base" not in only_extended.stdout, only_extended)
+        no_compat = run(guid_path, "compatibility")
+        require((no_compat.returncode, no_compat.stderr, no_compat.stdout) ==
+                (0, "", "FRU image: no Base or Extended compatibility declarations\n"), no_compat)
         for path, views, options, error in (
             (make("short.bin", original[:7]), (), (), "truncated FRU common header"),
             (make("checksum.bin", original[:7] + bytes([original[7] ^ 1]) + original[8:]),
@@ -91,12 +111,14 @@ def main():
              ("system-guid",), (), "FRU System Unique ID must contain exactly 16 bytes"),
             (make("missing-subtype.bin", image(record(3, b"", True))),
              ("system-guid",), (), "missing FRU Management Access subrecord type"),
+            (make("truncated-compatibility.bin", image(declared, record(5, b"\x00" * 6, True))),
+             ("compatibility",), (), "FRU compatibility record must contain at least 7 bytes"),
         ):
             got = run(path, *views, options=options)
             require(got.returncode == 1 and not got.stdout and error in got.stderr, got)
         assert old_path.read_bytes() == original and new_path.read_bytes() == replacement and data.read_bytes() == ratings
-        assert guid_path.read_bytes() == guid_image
-    print("Passed 16 native FRU file cases; no credentials, device, or input file modifications.")
+        assert guid_path.read_bytes() == guid_image and compatibility_path.read_bytes() == compatibility
+    print("Passed 20 native FRU file cases; no credentials, device, or input file modifications.")
 
 
 if __name__ == "__main__":

@@ -841,6 +841,10 @@ test "CLI parses local FRU images without BMC options" {
     is ReadFruImage(_, SystemGuid) else {
     fail("expected stored FRU System Unique ID metadata")
   }
+  guard invocation(["fru", "decode", "image.bin", "compatibility"])
+    is ReadFruImage(_, Compatibility) else {
+    fail("expected stored FRU compatibility declarations")
+  }
   for
     args in [
       ["fru", "decode"],
