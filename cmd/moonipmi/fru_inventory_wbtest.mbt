@@ -42,6 +42,7 @@ test "FRU inventory selects only local logical inventory locators" {
       asset_test_locator(10, b"Private bus", flags=0x81),
       asset_test_locator(10, b"Memory SPD", modifier=1),
       asset_test_locator(10, b"Other type", kind=6, modifier=2),
+      asset_test_locator(0xff, b"Reserved ID"),
       @ipmi.decode_sdr_record(
         b"\x01\x00\x51\x08\x0b\x07\x01\x00\x0a\x01\x00\x00\x00\x00\x00\x00",
       ),

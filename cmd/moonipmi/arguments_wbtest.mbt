@@ -287,12 +287,13 @@ test "CLI parses local FRU inventory and explicit reads" {
   guard invocation(prefix + ["fru", "print"]) is Read(_, FruPrintAll) else {
     fail("expected the local FRU asset list")
   }
-  guard invocation(prefix + ["fru", "power", "0xff"])
-    is Read(options, FruPower(b'\xff')) else {
+  guard invocation(prefix + ["fru", "power", "0xfe"])
+    is Read(options, FruPower(b'\xfe')) else {
     fail("expected the explicit FRU power read")
   }
   assert_eq(options.channel, None)
-  guard invocation(prefix + ["fru", "rails", "0"]) is Read(options, FruRails(b'\x00')) else {
+  guard invocation(prefix + ["fru", "rails", "0"])
+    is Read(options, FruRails(b'\x00')) else {
     fail("expected the explicit FRU rails read")
   }
   assert_eq(options.channel, None)
@@ -301,9 +302,11 @@ test "CLI parses local FRU inventory and explicit reads" {
       ["fru"],
       ["fru", "list"],
       ["fru", "power"],
+      ["fru", "power", "255"],
       ["fru", "power", "256"],
       ["fru", "power", "0", "1"],
       ["fru", "rails"],
+      ["fru", "rails", "0xff"],
       ["fru", "rails", "-1"],
       ["fru", "rails", "1", "2"],
       ["fru", "read", "0", "inventory.bin"],
@@ -388,13 +391,16 @@ test "CLI parses read-only SDR hysteresis with one exact name" {
     is Read(_, SdrHysteresis("Outlet Temp")) else {
     fail("expected one explicit sensor")
   }
-  for args in [
-    ["sdr", "hysteresis"],
-    ["sdr", "hysteresis", "a", "b"],
-    ["sdr", "sethysteresis", "a"],
-  ] {
+  for
+    args in [
+      ["sdr", "hysteresis"],
+      ["sdr", "hysteresis", "a", "b"],
+      ["sdr", "sethysteresis", "a"],
+    ] {
     let rejected = Ok(invocation(prefix + args)) catch { e => Err(e) }
-    guard rejected is Err(_) else { fail("invalid hysteresis invocation accepted") }
+    guard rejected is Err(_) else {
+      fail("invalid hysteresis invocation accepted")
+    }
   }
 }
 
@@ -405,13 +411,16 @@ test "CLI parses read-only SDR event enables without a setter" {
     is Read(_, SdrEventEnables("Outlet Temp")) else {
     fail("expected one explicit sensor")
   }
-  for args in [
-    ["sdr", "event-enables"],
-    ["sdr", "event-enables", "sensor", "on"],
-    ["sdr", "set-event-enables", "sensor"],
-  ] {
+  for
+    args in [
+      ["sdr", "event-enables"],
+      ["sdr", "event-enables", "sensor", "on"],
+      ["sdr", "set-event-enables", "sensor"],
+    ] {
     let rejected = Ok(invocation(prefix + args)) catch { e => Err(e) }
-    guard rejected is Err(_) else { fail("invalid event-enable invocation accepted") }
+    guard rejected is Err(_) else {
+      fail("invalid event-enable invocation accepted")
+    }
   }
 }
 
@@ -422,13 +431,16 @@ test "CLI parses read-only SDR event status without re-arming" {
     is Read(_, SdrEventStatus("Outlet Temp")) else {
     fail("expected one explicit sensor")
   }
-  for args in [
-    ["sdr", "event-status"],
-    ["sdr", "event-status", "sensor", "reset"],
-    ["sdr", "event-rearm", "sensor"],
-  ] {
+  for
+    args in [
+      ["sdr", "event-status"],
+      ["sdr", "event-status", "sensor", "reset"],
+      ["sdr", "event-rearm", "sensor"],
+    ] {
     let rejected = Ok(invocation(prefix + args)) catch { e => Err(e) }
-    guard rejected is Err(_) else { fail("invalid event status invocation accepted") }
+    guard rejected is Err(_) else {
+      fail("invalid event status invocation accepted")
+    }
   }
 }
 
@@ -439,13 +451,16 @@ test "CLI parses read-only SDR sensor type without changing it" {
     is Read(_, SdrReportedType("Outlet Temp")) else {
     fail("expected one explicit sensor")
   }
-  for args in [
-    ["sdr", "sensor-type"],
-    ["sdr", "sensor-type", "sensor", "0x01"],
-    ["sdr", "set-sensor-type", "sensor", "0x01"],
-  ] {
+  for
+    args in [
+      ["sdr", "sensor-type"],
+      ["sdr", "sensor-type", "sensor", "0x01"],
+      ["sdr", "set-sensor-type", "sensor", "0x01"],
+    ] {
     let rejected = Ok(invocation(prefix + args)) catch { e => Err(e) }
-    guard rejected is Err(_) else { fail("invalid sensor type invocation accepted") }
+    guard rejected is Err(_) else {
+      fail("invalid sensor type invocation accepted")
+    }
   }
 }
 
@@ -456,14 +471,17 @@ test "CLI parses read-only SDR factors with a single raw sample" {
     is Read(_, SdrFactors("Outlet Temp", b'\xff')) else {
     fail("expected one name and one raw byte")
   }
-  for args in [
-    ["sdr", "factors", "sensor"],
-    ["sdr", "factors", "sensor", "-1"],
-    ["sdr", "factors", "sensor", "256"],
-    ["sdr", "factors", "sensor", "0", "255"],
-  ] {
+  for
+    args in [
+      ["sdr", "factors", "sensor"],
+      ["sdr", "factors", "sensor", "-1"],
+      ["sdr", "factors", "sensor", "256"],
+      ["sdr", "factors", "sensor", "0", "255"],
+    ] {
     let rejected = Ok(invocation(prefix + args)) catch { e => Err(e) }
-    guard rejected is Err(_) else { fail("invalid factors invocation accepted") }
+    guard rejected is Err(_) else {
+      fail("invalid factors invocation accepted")
+    }
   }
 }
 
@@ -474,9 +492,15 @@ test "CLI parses read-only SDR dynamic value as an explicit sensor read" {
     is Read(_, SdrDynamicValue("Outlet Temp")) else {
     fail("expected one explicit sensor")
   }
-  for args in [["sdr", "dynamic-value"], ["sdr", "dynamic-value", "sensor", "all"]] {
+  for
+    args in [
+      ["sdr", "dynamic-value"],
+      ["sdr", "dynamic-value", "sensor", "all"],
+    ] {
     let rejected = Ok(invocation(prefix + args)) catch { e => Err(e) }
-    guard rejected is Err(_) else { fail("invalid dynamic-value invocation accepted") }
+    guard rejected is Err(_) else {
+      fail("invalid dynamic-value invocation accepted")
+    }
   }
 }
 
@@ -487,13 +511,16 @@ test "CLI parses read-only SDR thresholds without accepting changes" {
     is Read(_, SdrThresholds("Outlet Temp")) else {
     fail("expected one explicit sensor")
   }
-  for args in [
-    ["sdr", "thresholds"],
-    ["sdr", "thresholds", "sensor", "2"],
-    ["sensor", "thresh", "sensor", "unc", "2"],
-  ] {
+  for
+    args in [
+      ["sdr", "thresholds"],
+      ["sdr", "thresholds", "sensor", "2"],
+      ["sensor", "thresh", "sensor", "unc", "2"],
+    ] {
     let rejected = Ok(invocation(prefix + args)) catch { e => Err(e) }
-    guard rejected is Err(_) else { fail("invalid thresholds invocation accepted") }
+    guard rejected is Err(_) else {
+      fail("invalid thresholds invocation accepted")
+    }
   }
 }
 
@@ -504,12 +531,13 @@ test "CLI parses sensor get for one name without other formats" {
     is Read(_, SensorGet("Outlet Temp")) else {
     fail("expected one named sensor read")
   }
-  for args in [
-    ["sensor", "get"],
-    ["sensor", "get", ""],
-    ["sensor", "get", "Temp", "Fan"],
-    ["-c", "sensor", "get", "Temp"],
-  ] {
+  for
+    args in [
+      ["sensor", "get"],
+      ["sensor", "get", ""],
+      ["sensor", "get", "Temp", "Fan"],
+      ["-c", "sensor", "get", "Temp"],
+    ] {
     let invoked = Ok(invocation(prefix + args)) catch { e => Err(e) }
     guard invoked is Err(_) else { fail("unsupported sensor get was accepted") }
   }
@@ -523,7 +551,9 @@ test "CLI parses read-only SDR allocation without arguments" {
   }
   for args in [["sdr", "allocation", "1"], ["sdr", "set-allocation", "1"]] {
     let result = Ok(invocation(prefix + args)) catch { e => Err(e) }
-    guard result is Err(_) else { fail("invalid allocation invocation accepted") }
+    guard result is Err(_) else {
+      fail("invalid allocation invocation accepted")
+    }
   }
 }
 
@@ -533,13 +563,16 @@ test "CLI parses an SDR clock read but no SDR clock changes" {
   guard invocation(prefix + ["sdr", "time", "get"]) is Read(_, SdrTimeGet) else {
     fail("expected the SDR repository clock read")
   }
-  for args in [
-    ["sdr", "time"],
-    ["sdr", "time", "get", "21"],
-    ["sdr", "time", "set", "21"],
-  ] {
+  for
+    args in [
+      ["sdr", "time"],
+      ["sdr", "time", "get", "21"],
+      ["sdr", "time", "set", "21"],
+    ] {
     let result = Ok(invocation(prefix + args)) catch { error => Err(error) }
-    guard result is Err(_) else { fail("invalid SDR clock invocation accepted") }
+    guard result is Err(_) else {
+      fail("invalid SDR clock invocation accepted")
+    }
   }
 }
 
@@ -549,15 +582,19 @@ test "CLI parses Device SDR count scopes without accepting target LUNs" {
   guard invocation(prefix) is Read(_, SdrDeviceInfo(LocalLunSensors)) else {
     fail("expected LUN 0 sensor count by default")
   }
-  guard invocation(prefix + ["sensors"]) is Read(_, SdrDeviceInfo(LocalLunSensors)) else {
+  guard invocation(prefix + ["sensors"])
+    is Read(_, SdrDeviceInfo(LocalLunSensors)) else {
     fail("expected LUN 0 sensor count")
   }
-  guard invocation(prefix + ["records"]) is Read(_, SdrDeviceInfo(DeviceRecords)) else {
+  guard invocation(prefix + ["records"])
+    is Read(_, SdrDeviceInfo(DeviceRecords)) else {
     fail("expected device SDR count")
   }
   for args in [["1"], ["sensors", "2"], ["records", "all"]] {
     let result = Ok(invocation(prefix + args)) catch { error => Err(error) }
-    guard result is Err(_) else { fail("unsupported Device SDR options accepted") }
+    guard result is Err(_) else {
+      fail("unsupported Device SDR options accepted")
+    }
   }
 }
 
@@ -572,7 +609,9 @@ test "CLI parses a single Device SDR record selector without routing" {
   }
   for args in [[], ["0"], ["0xffff"], ["65536"], ["first", "2"], ["all"]] {
     let result = Ok(invocation(prefix + args)) catch { error => Err(error) }
-    guard result is Err(_) else { fail("unsupported Device SDR selector accepted") }
+    guard result is Err(_) else {
+      fail("unsupported Device SDR selector accepted")
+    }
   }
 }
 
@@ -592,7 +631,9 @@ test "CLI parses explicit central SDR header selectors" {
   }
   for args in [[], ["0"], ["0xffff"], ["all"], ["last", "first"]] {
     let result = Ok(invocation(prefix + args)) catch { error => Err(error) }
-    guard result is Err(_) else { fail("unsupported SDR header selector accepted") }
+    guard result is Err(_) else {
+      fail("unsupported SDR header selector accepted")
+    }
   }
 }
 
@@ -611,7 +652,9 @@ test "CLI parses local SDR captures without BMC options" {
       ["-Hfixture.invalid", "sdr", "readraw", "x"],
     ] {
     let result = Ok(invocation(args)) catch { error => Err(error) }
-    guard result is Err(_) else { fail("invalid SDR capture arguments were accepted") }
+    guard result is Err(_) else {
+      fail("invalid SDR capture arguments were accepted")
+    }
   }
 }
 
@@ -642,7 +685,9 @@ test "CLI parses local FRU images without BMC options" {
       ["-Hfixture.invalid", "fru", "decode", "x"],
     ] {
     let result = Ok(invocation(args)) catch { error => Err(error) }
-    guard result is Err(_) else { fail("invalid image arguments were accepted") }
+    guard result is Err(_) else {
+      fail("invalid image arguments were accepted")
+    }
   }
 }
 
@@ -709,7 +754,9 @@ test "CLI parses local SEL captures without BMC options" {
       ["-N1", "sel", "readraw", "a"],
     ] {
     let result = Ok(invocation(args)) catch { error => Err(error) }
-    guard result is Err(_) else { fail("invalid capture arguments were accepted") }
+    guard result is Err(_) else {
+      fail("invalid capture arguments were accepted")
+    }
   }
 }
 

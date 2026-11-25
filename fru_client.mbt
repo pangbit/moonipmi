@@ -23,7 +23,13 @@ pub fn Response::fru_info(self : Response) -> FruInfo raise ProtocolError {
 
 ///|
 pub async fn Client::fru_info(self : Client, device_id : Byte) -> FruInfo {
+  check_fru_device_id(device_id)
   self.fru_info_response(device_id).fru_info()
+}
+
+///|
+fn check_fru_device_id(device_id : Byte) -> Unit raise ProtocolError {
+  guard device_id != 0xff else { raise invalid("reserved FRU device ID") }
 }
 
 ///|
@@ -62,6 +68,7 @@ pub async fn Client::fru_inventory_result(
   max_bytes~ : Int32 = 8192,
   timeout_ms~ : Int32 = 10000,
 ) -> Result[FruInventory, Int32] {
+  check_fru_device_id(device_id)
   guard max_bytes >= 8 && max_bytes <= 65535 else {
     raise invalid("FRU byte limit must be in 8..65535")
   }

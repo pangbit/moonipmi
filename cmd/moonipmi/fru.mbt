@@ -129,7 +129,7 @@ async fn run_fru_print(client : @ipmi.Client, argument : String) -> Int32 {
     @stdio.stderr.write("fru print [fru id] - print information about FRU(s)\n")
     return 0
   }
-  let parsed = Ok(number(argument, 0, 255)) catch { error => Err(error) }
+  let parsed = Ok(number(argument, 0, 254)) catch { error => Err(error) }
   guard parsed is Ok(device_id) else {
     @stdio.stderr.write(
       "FRU ID '\{argument}' is either invalid or out of range.\n",
@@ -348,7 +348,7 @@ fn local_inventory_id(record : @ipmi.SdrRecord) -> Byte? raise {
   let d = record.data
   guard d.length() >= 11 else { raise CliError("truncated FRU locator SDR") }
   // Local controller, logical FRU, LUN/bus zero, channel zero.
-  if d[0] != 0x20 || (d[2] & 0x9f) != 0x80 || d[3] >> 4 != 0 {
+  if d[0] != 0x20 || d[1] == 0xff || (d[2] & 0x9f) != 0x80 || d[3] >> 4 != 0 {
     return None
   }
   let inventory_device = match (d[5], d[6]) {

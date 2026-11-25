@@ -49,6 +49,10 @@ responses advance by the actual returned count; zero, overlong or inconsistent
 responses fail. There is no chunk-size retry or partial result. Failure aborts the
 session locally; the BMC may retain it until its inactivity timeout.
 
+Standard local FRU IDs are 0–254. The SDK rejects `FFh` before Area Info or
+inventory requests, and the CLI does not follow any locator with that reserved
+ID (IPMI §34.1–§34.2). This does not prevent inspection of raw saved locator data.
+
 Common-header and area versions, offsets, overlap, length, checksums, required
 fields, terminators and padding are validated. Field ordering:
 
@@ -112,6 +116,9 @@ device location, physical presence, or a part replacement from these fields.
 请求计数仍以字节计，与 ipmitool 1.8.19 一致。有效短响应按实际长度推进；零长度、
 超长或不一致响应报错。不自动调整重试，不返回部分清单；失败时本地关闭会话。
 BMC 可能保留远端会话直到其空闲超时。
+
+本地 FRU ID 为 0–254；SDK 在访问前拒绝保留的 `FFh`，CLI 也不跟随这类定位记录，
+不影响查看保存的原始数据。
 
 校验头部/区域版本、偏移、重叠、长度、校验和、必需字段、结束标记和填充。
 字段按规范顺序保留：机箱为部件号/序列号；主板为厂商/产品/序列号/部件号/FRU 文件 ID；

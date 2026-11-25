@@ -461,7 +461,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
   } else if command.length() == 3 &&
     command[0] == "fru" &&
     (command[1] == "power" || command[1] == "rails") {
-    let id = number(command[2], 0, 255).to_byte()
+    let id = number(command[2], 0, 254).to_byte()
     if command[1] == "power" {
       FruPower(id)
     } else {

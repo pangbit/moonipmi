@@ -86,6 +86,13 @@ test "typed sensor reads reject reserved FFh before encoding" {
 }
 
 ///|
+test "FRU device ID permits the built-in and upper standard ID but rejects FFh" {
+  check_fru_device_id(0)
+  check_fru_device_id(0xfe)
+  rejected(() => check_fru_device_id(0xff))
+}
+
+///|
 test "completion failures retain code but refuse typed successful decoding" {
   let response = decode_response(response_fixture(6, 1, 0, 0xc1, b""), 6, 1, 0)
   assert_eq(response.completion_code, 0xc1)
