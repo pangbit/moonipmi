@@ -1,8 +1,12 @@
 ///|
-async fn run_fru_read_capture(path : String) -> Unit {
+async fn run_fru_read_capture(path : String, raw~ : Bool) -> Unit {
   let saved = @ipmi.decode_fru_read_capture(
     read_local_capture(path, 589826L, "saved FRU capture"),
   )
+  if raw {
+    @stdio.stdout.write(saved.inventory.raw)
+    return
+  }
   let access = if saved.info.word_access { "word" } else { "byte" }
   let caption = "Saved FRU inventory (reassembled, source not verified)\n" +
     "  Local ID : 0x\{saved.local_device_id.to_hex()}\n" +

@@ -1,9 +1,13 @@
 ///|
-async fn run_saved_sel_entry(request : String, reply : String) -> Unit {
+async fn run_saved_sel_entry(request : String, reply : String, raw~ : Bool) -> Unit {
   let entry = @ipmi.decode_saved_sel_entry(
     read_local_capture(request, 8L, "saved Get SEL Entry request"),
     read_local_capture(reply, 21L, "saved Get SEL Entry reply"),
   )
+  if raw {
+    @stdio.stdout.write(entry.record.raw)
+    return
+  }
   let selector = match entry.requested_selector {
     0 => "first (0x0000)"
     0xffff => "last (0xffff)"

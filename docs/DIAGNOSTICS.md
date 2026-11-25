@@ -649,7 +649,7 @@ IDs, hardware connections, file writes or inferred asset-to-event links.
 Checksum and format errors fail without partial output. Pass the normal native
 CLI executable to `python3 tools/fru_file_check.py` to replay synthetic files.
 
-`fru reassemble <file>` checks one saved Area Info / Read FRU Data series
+`fru reassemble <file> [raw]` checks one saved Area Info / Read FRU Data series
 (IPMI §§34.1–2) before displaying the same inventory fields. Its local
 `MFI1` wrapper starts with the 1-byte Area Info request (device ID),
 and then each Read pair starts with its original 4 request-data bytes.
@@ -658,8 +658,10 @@ reply length and the reply beginning with its completion byte. Do not
 include a transport header or any other command. The assembler checks one
 device ID, byte/word access, actual short progress, the exact declared
 size and the finished FRU checksums. It will not join interrupted attempts
-or treat busy as missing inventory. It does not produce a file, retry,
-follow a locator, contact a device or establish the saved image's origin.
+or treat busy as missing inventory. The final `raw` emits only the complete
+validated image on stdout for `fru decode` or `fru inspect-slot`.
+The command does not create files, retry, follow a locator, contact a device
+or establish the saved image's origin.
 SDK: `decode_fru_read_capture(bytes)`.
 
 `sel` and `sel info` print every base field, including computed percentage,
@@ -729,14 +731,16 @@ record formats as `sel get`. The SDK entry is `decode_sel_capture`.
 Pass the native CLI executable to `python3 tools/sel_readraw_check.py` to
 replay synthetic local files without a session.
 
-`sel decode-entry <request-file> <reply-file>` checks one previously saved
+`sel decode-entry <request-file> <reply-file> [raw]` checks one previously saved
 direct LUN-0, whole Get SEL Entry exchange (IPMI §31.5). Use logical
 NetFn/LUN and command bytes followed by request data, or by completion
 and response data, respectively. Do not include transport framing.
 The displayed first/last selector and reported next ID are distinct from the
 returned record's ID. Wrong headers, nonzero completions, partial reads or
 inconsistent IDs fail without a record or retry. No device or other capture
-is consulted, and matching fields do not prove an entry's origin.
+is consulted, and matching fields do not prove an entry's origin. The
+final `raw` emits exactly the validated 16-byte record, without the
+reported next ID, in the format used by `sel readraw`.
 SDK: `decode_saved_sel_entry(request, reply)`.
 
 The CLI does not implement cross-device FRU discovery or bridging or arbitrary SEL filters,

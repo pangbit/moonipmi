@@ -181,3 +181,30 @@ replacement. The SDK operation is `inspect_saved_fru_slot`.
 成功声明大小但没镜像都不混为一谈。镜像校验大小及格式，其字段始终与在位状态分开，
 即使两者矛盾。匹配或解码成功不证明采集来源或时间，不读 SEL、不识别换件。
 SDK 对应入口为 `inspect_saved_fru_slot`。
+
+### Reuse bytes from saved exchanges / 复用保存的交换字节
+
+If the input exists as checked exchange files instead of complete records,
+the normal executable can write the validated binary to stdout. Use new
+output paths, never a path you are reading. Call the built executable rather
+than a build command so only the requested bytes go into the output file.
+
+若手头是请求/回复分段，正常原生程序可核对后将完整二进制写到 stdout。重定向到新路径，
+不要覆盖读取中的输入；应直接用编译好的程序，不要将构建输出和捕获字节混在一起。
+
+```sh
+CLI=_build/native/debug/build/cmd/moonipmi/moonipmi.exe
+"$CLI" sdr reassemble-repository-record one-record.mrs1 raw > saved-record.bin
+"$CLI" fru reassemble one-inventory.mfi1 raw > saved-fru.bin
+"$CLI" sel decode-entry entry-request.bin entry-reply.bin raw > saved-entry.bin
+```
+
+Pass the FRU image to `fru inspect-slot` with the corresponding supplied
+snapshot files. `sdr readraw` takes the reassembled record as is, or multiple
+independently checked records collected by the caller for a single capture.
+`sel readraw` takes the 16-byte record separately. None of these commands
+follows a next ID, transforms capture order, or splices different snapshots.
+
+重组的 FRU 镜像可与调用者提供的同期文件一同传给 `fru inspect-slot`。`sdr readraw`
+接受单条重组记录或调用者独立核对后放入同期捕获的多条记录。SEL 条目始终用 `sel readraw`
+单独读取，不会跟读下一条、改动保存顺序或拼接不同期的快照。

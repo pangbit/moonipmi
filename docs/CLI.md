@@ -113,7 +113,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `sdr decode-thresholds <record-file> <request-file> <reply-file>` | Distinguish the saved reply's readable mask from the record's access declaration / 离线区别回复标示可读项与记录的访问声明 |
 | `sdr decode-event-status <record-file> <request-file> <reply-file>` | Inspect saved flags and optional raw masks, distinguishing latched from present-status format / 离线查看标志及实际掩码字节，区分闩锁与当前状态格式 |
 | `sdr reassemble-device-record <file>` | Reconstruct one saved Device SDR from consistent request/reply fragments / 从一致的已保存请求和回复分段重组一条 Device SDR |
-| `sdr reassemble-repository-record <file>` | Reconstruct one saved central repository record without a new reservation or traversal / 离线重组一条已保存的中心仓库记录，不预留或遍历 |
+| `sdr reassemble-repository-record <file> [raw]` | Reconstruct one saved central repository record without a new reservation or traversal; `raw` writes only the record bytes / 离线重组一条已保存的中心仓库记录，不预留或遍历；`raw` 仅输出记录字节 |
 | `sdr compare-captures <before-file> <after-file>` | Compare exact saved binary records and duplicate counts, not sensor or FRU identities / 离线逐字节核对快照与重复项，不关联传感器或 FRU 身份 |
 | `sdr decode-legacy-channel <file>` | Decode one saved version-01h/type-14h channel record, not present configuration or a route / 离线解码一条旧通道声明，不确认当前配置或选路 |
 | `host decode-capabilities <kind> <file>` | [Offline host-interface reply decoder](HOST_INTERFACE.md) for SSIF, KCS, SMIC or BT; no driver or network / 离线解码主机接口响应，不打开驱动或网络 |
@@ -138,12 +138,12 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `fru decode <file> [inventory\|power\|input\|power-signals\|rails\|rail-voltage\|system-guid\|management-names\|compatibility]` | Decode saved FRU inventory, ratings and declarations without a session or inferred asset identity / 离线解析清单、标称参数和声明，不建立会话或推断资产身份 |
 | `fru compare-identity <before-file> <after-file>` | Compare readable Product Area serial and asset tag in two saved images; unavailable fields are not comparable / 离线对照两份镜像中可读的产品序列号与资产标签，缺失或不可读不算未变 |
 | `fru inspect-slot <sdr-file> <sensor-request> <sensor-reply> <fru-request> <fru-reply> [<fru-image>]` | [Inspect one saved slot](../examples/power_supply_replacement/README.md#inspect-one-slot) with separate presence and FRU observations; no event or asset attribution / 离线查看一个槽位的独立在位与清单证据，不关联事件与资产 |
-| `fru reassemble <file>` | Inspect one complete FRU reconstructed from checked saved read pairs; no retry or source assertion / 离线核对保存的读取分段及完整清单，不重试或断言来源 |
+| `fru reassemble <file> [raw]` | Inspect one complete FRU reconstructed from saved read pairs; `raw` writes only the complete image / 离线核对保存的读取分段；`raw` 仅输出完整镜像 |
 | `sel` / `sel info` | Complete base information and optional read-only `0a/41` allocation metadata / 完整基础信息及可选只读 `0a/41` 分配信息 |
 | `sel list|elist [first|last <count>]` | Bounded repository-order output in text or CSV; first stops after the selected prefix, last validates the full traversal / 按仓库顺序输出文本或 CSV，first 在所选前缀后停止，last 校验完整遍历 |
 | `sel get <id>` | One `0a/43` read at the exact nonreserved ID, with raw bytes and decoded fields where available; no asset lookup / 按已知 ID 单条读取原始记录；识别的字段可解释，不关联资产 |
 | `sel readraw <file>` | Offline binary capture reader; credential-free text or raw CSV, with no BMC or asset lookups / 本地二进制日志的文本或原始 CSV，不需要凭据，也不查询 BMC 或资产 |
-| `sel decode-entry <request-file> <reply-file>` | Validate one saved whole entry exchange; don't infer identity or follow the next ID / 核对一对已保存整条读取报文，不推断身份或跟随下一条 |
+| `sel decode-entry <request-file> <reply-file> [raw]` | Validate one saved whole entry exchange; `raw` writes exactly one 16-byte record / 核对一对已保存整条读取报文；`raw` 仅输出一条 16 字节记录 |
 | `sel compare-captures <before-file> <after-file>` | Compare exact 16-byte rows one-for-one; duplicate counts are kept and IDs alone are not matched / 离线逐条核对完全相同的 16 字节记录，保留重复次数，不仅凭 ID 关联 |
 | `sel time get` | One `0a/48` read of the SEL clock with reference timestamp formatting / 单次 `0a/48` 读取事件日志时钟并按参考格式显示 |
 | `sel time utc-offset` | One `0A/5C` read of the current configured UTC offset; does not convert SEL history / 单次读取当前 SEL 时钟配置的 UTC 偏移，不转换历史记录 |

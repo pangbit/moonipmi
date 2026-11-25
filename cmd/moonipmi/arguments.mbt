@@ -18,7 +18,7 @@ enum Invocation {
   Help
   Version
   ReadSelCapture(String, csv~ : Bool)
-  ReadSavedSelEntry(String, String)
+  ReadSavedSelEntry(String, String, raw~ : Bool)
   CompareSelCaptures(String, String)
   ReadSdrCapture(String, csv~ : Bool)
   ReadSdrCalibration(String)
@@ -28,11 +28,11 @@ enum Invocation {
   ReadSavedSensorEventStatus(String, String, String)
   ReadSavedSensorReadingWithFactors(String, String, String, String, String)
   ReadDeviceSdrFragments(String)
-  ReadRepositorySdrFragments(String)
+  ReadRepositorySdrFragments(String, raw~ : Bool)
   ReadLegacySdrChannel(String)
   CompareSdrCaptures(String, String)
   ReadFruImage(String, FruImageView)
-  ReadSavedFruCapture(String)
+  ReadSavedFruCapture(String, raw~ : Bool)
   CompareFruIdentity(String, String)
   InspectSavedFruSlot(String, String, String, String, String, String?)
   ReadHostCapabilities(@ipmi.HostInterfaceKind, String)
@@ -478,13 +478,14 @@ fn invocation(args : Array[String]) -> Invocation raise {
     return ReadDeviceSdrFragments(command[2])
   }
   if command.length() >= 2 && command[0] == "sdr" && command[1] == "reassemble-repository-record" {
-    guard command.length() == 3 && !command[2].is_empty() else {
-      raise CliError("expected sdr reassemble-repository-record <file>")
+    let raw = command.length() == 4 && command[3] == "raw"
+    guard (command.length() == 3 || raw) && !command[2].is_empty() else {
+      raise CliError("expected sdr reassemble-repository-record <file> [raw]")
     }
     guard !remote_options && !csv else {
       raise CliError("sdr reassemble-repository-record accepts no BMC or CSV options")
     }
-    return ReadRepositorySdrFragments(command[2])
+    return ReadRepositorySdrFragments(command[2], raw~)
   }
   if command.length() >= 2 &&
     (command[0] == "sel" || command[0] == "sdr") &&
@@ -502,13 +503,15 @@ fn invocation(args : Array[String]) -> Invocation raise {
     return ReadSdrCapture(command[2], csv~)
   }
   if command.length() >= 2 && command[0] == "sel" && command[1] == "decode-entry" {
-    guard command.length() == 4 && !command[2].is_empty() && !command[3].is_empty() else {
-      raise CliError("expected sel decode-entry <request-file> <reply-file>")
+    let raw = command.length() == 5 && command[4] == "raw"
+    guard (command.length() == 4 || raw) && !command[2].is_empty() &&
+      !command[3].is_empty() else {
+      raise CliError("expected sel decode-entry <request-file> <reply-file> [raw]")
     }
     guard !remote_options && !csv else {
       raise CliError("sel decode-entry accepts no BMC or CSV options")
     }
-    return ReadSavedSelEntry(command[2], command[3])
+    return ReadSavedSelEntry(command[2], command[3], raw~)
   }
   if command.length() >= 2 &&
     (command[0] == "sel" || command[0] == "sdr") &&
@@ -551,13 +554,14 @@ fn invocation(args : Array[String]) -> Invocation raise {
     return ReadFruImage(command[2], view)
   }
   if command.length() >= 2 && command[0] == "fru" && command[1] == "reassemble" {
-    guard command.length() == 3 && !command[2].is_empty() else {
-      raise CliError("expected fru reassemble <file>")
+    let raw = command.length() == 4 && command[3] == "raw"
+    guard (command.length() == 3 || raw) && !command[2].is_empty() else {
+      raise CliError("expected fru reassemble <file> [raw]")
     }
     guard !remote_options && !csv else {
       raise CliError("fru reassemble accepts no BMC or CSV options")
     }
-    return ReadSavedFruCapture(command[2])
+    return ReadSavedFruCapture(command[2], raw~)
   }
   if command.length() >= 2 &&
     command[0] == "fru" &&

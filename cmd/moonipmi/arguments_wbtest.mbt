@@ -900,8 +900,12 @@ test "CLI parses local SDR captures without BMC options" {
     fail("expected a captured Device SDR fragment stream")
   }
   guard invocation(["sdr", "reassemble-repository-record", "saved central pairs.bin"])
-    is ReadRepositorySdrFragments("saved central pairs.bin") else {
+    is ReadRepositorySdrFragments("saved central pairs.bin", raw=false) else {
     fail("expected a captured central SDR repository fragment stream")
+  }
+  guard invocation(["sdr", "reassemble-repository-record", "saved central pairs.bin", "raw"])
+    is ReadRepositorySdrFragments("saved central pairs.bin", raw=true) else {
+    fail("expected binary output from a saved central SDR record")
   }
   for
     args in [
@@ -952,8 +956,12 @@ test "CLI parses local FRU images without BMC options" {
   }
   assert_eq(path, "some image.bin")
   guard invocation(["fru", "reassemble", "saved reads.bin"])
-    is ReadSavedFruCapture("saved reads.bin") else {
+    is ReadSavedFruCapture("saved reads.bin", raw=false) else {
     fail("expected saved FRU read pairs")
+  }
+  guard invocation(["fru", "reassemble", "saved reads.bin", "raw"])
+    is ReadSavedFruCapture("saved reads.bin", raw=true) else {
+    fail("expected binary output from a saved FRU inventory")
   }
   guard invocation(["fru", "decode", "image.bin", "rails"])
     is ReadFruImage(_, DcRails) else {
@@ -996,6 +1004,8 @@ test "CLI parses local FRU images without BMC options" {
       ["fru", "reassemble", "x", "y"],
       ["-E", "fru", "reassemble", "x"],
       ["-c", "fru", "reassemble", "x"],
+      ["-c", "fru", "reassemble", "x", "raw"],
+      ["fru", "reassemble", "", "raw"],
     ] {
     let result = Ok(invocation(args)) catch { error => Err(error) }
     guard result is Err(_) else {
@@ -1293,8 +1303,12 @@ test "CLI parses local SEL captures without BMC options" {
   }
   assert_eq(path, "some log.bin")
   guard invocation(["sel", "decode-entry", "saved request.bin", "saved reply.bin"])
-    is ReadSavedSelEntry("saved request.bin", "saved reply.bin") else {
+    is ReadSavedSelEntry("saved request.bin", "saved reply.bin", raw=false) else {
     fail("expected one saved SEL logical exchange")
+  }
+  guard invocation(["sel", "decode-entry", "saved request.bin", "saved reply.bin", "raw"])
+    is ReadSavedSelEntry("saved request.bin", "saved reply.bin", raw=true) else {
+    fail("expected binary output from a saved whole SEL entry")
   }
   for
     args in [
@@ -1307,6 +1321,8 @@ test "CLI parses local SEL captures without BMC options" {
       ["sel", "decode-entry", "req", "", "reply"],
       ["-E", "sel", "decode-entry", "req", "reply"],
       ["-c", "sel", "decode-entry", "req", "reply"],
+      ["-E", "sel", "decode-entry", "req", "reply", "raw"],
+      ["sel", "decode-entry", "req", "reply", "binary"],
     ] {
     let result = Ok(invocation(args)) catch { error => Err(error) }
     guard result is Err(_) else {

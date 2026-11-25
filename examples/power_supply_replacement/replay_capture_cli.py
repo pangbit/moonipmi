@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import struct
 import subprocess
 import tempfile
 
@@ -49,7 +50,10 @@ def main():
     assert set(inventory["snapshots"]) == set(sel_snapshots) == set(SEL_DESCRIPTIONS)
 
     def invoke(*args):
-        return subprocess.run([str(cli), *map(str, args)], capture_output=True, text=True,
+        return invoke_cli(*args, text=True)
+
+    def invoke_cli(*args, text):
+        return subprocess.run([str(cli), *map(str, args)], capture_output=True, text=text,
                               env={"PATH": os.environ["PATH"], "LC_ALL": "C", "TZ": "UTC"}, timeout=10)
 
     def run(*args):
@@ -144,6 +148,60 @@ def main():
             result = invoke(*args)
             require(result.returncode == 1 and not result.stdout and diagnostic in result.stderr,
                     "invalid slot selection accepted or produced partial output")
+
+        def write(name, data):
+            path = base / name
+            path.write_bytes(data)
+            return path
+
+        def exact_raw(args, wanted):
+            result = invoke_cli(*args, "raw", text=False)
+            require((result.returncode, result.stderr, result.stdout) == (0, b"", wanted),
+                    "validated raw output changed bytes or included text: " + " ".join(map(str, args)))
+            return result.stdout
+
+        def framed_pair(request, reply):
+            return request + struct.pack("<H", len(reply)) + reply
+
+        assembled_sdr = b""
+        for index, record in enumerate(sdr_records):
+            record_id = int.from_bytes(record[:2], "little")
+            next_id = sdr_records[index + 1][:2] if index + 1 < len(sdr_records) else b"\xff\xff"
+            payload = b"MRS1"
+            for offset, chunk in ((0, record[:5]), (5, record[5:])):
+                payload += framed_pair(struct.pack("<HHBB", 0xabcd, record_id, offset, len(chunk)),
+                                       b"\x00" + next_id + chunk)
+            assembled_sdr += exact_raw(("sdr", "reassemble-repository-record", write("record pair.capture", payload)),
+                                       record)
+        exported_sdr = write("reassembled SDR.bin", assembled_sdr)
+        require(assembled_sdr == prior_slot[0].read_bytes(), "reassembled SDR file differs from the original")
+        raw_fru = fru_image.read_bytes()
+        fru_pairs = b"MFI1" + framed_pair(b"\x0a", prior_slot[-1].read_bytes()[2:])
+        for offset in range(0, len(raw_fru), 9):
+            chunk = raw_fru[offset:offset + 9]
+            fru_pairs += framed_pair(struct.pack("<BHB", 10, offset, len(chunk)),
+                                     b"\x00" + bytes([len(chunk)]) + chunk)
+        exported_fru = write("reassembled FRU.bin", exact_raw(
+            ("fru", "reassemble", write("inventory pairs.capture", fru_pairs)), raw_fru))
+        require(run(*slot_command, exported_sdr, *prior_slot[1:], exported_fru) ==
+                run(*slot_command, *prior_slot, fru_image),
+                "slot workflow differed after reassembling the saved SDR and FRU data")
+
+        recorded_sel = (base / "original/sel.bin").read_bytes()
+        selected_sel = write("selected SEL request.bin", b"\x28\x43\x00\x00" + recorded_sel[:2] + b"\x00\xff")
+        sel_reply = b"\x2c\x43\x00\xff\xff" + recorded_sel
+        exported_sel = write("reassembled SEL.bin", exact_raw(
+            ("sel", "decode-entry", selected_sel, write("selected SEL reply.bin", sel_reply)), recorded_sel))
+        require(run("sel", "readraw", exported_sel) == run("sel", "readraw", base / "original/sel.bin"),
+                "the reassembled SEL record differed in standalone replay")
+        for args in (
+            ("sdr", "reassemble-repository-record", write("broken SDR.capture", payload[:-1])),
+            ("fru", "reassemble", write("broken FRU.capture", fru_pairs[:-1])),
+            ("sel", "decode-entry", selected_sel, write("broken SEL reply.bin", sel_reply[:-1])),
+        ):
+            malformed = invoke_cli(*args, "raw", text=False)
+            require(malformed.returncode == 1 and not malformed.stdout and malformed.stderr,
+                    "incomplete saved exchange emitted binary output")
 
         template = next(record for record in sdr_records if record[3] == 0x11)
         probes = []
@@ -403,6 +461,7 @@ def main():
         print(text)
     print("PASS: four synthetic snapshots, three local capture readers, no identity inferred from SEL.")
     print("PASS: ten saved slot inspection cases; presence and inventory remain independent.")
+    print("PASS: reassembled FRU/SDR/SEL bytes feed the normal local readers; incomplete inputs emit no bytes.")
     print("PASS: seven saved FRU identity comparison cases; no inferred location or replacement.")
     print("PASS: five saved FRU locator cases; raw CSV and conservative local ID labels.")
     print("PASS: five saved SEL capture comparison cases; no inferred event or asset identity.")

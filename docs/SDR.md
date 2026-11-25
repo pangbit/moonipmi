@@ -152,7 +152,7 @@ that a live repository is unchanged. SDK: `decode_device_sdr_fragment_capture(by
 两字节小端回复长度，以及含完成码的回复。严格核对固定记录号、连续偏移、同一个非零续读预留号
 和完整长度；任一段不一致不返回部分结果。它不预留或访问控制器，也不验证来源和现有仓库状态。
 
-`sdr reassemble-repository-record <file>` instead inspects one saved
+`sdr reassemble-repository-record <file> [raw]` instead inspects one saved
 central repository Get SDR exchange series (`0A/23`, IPMI §33.12).
 It uses a separate `MRS1` local wrapper with the same per-pair encoding
 as `MDS1`. The first successful reply must contain a complete header.
@@ -162,11 +162,15 @@ a stable next ID and one nonzero reservation. A zero initial reservation
 is allowed as specified; a recorded nonzero initial value must match every
 continuation. A cancelled reservation, extra pair or truncated record fails
 without output or retry. No reservation is made, next ID followed or
-source verified. SDK: `decode_sdr_repository_fragment_capture(bytes)`.
+source verified. The optional final `raw` emits only the complete
+version-`51h` record on stdout. Use it as an input to `sdr readraw`;
+reported selectors and reply framing are not part of those bytes.
+SDK: `decode_sdr_repository_fragment_capture(bytes)`.
 
 该入口仅从专用 `MRS1` 本地封装重组一条中心 SDR 仓库记录。首包需有完整头，区分首条/末条
 选择器和真实记录号；续读遵循真实记录号、连续偏移、同一非零预留号及相同 next 字段。
 取消预留、记录残缺或有额外段直接失败，不重试、不做新预留或访问控制器。
+末尾添加 `raw` 时，仅输出完整 `51h` 记录字节，可供 `sdr readraw` 读取。
 
 `sdr decode-legacy-channel <file>` inspects one explicitly selected 16-byte
 IPMI 1.0 BMC Message Channel Info record (version `0x01`, type `0x14`,

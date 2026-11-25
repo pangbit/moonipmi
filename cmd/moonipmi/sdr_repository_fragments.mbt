@@ -1,8 +1,12 @@
 ///|
-async fn run_sdr_repository_fragment_decode(path : String) -> Unit {
+async fn run_sdr_repository_fragment_decode(path : String, raw~ : Bool) -> Unit {
   let data = read_local_capture(path, 3124L, "saved SDR repository capture")
   let result = @ipmi.decode_sdr_repository_fragment_capture(data)
-  write_saved_repository_record(result, "Saved SDR repository record")
+  if raw {
+    @stdio.stdout.write(result.record.captured_bytes())
+  } else {
+    write_saved_repository_record(result, "Saved SDR repository record")
+  }
 }
 
 ///|
