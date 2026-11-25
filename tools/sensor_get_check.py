@@ -38,6 +38,8 @@ def main():
     memory_record = named_compact(8, 0x0c, memory_name)
     unit_name = b"Power Domain"
     unit_record = named_compact(0x13, 0x09, unit_name)
+    firmware_name = b"Boot Progress"
+    firmware_record = named_compact(7, 0x0f, firmware_name)
     leading_metadata = [bytes.fromhex(row) for row in fixtures["named-metadata-first"]["sdr_records"]]
 
     def declared(access, *, owner=0x20, record_id=None, number=0x42):
@@ -83,6 +85,8 @@ def main():
         "compact-memory-reserved": ([memory_record], (0, b"\x00\xc0\x01\x0c"), None, memory_name.decode()),
         "compact-power-unit": ([unit_record], (0, b"\x00\xc0\x11\x00"), None, unit_name.decode()),
         "compact-power-unit-reserved": ([unit_record], (0, b"\x00\xc0\x11\x01"), None, unit_name.decode()),
+        "compact-firmware": ([firmware_record], (0, b"\x00\xc0\x04"), None, firmware_name.decode()),
+        "compact-firmware-reserved": ([firmware_record], (0, b"\x00\xc0\x0c"), None, firmware_name.decode()),
     }
 
     def exchanges(_fixture, snapshot, _command):
@@ -177,12 +181,14 @@ def main():
             ("compact-memory-reserved", ("[0xc01]",)),
             ("compact-power-unit", ("[Power unit powered off or down]", "[Power unit input lost]")),
             ("compact-power-unit-reserved", ("[0x111]",)),
+            ("compact-firmware", ("[Firmware progress]",)),
+            ("compact-firmware-reserved", ("[0xc]",)),
         ):
             result = run(state)
             labels = tuple(line.strip() for line in result.stdout.splitlines() if line.strip().startswith("["))
             if (result.returncode, result.stderr, labels) != (0, "", expected) or "Entity Presence:" in result.stdout:
                 raise SystemExit(str(result))
-    print("Passed 30 in-memory native sensor get cases; no new route or writes.")
+    print("Passed 32 in-memory native sensor get cases; no new route or writes.")
 
 
 if __name__ == "__main__":

@@ -275,6 +275,15 @@ socket, current state or vendor-defined extension bytes.
 处理器事件复用 Compact 原有 0–12 类别，包括启动故障、过热跳闸、节流及机器检查；
 不据此判断具体 CPU 插槽、当前状态或厂商附加字节。
 
+System Firmware Progress (`0x0F/0x6F`) distinguishes a reported POST error,
+hang, or progress in SEL and SDR. Detailed SEL output interprets only a
+standard, explicitly tagged Event Data 2 extension. Unsupported offsets,
+reserved codes, OEM fields, and untagged values stay raw. A detail is
+historical evidence, not a current check of firmware or hardware.
+
+系统固件进度事件区分 POST 错误、卡住和进度。SEL 详情只解释明确标记为标准扩展的 Event Data 2；
+保留未标记、保留和厂商字段原值，不当成对当前固件或硬件的确认。
+
 默认最多 256 条、整体 10 秒；范围为 1..4096 条（每条 16 字节）与 1..60000 毫秒。
 读取前先检查记录数。完整记录使用零预留 ID，不执行预留、清除、删除、添加、修复或改时间。
 空仓库返回空数组。检查记录身份、重复 ID、长度、数量，以及结束时的信息计数/添加/删除时间。

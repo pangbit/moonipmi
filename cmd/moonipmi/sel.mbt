@@ -451,6 +451,9 @@ fn sel_get_text(record : @ipmi.SelRecord, csv : Bool) -> Bytes raise {
       }
       sel_text(output, "Event Qualifier  : \{detail}\n")
     }
+    if event.firmware_detail() is Some(detail) {
+      sel_text(output, "Firmware Detail  : \{detail}\n")
+    }
   }
   Bytes::from_array(output)
 }

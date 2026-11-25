@@ -1415,6 +1415,7 @@ pub struct SelEvent {
 }
 pub fn SelEvent::discrete_description(Self) -> String?
 pub fn SelEvent::equal(Self, Self) -> Bool
+pub fn SelEvent::firmware_detail(Self) -> String?
 pub fn SelEvent::generic_context(Self) -> SelGenericEventContext?
 pub fn SelEvent::not_equal(Self, Self) -> Bool
 pub fn SelEvent::psu_configuration_issue(Self) -> SelPsuConfigurationIssue?

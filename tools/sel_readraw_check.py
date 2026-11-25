@@ -167,6 +167,20 @@ def main():
               "Event Direction  : Deasserted" in processor_result.stdout and
               processor_reserved.hex() in processor_result.stdout and "Event Data       : cc1781" in processor_result.stdout,
               processor_result)
+        firmware = raw[:10] + b"\x0f\x36\x6f"
+        reports = [firmware + data for data in (
+            b"\xc0\x0b\x23", b"\xc1\x19\x23", b"\xc2\x14\x23",
+            b"\x82\x14\x23", b"\xc2\x15\x23", b"\x02\x14\x23", b"\xc5\x14\x23",
+        )]
+        firmware_result = run(make("firmware-events.bin", b"".join(reports)))
+        check((firmware_result.returncode, firmware_result.stderr) == (0, "") and
+              [line for line in firmware_result.stdout.splitlines() if line.startswith("Firmware Detail")] ==
+              ["Firmware Detail  : Firmware reported BIOS ROM corruption",
+               "Firmware Detail  : Initializing the primary CPU",
+               "Firmware Detail  : Initializing the system board"] and
+              firmware_result.stdout.count("Description      : Firmware progress") == 4 and
+              all(report.hex() in firmware_result.stdout for report in reports),
+              firmware_result)
         empty = run(make("empty.bin", b""))
         check((empty.returncode, empty.stdout, empty.stderr) == (0, "", "SEL capture is empty\n"), empty)
         limit = run(make("maximum.bin", raw * 4096), "-c")
@@ -188,7 +202,7 @@ def main():
             result = run(path, *options)
             check(result.returncode == 1 and not result.stdout and expected in result.stderr, result)
         assert capture.read_bytes() == raw + opaque
-    print("Passed 25 native SEL file cases; no credentials, BMC connection, or file modification.")
+    print("Passed 26 native SEL file cases; no credentials, BMC connection, or file modification.")
 
 
 if __name__ == "__main__":
