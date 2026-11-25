@@ -134,6 +134,7 @@ enum ReadCommand {
   ChannelInfo(Int32)
   ChannelPayloadSupport(Int32)
   ChannelPayloadVersion(Int32, @ipmi.StandardPayload)
+  SolStatus
   ChannelGetCiphers(@ipmi.CipherPayload, Int32)
   ChannelAuthCapabilities(Int32, Int32)
   DcmiDiscover
@@ -524,6 +525,9 @@ fn invocation(args : Array[String]) -> Invocation raise {
     command[1] == "info" &&
     command[2] == "handle" {
     SessionHandle(session_number(command[3]))
+  } else if command.length() == 2 && command[0] == "sol" && command[1] == "status" {
+    guard !csv else { raise CliError("sol status does not support CSV") }
+    SolStatus
   } else if command.length() == 3 && command[0] == "channel" && command[1] == "payload-support" {
     ChannelPayloadSupport(payload_channel_selector(command[2]))
   } else if command.length() == 4 && command[0] == "channel" && command[1] == "payload-version" {
@@ -909,6 +913,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | ChannelInfo(_)
     | ChannelPayloadSupport(_)
     | ChannelPayloadVersion(_, _)
+    | SolStatus
     | ChannelGetCiphers(_, _)
     | ChannelAuthCapabilities(_, _)
     | DcmiDiscover

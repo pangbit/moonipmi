@@ -159,6 +159,20 @@ configuration changes remain outside this CLI.
 后续 access 失败和畸形套件记录继续采用上述无部分输出策略。`authcap`、`setaccess` 及所有配置修改
 均不在本 CLI 范围内。
 
+## SOL payload status / SOL 负载状态
+
+`sol status` uses the existing session for one Get Payload Activation
+Status read for SOL (`06/4A`, IPMI §24.4). It reports simultaneous capacity
+and all 16 activation positions. Capacity is not the highest instance ID;
+zero in the capacity field is reserved, not proof a payload is unsupported.
+If the reported active count exceeds the reported capacity, both values are
+preserved. The CLI does not activate or deactivate SOL, identify session
+owners or contact other addresses. SDK: `Client::sol_payload_status()`.
+Synthetic CLI check: `python3 tools/sol_payload_status_check.py`.
+
+`sol status` 沿用现有会话只读取一次 SOL 状态，分别显示同时容量与全部 16 个实例位。容量不是
+最大实例编号，原始零是保留值。数量矛盾时保留原报告，不激活、停止或查询任何活跃实例拥有者。
+
 ## Validation / 验证
 
 After building the [pinned unpatched reference](IPMITOOL_REFERENCE.md):

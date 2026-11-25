@@ -241,6 +241,23 @@ test "CLI FRU area metadata accepts one local nonreserved ID only" {
 }
 
 ///|
+test "CLI supports a SOL status read without instance or mutation options" {
+  let prefix = ["-E", "-Hfixture.invalid", "-Ufixture"]
+  guard invocation(prefix + ["sol", "status"]) is Read(_, SolStatus) else {
+    fail("expected one read-only SOL status query")
+  }
+  for args in [
+    ["sol", "status", "1"],
+    ["sol", "activate"],
+    ["sol", "deactivate"],
+    ["-c", "sol", "status"],
+  ] {
+    let result = Ok(invocation(prefix + args)) catch { error => Err(error) }
+    assert_true(result is Err(_))
+  }
+}
+
+///|
 test "CLI channel payload support accepts an explicit nonreserved selector" {
   let opts = ["-E", "-Hfixture.invalid", "-Ufixture"]
   for (label, expected) in [("0", 0), ("11", 11), ("0x0e", 14), ("15", 15)] {
