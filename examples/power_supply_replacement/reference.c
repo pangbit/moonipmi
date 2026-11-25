@@ -15,6 +15,8 @@ struct snapshot { struct blob reading, fru; uint8_t fru_completion; };
 int verbose, csv_output;
 static const struct snapshot *snapshot;
 static unsigned sensor_reads, fru_info_reads;
+static int exporting_fru;
+static size_t exported_bytes;
 
 static void require(int condition) {
     if (!condition) {
@@ -25,7 +27,7 @@ static void require(int condition) {
 
 static int deny_interface_open(struct ipmi_intf *intf) {
     (void)intf;
-    fputs("offline SEL adapter attempted to open an interface\n", stderr);
+    fputs("in-memory reference adapter attempted to open an interface\n", stderr);
     exit(2);
 }
 
@@ -42,6 +44,9 @@ static struct ipmi_rs *respond(struct ipmi_intf *intf, struct ipmi_rq *request) 
     int length = request->msg.data_len;
     require(intf->target_addr == 0x20 && intf->target_channel == 0 &&
             intf->target_lun == 0 && request->msg.lun == 0);
+    if (exporting_fru)
+        require(request->msg.netfn == 0x0a &&
+                (request->msg.cmd == 0x10 || request->msg.cmd == 0x11));
     memset(&reply, 0, sizeof(reply));
     switch (request->msg.netfn << 8 | request->msg.cmd) {
     case 0x0601:
@@ -96,6 +101,10 @@ static struct ipmi_rs *respond(struct ipmi_intf *intf, struct ipmi_rq *request) 
         require(length == 4 && data[0] == 10 && snapshot->fru_completion == 0);
         unsigned offset = data[1] | ((unsigned)data[2] << 8);
         require(offset + data[3] <= snapshot->fru.size);
+        if (exporting_fru) {
+            require(data[3] != 0 && exported_bytes == offset);
+            exported_bytes += data[3];
+        }
         reply.data[0] = data[3];
         memcpy(reply.data + 1, snapshot->fru.data + offset, data[3]);
         reply.data_len = 1 + data[3];
@@ -122,12 +131,19 @@ int main(int argc, char **argv) {
     require(index < sizeof(snapshots) / sizeof(snapshots[0]));
     snapshot = &snapshots[index];
     struct ipmi_intf intf = { .name = "memory", .my_addr = 0x20, .target_addr = 0x20,
-                              .max_response_data_size = 32, .sendrecv = respond };
+                              .max_response_data_size = 32, .open = deny_interface_open, .sendrecv = respond };
     int status;
     if (strcmp(argv[2], "sdr") == 0) {
         require(argc == 5 && strcmp(argv[3], "elist") == 0 && strcmp(argv[4], "all") == 0);
         status = ipmi_sdr_main(&intf, 2, argv + 3);
         require(sensor_reads == 1 && fru_info_reads == 0);
+    } else if (argc == 6 && strcmp(argv[2], "fru") == 0 &&
+               strcmp(argv[3], "read") == 0 && strcmp(argv[4], "10") == 0) {
+        /* The runner supplies a new temporary output path and a complete
+           synthetic byte-access image or an Area Info failure. */
+        exporting_fru = 1;
+        status = ipmi_fru_main(&intf, 3, argv + 3);
+        require(sensor_reads == 0 && fru_info_reads == 1 && exported_bytes == snapshot->fru.size);
     } else {
         require(argc == 4 && strcmp(argv[2], "fru") == 0 && strcmp(argv[3], "print") == 0);
         status = ipmi_fru_main(&intf, 1, argv + 3);

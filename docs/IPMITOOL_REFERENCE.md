@@ -88,6 +88,40 @@ validation, malformed-file or OEM coverage, or device interoperability.
 空文件两边均零退出且 stdout 为空，只有 MoonIPMI 向 stderr 提示 `SEL capture is empty`。
 这是字段映射对照，不代表格式字节一致、上游完整 CLI 启动、坏文件/OEM 或设备互操作已经验证。
 
+<a id="saved-fru-reference"></a>
+
+### Complete synthetic FRU images / 完整合成 FRU 镜像
+
+Using the same retained evidence and pinned profile, compare the original
+and replacement image bytes:
+
+用同一份保留凭证和固定 profile 核对原件与更换件的完整镜像字节：
+
+```sh
+python3 tools/saved_fru_reference_check.py \
+  --expect-commit "$commit" --evidence-dir "_build/offline-$commit" \
+  --reference-profile _build/ipmitool-reference/profile.json \
+  --output "_build/saved-fru-reference-$commit.json"
+```
+
+The adapter dispatches only the pinned `fru read` handler with in-memory
+Area Info and Read FRU Data replies. The reference can write only the newly
+chosen test file in the runner's temporary directory; it is never run with
+a real transport. Each complete byte-access image is validated by MoonIPMI
+first and then compared byte for byte, regardless of the tools' chunk sizes.
+If Area Info returns `0xcb`, neither produces an image. The reference handler
+returns zero silently, while `fru reassemble ... raw` reports completion
+203 and exits one with no output bytes. The check does not exercise partial
+or interrupted reads, word access on the reference, upstream CLI startup,
+or any FRU write.
+
+适配器只运行固定的 `fru read` 处理函数，Area Info 和 Read FRU Data 均从内存返回。
+参考实现只向运行器新建的临时测试路径写文件，不用真实传输。每份完整 byte-access 镜像
+先由 MoonIPMI 验证，再逐字节核对，不要求各自分段速度或大小一致。
+Area Info 返回 `0xcb` 时两边都没有镜像；参考安静地零退出，MoonIPMI 在 stderr
+报告完成码 203、退出 1 且没有字节输出。未运行半截、读中断、参考端 word access、
+上游完整 CLI 启动或任何 FRU 写入。
+
 ## Leaf inventory and actual evidence / 叶项及实际证据
 
 Local validation on 2026-11-11: macOS 27.2 arm64, Apple clang 21.0.0, OpenSSL 3.6.3, autoconf 2.72, automake 1.18.1. This is not Linux/other-platform evidence; consult the new CI run for those results.

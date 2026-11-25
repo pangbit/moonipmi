@@ -663,6 +663,9 @@ validated image on stdout for `fru decode` or `fru inspect-slot`.
 The command does not create files, retry, follow a locator, contact a device
 or establish the saved image's origin.
 SDK: `decode_fru_read_capture(bytes)`.
+The [pinned in-memory FRU comparison](IPMITOOL_REFERENCE.md#saved-fru-reference)
+checks complete synthetic byte-access images and the no-image exit difference
+for a saved Area Info failure, without connecting to a device.
 
 `sel` and `sel info` print every base field, including computed percentage,
 capability timestamps and supported-command text. If allocation information is
