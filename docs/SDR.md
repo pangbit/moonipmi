@@ -50,11 +50,16 @@ The pure SDK entry is `decode_sdr_capture`. Pass the native CLI to
   `sensor.linear_value(raw)` applies the shared linear conversion to a raw setting
   independently of current reading availability. No threshold-setting command is
   provided.
-- `sensor.value(reading)` converts linear Full threshold sensors with
-  `(M*x + B*10^Bexp)*10^Rexp`, including unsigned, one's complement and two's
-  complement raw bytes, signed 10-bit M/B and signed four-bit exponents. Compact
-  and non-analog/discrete records do not invent numeric values. Nonlinear/OEM
-  conversions return `Unsupported`; Get Sensor Reading Factors is not implemented.
+- `sensor.value(reading)` converts Full analog threshold sensors by applying the
+  selected fixed linearization to `(M*x + B*10^Bexp)*10^Rexp`. This includes the
+  identity function and codes 0x01–0x0B (logs, exponentials, reciprocal,
+  powers and roots), with unsigned, one's complement and two's complement raw
+  bytes, signed M/B and exponents. See [IPMI v2.0 rev. 1.1 E7 §§36.3, 43.1](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf).
+  `sensor.engineering_value(raw)` provides the fixed conversion without an
+  availability state; `sensor.linear_value(raw)` remains linear-only. Invalid
+  domains, overflow and exponential underflow do not become readings. Compact,
+  discrete and unavailable data do not invent values. Dynamic/OEM factors and
+  Get Sensor Reading Factors remain unsupported.
 - `sensor.state(reading)` returns the six threshold bits or the 15-bit discrete
   event mask. A missing status byte is not a healthy state; the optional high
   discrete byte defaults to zero. Unavailable and scanning-disabled results remain
@@ -79,8 +84,9 @@ The pure SDK entry is `decode_sdr_capture`. Pass the native CLI to
 - `client.read_sensor_thresholds(sensor)` 通过 Get Sensor Thresholds（`04/27`）严格读取七字节响应，
   保留六项原始设置值及 readable 掩码；`sensor.linear_value(raw)` 在不依赖当前读数可用性的情况下
   复用线性换算。不提供阈值设置命令。
-- Full 阈值记录支持上述线性公式、无符号/反码/补码读数、带符号 M/B 和指数。
-  Compact 或离散记录不伪造模拟量；非线性/OEM 返回 `Unsupported`，未实现动态读取换算因子。
+- Full 模拟阈值记录支持在 M/B 和指数换算后应用 0x00–0x0B 固定函数，并按无符号/反码/补码处理原始值。
+  `engineering_value` 可单独换算；`linear_value` 仍只处理线性。无效定义域、溢出和指数下溢
+  不会产生读数；Compact、离散及不可用内容不伪造模拟量，动态/OEM 换算因子未实现。
 - 状态保留六位阈值或十五位离散掩码；缺少状态不等于正常，可选离散高字节缺失按零处理。
   不可用与停扫分开，只有事件消息关闭仍可读。阈值严重度保留完整掩码；常见存在、入侵、电源事件
   可查询名称，未知返回 `None`。离散状态不能直接等同整体健康。
@@ -223,14 +229,17 @@ locator in the first matching position produces no row and triggers neither a
 sensor read nor a FRU read. The CLI validates supported records before
 requesting any selected sensor value. Run `python3 tools/sdr_read_check.py` to
 reproduce the mixed-repository cases without a BMC.
-Default text and `-c` CSV output match the reference. A missing name reports an
+For the compared linear cases, default text and `-c` CSV match the reference. A missing name reports an
 error, continues with later names and produces a failing final exit. Compact,
 unavailable and scanning-disabled readings produce no row; a readable Full
 discrete sensor produces the reference diagnostic without changing a successful
 exit. Completion failures and short Full readings are skipped like the reference;
 transport errors remain fail-closed and extra reading bytes are a strict local
 boundary. Empty repositories return no rows and are never rebuilt, deliberately
-avoiding ipmitool 1.8.19's rebuild attempt.
+avoiding ipmitool 1.8.19's rebuild attempt. In synthetic checks, named analog
+reads also support the fixed formulas with the same Get Sensor Reading request.
+Undefined or unrepresentable values produce a diagnostic and failing exit,
+not zero, NaN or infinity. Other list/get views remain linear-only.
 
 `cmd/moonipmi` 支持 `sdr info`、`sdr list [all|full|compact|event]`、`sdr elist [all|full|compact|event|fru]`、`sdr type [name]`、`sdr entity <id>[.<instance>]`、`sdr get <name>`、`sensor list` 与
 `sensor reading <id>...`。`sdr info` 单次读取并输出全部参考字段，包括空间特殊值、操作位和
@@ -281,10 +290,11 @@ Full 或 Compact 传感器读一次，Event-Only 行只取元数据。默认输�
 `sensor reading` 一次遍历且仅读取命名传感器，名称大小写敏感，保留重复名称及首个同名记录。
 清单可混列 Full/Compact 传感器与 FRU 定位记录。若首个同名项为定位记录，不读取传感器或 FRU，也不输出该行。
 读取前仍校验记录；合成复验运行 `python3 tools/sdr_read_check.py`。
-默认文本和 `-c` CSV 均对齐参考。名称缺失会报错、继续处理后续名称并以失败退出；Compact、不可用和
+已对照的线性用例中，默认文本和 `-c` CSV 均对齐参考。名称缺失会报错、继续处理后续名称并以失败退出；Compact、不可用和
 停扫读数不输出记录，可读 Full 离散传感器输出参考诊断但不改变成功退出。完成码失败和 Full 短读按参考
 跳过；传输错误仍中止，多余读数字节为严格本地边界。空仓库不输出记录且绝不重建，有意不执行
-ipmitool 1.8.19 的重建路径。
+ipmitool 1.8.19 的重建路径。按名读取的固定函数使用同一个只读请求；
+无法表示的值报错退出，不显示为零、NaN 或无穷。其余 list/get 入口仍限线性换算。
 
 Reproduce the entity-selection checks on synthetic records, without a BMC: 用合成记录复验实体筛选，无需连接 BMC：
 
@@ -405,13 +415,13 @@ Compact 的 `sensor list` 将 `01 00` 显示为 `0x0100`，不同于库中小端
 运行器断言这两种真实表示。
 
 Calibration accuracy/tolerance, non-ASCII ID decoding, Device SDRs, bridged
-sensors, shared-record expansion, OEM/nonlinear factors, full vendor event
+sensors, shared-record expansion, dynamic/OEM factors, full vendor event
 tables, `sensor get`, threshold writes and unfiltered non-CSV list output remain outside
 this subset. The original fixture reports no readable dynamic thresholds; the
 direct CLI checker separately supplies each readable bit and real setting values.
 Threshold **writes** are not implemented. Go-ipmi is not part of this comparison.
 
-本阶段不含精度/容差、非 ASCII 名称解码、Device SDR、桥接、共享记录展开、OEM/非线性因子、
+本阶段不含精度/容差、非 ASCII 名称解码、Device SDR、桥接、共享记录展开、动态/OEM 因子、
 完整厂商事件表、`sensor get`、阈值写入及未筛选清单的非 CSV 输出。原 fixture 默认报告无可读动态阈值，
 直接 CLI 检查器另行覆盖每个 readable 位及真实设置值；阈值**写入**仍未实现。
 此对照不包括 go-ipmi。

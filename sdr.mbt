@@ -295,9 +295,52 @@ pub fn SdrSensor::linear_value(self : SdrSensor, raw : Byte) -> Double? {
 }
 
 ///|
-/// Convert common linear Full threshold sensors: (M*x+B*10^Bexp)*10^Rexp.
-/// Compact/discrete sensors never invent an analog value. Nonlinear/OEM factors
-/// are explicitly unsupported; unavailable readings are never replaced by zero.
+fn convert_fixed_raw(
+  analog_format : Int32,
+  conversion : SensorConversion,
+  raw : Int32,
+) -> Double? {
+  let x = convert_linear_raw(analog_format, conversion, raw)
+  // IPMI v2.0 rev. 1.1, sections 36.3 and 43.1: apply L after the result scale.
+  let value = match conversion.linearization {
+    0 => x
+    1 if x > 0.0 => @math.ln(x)
+    2 if x > 0.0 => @math.log10(x)
+    3 if x > 0.0 => @math.log2(x)
+    4 => @math.exp(x)
+    5 => @math.pow(10.0, x)
+    6 => @math.pow(2.0, x)
+    7 if x != 0.0 => 1.0 / x
+    8 => x * x
+    9 => x * x * x
+    10 if x >= 0.0 => x.sqrt()
+    11 => @math.cbrt(x)
+    _ => return None
+  }
+  let exponential = conversion.linearization >= 4 && conversion.linearization <= 6
+  // An exponential rounded to zero is outside the representable range too.
+  if value.is_finite() && !(exponential && value == 0.0) {
+    Some(value)
+  } else {
+    None
+  }
+}
+
+///|
+/// Convert a raw Full analog threshold value using a fixed SDR formula.
+/// None means unsupported factors or a domain/range failure. No BMC query.
+pub fn SdrSensor::engineering_value(self : SdrSensor, raw : Byte) -> Double? {
+  if self.record_type != 1 || self.analog_format == 3 || self.event_type != 1 {
+    return None
+  }
+  guard self.conversion is Some(conversion) else { return None }
+  convert_fixed_raw(self.analog_format, conversion, raw.to_int())
+}
+
+///|
+/// Convert readings with standard fixed Full SDR factors and a known domain.
+/// Compact/discrete sensors never invent an analog value. Dynamic/OEM factors
+/// remain unsupported, and unavailable readings are never replaced by zero.
 pub fn SdrSensor::value(
   self : SdrSensor,
   reading : SensorReading,
@@ -317,12 +360,13 @@ pub fn SdrSensor::value(
   guard self.conversion is Some(conversion) else {
     return Unsupported("missing conversion factors")
   }
-  guard conversion.linearization == 0 else {
+  guard conversion.linearization >= 0 && conversion.linearization <= 11 else {
     return Unsupported("nonlinear/OEM sensor conversion is not implemented")
   }
-  Numeric(
-    convert_linear_raw(self.analog_format, conversion, reading.raw_reading),
-  )
+  match convert_fixed_raw(self.analog_format, conversion, reading.raw_reading) {
+    Some(value) => Numeric(value)
+    None => Unsupported("fixed SDR conversion is undefined or out of range")
+  }
 }
 
 ///|

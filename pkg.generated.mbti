@@ -1002,6 +1002,7 @@ pub struct SdrSensor {
   conversion : SensorConversion?
 }
 pub fn SdrSensor::discrete_state_name(Self, Int32) -> String?
+pub fn SdrSensor::engineering_value(Self, Byte) -> Double?
 pub fn SdrSensor::equal(Self, Self) -> Bool
 pub fn SdrSensor::linear_value(Self, Byte) -> Double?
 pub fn SdrSensor::not_equal(Self, Self) -> Bool

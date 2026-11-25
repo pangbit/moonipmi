@@ -95,11 +95,59 @@ test "unavailable disabled discrete and unsupported conversion stay explicit" {
   assert_eq(s.value(reading_test(238, flags=0x80)), ScanningDisabled)
   assert_eq(s.value(reading_test(42, flags=0x40)), Numeric(42.0))
   assert_eq(full_sensor_test(format=3).value(reading_test(42)), Discrete)
-  for linear in [1, 0x70, 0x7f, 0x80] {
+  for linear in [0x0c, 0x70, 0x7f, 0x80] {
     assert_eq(
       full_sensor_test(linear~).value(reading_test(42)),
       Unsupported("nonlinear/OEM sensor conversion is not implemented"),
     )
+  }
+}
+
+///|
+test "Full SDR fixed formulas apply after signed analog scaling" {
+  for (linear, format, raw, expected) in [
+    (0, 0, 75, 75.0),
+    (1, 0, 2, 0.6931471805599453),
+    (2, 0, 100, 2.0),
+    (3, 0, 8, 3.0),
+    (4, 0, 1, 2.718281828459045),
+    (5, 0, 3, 1000.0),
+    (6, 0, 4, 16.0),
+    (7, 0, 4, 0.25),
+    (8, 2, 253, 9.0),
+    (9, 1, 251, -64.0),
+    (10, 0, 49, 7.0),
+    (11, 2, 229, -3.0),
+  ] {
+    let sensor = full_sensor_test(format~, linear~)
+    guard sensor.value(reading_test(raw)) is Numeric(value) else {
+      fail("expected numeric fixed SDR value for code \{linear}")
+    }
+    assert_true((value - expected).abs() < 0.000000001)
+    assert_eq(sensor.engineering_value(byte(raw)), Some(value))
+    if linear != 0 {
+      assert_eq(sensor.linear_value(byte(raw)), None)
+    }
+  }
+  // (2 * 40 + 2 * 10) * 0.1 = 10, and only then apply log10.
+  let scaled = full_sensor_test(m=2, b=2, exp=0xf1, linear=2)
+  assert_eq(scaled.engineering_value(40), Some(1.0))
+}
+
+///|
+test "Full SDR fixed formulas reject invalid domains overflow and underflow" {
+  for (linear, raw, m) in [
+    (1, 0, 1), (2, 0xff, 1), (3, 0xff, 1), (7, 0, 1), (10, 0xff, 1),
+    (4, 127, 10), (5, 127, 10), (6, 127, 10),
+    (4, 128, 10), (5, 128, 10), (6, 128, 10),
+  ] {
+    let sensor = full_sensor_test(format=2, m~, linear~)
+    assert_eq(sensor.engineering_value(byte(raw)), None)
+    assert_eq(
+      sensor.value(reading_test(raw)),
+      Unsupported("fixed SDR conversion is undefined or out of range"),
+    )
+    assert_eq(sensor.value(reading_test(raw, flags=0xe0)), Unavailable)
   }
 }
 

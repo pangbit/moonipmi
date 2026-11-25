@@ -18,7 +18,7 @@ priv struct SensorResult {
 fn double_text(value : Double, decimals : Int32) -> String raise {
   let out : FixedArray[Byte] = FixedArray::make(64, 0)
   let length = double_text_ffi(value, decimals, out, out.length())
-  guard length > 0 else {
+  guard length > 0 && length < out.length() else {
     raise CliError("sensor value could not be formatted")
   }
   @utf8.decode(Bytes::from_array(out[:length]))
@@ -96,7 +96,10 @@ fn discrete_reading_hex(reading : @ipmi.SensorReading) -> String {
 }
 
 ///|
-fn checked_sdr_sensor(record : @ipmi.SdrRecord) -> @ipmi.SdrSensor raise {
+fn checked_sdr_sensor(
+  record : @ipmi.SdrRecord,
+  allow_fixed~ : Bool = false,
+) -> @ipmi.SdrSensor raise {
   guard record.sensor() is Some(sensor) else {
     raise CliError("unsupported SDR sensor layout")
   }
@@ -106,7 +109,13 @@ fn checked_sdr_sensor(record : @ipmi.SdrRecord) -> @ipmi.SdrSensor raise {
   if sensor.name is None {
     raise CliError("unsupported sensor ID encoding")
   }
-  if sensor.conversion is Some(conversion) && conversion.linearization != 0 {
+  if sensor.conversion is Some(conversion) &&
+    conversion.linearization != 0 &&
+    (
+      !allow_fixed ||
+      conversion.linearization < 0 ||
+      conversion.linearization > 11
+    ) {
     raise CliError("nonlinear/OEM sensor conversion is not implemented")
   }
   if sensor.unit() is None {
@@ -479,7 +488,7 @@ fn sensor_reading_index(
   for record in records {
     let (name, sensor) = match record.record_type {
       1 | 2 => {
-        let sensor = checked_sdr_sensor(record)
+        let sensor = checked_sdr_sensor(record, allow_fixed=true)
         (sensor.name.unwrap(), Some(sensor))
       }
       // A matching locator takes the name in repository order but has no reading.
@@ -528,7 +537,15 @@ async fn run_sensor_reading(
       }
       match sensor.value(reading) {
         Numeric(value) => {
-          let value = sensor_number(value, false)
+          let fixed = sensor.conversion is Some(factors) &&
+            factors.linearization != 0
+          let magnitude = value.abs()
+          let value = if fixed &&
+            (magnitude >= 1.0e15 || (magnitude > 0.0 && magnitude < 0.0005)) {
+            double_text(value, -1)
+          } else {
+            sensor_number(value, false)
+          }
           if csv {
             @stdio.stdout.write("\{name},\{value}\n")
           } else {
@@ -537,7 +554,11 @@ async fn run_sensor_reading(
         }
         Discrete =>
           @stdio.stderr.write("Sensor \"\{name}\" is a discrete sensor!\n")
-        Unavailable | ScanningDisabled | Unsupported(_) => ()
+        Unsupported(reason) => {
+          @stdio.stderr.write("Sensor \"\{name}\": \{reason}\n")
+          exit_code = 1
+        }
+        Unavailable | ScanningDisabled => ()
       }
     }
     exit_code

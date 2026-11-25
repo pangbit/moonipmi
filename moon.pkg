@@ -1,5 +1,6 @@
 import {
   "moonbitlang/core/debug",
+  "moonbitlang/core/math",
   "moonbitlang/async",
   "moonbitlang/async/socket",
   "pangbit/moonipmi/native_crypto" @crypto,
