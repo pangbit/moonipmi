@@ -361,6 +361,15 @@ fn sel_record_text(
 }
 
 ///|
+fn sel_event_timestamp_class(stamp : UInt32) -> String {
+  match @ipmi.sel_time(stamp) {
+    Relative(_) => "relative (no calendar time)"
+    UnixSeconds(_) => "Unix seconds"
+    Unspecified => "unspecified"
+  }
+}
+
+///|
 fn sel_get_text(record : @ipmi.SelRecord, csv : Bool) -> Bytes raise {
   let id = "0x" + sensor_hex(record.record_id, 4)
   let kind = "0x" + sensor_hex(record.record_type, 2)
@@ -378,6 +387,10 @@ fn sel_get_text(record : @ipmi.SelRecord, csv : Bool) -> Bytes raise {
     let event_type = "0x" + sensor_hex(event.event_type, 2)
     let direction = if event.deassertion { "Deasserted" } else { "Asserted" }
     sel_text(output, "Timestamp (raw)  : \{event.timestamp}\n")
+    sel_text(
+      output,
+      "Timestamp class  : \{sel_event_timestamp_class(event.timestamp)}\n",
+    )
     sel_text(output, "Generator ID     : \{generator}\n")
     sel_text(output, "Event Revision   : \{event.revision}\n")
     sel_text(

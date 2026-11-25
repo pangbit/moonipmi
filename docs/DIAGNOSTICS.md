@@ -283,7 +283,10 @@ infer a reason. Replay the labels in memory:
 
 `sel get <id>` issues one Get SEL Entry for an exact ID in 1..65534. It checks
 that the complete reply contains that ID and prints the raw 16-byte record with
-supported standard fields, without SDR/FRU reads or asset attribution. For
+supported standard fields, without SDR/FRU reads or asset attribution. Text
+labels the stored timestamp class as relative, Unix seconds or unspecified,
+retaining the numeric raw value and never inventing a relative calendar date.
+For
 a defined threshold event, `threshold_samples()` and detailed text show the
 explicitly tagged trigger reading and optional threshold as raw bytes only.
 An untagged or OEM byte is not interpreted; current SDR calibration is not
@@ -348,7 +351,8 @@ byte/word 访问沿用有界整仓读取；不支持的编码和畸形区域在 
 普通 `sel list` 不查询 SDR；两者都解释标准实体在位事件。
 
 `sel get <id>` 通过一次 Get SEL Entry 读取指定 ID（1..65534），校验响应的记录身份和长度。
-输出完整的 16 字节原始记录和能识别的标准字段，不查询 SDR/FRU 或推断资产归属。CSV 只输出 ID、类型和原始字节。
+输出完整的 16 字节原始记录和能识别的标准字段，不查询 SDR/FRU 或推断资产归属。详细文本保留原始时间值，
+分开标注相对时间、Unix 秒和未指定，不把相对时间当成日期。CSV 只输出 ID、类型和原始字节。
 电源配置事件的详细文本只在第三事件数据字节被标记为标准扩展时显示已定义原因；厂商或保留编码保持原样。
 阈值事件只显示明确标记的原始触发读数和可选原始阈值，不用当前 SDR 换算历史记录。
 通用离散事件也只在标准标记录入时显示已定义的历史前状态和严重度，不推断现在的健康状态。

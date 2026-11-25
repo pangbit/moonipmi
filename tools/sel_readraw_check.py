@@ -84,6 +84,15 @@ def main():
               contextual_details.stdout.count("Event Severity   : Severity: rose to critical") == 1 and
               context.hex() in contextual_details.stdout and no_context.hex() in contextual_details.stdout,
               contextual_details)
+        stamps = (0, 0x1fffffff, 0x20000000, 0xffffffff)
+        records = [raw[:3] + stamp.to_bytes(4, "little") + raw[7:] for stamp in stamps]
+        capture_times = run(make("time-classes.bin", b"".join(records)))
+        expected = []
+        for stamp, kind in zip(stamps, ("relative (no calendar time)", "relative (no calendar time)",
+                                       "Unix seconds", "unspecified")):
+            expected += [f"Timestamp (raw)  : {stamp}", f"Timestamp class  : {kind}"]
+        shown = [line for line in capture_times.stdout.splitlines() if line.startswith("Timestamp ")]
+        check((capture_times.returncode, capture_times.stderr, shown) == (0, "", expected), capture_times)
         empty = run(make("empty.bin", b""))
         check((empty.returncode, empty.stdout, empty.stderr) == (0, "", "SEL capture is empty\n"), empty)
         limit = run(make("maximum.bin", raw * 4096), "-c")
@@ -105,7 +114,7 @@ def main():
             result = run(path, *options)
             check(result.returncode == 1 and not result.stdout and expected in result.stderr, result)
         assert capture.read_bytes() == raw + opaque
-    print("Passed 17 native SEL file cases; no credentials, BMC connection, or file modification.")
+    print("Passed 18 native SEL file cases; no credentials, BMC connection, or file modification.")
 
 
 if __name__ == "__main__":

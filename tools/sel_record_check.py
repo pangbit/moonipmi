@@ -21,6 +21,7 @@ def main():
     qualified = raw[:10] + b"\x08\x31\x6f\x36\xff\x04"
     raw_threshold = raw[:10] + b"\x01\x31\x01\x59\x00\xff"
     raw_context = raw[:10] + b"\x08\x31\x8b\x46\x20\xa5"
+    unspecified_time = raw[:3] + b"\xff\xff\xff\xff" + raw[7:]
     assert len(raw) == 16 and raw[2] == 2
     variants = {
         "normal": (0, raw),
@@ -28,6 +29,7 @@ def main():
         "qualified": (0, qualified),
         "threshold": (0, raw_threshold),
         "context": (0, raw_context),
+        "unspecified-time": (0, unspecified_time),
         "missing": (0xcb, b""),
         "wrong-id": (0, b"\x22\x00" + raw[2:]),
         "short": (0, raw[:-1]),
@@ -81,6 +83,11 @@ def main():
         check((context.returncode, context.stderr) == (0, "") and raw_context.hex() in context.stdout and
               "Previous State   : Redundancy: full" in context.stdout and
               "Event Severity   : Severity: rose to critical" in context.stdout, context)
+        unspecified = run(COMMANDS[0], "unspecified-time")
+        check((unspecified.returncode, unspecified.stderr) == (0, "") and
+              "Timestamp (raw)  : 4294967295" in unspecified.stdout and
+              "Timestamp class  : unspecified" in unspecified.stdout and
+              unspecified_time.hex() in unspecified.stdout, unspecified)
         for state, expected in (
             ("missing", "Get SEL Entry failed (completion code 203)"),
             ("wrong-id", "SEL record identity mismatch"),
@@ -92,7 +99,7 @@ def main():
         for command in ("sel get 0", "sel get 0xffff", "sel get -1", "sel get 65536"):
             bad = run(command)
             check(bad.returncode == 1 and not bad.stdout and "numeric argument out of supported range" in bad.stderr, bad)
-    print("Passed 14 in-memory native single-SEL cases; exactly one read and no asset lookup.")
+    print("Passed 15 in-memory native single-SEL cases; exactly one read and no asset lookup.")
 
 
 if __name__ == "__main__":
