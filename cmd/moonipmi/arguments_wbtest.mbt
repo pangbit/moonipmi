@@ -375,6 +375,29 @@ test "CLI parses SEL reads and rejects mutations" {
 }
 
 ///|
+test "CLI parses local FRU images without BMC options" {
+  guard invocation(["fru", "decode", "some image.bin"])
+    is ReadFruImage(path, InventoryFields) else {
+    fail("expected local FRU inventory fields")
+  }
+  assert_eq(path, "some image.bin")
+  guard invocation(["fru", "decode", "image.bin", "rails"])
+    is ReadFruImage(_, DcRails) else {
+    fail("expected local FRU rail information")
+  }
+  for
+    args in [
+      ["fru", "decode"],
+      ["fru", "decode", "x", "unknown"],
+      ["-c", "fru", "decode", "x"],
+      ["-Hfixture.invalid", "fru", "decode", "x"],
+    ] {
+    let result = Ok(invocation(args)) catch { error => Err(error) }
+    guard result is Err(_) else { fail("invalid image arguments were accepted") }
+  }
+}
+
+///|
 test "CLI parses local SEL captures without BMC options" {
   guard invocation(["-c", "sel", "readraw", "some log.bin"])
     is ReadSelCapture(path, csv=true) else {

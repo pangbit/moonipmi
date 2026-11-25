@@ -142,17 +142,16 @@ async fn run_fru_print(client : @ipmi.Client, argument : String) -> Int32 {
 }
 
 ///|
-fn fru_power_text(id : Byte, supplies : Array[@ipmi.FruPowerSupply]) -> Bytes {
-  let device_id = id.to_int()
+fn fru_power_text(source : String, supplies : Array[@ipmi.FruPowerSupply]) -> Bytes {
   guard !supplies.is_empty() else {
     return @utf8.encode(
-      "FRU ID \{device_id}: no Power Supply Information records\n",
+      "\{source}: no Power Supply Information records\n",
     )
   }
   let output : Array[Byte] = []
   for i, supply in supplies {
     let lines = [
-      "FRU ID \{device_id} Power Supply Information #\{i + 1}",
+      "\{source} Power Supply Information #\{i + 1}",
       "  Rated capacity : \{supply.capacity_watts} W",
       "  Peak input     : \{if supply.peak_va is Some(va) { "\{va} VA" } else { "Unspecified" }}",
       "  Peak output    : \{if supply.peak_watts is Some(watts) && supply.peak_hold_seconds is Some(seconds) { "\{watts} W for \{seconds} s" } else { "Unspecified" }}",
@@ -166,14 +165,13 @@ fn fru_power_text(id : Byte, supplies : Array[@ipmi.FruPowerSupply]) -> Bytes {
 ///|
 async fn run_fru_power(client : @ipmi.Client, id : Byte) -> Unit {
   let inventory = client.fru_inventory(id)
-  @stdio.stdout.write(fru_power_text(id, inventory.power_supplies()))
+  @stdio.stdout.write(fru_power_text("FRU ID \{id.to_int()}", inventory.power_supplies()))
 }
 
 ///|
-fn fru_rail_text(id : Byte, rails : Array[@ipmi.FruPowerRail]) -> Bytes {
-  let device_id = id.to_int()
+fn fru_rail_text(source : String, rails : Array[@ipmi.FruPowerRail]) -> Bytes {
   guard !rails.is_empty() else {
-    return @utf8.encode("FRU ID \{device_id}: no DC rail records\n")
+    return @utf8.encode("\{source}: no DC rail records\n")
   }
   let output : Array[Byte] = []
   for rail in rails {
@@ -188,7 +186,7 @@ fn fru_rail_text(id : Byte, rails : Array[@ipmi.FruPowerRail]) -> Bytes {
       None => "Unspecified"
     }
     let lines = [
-      "FRU ID \{device_id} \{kind} (output \{number})",
+      "\{source} \{kind} (output \{number})",
       "  Nominal voltage : \{rail.nominal_mv} mV",
       "  Current range   : \{rail.min_current_ma}..\{rail.max_current_ma} mA",
       "  Ripple rating   : \{rail.ripple_mv} mV",
@@ -203,7 +201,26 @@ fn fru_rail_text(id : Byte, rails : Array[@ipmi.FruPowerRail]) -> Bytes {
 
 ///|
 async fn run_fru_rails(client : @ipmi.Client, id : Byte) -> Unit {
-  @stdio.stdout.write(fru_rail_text(id, client.fru_inventory(id).power_rails()))
+  @stdio.stdout.write(fru_rail_text("FRU ID \{id.to_int()}", client.fru_inventory(id).power_rails()))
+}
+
+///|
+async fn run_fru_decode(path : String, view : FruImageView) -> Unit {
+  let raw = read_local_capture(path, 65535L, "FRU image")
+  let inventory = @ipmi.decode_fru_inventory(raw)
+  let output = match view {
+    InventoryFields => {
+      let fields = fru_print_text(inventory)
+      if fields.is_empty() {
+        b"FRU image: no formatted chassis, board or product fields\n"
+      } else {
+        fields
+      }
+    }
+    PowerSupplies => fru_power_text("FRU image", inventory.power_supplies())
+    DcRails => fru_rail_text("FRU image", inventory.power_rails())
+  }
+  @stdio.stdout.write(output)
 }
 
 ///|

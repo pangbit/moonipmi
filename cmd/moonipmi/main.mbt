@@ -28,6 +28,7 @@ let usage : String =
   #|       moonipmi [options] sensor reading <id>...
   #|       moonipmi [options] fru print [id] | fru list <id>
   #|       moonipmi [options] fru power <id> | fru rails <id>
+  #|       moonipmi fru decode <file> [inventory|power|rails]
   #|       moonipmi [options] sel [info]
   #|       moonipmi [options] sel list|elist [first|last <count>]
   #|       moonipmi [options] sel get <1..65534>
@@ -99,6 +100,10 @@ async fn run_cli() -> Int32 {
     }
     ReadSelCapture(path, csv~) => {
       run_sel_readraw(path, csv)
+      0
+    }
+    ReadFruImage(path, view) => {
+      run_fru_decode(path, view)
       0
     }
     Read(options, command) => {

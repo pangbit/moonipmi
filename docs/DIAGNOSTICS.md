@@ -88,7 +88,7 @@ BMC 可能保留远端会话直到其空闲超时。
 它和 type-2 压缩 6 位 ASCII 的解码均独立于区域语言，最后不足三字节的一组
 按 ipmitool 1.8.19 的方式补零并输出四个字符。机箱或语言码零区域的 type-3 可打印 ASCII 也可解码为文本。
 不支持的编码或语言返回 `None`。制造时间保留从 1996-01-01 起的分钟数，零表示未指定。
-内部区和多记录区保留原始数据，不解释语义；多记录区仍校验结构和校验和。不提供 FRU 写入。
+内部区和多记录区保留原始数据并校验多记录结构及校验和；电源规格、DC 输出和负载可单独解码，其他类型仍保留原始内容。不提供 FRU 写入。
 FRU 读取不是原子快照，校验和不能发现全部并发变化。
 
 ### Decode a FRU image offline / 离线解码 FRU 映像
@@ -216,7 +216,7 @@ produces no line regardless of the area's language. Other fields and subsequent
 local locators still appear. The CLI also prints
 the standard chassis type and reference manufacturing time. Byte and word access use the existing bounded
 whole-inventory reader. Unsupported encodings and malformed areas fail before
-stdout. FRU files, internal-use semantics and all writes remain absent.
+stdout. FRU export, internal-use semantics and all writes remain absent.
 
 `fru power <id>` uses the same bounded whole-inventory read for a single
 explicit local ID. It reports the advertised capacity, optional peak ratings
@@ -231,6 +231,13 @@ signed nominal millivolts and currents normalized to milliamps. Extended records
 specify 10 mA or 100 mA current steps. Output number zero is unspecified and
 only output records have a standby flag. Voltage-limit bytes remain raw in the
 SDK; this view does not make a compatibility decision or query live readings.
+
+`fru decode <file> [inventory|power|rails]` uses these decoders on an existing
+local binary FRU image up to 65535 bytes. The default view is inventory; power
+and rails show advertised MultiRecord data. There are no credentials, device
+IDs, hardware connections, file writes or inferred asset-to-event links.
+Checksum and format errors fail without partial output. Pass the normal native
+CLI executable to `python3 tools/fru_file_check.py` to replay synthetic files.
 
 `sel` and `sel info` print every base field, including computed percentage,
 capability timestamps and supported-command text. If allocation information is
@@ -295,11 +302,13 @@ FRU 区域信息命令返回非零完成码时，在对应标题下显示参考�
 已校验的 Chassis/Board/Product 区域省略零长度字段，不因区域语言中断其余字段或后续定位记录。
 BCD Plus、可打印 ASCII 和压缩 6 位 ASCII 显示为文本，
 type-0 二进制字段显示为小写十六进制。输出包括非空 Extra 字段、标准机箱类型和参考制造时间。
-byte/word 访问沿用有界整仓读取；不支持的编码和畸形区域在 stdout 前失败。不支持 FRU 文件、
+byte/word 访问沿用有界整仓读取；不支持的编码和畸形区域在 stdout 前失败。不支持 FRU 导出、
 内部区语义或任何写入。`fru power <id>` 仅用有界读取获取指定本地 FRU 的额定容量、可选峰值和热插拔标志。
 结果并非当前功耗或健康状态；没有该记录不会报告为 0 W，记录格式错误时不会输出部分结果。
 `fru rails <id>` 按库存顺序读取 DC 输出和负载的普通与扩展记录，输出标称电压（有符号 mV）、
 电流范围（mA）及纹波。输出编号为 0 时表示未知，仅输出记录有待机标志；不判断实时状态或兼容性。
+`fru decode <file> [inventory|power|rails]` 对已保存的本地 FRU 二进制镜像使用同一解码器（最多 65535 字节），
+默认显示库存字段。无需凭据、不访问设备或改写文件、不推断设备 ID，不把文件内容自动归因到历史告警。
 
 `sel` 与 `sel info` 输出全部基础字段，包括计算的百分比、能力时间和支持命令文本。
 声明分配能力时，还通过只读 `0a/41` 获取全部五个分配字段，然后才写 stdout；分配完成码失败时

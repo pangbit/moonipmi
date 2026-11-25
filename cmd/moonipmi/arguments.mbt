@@ -18,7 +18,15 @@ enum Invocation {
   Help
   Version
   ReadSelCapture(String, csv~ : Bool)
+  ReadFruImage(String, FruImageView)
   Read(Options, ReadCommand)
+}
+
+///|
+priv enum FruImageView {
+  InventoryFields
+  PowerSupplies
+  DcRails
 }
 
 ///|
@@ -202,6 +210,22 @@ fn invocation(args : Array[String]) -> Invocation raise {
       raise CliError("sel readraw accepts -c but no BMC options")
     }
     return ReadSelCapture(command[2], csv~)
+  }
+  if command.length() >= 2 && command[0] == "fru" && command[1] == "decode" {
+    guard (command.length() == 3 || command.length() == 4) &&
+      !command[2].is_empty() else {
+      raise CliError("expected fru decode <file> [inventory|power|rails]")
+    }
+    guard !remote_options && !csv else {
+      raise CliError("fru decode accepts no BMC or CSV options")
+    }
+    let view : FruImageView = match command.get(3) {
+      None | Some("inventory") => InventoryFields
+      Some("power") => PowerSupplies
+      Some("rails") => DcRails
+      Some(_) => raise CliError("expected fru decode <file> [inventory|power|rails]")
+    }
+    return ReadFruImage(command[2], view)
   }
   let read_command = if command.length() >= 4 &&
     command[0] == "chassis" &&
