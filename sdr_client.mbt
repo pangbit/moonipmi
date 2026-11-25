@@ -258,6 +258,14 @@ pub extend SensorEventEnables with Eq::{equal, not_equal}
 pub extend SensorEventEnables with @debug.Debug::{to_repr}
 
 ///|
+fn sensor_event_mask_bytes(data : Bytes) -> (Bytes, Bytes) {
+  (
+    slice(data, 1, data.length().min(3)),
+    if data.length() > 3 { slice(data, 3, data.length()) } else { b"" },
+  )
+}
+
+///|
 pub fn Response::sensor_event_enables(
   self : Response,
 ) -> SensorEventEnables raise ProtocolError {
@@ -266,16 +274,23 @@ pub fn Response::sensor_event_enables(
     raise invalid("Get Sensor Event Enable payload must contain 1..5 bytes")
   }
   // IPMI v2.0 rev. 1.1 Table 35-11. Keep optional bytes instead of padding them.
+  let (assertion_raw, deassertion_raw) = sensor_event_mask_bytes(data)
   {
     messages_enabled: (data[0] & 0x80) != 0,
     scanning_enabled: (data[0] & 0x40) != 0,
-    assertion_raw: slice(data, 1, data.length().min(3)),
-    deassertion_raw: if data.length() > 3 {
-      slice(data, 3, data.length())
-    } else {
-      b""
-    },
+    assertion_raw,
+    deassertion_raw,
   }
+}
+
+///|
+fn local_sensor_event_number(record : SdrRecord, layout_error : String) -> Byte raise ProtocolError {
+  guard record.sensor() is Some(sensor) else { raise invalid(layout_error) }
+  if sensor.read_support() is Some(reason) {
+    raise invalid(reason)
+  }
+  guard sensor.number != 0xff else { raise invalid("reserved sensor number") }
+  sensor.number
 }
 
 ///|
@@ -284,14 +299,55 @@ pub async fn Client::read_sensor_event_enables(
   self : Client,
   record : SdrRecord,
 ) -> SensorEventEnables {
-  guard record.sensor() is Some(sensor) else {
-    raise invalid("event enables require a Full or Compact sensor")
+  let number = local_sensor_event_number(record, "event enables require a Full or Compact sensor")
+  self.exchange(4, 0x29, Bytes::from_array([number])).sensor_event_enables()
+}
+
+///|
+/// Raw masks are retained even when the controller marks state unavailable.
+/// Callers must check state_available before interpreting the bytes.
+#derive(Eq, @debug.Debug)
+pub struct SensorEventStatus {
+  messages_enabled : Bool
+  scanning_enabled : Bool
+  state_available : Bool
+  assertion_raw : Bytes
+  deassertion_raw : Bytes
+}
+
+///|
+pub extend SensorEventStatus with Eq::{equal, not_equal}
+
+///|
+pub extend SensorEventStatus with @debug.Debug::{to_repr}
+
+///|
+pub fn Response::sensor_event_status(
+  self : Response,
+) -> SensorEventStatus raise ProtocolError {
+  let data = command_data(self, "Get Sensor Event Status")
+  guard data.length() >= 2 && data.length() <= 5 else {
+    raise invalid("Get Sensor Event Status payload must contain 2..5 bytes")
   }
-  if sensor.read_support() is Some(reason) {
-    raise invalid(reason)
+  let (assertion_raw, deassertion_raw) = sensor_event_mask_bytes(data)
+  {
+    messages_enabled: (data[0] & 0x80) != 0,
+    scanning_enabled: (data[0] & 0x40) != 0,
+    state_available: (data[0] & 0x20) == 0,
+    assertion_raw,
+    deassertion_raw,
   }
-  guard sensor.number != 0xff else { raise invalid("reserved sensor number") }
-  self.exchange(4, 0x29, Bytes::from_array([sensor.number])).sensor_event_enables()
+}
+
+///|
+/// Read one local unshared Full/Compact sensor's reported event status.
+/// This does not re-arm events or alter latches.
+pub async fn Client::read_sensor_event_status(
+  self : Client,
+  record : SdrRecord,
+) -> SensorEventStatus {
+  let number = local_sensor_event_number(record, "event status requires a Full or Compact sensor")
+  self.exchange(4, 0x2b, Bytes::from_array([number])).sensor_event_status()
 }
 
 ///|

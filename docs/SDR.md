@@ -177,6 +177,16 @@ Use `python3 tools/sensor_event_enables_check.py` for a synthetic CLI replay.
 `sdr event-enables <name>` 只读事件发送、测量扫描开关和实际返回的掩码字节。
 未返回的字节不填零，也不会把设置当成已发生的事件、健康状态或修改任何开关。
 
+`sdr event-status <name>` uses Get Sensor Event Status (`04/2B`). The SDR's
+re-arm capability distinguishes present status from event latches. Optional
+bytes are preserved only as reported, and the CLI does not interpret masks
+when the controller marks state unavailable. The SDK retains those raw bytes
+along with `state_available`. This command does not re-arm, clear, or change
+events. Replay via `python3 tools/sensor_event_status_check.py`.
+
+`sdr event-status <name>` 只读事件状态。SDR 的重置方式区分当前和闩锁状态；
+控制器报告状态不可用时，CLI 不解释掩码，SDK 则保留原始字节及可用标志。不清除或重置事件。
+
 ## Restricted SDR and sensor CLI / 受限 SDR 与传感器 CLI
 
 `cmd/moonipmi` supports `sdr info`, `sdr list [all|full|compact|event]`,

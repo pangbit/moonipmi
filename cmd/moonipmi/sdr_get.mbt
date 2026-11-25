@@ -283,3 +283,36 @@ async fn run_sdr_event_enables(client : @ipmi.Client, name : String) -> Unit {
     "  Deassertion bytes : \{deassertion}\n",
   )
 }
+
+///|
+async fn run_sdr_event_status(client : @ipmi.Client, name : String) -> Unit {
+  let (result, auto_rearm) = @async.with_timeout(10000, async fn() {
+    let record = named_sdr_read_record(client, name)
+    let status = client.read_sensor_event_status(record)
+    (status, (record.data[6] & 0x40) != 0)
+  })
+  let messages = if result.messages_enabled { "enabled" } else { "disabled" }
+  let scanning = if result.scanning_enabled { "enabled" } else { "disabled" }
+  let mode = if auto_rearm {
+    "present (automatic re-arm)"
+  } else {
+    "latched (manual re-arm)"
+  }
+  let state = if result.state_available { "available" } else { "unavailable" }
+  let render = fn(raw) {
+    if result.state_available {
+      sdr_optional_mask_bytes(raw)
+    } else {
+      "not interpreted (state unavailable)"
+    }
+  }
+  @stdio.stdout.write(
+    "Sensor \{name}: event status\n" +
+    "  Event messages    : \{messages}\n" +
+    "  Sensor scanning   : \{scanning}\n" +
+    "  Status mode       : \{mode}\n" +
+    "  State             : \{state}\n" +
+    "  Assertion bytes   : \{render(result.assertion_raw)}\n" +
+    "  Deassertion bytes : \{render(result.deassertion_raw)}\n",
+  )
+}

@@ -73,6 +73,7 @@ enum ReadCommand {
   SdrGet(String)
   SdrHysteresis(String)
   SdrEventEnables(String)
+  SdrEventStatus(String)
   SdrMetadataList(SdrMetadataFilter)
   SdrList(SdrFilter)
   SdrExtendedList(SdrFilter)
@@ -420,6 +421,11 @@ fn invocation(args : Array[String]) -> Invocation raise {
     command[1] == "event-enables" &&
     !command[2].is_empty() {
     SdrEventEnables(command[2])
+  } else if command.length() == 3 &&
+    command[0] == "sdr" &&
+    command[1] == "event-status" &&
+    !command[2].is_empty() {
+    SdrEventStatus(command[2])
   } else if command.length() >= 2 && command[0] == "sdr" && command[1] == "info" {
     SdrInfo
   } else if command.length() >= 2 &&
@@ -571,6 +577,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | SdrGet(_)
     | SdrHysteresis(_)
     | SdrEventEnables(_)
+    | SdrEventStatus(_)
     | SdrMetadataList(_)
     | SdrList(_)
     | SdrExtendedList(_)

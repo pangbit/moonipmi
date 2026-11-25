@@ -409,6 +409,23 @@ test "CLI parses read-only SDR event enables without a setter" {
 }
 
 ///|
+test "CLI parses read-only SDR event status without re-arming" {
+  let prefix = ["-E", "-Hfixture.invalid", "-Ufixture"]
+  guard invocation(prefix + ["sdr", "event-status", "Outlet Temp"])
+    is Read(_, SdrEventStatus("Outlet Temp")) else {
+    fail("expected one explicit sensor")
+  }
+  for args in [
+    ["sdr", "event-status"],
+    ["sdr", "event-status", "sensor", "reset"],
+    ["sdr", "event-rearm", "sensor"],
+  ] {
+    let rejected = Ok(invocation(prefix + args)) catch { e => Err(e) }
+    guard rejected is Err(_) else { fail("invalid event status invocation accepted") }
+  }
+}
+
+///|
 test "CLI parses local SDR captures without BMC options" {
   guard invocation(["-c", "sdr", "readraw", "some sdr.bin"])
     is ReadSdrCapture(path, csv=true) else {
