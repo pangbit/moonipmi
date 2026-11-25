@@ -380,6 +380,15 @@ async fn run_sdr_metadata_list(
 }
 
 ///|
+async fn run_sdr_time_get(client : @ipmi.Client) -> Unit {
+  let stamp = client.sdr_clock_time()
+  @stdio.stdout.write(
+    "SDR repository clock (raw) : \{stamp}\n" +
+    "Timestamp class            : \{ipmi_timestamp_class(stamp)}\n",
+  )
+}
+
+///|
 async fn run_sdr_list(
   client : @ipmi.Client,
   filter : SdrFilter,

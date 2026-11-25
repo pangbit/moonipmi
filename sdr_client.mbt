@@ -102,6 +102,21 @@ pub async fn Client::sdr_repository_allocation(self : Client) -> SdrAllocationIn
 }
 
 ///|
+pub fn Response::sdr_clock_time(self : Response) -> UInt32 raise ProtocolError {
+  let data = command_data(self, "Get SDR Repository Time")
+  guard data.length() == 4 else {
+    raise invalid("Get SDR Repository Time payload must contain 4 bytes")
+  }
+  u32(data, 0)
+}
+
+///|
+/// Read the SDR repository clock (§33.17), without querying or substituting SEL.
+pub async fn Client::sdr_clock_time(self : Client) -> UInt32 {
+  self.exchange(0x0a, 0x28, b"").sdr_clock_time()
+}
+
+///|
 fn sdr_request(
   reservation : Int32,
   id : Int32,

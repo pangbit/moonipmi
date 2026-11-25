@@ -243,6 +243,16 @@ unspecified total units or unit size distinct from zero free units.
 `sdr allocation` 先读取仓库基本信息，仅在声明支持时读分配信息，不查询记录、不预留仓库。
 总单位数或单位大小未指定，不等同于剩余单位为零。普通 `sdr info` 行为不变。
 
+`sdr time get` issues only Get SDR Repository Time (`0A/28`, §33.17).
+It reports the raw seconds and whether they are relative, Unix seconds,
+or unspecified. It does not display an invented date, substitute the SEL
+clock, or change either clock. On a controller that does not implement
+this command, the completion error is reported. SDK: `Client::sdr_clock_time()`;
+synthetic CLI: `python3 tools/sdr_clock_check.py`.
+
+`sdr time get` 只读取 SDR 仓库时钟，保留秒数原值，并区分相对时间、Unix 秒数和未指定。
+它不会换算成猜测的日期，不读取 SEL 来替代，也不设置时钟；若设备不支持该命令，则报告其完成码。
+
 ## Restricted SDR and sensor CLI / 受限 SDR 与传感器 CLI
 
 `cmd/moonipmi` supports `sdr info`, `sdr list [all|full|compact|event]`,

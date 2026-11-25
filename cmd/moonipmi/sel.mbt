@@ -361,7 +361,7 @@ fn sel_record_text(
 }
 
 ///|
-fn sel_event_timestamp_class(stamp : UInt32) -> String {
+fn ipmi_timestamp_class(stamp : UInt32) -> String {
   match @ipmi.sel_time(stamp) {
     Relative(_) => "relative (no calendar time)"
     UnixSeconds(_) => "Unix seconds"
@@ -389,7 +389,7 @@ fn sel_get_text(record : @ipmi.SelRecord, csv : Bool) -> Bytes raise {
     sel_text(output, "Timestamp (raw)  : \{event.timestamp}\n")
     sel_text(
       output,
-      "Timestamp class  : \{sel_event_timestamp_class(event.timestamp)}\n",
+      "Timestamp class  : \{ipmi_timestamp_class(event.timestamp)}\n",
     )
     sel_text(output, "Generator ID     : \{generator}\n")
     sel_text(output, "Event Revision   : \{event.revision}\n")

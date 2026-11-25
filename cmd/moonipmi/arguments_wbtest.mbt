@@ -503,6 +503,22 @@ test "CLI parses read-only SDR allocation without arguments" {
 }
 
 ///|
+test "CLI parses an SDR clock read but no SDR clock changes" {
+  let prefix = ["-E", "-Hfixture.invalid", "-Ufixture"]
+  guard invocation(prefix + ["sdr", "time", "get"]) is Read(_, SdrTimeGet) else {
+    fail("expected the SDR repository clock read")
+  }
+  for args in [
+    ["sdr", "time"],
+    ["sdr", "time", "get", "21"],
+    ["sdr", "time", "set", "21"],
+  ] {
+    let result = Ok(invocation(prefix + args)) catch { error => Err(error) }
+    guard result is Err(_) else { fail("invalid SDR clock invocation accepted") }
+  }
+}
+
+///|
 test "CLI parses local SDR captures without BMC options" {
   guard invocation(["-c", "sdr", "readraw", "some sdr.bin"])
     is ReadSdrCapture(path, csv=true) else {

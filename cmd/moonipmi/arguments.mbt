@@ -69,6 +69,7 @@ enum ReadCommand {
   Identify(String)
   SdrInfo
   SdrAllocation
+  SdrTimeGet
   SdrType(String?)
   SdrEntity(SdrEntitySelector)
   SdrGet(String)
@@ -442,6 +443,11 @@ fn invocation(args : Array[String]) -> Invocation raise {
     command[0] == "sdr" &&
     command[1] == "allocation" {
     SdrAllocation
+  } else if command.length() == 3 &&
+    command[0] == "sdr" &&
+    command[1] == "time" &&
+    command[2] == "get" {
+    SdrTimeGet
   } else if command.length() >= 2 &&
     command[0] == "sensor" &&
     command[1] == "reading" {
@@ -587,6 +593,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | Identify(_)
     | SdrInfo
     | SdrAllocation
+    | SdrTimeGet
     | SdrType(_)
     | SdrEntity(_)
     | SdrGet(_)
