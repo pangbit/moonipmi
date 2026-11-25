@@ -937,6 +937,10 @@ test "CLI parses local FRU images without BMC options" {
     fail("expected local FRU inventory fields")
   }
   assert_eq(path, "some image.bin")
+  guard invocation(["fru", "reassemble", "saved reads.bin"])
+    is ReadSavedFruCapture("saved reads.bin") else {
+    fail("expected saved FRU read pairs")
+  }
   guard invocation(["fru", "decode", "image.bin", "rails"])
     is ReadFruImage(_, DcRails) else {
     fail("expected local FRU rail information")
@@ -974,6 +978,10 @@ test "CLI parses local FRU images without BMC options" {
       ["-Hfixture.invalid", "fru", "decode", "x", "system-guid"],
       ["-Hfixture.invalid", "fru", "decode", "x", "management-names"],
       ["-Hfixture.invalid", "fru", "decode", "x", "power-signals"],
+      ["fru", "reassemble"],
+      ["fru", "reassemble", "x", "y"],
+      ["-E", "fru", "reassemble", "x"],
+      ["-c", "fru", "reassemble", "x"],
     ] {
     let result = Ok(invocation(args)) catch { error => Err(error) }
     guard result is Err(_) else {

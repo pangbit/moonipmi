@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import struct
 import subprocess
 import sys
 import tempfile
@@ -67,6 +68,60 @@ def main():
             assert len(lines) == 2
             got = run(path, *(() if state == "original" else ("inventory",)))
             require((got.returncode, got.stderr) == (0, "") and lines <= set(got.stdout.splitlines()), got)
+
+        def saved_info(device, total, word=False):
+            return b"MFI1" + struct.pack("<BHBHB", device, 4, 0, total, word)
+
+        def saved_read(device, offset, requested_bytes, reply):
+            return struct.pack("<BHBH", device, offset, requested_bytes, len(reply)) + reply
+
+        def saved_inventory(data, unit):
+            result = saved_info(0x0a, len(data), word=unit == 2)
+            offset = 0
+            while offset < len(data):
+                requested = min(16, len(data) - offset)
+                received = unit if offset == 0 else requested
+                result += saved_read(0x0a, offset // unit, requested,
+                                     bytes([0, received // unit]) + data[offset:offset + received])
+                offset += received
+            return result
+
+        def run_capture(data, options=()):
+            source = make("saved inventory reply pairs.bin", data)
+            result = subprocess.run([str(cli), *options, "fru", "reassemble", str(source)],
+                                    env={"PATH": os.environ["PATH"], "LC_ALL": "C", "TZ": "UTC"},
+                                    capture_output=True, text=True, encoding="utf-8", timeout=10)
+            assert source.read_bytes() == data
+            return result
+
+        for state, data, unit in (("original", original, 1), ("replacement", replacement, 2)):
+            captured = saved_inventory(data, unit)
+            result = run_capture(captured)
+            expected = snapshots[state]["expected"]["fru print"]["stdout"]
+            lines = {line.rstrip("\n") for line in expected if line.startswith((" Product Serial ", " Product Asset Tag "))}
+            require((result.returncode, result.stderr) == (0, "") and lines <= set(result.stdout.splitlines()) and
+                    result.stdout.startswith("Saved FRU inventory (reassembled, source not verified)\n"
+                                             f"  Local ID : 0x0a\n  Size     : {len(data)} bytes\n"
+                                             f"  Access   : {('byte', 'word')[unit - 1]}\n"), result)
+        empty_image = bytes.fromhex("01000000000000ff")
+        empty_capture = saved_inventory(empty_image, 1)
+        empty_saved = run_capture(empty_capture)
+        require((empty_saved.returncode, empty_saved.stderr) == (0, "") and
+                empty_saved.stdout.endswith("FRU image: no formatted chassis, board or product fields\n"), empty_saved)
+        for data, options, reason in (
+            (saved_info(0x0a, 8) + saved_read(0x0a, 0, 8, b"\x00\x02" + empty_image[:2]), (), "saved FRU inventory is incomplete"),
+            (saved_info(0x0a, 8) + saved_read(0x0b, 0, 8, b"\x00\x08" + empty_image), (), "changed local device ID"),
+            (saved_info(0x0a, 8, word=True) + saved_read(0x0a, 0, 8, b"\x00\x01\x01\x00") +
+             saved_read(0x0a, 2, 6, b"\x00\x03" + empty_image[2:]), (), "offset does not continue"),
+            (saved_info(0x0a, 8) + saved_read(0x0a, 0, 8, b"\x81"), (), "Read FRU Data failed (completion code 129)"),
+            (saved_inventory(empty_image[:-1] + b"\x00", 1), (), "invalid FRU common header checksum"),
+            (empty_capture + b"\x00", (), "unexpected data after the complete FRU inventory"),
+            (original, (), "expected a bounded MFI1"),
+            (empty_capture, ("-E",), "fru reassemble accepts no BMC or CSV options"),
+        ):
+            result = run_capture(data, options)
+            require(result.returncode == 1 and not result.stdout and reason in result.stderr, result)
+
         data = make("ratings.bin", ratings)
         got = run(data, "power")
         require((got.returncode, got.stderr) == (0, "") and
@@ -213,7 +268,7 @@ def main():
         assert guid_path.read_bytes() == guid_image and compatibility_path.read_bytes() == compatibility
         assert signal_path.read_bytes() == signals
         assert name_path.read_bytes() == management_names
-    print("Passed 33 native FRU file cases; no credentials, device, or input file modifications.")
+    print("Passed 44 native FRU file cases; no credentials, device, or input file modifications.")
 
 
 if __name__ == "__main__":

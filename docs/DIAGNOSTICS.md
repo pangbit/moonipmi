@@ -644,6 +644,19 @@ IDs, hardware connections, file writes or inferred asset-to-event links.
 Checksum and format errors fail without partial output. Pass the normal native
 CLI executable to `python3 tools/fru_file_check.py` to replay synthetic files.
 
+`fru reassemble <file>` checks one saved Area Info / Read FRU Data series
+(IPMI §§34.1–2) before displaying the same inventory fields. Its local
+`MFI1` wrapper starts with the 1-byte Area Info request (device ID),
+and then each Read pair starts with its original 4 request-data bytes.
+Both kinds of request are immediately followed by a little-endian 16-bit
+reply length and the reply beginning with its completion byte. Do not
+include a transport header or any other command. The assembler checks one
+device ID, byte/word access, actual short progress, the exact declared
+size and the finished FRU checksums. It will not join interrupted attempts
+or treat busy as missing inventory. It does not produce a file, retry,
+follow a locator, contact a device or establish the saved image's origin.
+SDK: `decode_fru_read_capture(bytes)`.
+
 `sel` and `sel info` print every base field, including computed percentage,
 capability timestamps and supported-command text. If allocation information is
 advertised, the CLI also issues read-only `0a/41` and prints all five allocation
@@ -748,6 +761,10 @@ byte/word 访问沿用有界整仓读取；不支持的编码和畸形区域在 
 电流范围（mA）及纹波。输出编号为 0 时表示未知，仅输出记录有待机标志；不判断实时状态或兼容性。
 `fru decode <file> [inventory|power|rails]` 对已保存的本地 FRU 二进制镜像使用同一解码器（最多 65535 字节），
 默认显示库存字段。无需凭据、不访问设备或改写文件、不推断设备 ID，不把文件内容自动归因到历史告警。
+
+`fru reassemble` 另核对 `MFI1` 封装内保存的一次 Area Info 及多段 Read FRU Data。
+按一次声明的 byte/word 模式、同一设备 ID 与有效短读的实际进度拼接；尺寸、校验和需正确。
+失败、忙状态、改号或断开的读取不输出，也不联结两次尝试；不访问设备、不声称来源已验证。
 
 `sel` 与 `sel info` 输出全部基础字段，包括计算的百分比、能力时间和支持命令文本。
 声明分配能力时，还通过只读 `0a/41` 获取全部五个分配字段，然后才写 stdout；分配完成码失败时

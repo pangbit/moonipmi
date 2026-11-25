@@ -52,7 +52,7 @@ Section references identify the layouts exercised, not every requirement in the 
 
 | Surface | Reproducible check | What it does not establish |
 |---|---|---|
-| Saved FRU inventory, language-specific text, ratings, system GUID and compatibility declarations (FRU §§7, 10–18) | `python3 tools/fru_file_check.py "$CLI"` | No asset identity inferred from system GUID or vendor compatibility codes; no equipment-fit decision. |
+| Saved FRU inventory and read-pair reassembly, language-specific text, ratings, system GUID and compatibility declarations (IPMI §§34.1–2; FRU §§7, 10–18) | `python3 tools/fru_file_check.py "$CLI"` | No verified origin, asset identity inferred from GUID or vendor codes, or equipment-fit decision. |
 | Saved FRU input ratings and DC rail voltage declarations (FRU §18) | `python3 tools/fru_power_input_check.py "$CLI"`, `python3 tools/fru_rail_voltage_check.py "$CLI"` | Recorded ratings, not measurements or electrical compatibility. |
 | Saved SDR records and names, associations, event-only and locator metadata (IPMI §§43.1–12, 43.15) | `python3 tools/sdr_file_check.py "$CLI"` and the one-command check | No channel/routing verification, inferred live reading, arbitrary OEM decoding or shared-record expansion. |
 | Saved Full SDR calibration and threshold declarations, distinct repository/Device SDR fragment reassembly and one saved local sensor reading with optional exact-sample factors (§§33.12, 35.3, 35.5, 35.14, 43.1) | `python3 tools/sdr_file_check.py "$CLI"` | No claim of current thresholds, device provenance or a live sensor measurement. |

@@ -17,6 +17,8 @@ pub fn decode_device_sdr_fragment_capture(Bytes) -> DeviceSdrRecord raise Protoc
 
 pub fn decode_fru_inventory(Bytes) -> FruInventory raise ProtocolError
 
+pub fn decode_fru_read_capture(Bytes, max_bytes? : Int32) -> SavedFruInventory raise ProtocolError
+
 pub fn decode_handshake(Bytes) -> HandshakePacket raise ProtocolError
 
 pub fn decode_host_buffered_event(Bytes) -> HostBufferedEvent raise ProtocolError
@@ -1534,6 +1536,16 @@ pub fn RestartCause::description(Self) -> String?
 pub fn RestartCause::equal(Self, Self) -> Bool
 pub fn RestartCause::not_equal(Self, Self) -> Bool
 pub fn RestartCause::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct SavedFruInventory {
+  local_device_id : Byte
+  info : FruInfo
+  inventory : FruInventory
+}
+pub fn SavedFruInventory::equal(Self, Self) -> Bool
+pub fn SavedFruInventory::not_equal(Self, Self) -> Bool
+pub fn SavedFruInventory::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct SavedSdrRepositoryRecord {

@@ -30,6 +30,7 @@ enum Invocation {
   ReadLegacySdrChannel(String)
   CompareSdrCaptures(String, String)
   ReadFruImage(String, FruImageView)
+  ReadSavedFruCapture(String)
   CompareFruIdentity(String, String)
   ReadHostCapabilities(@ipmi.HostInterfaceKind, String)
   ReadHostSpmi(String)
@@ -481,6 +482,15 @@ fn invocation(args : Array[String]) -> Invocation raise {
       Some(_) => raise CliError(usage)
     }
     return ReadFruImage(command[2], view)
+  }
+  if command.length() >= 2 && command[0] == "fru" && command[1] == "reassemble" {
+    guard command.length() == 3 && !command[2].is_empty() else {
+      raise CliError("expected fru reassemble <file>")
+    }
+    guard !remote_options && !csv else {
+      raise CliError("fru reassemble accepts no BMC or CSV options")
+    }
+    return ReadSavedFruCapture(command[2])
   }
   if command.length() >= 2 &&
     command[0] == "fru" &&
