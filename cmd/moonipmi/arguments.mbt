@@ -76,6 +76,7 @@ enum ReadCommand {
   SdrEventStatus(String)
   SdrReportedType(String)
   SdrFactors(String, Byte)
+  SdrDynamicValue(String)
   SdrMetadataList(SdrMetadataFilter)
   SdrList(SdrFilter)
   SdrExtendedList(SdrFilter)
@@ -438,6 +439,11 @@ fn invocation(args : Array[String]) -> Invocation raise {
     command[1] == "factors" &&
     !command[2].is_empty() {
     SdrFactors(command[2], number(command[3], 0, 255).to_byte())
+  } else if command.length() == 3 &&
+    command[0] == "sdr" &&
+    command[1] == "dynamic-value" &&
+    !command[2].is_empty() {
+    SdrDynamicValue(command[2])
   } else if command.length() >= 2 && command[0] == "sdr" && command[1] == "info" {
     SdrInfo
   } else if command.length() >= 2 &&
@@ -592,6 +598,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | SdrEventStatus(_)
     | SdrReportedType(_)
     | SdrFactors(_, _)
+    | SdrDynamicValue(_)
     | SdrMetadataList(_)
     | SdrList(_)
     | SdrExtendedList(_)

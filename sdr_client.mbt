@@ -452,6 +452,62 @@ pub async fn Client::read_sensor_reading_factors(
 }
 
 ///|
+/// An explicit dynamic reading, keeping the factors that supplied its value.
+#derive(Eq, @debug.Debug)
+pub struct DynamicSensorSample {
+  reading : SensorReading
+  value : SensorValue
+  factors : SensorReadingFactors?
+}
+
+///|
+pub extend DynamicSensorSample with Eq::{equal, not_equal}
+
+///|
+pub extend DynamicSensorSample with @debug.Debug::{to_repr}
+
+///|
+/// Read a local Full analog threshold sensor whose standard 0x70 conversion
+/// needs per-reading factors. Unavailable or disabled readings stop before the
+/// factors request. No iteration, OEM factors or state change is performed.
+pub async fn Client::read_dynamic_sensor_value(
+  self : Client,
+  record : SdrRecord,
+) -> DynamicSensorSample {
+  let error = "dynamic value requires a standard 0x70 Full analog threshold sensor"
+  let sensor = local_sensor_for_read(record, error)
+  guard sensor.record_type == 1 &&
+    sensor.event_type == 1 &&
+    sensor.analog_format != 3 &&
+    sensor.conversion is Some(conversion) &&
+    conversion.linearization == 0x70 else {
+    raise invalid(error)
+  }
+  let reading = self.read(GetSensorReading(sensor.number)).sensor_reading()
+  if !reading.reading_available {
+    return { reading, value: Unavailable, factors: None }
+  }
+  if !reading.scanning_enabled {
+    return { reading, value: ScanningDisabled, factors: None }
+  }
+  let factors = self.read_sensor_reading_factors(record, reading.raw_reading.to_byte())
+  // Per IPMI v2.0 rev. 1.1 §36.2, apply the returned linear factors without L().
+  let scale : SensorConversion = {
+    linearization: 0,
+    m: factors.m,
+    b: factors.b,
+    b_exponent: factors.b_exponent,
+    result_exponent: factors.result_exponent,
+  }
+  let value = convert_linear_raw(sensor.analog_format, scale, reading.raw_reading)
+  {
+    reading,
+    value: if value.is_finite() { Numeric(value) } else { Unsupported("dynamic sensor value is out of range") },
+    factors: Some(factors),
+  }
+}
+
+///|
 pub fn Response::sensor_thresholds(
   self : Response,
 ) -> SensorThresholds raise ProtocolError {

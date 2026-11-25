@@ -293,6 +293,7 @@ pub async fn Client::power_on_hours(Self) -> PowerOnHours
 pub async fn Client::power_on_hours_response(Self) -> Response
 pub async fn Client::power_restore_policies(Self) -> PowerRestorePolicies
 pub async fn Client::read(Self, ReadCommand) -> Response
+pub async fn Client::read_dynamic_sensor_value(Self, SdrRecord) -> DynamicSensorSample
 pub async fn Client::read_sensor(Self, SdrSensor) -> SensorReading
 pub async fn Client::read_sensor_event_enables(Self, SdrRecord) -> SensorEventEnables
 pub async fn Client::read_sensor_event_status(Self, SdrRecord) -> SensorEventStatus
@@ -410,6 +411,16 @@ pub struct DeviceId {
 pub fn DeviceId::equal(Self, Self) -> Bool
 pub fn DeviceId::not_equal(Self, Self) -> Bool
 pub fn DeviceId::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct DynamicSensorSample {
+  reading : SensorReading
+  value : SensorValue
+  factors : SensorReadingFactors?
+}
+pub fn DynamicSensorSample::equal(Self, Self) -> Bool
+pub fn DynamicSensorSample::not_equal(Self, Self) -> Bool
+pub fn DynamicSensorSample::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct FruArea {

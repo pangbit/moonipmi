@@ -360,3 +360,35 @@ async fn run_sdr_factors(
     "  Raw payload         : \{raw}\n",
   )
 }
+
+///|
+async fn run_sdr_dynamic_value(client : @ipmi.Client, name : String) -> Unit {
+  let (sample, unit) = @async.with_timeout(10000, async fn() {
+    let record = named_sdr_read_record(client, name)
+    let sample = client.read_dynamic_sensor_value(record)
+    (sample, record.sensor().unwrap().unit())
+  })
+  let details = match sample.value {
+    Numeric(value) => {
+      let raw = sensor_hex(sample.reading.raw_reading, 2)
+      let unit = unit.unwrap_or("(unit not reported)")
+      "  Raw reading : 0x\{raw}\n" +
+      "  Value       : \{sensor_engineering_number_for_dynamic(value)} \{unit}\n"
+    }
+    Unavailable => "  Unavailable (no factors requested)\n"
+    ScanningDisabled => "  Scanning disabled (no factors requested)\n"
+    Unsupported(reason) => raise CliError(reason)
+    Discrete => raise CliError("expected a dynamic analog value")
+  }
+  @stdio.stdout.write("Sensor \{name}: dynamic value\n" + details)
+}
+
+///|
+fn sensor_engineering_number_for_dynamic(value : Double) -> String raise {
+  let magnitude = value.abs()
+  if magnitude >= 1.0e15 || (magnitude > 0.0 && magnitude < 0.0005) {
+    double_text(value, -1)
+  } else {
+    sensor_number(value, false)
+  }
+}

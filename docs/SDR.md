@@ -208,6 +208,19 @@ Synthetic CLI: `python3 tools/sensor_factors_check.py`.
 `sdr factors <name> <0..255>` 仅查看明确指定原始字节对应的控制器系数；
 报告 M/B、指数、容差和精度的原始字段，不读取实时测量值、不遍历系数表或自动换算。
 
+`sdr dynamic-value <name>` explicitly selects one local Full analog threshold
+sensor using standard dynamic conversion code `0x70`. It reads the sensor
+once and only requests factors for that actual byte if the reading is
+available and scanning is enabled. Those factors use the linear scaling
+formula without a second linearization. It does not follow the next-reading
+byte or fall back to the SDR's nominal factors. Existing reading commands
+do not gain implicit queries. SDK: `Client::read_dynamic_sensor_value(record)`;
+synthetic CLI: `python3 tools/sensor_dynamic_check.py`.
+
+`sdr dynamic-value <name>` 显式选定本地标准 0x70 模拟阈值传感器；
+只有得到可用读数才请求对应的系数，不扫描系数表、不套用 SDR 的标称系数。
+现有 read/list/get 命令不偷偷增加请求，OEM 换算未实现。
+
 ## Restricted SDR and sensor CLI / 受限 SDR 与传感器 CLI
 
 `cmd/moonipmi` supports `sdr info`, `sdr list [all|full|compact|event]`,

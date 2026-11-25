@@ -461,6 +461,19 @@ test "CLI parses read-only SDR factors with a single raw sample" {
 }
 
 ///|
+test "CLI parses read-only SDR dynamic value as an explicit sensor read" {
+  let prefix = ["-E", "-Hfixture.invalid", "-Ufixture"]
+  guard invocation(prefix + ["sdr", "dynamic-value", "Outlet Temp"])
+    is Read(_, SdrDynamicValue("Outlet Temp")) else {
+    fail("expected one explicit sensor")
+  }
+  for args in [["sdr", "dynamic-value"], ["sdr", "dynamic-value", "sensor", "all"]] {
+    let rejected = Ok(invocation(prefix + args)) catch { e => Err(e) }
+    guard rejected is Err(_) else { fail("invalid dynamic-value invocation accepted") }
+  }
+}
+
+///|
 test "CLI parses local SDR captures without BMC options" {
   guard invocation(["-c", "sdr", "readraw", "some sdr.bin"])
     is ReadSdrCapture(path, csv=true) else {
