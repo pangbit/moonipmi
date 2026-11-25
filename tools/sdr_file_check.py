@@ -200,6 +200,78 @@ def main():
                     "expected sdr threshold-metadata <file>" in result.stderr, result)
         assert threshold_file.read_bytes() == threshold_data
 
+        def reading_record(number, is_compact=False, event_type=1, unit=1, linearization=0):
+            body = bytearray((compact if is_compact else full)[5:])
+            body[0:3] = bytes.fromhex("200034")
+            body[8] = event_type
+            body[15:18] = bytes([0, unit, 0])
+            if is_compact:
+                body[18] &= 0xf0
+            else:
+                body[18:25] = bytes([linearization, 2, 0, 1, 0, 0, 0])
+            return framed(number, 2 if is_compact else 1, body)
+
+        def run_reading(record, request, reply, *options):
+            return subprocess.run([str(cli), *options, "sdr", "decode-reading", str(record), str(request), str(reply)],
+                                  env={"PATH": os.environ["PATH"], "LC_ALL": "C", "TZ": "UTC"},
+                                  capture_output=True, text=True, encoding="utf-8", timeout=10)
+
+        analog_bytes = reading_record(0x300)
+        analog_input = make("saved analog sensor.bin", analog_bytes)
+        compact_input = make("saved discrete sensor.bin", reading_record(0x301, is_compact=True, event_type=0x6f))
+        unknown_event = make("opaque event type.bin", reading_record(0x302, is_compact=True, event_type=0x70))
+        unknown_unit = make("opaque unit.bin", reading_record(0x303, unit=0xff))
+        dynamic_input = make("dynamic factors requested.bin", reading_record(0x304, linearization=0x70))
+        reading_request = make("saved logical request.bin", b"\x10\x2d\x34")
+        cases = (
+            ("analog", analog_input, "142d001440d500", (
+                "matching fields, not current state or verified origin", "SDR record ID: 0x0300",
+                "Sensor number: 0x34", "reading available yes, scanning enabled, event messages disabled",
+                "degrees C (stored factors)", "threshold status bits 0x15", "Reply data (raw): 1440d500",
+            )),
+            ("unavailable", analog_input, "142d0014e0d5", (
+                "reading available no, scanning enabled, event messages enabled",
+                "Reading: unavailable", "Status : unavailable", "Reply data (raw): 14e0d5",
+            )),
+            ("scanning stopped", analog_input, "142d001480d5", (
+                "reading available yes, scanning disabled, event messages enabled",
+                "Reading: scanning disabled", "Status : scanning disabled",
+            )),
+            ("discrete low", compact_input, "142d00ff4005", (
+                "not a supported analog reading", "discrete state bits 0x0005 (only low byte supplied)",
+            )),
+            ("discrete both", compact_input, "142d00ff4005d3", ("discrete state bits 0x5305", "ff4005d3")),
+            ("missing status", compact_input, "142d00ff40", ("Status : not supplied", "Reply data (raw): ff40")),
+            ("unknown event", unknown_event, "142d00ff4000", ("event/reading type not decoded", "ff4000")),
+            ("unknown unit", unknown_unit, "142d001440d5", ("unrecognized unit (stored factors)", "threshold status bits 0x15")),
+            ("dynamic factors", dynamic_input, "142d001440d5", ("Reading: not converted", "threshold status bits 0x15")),
+        )
+        for name, record, binary, expected in cases:
+            reply = make(f"{name}.reply", bytes.fromhex(binary))
+            result = run_reading(record, reading_request, reply)
+            require((result.returncode, result.stderr) == (0, "") and
+                    all(fragment in result.stdout for fragment in expected), result)
+            if name == "analog":
+                value = next(row for row in result.stdout.splitlines() if row.strip().startswith("Reading: "))
+                require(float(value.split()[1]) == 41.0, result)
+            assert reply.read_bytes().hex() == binary
+        regular_reply = make("normal saved reply.bin", bytes.fromhex("142d001440d5"))
+        oversized_reply = make("saved oversized reply.bin", bytes.fromhex("142d001440d50000"))
+        for record, query, response, flags, reason in (
+            (make("multiple SDRs.bin", analog_bytes * 2), reading_request, regular_reply, (), "SDR record length mismatch"),
+            (analog_input, make("wrong number.req", bytes.fromhex("102d35")), regular_reply, (), "number does not match"),
+            (analog_input, make("wrong command.req", bytes.fromhex("102c34")), regular_reply, (), "expected a saved direct LUN-0"),
+            (analog_input, reading_request, make("wrong reply LUN.bin", bytes.fromhex("152d00")), (), "reply header does not match"),
+            (analog_input, reading_request, make("saved completion error.bin", bytes.fromhex("142dc1")), (), "completion code 193"),
+            (analog_input, reading_request, make("saved nonzero threshold padding.bin", bytes.fromhex("142d001440d501")), (), "nonzero discrete-only status byte"),
+            (analog_input, reading_request, oversized_reply, (), "reply exceeds the 7-byte limit"),
+            (analog_input, reading_request, regular_reply, ("-Hfixture.invalid",), "accepts no BMC or CSV options"),
+            (analog_input, reading_request, regular_reply, ("-c",), "accepts no BMC or CSV options"),
+        ):
+            result = run_reading(record, query, response, *flags)
+            require(result.returncode == 1 and not result.stdout and reason in result.stderr, result)
+        assert analog_input.read_bytes() == analog_bytes and reading_request.read_bytes() == b"\x10\x2d\x34"
+
         def pair(reservation, selector, offset, count, reply):
             return struct.pack("<HHBBH", reservation, selector, offset, count, len(reply)) + reply
 
@@ -309,7 +381,7 @@ def main():
         assert dump.read_bytes() == total and names_file.read_bytes() == b"".join(named_rows)
         assert oem_file.read_bytes() == b"".join(oems) and legacy_file.read_bytes() == legacy
         assert fixed_file.read_bytes() == b"".join(fixed_names)
-    print("Passed 44 native SDR file cases; no credentials, live sensor reads, or input changes.")
+    print("Passed 62 native SDR file cases; no credentials, live sensor reads, or input changes.")
 
 
 if __name__ == "__main__":

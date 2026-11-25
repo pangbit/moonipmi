@@ -874,6 +874,10 @@ test "CLI parses local SDR captures without BMC options" {
     is ReadSdrThresholdMetadata("saved threshold SDR.bin") else {
     fail("expected saved Full Sensor threshold declarations")
   }
+  guard invocation(["sdr", "decode-reading", "saved record", "request", "reply"])
+    is ReadSavedSensorReading("saved record", "request", "reply") else {
+    fail("expected one saved SDR and two logical reading frames")
+  }
   guard invocation(["sdr", "reassemble-device-record", "saved pairs.bin"])
     is ReadDeviceSdrFragments("saved pairs.bin") else {
     fail("expected a captured Device SDR fragment stream")
@@ -892,6 +896,10 @@ test "CLI parses local SDR captures without BMC options" {
       ["sdr", "threshold-metadata", "x", "extra"],
       ["-c", "sdr", "threshold-metadata", "x"],
       ["-Hfixture.invalid", "sdr", "threshold-metadata", "x"],
+      ["sdr", "decode-reading", "record", "request"],
+      ["sdr", "decode-reading", "record", "", "reply"],
+      ["-c", "sdr", "decode-reading", "record", "request", "reply"],
+      ["-Hfixture.invalid", "sdr", "decode-reading", "record", "request", "reply"],
       ["-E", "sdr", "reassemble-device-record", "x"],
       ["-c", "sdr", "reassemble-device-record", "x"],
       ["sdr", "reassemble-device-record"],

@@ -39,6 +39,8 @@ pub fn decode_rakp4(Bytes, Int32, UInt32) -> Bytes raise ProtocolError
 
 pub fn decode_response(Bytes, Int32, Int32, Int32) -> Response raise ProtocolError
 
+pub fn decode_saved_sensor_reading(Bytes, Bytes, Bytes) -> SavedSensorReading raise ProtocolError
+
 pub fn decode_sdr_capture(Bytes, max_records? : Int32) -> Array[SdrRecord] raise ProtocolError
 
 pub fn decode_sdr_latin1_name(Byte, Bytes) -> String?
@@ -1525,6 +1527,19 @@ pub fn RestartCause::description(Self) -> String?
 pub fn RestartCause::equal(Self, Self) -> Bool
 pub fn RestartCause::not_equal(Self, Self) -> Bool
 pub fn RestartCause::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct SavedSensorReading {
+  record_id : Int32
+  sensor : SdrSensor
+  reading : SensorReading
+  response_data : Bytes
+}
+pub fn SavedSensorReading::equal(Self, Self) -> Bool
+pub fn SavedSensorReading::interpreted_value(Self) -> SensorValue
+pub fn SavedSensorReading::not_equal(Self, Self) -> Bool
+pub fn SavedSensorReading::reported_state(Self) -> SensorState?
+pub fn SavedSensorReading::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct SdrAddressedEntity {
