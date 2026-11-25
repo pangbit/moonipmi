@@ -574,6 +574,9 @@ pub fn SelEvent::discrete_description(self : SelEvent) -> String? {
   if self.sensor_type == 0x21 {
     return slot_event_description(offset)
   }
+  if self.sensor_type == 0x22 {
+    return system_acpi_state_description(offset)
+  }
   if self.sensor_type == 0x23 {
     return watchdog2_event_description(offset)
   }

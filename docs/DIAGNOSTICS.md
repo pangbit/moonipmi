@@ -323,6 +323,14 @@ action. A reported identify indication is not an identify command.
 通用槽位/连接器历史事件与硬盘槽事件分开。槽类型与编号只在各自字节标记为标准扩展时显示，保留
 未识别码；不能据此识别资产或映射实际槽位。记录到的定位指示不是定位指令。
 
+System ACPI Power State (`0x22/0x6F`) distinguishes working, sleep, soft-off,
+mechanical-off and explicitly reported unknown. It does not interpret
+reserved offsets or treat a device D-state, stored system state or ambiguous
+sleep category as a confirmed current system power state.
+
+系统 ACPI 电源状态区分工作、睡眠、软关机、机械断电与明确报告未知；不会将设备 D 状态、保留码或
+历史睡眠类别当成已确认的当前系统电源状态。
+
 Watchdog 2 (`0x23/0x6F`) decodes recorded expiry, action and interrupt
 categories. A standard, explicitly tagged Event Data 2 field supplies
 independent interrupt and timer-use codes; an unknown nibble remains raw.

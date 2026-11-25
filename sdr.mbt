@@ -533,6 +533,8 @@ pub fn SdrSensor::discrete_state_name(
     boot_event_description(self.sensor_type, offset)
   } else if self.event_type == 0x6f && self.sensor_type == 0x21 {
     slot_event_description(offset)
+  } else if self.event_type == 0x6f && self.sensor_type == 0x22 {
+    system_acpi_state_description(offset)
   } else if self.event_type == 0x6f && self.sensor_type == 0x23 {
     watchdog2_event_description(offset)
   } else if self.record_type == 2 && self.event_type == 0x6f {

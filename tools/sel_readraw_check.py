@@ -228,6 +228,16 @@ def main():
                "Description      : Slot identify indication reported",
                "Description      : Slot interlock asserted", "Description      : Slot power off reported"] and
               all(row.hex() in slots.stdout for row in connector_reports), slots)
+        acpi_records = [raw[:10] + b"\x22\x36\x6f" + bytes([offset, 0x29, 0x31])
+                        for offset in (5, 6, 7, 0x0d, 0x0e, 0x0f)]
+        acpi = run(make("system-acpi-history.bin", b"".join(acpi_records)))
+        check((acpi.returncode, acpi.stderr) == (0, "") and
+              [line for line in acpi.stdout.splitlines() if line.startswith("Description")] ==
+              ["Description      : System ACPI S5/G2 soft-off",
+               "Description      : System ACPI S4/S5 soft-off; exact state unspecified",
+               "Description      : System ACPI G3 mechanical off",
+               "Description      : System ACPI state reported as unknown"] and
+              all(row.hex() in acpi.stdout for row in acpi_records), acpi)
         watchdog_prefix = raw[:10] + b"\x23\x36\x6f"
         reports = [watchdog_prefix + body for body in (
             b"\xc8\x23\x12", b"\xc1\xa4\x12", b"\xc0\xff\x12",
@@ -263,7 +273,7 @@ def main():
             result = run(path, *options)
             check(result.returncode == 1 and not result.stdout and expected in result.stderr, result)
         assert capture.read_bytes() == raw + opaque
-    print("Passed 30 native SEL file cases; no credentials, BMC connection, or file modification.")
+    print("Passed 31 native SEL file cases; no credentials, BMC connection, or file modification.")
 
 
 if __name__ == "__main__":
