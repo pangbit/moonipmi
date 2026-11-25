@@ -25,6 +25,7 @@ enum Invocation {
   ReadSavedSensorReading(String, String, String)
   ReadSavedSensorReadingWithFactors(String, String, String, String, String)
   ReadDeviceSdrFragments(String)
+  ReadRepositorySdrFragments(String)
   ReadLegacySdrChannel(String)
   CompareSdrCaptures(String, String)
   ReadFruImage(String, FruImageView)
@@ -406,6 +407,15 @@ fn invocation(args : Array[String]) -> Invocation raise {
       raise CliError("sdr reassemble-device-record accepts no BMC or CSV options")
     }
     return ReadDeviceSdrFragments(command[2])
+  }
+  if command.length() >= 2 && command[0] == "sdr" && command[1] == "reassemble-repository-record" {
+    guard command.length() == 3 && !command[2].is_empty() else {
+      raise CliError("expected sdr reassemble-repository-record <file>")
+    }
+    guard !remote_options && !csv else {
+      raise CliError("sdr reassemble-repository-record accepts no BMC or CSV options")
+    }
+    return ReadRepositorySdrFragments(command[2])
   }
   if command.length() >= 2 &&
     (command[0] == "sel" || command[0] == "sdr") &&

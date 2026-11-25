@@ -368,6 +368,41 @@ def main():
             require(result.returncode == 1 and not result.stdout and message in result.stderr, result)
         assert fragments_path.read_bytes() == capture and entire_path.read_bytes() == entire
 
+        reported_next = b"\x00\x43\x21"
+        repo_head = pair(0, 0, 0, 5, reported_next + device_record[:5])
+        repo_head_reserved = pair(0x8844, 0, 0, 5, reported_next + device_record[:5])
+        repo_tail = pair(0x8844, 0x1379, 5, 4, reported_next + device_record[5:])
+        last_repo = pair(0, 0xffff, 0, 255, b"\x00\xff\xff" + device_record)
+        for name, pairs, selector, next_id in (
+            ("first", repo_head + repo_tail, "first (0x0000)", "0x2143"),
+            ("first with same reservation", repo_head_reserved + repo_tail, "first (0x0000)", "0x2143"),
+            ("last", last_repo, "last (0xffff)", "end marker (0xffff)"),
+        ):
+            captured_repo = b"MRS1" + pairs
+            path = make(f"repository {name}.bin", captured_repo)
+            repo = run(path, view="reassemble-repository-record")
+            require((repo.returncode, repo.stderr, repo.stdout.splitlines()) == (0, "", [
+                "Saved SDR repository record (locally reassembled, source not verified)",
+                f"  Request Selector: {selector}", "  Record ID       : 0x1379",
+                f"  Next Record ID  : {next_id}", "  Record Type     : 0xc1", "  Raw Payload     : 12345678",
+            ]), repo)
+            assert path.read_bytes() == captured_repo
+        for raw_capture, reason, flags in (
+            (b"MRS1" + pair(0, 0xffff, 0, 255, reported_next + device_record),
+             "record selector does not match the header", ()),
+            (b"MRS1" + repo_head + pair(0x8844, 0, 5, 4, reported_next + device_record[5:]),
+             "continuation must select the concrete record ID", ()),
+            (b"MRS1" + repo_head_reserved + pair(0x8845, 0x1379, 5, 4, reported_next + device_record[5:]),
+             "continuation needs a consistent nonzero reservation", ()),
+            (b"MRS1" + repo_head, "SDR repository capture is incomplete", ()),
+            (b"MRS1" + repo_head + pair(0x8844, 0x1379, 5, 4, b"\xc5"),
+             "saved Get SDR failed (completion code 197)", ()),
+            (capture, "expected a bounded MRS1 SDR repository capture", ()),
+            (b"MRS1" + last_repo, "accepts no BMC or CSV options", ("-c",)),
+        ):
+            result = run(make("bad saved central pairs.bin", raw_capture), *flags, view="reassemble-repository-record")
+            require(result.returncode == 1 and not result.stdout and reason in result.stderr, result)
+
         oems = (
             framed(110, 0xc0, b"\x57\x01\x00\xaa\xbb"),
             framed(111, 0xc0, b"\xff\xff\x0f"),
@@ -442,7 +477,7 @@ def main():
         assert dump.read_bytes() == total and names_file.read_bytes() == b"".join(named_rows)
         assert oem_file.read_bytes() == b"".join(oems) and legacy_file.read_bytes() == legacy
         assert fixed_file.read_bytes() == b"".join(fixed_names)
-    print("Passed 72 native SDR file cases; no credentials, live sensor reads, or input changes.")
+    print("Passed 82 native SDR file cases; no credentials, live sensor reads, or input changes.")
 
 
 if __name__ == "__main__":

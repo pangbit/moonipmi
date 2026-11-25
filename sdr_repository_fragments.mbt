@@ -1,0 +1,120 @@
+///|
+/// One locally reassembled central repository record. The first/last
+/// selector is not the identity in the header. The reported next ID is
+/// not dereferenced.
+#derive(Eq, @debug.Debug)
+pub struct SavedSdrRepositoryRecord {
+  initial_selector : Int32
+  record : SdrRecord
+  next_record_id : Int32?
+}
+
+///|
+pub extend SavedSdrRepositoryRecord with Eq::{equal, not_equal}
+
+///|
+pub extend SavedSdrRepositoryRecord with @debug.Debug::{to_repr}
+
+///|
+/// Validate a bounded local MRS1 series of saved Get SDR (0A/23)
+/// requests and replies, per §33.12. The first reply must contain at
+/// least the complete header. Later fragments must select that
+/// concrete record and use one consistent nonzero reservation. This
+/// does not open a device, acquire a reservation or prove provenance.
+pub fn decode_sdr_repository_fragment_capture(
+  raw : Bytes,
+) -> SavedSdrRepositoryRecord raise ProtocolError {
+  guard raw.length() >= 4 && raw.length() <= 3124 &&
+    slice(raw, 0, 4) == b"MRS1" else {
+    raise invalid("expected a bounded MRS1 SDR repository capture")
+  }
+  let mut at = 4
+  let assembled : Array[Byte] = []
+  let mut selector = -1
+  let mut actual_id = -1
+  let mut next = -1
+  let mut reservation = 0
+  let mut expected_size = -1
+  while at < raw.length() {
+    guard expected_size < 0 || assembled.length() < expected_size else {
+      raise invalid("unexpected data after the complete SDR repository record")
+    }
+    guard raw.length() - at >= 8 else {
+      raise invalid("truncated MRS1 request pair")
+    }
+    let current_reservation = u16(raw, at)
+    let id = u16(raw, at + 2)
+    let offset = raw[at + 4].to_int()
+    let count = raw[at + 5].to_int()
+    let reply_length = u16(raw, at + 6)
+    at += 8
+    guard reply_length >= 1 && reply_length <= 263 && reply_length <= raw.length() - at else {
+      raise invalid("invalid MRS1 reply length")
+    }
+    guard offset == assembled.length() else {
+      raise invalid("saved SDR repository fragment offset does not continue the record")
+    }
+    guard count > 0 && (count < 255 || offset == 0) else {
+      raise invalid("invalid saved SDR repository request byte count")
+    }
+    let completion = raw[at].to_int()
+    guard completion == 0 else {
+      raise invalid("saved Get SDR failed (completion code \{completion})")
+    }
+    let chunk_size = reply_length - 3
+    guard chunk_size > 0 && (count == 255 || chunk_size == count) &&
+      chunk_size <= 260 - assembled.length() else {
+      raise invalid("saved SDR repository fragment length does not match the request")
+    }
+    let reported_next = u16(raw, at + 1)
+    if selector < 0 {
+      guard chunk_size >= 5 else {
+        raise invalid("first saved Get SDR reply must contain a complete header")
+      }
+      actual_id = u16(raw, at + 3)
+      let matches = match id {
+        0 => true
+        0xffff => reported_next == 0xffff
+        expected => expected == actual_id
+      }
+      guard actual_id != 0xffff && matches else {
+        raise invalid("saved SDR repository record selector does not match the header")
+      }
+      guard raw[at + 5] == 0x51 else {
+        raise invalid("unsupported SDR record version")
+      }
+      selector = id
+      next = reported_next
+      reservation = current_reservation
+      expected_size = 5 + raw[at + 7].to_int()
+    } else {
+      guard id == actual_id else {
+        raise invalid("saved SDR repository continuation must select the concrete record ID")
+      }
+      guard current_reservation != 0 && (reservation == 0 || reservation == current_reservation) else {
+        raise invalid("saved SDR repository continuation needs a consistent nonzero reservation")
+      }
+      guard reported_next == next else {
+        raise invalid("saved SDR repository next-record ID changed")
+      }
+      reservation = current_reservation
+    }
+    guard chunk_size <= expected_size - assembled.length() else {
+      raise invalid("saved SDR repository fragments exceed the declared record length")
+    }
+    for i in 0..<chunk_size {
+      assembled.push(raw[at + 3 + i])
+    }
+    at += reply_length
+    if count == 255 {
+      guard expected_size == assembled.length() else {
+        raise invalid("saved whole SDR repository reply is incomplete")
+      }
+    }
+  }
+  guard selector >= 0 && expected_size == assembled.length() else {
+    raise invalid("saved SDR repository capture is incomplete")
+  }
+  let record = decode_sdr_record(Bytes::from_array(assembled))
+  { initial_selector: selector, record, next_record_id: if next == 0xffff { None } else { Some(next) } }
+}

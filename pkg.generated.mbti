@@ -49,6 +49,8 @@ pub fn decode_sdr_legacy_channel_info(Bytes) -> LegacySdrChannelInfo raise Proto
 
 pub fn decode_sdr_record(Bytes) -> SdrRecord raise ProtocolError
 
+pub fn decode_sdr_repository_fragment_capture(Bytes) -> SavedSdrRepositoryRecord raise ProtocolError
+
 pub fn decode_sel_capture(Bytes, max_records? : Int32) -> Array[SelRecord] raise ProtocolError
 
 pub fn decode_sel_record(Bytes) -> SelRecord raise ProtocolError
@@ -1530,6 +1532,16 @@ pub fn RestartCause::description(Self) -> String?
 pub fn RestartCause::equal(Self, Self) -> Bool
 pub fn RestartCause::not_equal(Self, Self) -> Bool
 pub fn RestartCause::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct SavedSdrRepositoryRecord {
+  initial_selector : Int32
+  record : SdrRecord
+  next_record_id : Int32?
+}
+pub fn SavedSdrRepositoryRecord::equal(Self, Self) -> Bool
+pub fn SavedSdrRepositoryRecord::not_equal(Self, Self) -> Bool
+pub fn SavedSdrRepositoryRecord::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct SavedSensorDynamicValue {

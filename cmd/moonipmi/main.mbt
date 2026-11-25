@@ -49,6 +49,7 @@ let usage : String =
   #|       moonipmi sdr threshold-metadata <file>
   #|       moonipmi sdr decode-reading <record-file> <request-file> <reply-file> [<factors-request-file> <factors-reply-file>]
   #|       moonipmi sdr reassemble-device-record <file>
+  #|       moonipmi sdr reassemble-repository-record <file>
   #|       moonipmi sdr compare-captures <before-file> <after-file>
   #|       moonipmi sdr decode-legacy-channel <file>
   #|       moonipmi host decode-capabilities <ssif|kcs|smic|bt> <file>
@@ -173,6 +174,10 @@ async fn run_cli() -> Int32 {
     }
     ReadDeviceSdrFragments(path) => {
       run_device_sdr_fragment_decode(path)
+      0
+    }
+    ReadRepositorySdrFragments(path) => {
+      run_sdr_repository_fragment_decode(path)
       0
     }
     ReadLegacySdrChannel(path) => {

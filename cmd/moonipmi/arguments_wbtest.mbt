@@ -892,6 +892,10 @@ test "CLI parses local SDR captures without BMC options" {
     is ReadDeviceSdrFragments("saved pairs.bin") else {
     fail("expected a captured Device SDR fragment stream")
   }
+  guard invocation(["sdr", "reassemble-repository-record", "saved central pairs.bin"])
+    is ReadRepositorySdrFragments("saved central pairs.bin") else {
+    fail("expected a captured central SDR repository fragment stream")
+  }
   for
     args in [
       ["sdr", "readraw"],
@@ -915,6 +919,9 @@ test "CLI parses local SDR captures without BMC options" {
       ["-E", "sdr", "reassemble-device-record", "x"],
       ["-c", "sdr", "reassemble-device-record", "x"],
       ["sdr", "reassemble-device-record"],
+      ["sdr", "reassemble-repository-record"],
+      ["-E", "sdr", "reassemble-repository-record", "x"],
+      ["-c", "sdr", "reassemble-repository-record", "x"],
     ] {
     let result = Ok(invocation(args)) catch { error => Err(error) }
     guard result is Err(_) else {
