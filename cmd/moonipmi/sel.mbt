@@ -456,6 +456,26 @@ fn sel_get_text(record : @ipmi.SelRecord, csv : Bool) -> Bytes raise {
 }
 
 ///|
+fn sel_capture_record_text(record : @ipmi.SelRecord, csv : Bool) -> Bytes raise {
+  let base = sel_get_text(record, csv)
+  if csv {
+    return base
+  }
+  let annotation = match record.oem_body() {
+    Some(Timestamped(timestamp~, manufacturer_raw~, payload~)) =>
+      "OEM Timestamp (raw) : \{timestamp}\n" +
+      "OEM Timestamp class : \{ipmi_timestamp_class(timestamp)}\n" +
+      "OEM Manufacturer field (raw): 0x\{sensor_hex(manufacturer_raw, 6)}\n" +
+      "OEM Payload (raw): \{sel_raw_hex(payload, 0, payload.length())}\n"
+    Some(Untimed(payload)) =>
+      "OEM Timestamp      : not stored by this format\n" +
+      "OEM Payload (raw): \{sel_raw_hex(payload, 0, payload.length())}\n"
+    None => ""
+  }
+  base + @utf8.encode(annotation)
+}
+
+///|
 async fn run_sel_readraw(path : String, csv : Bool) -> Unit {
   let raw = read_local_capture(path, 65536L, "SEL capture")
   let records = @ipmi.decode_sel_capture(raw)
@@ -468,7 +488,7 @@ async fn run_sel_readraw(path : String, csv : Bool) -> Unit {
     if !csv && i > 0 {
       sel_append(output, b"\n")
     }
-    sel_append(output, sel_get_text(record, csv))
+    sel_append(output, sel_capture_record_text(record, csv))
   }
   @stdio.stdout.write(Bytes::from_array(output))
 }

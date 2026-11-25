@@ -1372,6 +1372,15 @@ pub fn SelInfo::not_equal(Self, Self) -> Bool
 pub fn SelInfo::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
+pub(all) enum SelOemBody {
+  Timestamped(timestamp~ : UInt32, manufacturer_raw~ : Int32, payload~ : Bytes)
+  Untimed(Bytes)
+}
+pub fn SelOemBody::equal(Self, Self) -> Bool
+pub fn SelOemBody::not_equal(Self, Self) -> Bool
+pub fn SelOemBody::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
 pub(all) enum SelPsuConfigurationIssue {
   VendorMismatch
   RevisionMismatch
@@ -1392,6 +1401,7 @@ pub struct SelRecord {
 pub fn SelRecord::equal(Self, Self) -> Bool
 pub fn SelRecord::event(Self) -> SelEvent? raise ProtocolError
 pub fn SelRecord::not_equal(Self, Self) -> Bool
+pub fn SelRecord::oem_body(Self) -> SelOemBody? raise ProtocolError
 pub fn SelRecord::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)

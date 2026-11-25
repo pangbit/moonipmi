@@ -93,6 +93,38 @@ def main():
             expected += [f"Timestamp (raw)  : {stamp}", f"Timestamp class  : {kind}"]
         shown = [line for line in capture_times.stdout.splitlines() if line.startswith("Timestamp ")]
         check((capture_times.returncode, capture_times.stderr, shown) == (0, "", expected), capture_times)
+        timestamped = bytes.fromhex("0100c0000000203412a500102030feff")
+        unspecified = bytes.fromhex("0200dfffffffff000000000010203040")
+        untimed = bytes.fromhex("0300e0000000203412a500102030feff")
+        untimed_last = bytes.fromhex("0400ffffffffff3412a500102030feff")
+        wrapped = (timestamped, unspecified, untimed, untimed_last)
+        oem_capture = make("stored-oem.bin", b"".join(wrapped))
+        oem_text = run(oem_capture)
+        expected_oem = [
+            "OEM Timestamp (raw) : 536870912",
+            "OEM Timestamp class : Unix seconds",
+            "OEM Manufacturer field (raw): 0xa51234",
+            "OEM Payload (raw): 00102030feff",
+            "OEM Timestamp (raw) : 4294967295",
+            "OEM Timestamp class : unspecified",
+            "OEM Manufacturer field (raw): 0x000000",
+            "OEM Payload (raw): 000010203040",
+            "OEM Timestamp      : not stored by this format",
+            "OEM Payload (raw): " + untimed[3:].hex(),
+            "OEM Timestamp      : not stored by this format",
+            "OEM Payload (raw): " + untimed_last[3:].hex(),
+        ]
+        check((oem_text.returncode, oem_text.stderr) == (0, "") and
+              [line for line in oem_text.stdout.splitlines() if line.startswith("OEM ")] == expected_oem,
+              oem_text)
+        oem_csv = run(oem_capture, "-c")
+        check((oem_csv.returncode, oem_csv.stderr, oem_csv.stdout) ==
+              (0, "", "".join(f"0x{i:04x},0x{row[2]:02x},{row.hex()}\n" for i, row in enumerate(wrapped, 1))),
+              oem_csv)
+        unknown_type = timestamped[:2] + b"\xbf" + timestamped[3:]
+        unknown = run(make("not-oem.bin", unknown_type))
+        check((unknown.returncode, unknown.stderr) == (0, "") and
+              unknown_type.hex() in unknown.stdout and "OEM " not in unknown.stdout, unknown)
         empty = run(make("empty.bin", b""))
         check((empty.returncode, empty.stdout, empty.stderr) == (0, "", "SEL capture is empty\n"), empty)
         limit = run(make("maximum.bin", raw * 4096), "-c")
@@ -114,7 +146,7 @@ def main():
             result = run(path, *options)
             check(result.returncode == 1 and not result.stdout and expected in result.stderr, result)
         assert capture.read_bytes() == raw + opaque
-    print("Passed 18 native SEL file cases; no credentials, BMC connection, or file modification.")
+    print("Passed 21 native SEL file cases; no credentials, BMC connection, or file modification.")
 
 
 if __name__ == "__main__":

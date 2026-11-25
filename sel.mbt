@@ -237,7 +237,7 @@ pub extend SelEvent with Eq::{equal, not_equal}
 pub extend SelEvent with @debug.Debug::{to_repr}
 
 ///|
-/// Decode only standard system-event records (type 0x02). OEM records stay raw.
+/// Decode only standard system-event records (type 0x02).
 pub fn SelRecord::event(self : SelRecord) -> SelEvent? raise ProtocolError {
   guard self.raw.length() == 16 else {
     raise invalid("SEL record must contain 16 bytes")
@@ -256,6 +256,42 @@ pub fn SelRecord::event(self : SelRecord) -> SelEvent? raise ProtocolError {
     deassertion: (d[12].to_int() & 128) != 0,
     event_data: slice(d, 13, 16),
   })
+}
+
+///|
+/// The standard header layouts for OEM records (§32.2 and §32.3).
+/// The OEM payload is never interpreted, and untimed rows have no manufacturer.
+#derive(Eq, @debug.Debug)
+pub(all) enum SelOemBody {
+  Timestamped(timestamp~ : UInt32, manufacturer_raw~ : Int32, payload~ : Bytes)
+  Untimed(Bytes)
+}
+
+///|
+pub extend SelOemBody with Eq::{equal, not_equal}
+
+///|
+pub extend SelOemBody with @debug.Debug::{to_repr}
+
+///|
+pub fn SelRecord::oem_body(self : SelRecord) -> SelOemBody? raise ProtocolError {
+  guard self.raw.length() == 16 else {
+    raise invalid("SEL record must contain 16 bytes")
+  }
+  let raw = self.raw
+  if self.record_type >= 0xc0 && self.record_type <= 0xdf {
+    Some(
+      Timestamped(
+        timestamp=u32(raw, 3),
+        manufacturer_raw=u16(raw, 7) | (raw[9].to_int() << 16),
+        payload=slice(raw, 10, 16),
+      ),
+    )
+  } else if self.record_type >= 0xe0 && self.record_type <= 0xff {
+    Some(Untimed(slice(raw, 3, 16)))
+  } else {
+    None
+  }
 }
 
 ///|

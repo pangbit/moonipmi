@@ -208,6 +208,16 @@ SDK: `compare_sel_captures(before, after)`.
 未配对记录按各自文件顺序输出。ID 相同但字节不同不配对；某侧缺少记录不证明被删除。
 不据此认定新增事件、日志完整、同一设备或资产归属。
 
+`SelRecord::oem_body()` exposes only the standard stored OEM envelope
+(§32.2–§32.3). Offline `sel readraw` text can show raw timestamp and manufacturer
+fields for `C0h–DFh`. `E0h–FFh` has no timestamp or manufacturer field;
+apparent time bytes remain payload, and no controller is queried to supply a
+manufacturer. OEM payload meaning is never inferred. Raw CSV and live SEL
+formatting are unchanged.
+
+`sel readraw` 的离线文本仅解封装标准 OEM 外层：`C0h–DFh` 显示记录的原始时间和厂商字段；
+`E0h–FFh` 不含这些字段，不将载荷误读为时间，也不查询控制器补厂商。CSV 和实时输出不变。
+
 默认最多 256 条、整体 10 秒；范围为 1..4096 条（每条 16 字节）与 1..60000 毫秒。
 读取前先检查记录数。完整记录使用零预留 ID，不执行预留、清除、删除、添加、修复或改时间。
 空仓库返回空数组。检查记录身份、重复 ID、长度、数量，以及结束时的信息计数/添加/删除时间。
