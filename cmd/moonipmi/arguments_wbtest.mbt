@@ -870,6 +870,10 @@ test "CLI parses local SDR captures without BMC options" {
     fail("expected saved Full Sensor calibration fields")
   }
   assert_eq(calibration, "calibration capture.bin")
+  guard invocation(["sdr", "threshold-metadata", "saved threshold SDR.bin"])
+    is ReadSdrThresholdMetadata("saved threshold SDR.bin") else {
+    fail("expected saved Full Sensor threshold declarations")
+  }
   guard invocation(["sdr", "reassemble-device-record", "saved pairs.bin"])
     is ReadDeviceSdrFragments("saved pairs.bin") else {
     fail("expected a captured Device SDR fragment stream")
@@ -884,6 +888,10 @@ test "CLI parses local SDR captures without BMC options" {
       ["-Hfixture.invalid", "sdr", "decode-calibration", "x"],
       ["sdr", "decode-calibration"],
       ["sdr", "decode-calibration", "x", "extra"],
+      ["sdr", "threshold-metadata"],
+      ["sdr", "threshold-metadata", "x", "extra"],
+      ["-c", "sdr", "threshold-metadata", "x"],
+      ["-Hfixture.invalid", "sdr", "threshold-metadata", "x"],
       ["-E", "sdr", "reassemble-device-record", "x"],
       ["-c", "sdr", "reassemble-device-record", "x"],
       ["sdr", "reassemble-device-record"],

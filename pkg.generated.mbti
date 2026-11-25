@@ -1806,6 +1806,7 @@ pub fn SdrRecord::oem_envelope(Self) -> SdrOemEnvelope? raise ProtocolError
 pub fn SdrRecord::sensor(Self) -> SdrSensor? raise ProtocolError
 pub fn SdrRecord::sensor_type(Self) -> Int32? raise ProtocolError
 pub fn SdrRecord::stored_calibration(Self) -> SdrCalibrationMetadata? raise ProtocolError
+pub fn SdrRecord::stored_threshold_declarations(Self) -> SdrThresholdDeclarations? raise ProtocolError
 pub fn SdrRecord::system_entity_association(Self) -> SdrEntityAssociation? raise ProtocolError
 pub fn SdrRecord::to_repr(Self) -> @debug.Repr
 
@@ -1867,6 +1868,66 @@ pub fn SdrSensor::state(Self, SensorReading) -> SensorState
 pub fn SdrSensor::to_repr(Self) -> @debug.Repr
 pub fn SdrSensor::unit(Self) -> String?
 pub fn SdrSensor::value(Self, SensorReading) -> SensorValue
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SdrThresholdAccess {
+  NoAccess
+  Readable
+  ReadableSettable
+  FixedUnreadable
+}
+pub fn SdrThresholdAccess::equal(Self, Self) -> Bool
+pub fn SdrThresholdAccess::not_equal(Self, Self) -> Bool
+pub fn SdrThresholdAccess::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct SdrThresholdDeclaration {
+  comparison_status_declared : Bool
+  readable_declared : Bool
+  settable_declared : Bool
+  stored_raw : Byte
+  value : SdrThresholdValue?
+}
+pub fn SdrThresholdDeclaration::equal(Self, Self) -> Bool
+pub fn SdrThresholdDeclaration::not_equal(Self, Self) -> Bool
+pub fn SdrThresholdDeclaration::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct SdrThresholdDeclarations {
+  access : SdrThresholdAccess
+  initialization_raw : Byte
+  capabilities_raw : Byte
+  assertion_mask_raw : Int32
+  deassertion_mask_raw : Int32
+  access_mask_raw : Int32
+  thresholds_raw : Bytes
+}
+pub fn SdrThresholdDeclarations::equal(Self, Self) -> Bool
+pub fn SdrThresholdDeclarations::not_equal(Self, Self) -> Bool
+pub fn SdrThresholdDeclarations::threshold(Self, SdrThresholdLevel) -> SdrThresholdDeclaration
+pub fn SdrThresholdDeclarations::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SdrThresholdLevel {
+  LowerNoncritical
+  LowerCritical
+  LowerNonrecoverable
+  UpperNoncritical
+  UpperCritical
+  UpperNonrecoverable
+}
+pub fn SdrThresholdLevel::equal(Self, Self) -> Bool
+pub fn SdrThresholdLevel::not_equal(Self, Self) -> Bool
+pub fn SdrThresholdLevel::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SdrThresholdValue {
+  StoredFixed(Byte)
+  StoredInitial(Byte)
+}
+pub fn SdrThresholdValue::equal(Self, Self) -> Bool
+pub fn SdrThresholdValue::not_equal(Self, Self) -> Bool
+pub fn SdrThresholdValue::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct SelAllocationInfo {

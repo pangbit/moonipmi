@@ -145,6 +145,61 @@ def main():
             require(result.returncode == 1 and not result.stdout and message in result.stderr, result)
         assert calibration_path.read_bytes() == calibration
 
+        def threshold_record(number, access, initialized, access_mask, event_type=1):
+            body = bytearray(full[5:])
+            body[5] = 0x10 if initialized else 0x20
+            body[6] = 0xf3 | access << 2
+            body[8] = event_type
+            body[9:15] = struct.pack("<HHH", 0xdfff, 0xafff, access_mask)
+            body[31:37] = bytes.fromhex("ef5044258000")
+            return framed(number, 1, body)
+
+        fixed_threshold = threshold_record(0x200, 3, False, 0xc0e1)
+        initialize = threshold_record(0x201, 2, True, 0xe1c2)
+        do_not_initialize = threshold_record(0x202, 2, False, 0xe1c2)
+        read_only = threshold_record(0x203, 1, True, 0xffff)
+        discrete_threshold_data = threshold_record(0x204, 3, False, 0xffff, event_type=0x6f)
+        threshold_data = (compact + fixed_threshold + discrete_threshold_data + initialize +
+                          do_not_initialize + read_only)
+        threshold_file = make("recorded thresholds.bin", threshold_data)
+        thresholds = run(threshold_file, view="threshold-metadata")
+        rows = thresholds.stdout.splitlines()
+        require((thresholds.returncode, thresholds.stderr, len(rows)) == (0, "", 40) and rows[:10] == [
+            "SDR record #2 (ID 0x0200) threshold declarations (stored, not live)",
+            "  Access: fixed, not readable by command (capabilities 0xff)",
+            "  Initialization flags (raw): 0x20",
+            "  Masks (raw): assertion 0xdfff, deassertion 0xafff, access 0xc0e1",
+            "  Lower noncritical: compare-status field yes, readable no, settable no; fixed (raw 0x00)",
+            "  Lower critical: compare-status field no, readable no, settable no; no applicable stored value (raw 0x80)",
+            "  Lower nonrecoverable: compare-status field yes, readable no, settable no; no applicable stored value (raw 0x25)",
+            "  Upper noncritical: compare-status field no, readable no, settable no; no applicable stored value (raw 0x44)",
+            "  Upper critical: compare-status field yes, readable no, settable no; no applicable stored value (raw 0x50)",
+            "  Upper nonrecoverable: compare-status field no, readable no, settable no; fixed (raw 0xef)",
+        ] and rows[10] == "SDR record #4 (ID 0x0201) threshold declarations (stored, not live)" and
+            rows[14:16] == [
+                "  Lower noncritical: compare-status field yes, readable no, settable yes; initialization only (raw 0x00)",
+                "  Lower critical: compare-status field no, readable yes, settable no; no applicable stored value (raw 0x80)",
+            ] and rows[19].endswith("initialization only (raw 0xef)") and
+            rows[24].endswith("settable yes; no applicable stored value (raw 0x00)") and
+            rows[34].endswith("readable yes, settable no; no applicable stored value (raw 0x00)"), thresholds)
+        no_threshold_data = run(make("no Full threshold.bin", compact + discrete_threshold_data), view="threshold-metadata")
+        require((no_threshold_data.returncode, no_threshold_data.stderr, no_threshold_data.stdout) ==
+                (0, "", "SDR capture: no Full threshold sensor records\n"), no_threshold_data)
+        short_threshold = make("incomplete Full threshold.bin", threshold_data + framed(0x205, 1, b""))
+        for path, options, message in (
+            (short_threshold, (), "truncated Full/Compact Sensor SDR"),
+            (threshold_file, ("-c",), "accepts no BMC or CSV options"),
+            (threshold_file, ("-Hfixture.invalid",), "accepts no BMC or CSV options"),
+        ):
+            result = run(path, *options, view="threshold-metadata")
+            require(result.returncode == 1 and not result.stdout and message in result.stderr, result)
+        for args in ((), (str(threshold_file), "extra")):
+            result = subprocess.run([str(cli), "sdr", "threshold-metadata", *args],
+                                    capture_output=True, text=True, encoding="utf-8", timeout=10)
+            require(result.returncode == 1 and not result.stdout and
+                    "expected sdr threshold-metadata <file>" in result.stderr, result)
+        assert threshold_file.read_bytes() == threshold_data
+
         def pair(reservation, selector, offset, count, reply):
             return struct.pack("<HHBBH", reservation, selector, offset, count, len(reply)) + reply
 
@@ -254,7 +309,7 @@ def main():
         assert dump.read_bytes() == total and names_file.read_bytes() == b"".join(named_rows)
         assert oem_file.read_bytes() == b"".join(oems) and legacy_file.read_bytes() == legacy
         assert fixed_file.read_bytes() == b"".join(fixed_names)
-    print("Passed 37 native SDR file cases; no credentials, live sensor reads, or input changes.")
+    print("Passed 44 native SDR file cases; no credentials, live sensor reads, or input changes.")
 
 
 if __name__ == "__main__":

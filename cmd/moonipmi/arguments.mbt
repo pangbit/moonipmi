@@ -21,6 +21,7 @@ enum Invocation {
   CompareSelCaptures(String, String)
   ReadSdrCapture(String, csv~ : Bool)
   ReadSdrCalibration(String)
+  ReadSdrThresholdMetadata(String)
   ReadDeviceSdrFragments(String)
   ReadLegacySdrChannel(String)
   CompareSdrCaptures(String, String)
@@ -370,6 +371,15 @@ fn invocation(args : Array[String]) -> Invocation raise {
       raise CliError("sdr decode-calibration accepts no BMC or CSV options")
     }
     return ReadSdrCalibration(command[2])
+  }
+  if command.length() >= 2 && command[0] == "sdr" && command[1] == "threshold-metadata" {
+    guard command.length() == 3 && !command[2].is_empty() else {
+      raise CliError("expected sdr threshold-metadata <file>")
+    }
+    guard !remote_options && !csv else {
+      raise CliError("sdr threshold-metadata accepts no BMC or CSV options")
+    }
+    return ReadSdrThresholdMetadata(command[2])
   }
   if command.length() >= 2 &&
     command[0] == "sdr" &&

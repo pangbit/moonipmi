@@ -56,6 +56,20 @@ entry is `SdrRecord::stored_calibration()`.
 方向。三项可选标称/正常值各按自身标志显示，区分未声明与零。保留原字节，不使用动态或保留因子、
 不换算工程值、不读取传感器，也不验证实际精度。
 
+`sdr threshold-metadata <file>` shows the declarations in each saved Full
+threshold SDR (IPMI Table 43-1). The comparison-status bits, read/set masks
+and stored bytes describe different things. A fixed, command-unreadable
+threshold uses the corresponding low mask bit for support. A writable
+threshold byte is only an initialization value when both the initialization
+flag and matching settable bit apply. Other bytes remain raw; they are not
+zero or inferred active settings. This view does not read or set a sensor,
+convert units, or take a declared comparison field as a current threshold
+state. SDK: `SdrRecord::stored_threshold_declarations()`.
+
+`sdr threshold-metadata` 离线区分每条 Full 阈值 SDR 的比较状态字段声明、可读/可设掩码和存储值。
+固定不可读阈值按对应位判断是否支持；可设阈值只有初始化标志和对应位均满足才是初始值。其余仅显示
+原字节，不当成当前阈值或读数。该入口不转换单位，也不读写传感器。
+
 `sdr compare-captures <before-file> <after-file>` compares two independent
 saved captures without a session. It pairs identical complete binary rows
 one-for-one, regardless of their order, and keeps every surplus duplicate

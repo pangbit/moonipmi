@@ -46,6 +46,7 @@ let usage : String =
   #|       moonipmi [options] sdr thresholds <name>
   #|       moonipmi [-c] sdr readraw <file>
   #|       moonipmi sdr decode-calibration <file>
+  #|       moonipmi sdr threshold-metadata <file>
   #|       moonipmi sdr reassemble-device-record <file>
   #|       moonipmi sdr compare-captures <before-file> <after-file>
   #|       moonipmi sdr decode-legacy-channel <file>
@@ -155,6 +156,10 @@ async fn run_cli() -> Int32 {
     }
     ReadSdrCalibration(path) => {
       run_sdr_calibration_decode(path)
+      0
+    }
+    ReadSdrThresholdMetadata(path) => {
+      run_sdr_threshold_metadata(path)
       0
     }
     ReadDeviceSdrFragments(path) => {
