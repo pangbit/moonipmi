@@ -1828,6 +1828,7 @@ pub fn SelEvent::fru_state_context(Self) -> SelFruStateContext?
 pub fn SelEvent::generic_context(Self) -> SelGenericEventContext?
 pub fn SelEvent::logged_sel_fill_percent(Self) -> Byte?
 pub fn SelEvent::not_equal(Self, Self) -> Bool
+pub fn SelEvent::prepared_pef_actions(Self) -> SelPefActionMask?
 pub fn SelEvent::psu_configuration_issue(Self) -> SelPsuConfigurationIssue?
 pub fn SelEvent::reported_affected_sensor_number(Self) -> Byte?
 pub fn SelEvent::reported_clock_sync_marker(Self) -> SelClockSyncMarker?
@@ -1892,6 +1893,29 @@ pub(all) enum SelOemBody {
 pub fn SelOemBody::equal(Self, Self) -> Bool
 pub fn SelOemBody::not_equal(Self, Self) -> Bool
 pub fn SelOemBody::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct SelPefActionMask {
+  raw : Byte
+}
+pub fn SelPefActionMask::equal(Self, Self) -> Bool
+pub fn SelPefActionMask::not_equal(Self, Self) -> Bool
+pub fn SelPefActionMask::prepared_actions(Self) -> Array[SelPefPreparedAction]
+pub fn SelPefActionMask::reserved_bits(Self) -> Byte
+pub fn SelPefActionMask::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SelPefPreparedAction {
+  PefAlert
+  PefPowerOff
+  PefReset
+  PefPowerCycle
+  PefOemAction
+  PefDiagnosticInterrupt
+}
+pub fn SelPefPreparedAction::equal(Self, Self) -> Bool
+pub fn SelPefPreparedAction::not_equal(Self, Self) -> Bool
+pub fn SelPefPreparedAction::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub(all) enum SelPsuConfigurationIssue {

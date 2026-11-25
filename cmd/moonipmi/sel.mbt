@@ -471,6 +471,24 @@ fn sel_get_text(record : @ipmi.SelRecord, csv : Bool) -> Bytes raise {
       sel_text(output, "Auxiliary Log Code: \{log} (0x\{log_code})\n")
       sel_text(output, "Auxiliary Action  : \{action} (0x\{action_code})\n")
     }
+    if event.prepared_pef_actions() is Some(mask) {
+      let actions = mask.prepared_actions().map(action => match action {
+        PefAlert => "alert"
+        PefPowerOff => "power off"
+        PefReset => "reset"
+        PefPowerCycle => "power cycle"
+        PefOemAction => "OEM action"
+        PefDiagnosticInterrupt => "diagnostic interrupt"
+      })
+      let descriptions = if actions.is_empty() { "no standard action bits" } else { actions.join(", ") }
+      sel_text(
+        output,
+        "Prepared PEF Actions: \{descriptions} (raw 0x\{mask.raw.to_hex()}; outcome unknown)\n",
+      )
+      if mask.reserved_bits() != 0 {
+        sel_text(output, "PEF Reserved Mask   : 0x\{mask.reserved_bits().to_hex()}\n")
+      }
+    }
     if event.chipset_power_failure() is Some(context) {
       if context.requested_raw is Some(code) {
         let label = context.requested_label().unwrap_or("unrecognized")

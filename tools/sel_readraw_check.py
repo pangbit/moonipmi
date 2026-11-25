@@ -293,6 +293,8 @@ def main():
                               (60, b"\x85\x01\xff"), (17, b"\xc4\x0c\xff"),
                               (70, b"\xc3\x20\xff"), (71, b"\xc3\x41\xff"),
                               (72, b"\xc3\xb9\xff"), (73, b"\x83\x41\xff"),
+                              (75, b"\xc4\x40\xff"), (76, b"\xc4\x21\xff"),
+                              (77, b"\x84\x3f\xff"),
                           )]
         system = run(make("system-event-history.bin", b"".join(system_reports)))
         check((system.returncode, system.stderr) == (0, "") and
@@ -301,11 +303,16 @@ def main():
                "Clock Marker      : SEL, second of pair (reported)",
                "Clock Marker      : SDR repository, second of pair (reported)"] and
               [line for line in system.stdout.splitlines() if line.startswith("Timestamp (raw)")] ==
-              [f"Timestamp (raw)  : {stamp}" for stamp in (40, 5, 50, 42, 60, 17, 70, 71, 72, 73)] and
+              [f"Timestamp (raw)  : {stamp}" for stamp in (40, 5, 50, 42, 60, 17, 70, 71, 72, 73, 75, 76, 77)] and
               [line for line in system.stdout.splitlines() if line.startswith(("Auxiliary Log Code", "Auxiliary Action"))] ==
               ["Auxiliary Log Code: MCA (0x0)", "Auxiliary Action  : entry added alongside SEL entries (reported) (0x2)",
                "Auxiliary Log Code: OEM 1 (0x1)", "Auxiliary Action  : log disabled (0x4)",
                "Auxiliary Log Code: unrecognized (0x9)", "Auxiliary Action  : unrecognized (0xb)"] and
+              [line for line in system.stdout.splitlines() if line.startswith(("Prepared PEF Actions", "PEF Reserved Mask"))] ==
+              ["Prepared PEF Actions: reset, power cycle (raw 0x0c; outcome unknown)",
+               "Prepared PEF Actions: no standard action bits (raw 0x40; outcome unknown)",
+               "PEF Reserved Mask   : 0x40",
+               "Prepared PEF Actions: alert, diagnostic interrupt (raw 0x21; outcome unknown)"] and
               "Description      : Platform event filtering prepared an action; outcome unknown" in system.stdout and
               all(row.hex() in system.stdout for row in system_reports), system)
         fru_prefix = raw[:10] + b"\x2c\x36\x6f"

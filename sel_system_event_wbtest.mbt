@@ -71,3 +71,49 @@ test "system history preserves tagged auxiliary action and log codes independent
   assert_eq(system_report(0x12, 3, 0x6f, 0xc3, 0x20).auxiliary_log_event(), None)
   assert_eq(system_report(0x12, 4, 0x08, 0xc3, 0x20).auxiliary_log_event(), None)
 }
+
+///|
+test "system history PEF action mask preserves simultaneous and reserved bits" {
+  let kinds : Array[SelPefPreparedAction] = [
+    PefAlert,
+    PefPowerOff,
+    PefReset,
+    PefPowerCycle,
+    PefOemAction,
+    PefDiagnosticInterrupt,
+  ]
+  for mask in 0..<256 {
+    let byte_ = mask.to_byte()
+    let event = system_report(0x12, 4, 0xef, 0xc4, byte_)
+    guard event.prepared_pef_actions() is Some(history) else {
+      fail("expected tagged PEF mask independently of event direction")
+    }
+    let expected : Array[SelPefPreparedAction] = []
+    for bit, kind in kinds {
+      if (mask >> bit) % 2 == 1 {
+        expected.push(kind)
+      }
+    }
+    assert_eq(history.raw, byte_)
+    assert_eq(history.reserved_bits().to_int(), mask & 0xc0)
+    assert_eq(history.prepared_actions(), expected)
+    assert_true(event.deassertion)
+    assert_eq(event.event_data, Bytes::from_array([0xc4, byte_, 0xaa]))
+  }
+  for tag in 0..<256 {
+    let event = system_report(0x12, 4, 0x6f, tag.to_byte(), 0)
+    assert_eq(event.prepared_pef_actions() is Some(_), (tag & 0xcf) == 0xc4)
+  }
+  assert_eq(
+    system_report(0x11, 4, 0x6f, 0xc4, 0x01).prepared_pef_actions(),
+    None,
+  )
+  assert_eq(
+    system_report(0x12, 3, 0x6f, 0xc4, 0x01).prepared_pef_actions(),
+    None,
+  )
+  assert_eq(
+    system_report(0x12, 4, 0x08, 0xc4, 0x01).prepared_pef_actions(),
+    None,
+  )
+}
