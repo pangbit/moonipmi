@@ -33,7 +33,7 @@ def main():
         def run(path, *options):
             return subprocess.run([str(cli), *options, "sdr", "readraw", str(path)],
                                   env={"PATH": os.environ["PATH"], "LC_ALL": "C", "TZ": "UTC"},
-                                  capture_output=True, text=True, timeout=10)
+                                  capture_output=True, text=True, encoding="utf-8", timeout=10)
 
         def require(expectation, result):
             if not expectation:
@@ -47,6 +47,29 @@ def main():
                 "Raw Payload      : aabb" in text.stdout and "Raw Payload      : 200031" in text.stdout, text)
         csv = run(dump, "-c")
         require((csv.returncode, csv.stderr, csv.stdout.splitlines()) == (0, "", raw_rows), csv)
+        compact = next(r for r in records if r[3] == 2)
+        locator = next(r for r in records if r[3] == 0x11)
+
+        def write_id(source, record_id, offset, code, name):
+            body = source[5:offset] + bytes([code]) + name
+            return record_id.to_bytes(2, "little") + bytes([0x51, source[3], len(body)]) + body
+
+        named_rows = (
+            write_id(compact, 100, 31, 0xc4, b"Caf\xe9"),
+            write_id(locator, 101, 15, 0xc6, b"Pi\xe8ce "),
+            write_id(compact, 102, 31, 0xc2, b"A\x85"),
+            write_id(locator, 103, 15, 0xe2, b"\xe9X"),
+        )
+        names_file = make("recorded latin1.bin", b"".join(named_rows))
+        names = run(names_file)
+        require((names.returncode, names.stderr) == (0, "") and
+                [row for row in names.stdout.splitlines() if row.startswith("Stored Name")] ==
+                ["Stored Name      : Café", "Stored Name      : Pièce "], names)
+        name_csv = run(names_file, "-c")
+        require((name_csv.returncode, name_csv.stderr) == (0, "") and
+                name_csv.stdout.splitlines() ==
+                [f"0x{int.from_bytes(r[:2], 'little'):04x},0x{r[3]:02x},{r[5:].hex()}" for r in named_rows],
+                name_csv)
         duplicate = run(make("duplicate.bin", total + opaque), "-c")
         require((duplicate.returncode, duplicate.stderr, duplicate.stdout.splitlines()) ==
                 (0, "", [*raw_rows, raw_rows[-2]]), duplicate)
@@ -64,8 +87,8 @@ def main():
         ):
             result = run(path, *options)
             require(result.returncode == 1 and not result.stdout and expected in result.stderr, result)
-        assert dump.read_bytes() == total
-    print("Passed 11 native SDR file cases; no credentials, live sensor reads, or input changes.")
+        assert dump.read_bytes() == total and names_file.read_bytes() == b"".join(named_rows)
+    print("Passed 13 native SDR file cases; no credentials, live sensor reads, or input changes.")
 
 
 if __name__ == "__main__":

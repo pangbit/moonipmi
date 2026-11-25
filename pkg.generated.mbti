@@ -33,6 +33,8 @@ pub fn decode_response(Bytes, Int32, Int32, Int32) -> Response raise ProtocolErr
 
 pub fn decode_sdr_capture(Bytes, max_records? : Int32) -> Array[SdrRecord] raise ProtocolError
 
+pub fn decode_sdr_latin1_name(Byte, Bytes) -> String?
+
 pub fn decode_sdr_record(Bytes) -> SdrRecord raise ProtocolError
 
 pub fn decode_sel_capture(Bytes, max_records? : Int32) -> Array[SelRecord] raise ProtocolError

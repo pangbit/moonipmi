@@ -2,11 +2,24 @@
 fn sdr_capture_name(record : @ipmi.SdrRecord) -> String? {
   try {
     match record.record_type {
-      1 | 2 => if record.sensor() is Some(sensor) { sensor.name } else { None }
+      1 | 2 => {
+        guard record.sensor() is Some(sensor) else { return None }
+        let id_at = if record.record_type == 1 { 42 } else { 26 }
+        sdr_capture_id_text(record.data[id_at], sensor.raw_name, sensor.name)
+      }
       _ => None
     }
   } catch {
     _ => None
+  }
+}
+
+///|
+fn sdr_capture_id_text(code : Byte, raw : Bytes, existing : String?) -> String? {
+  if existing is Some(_) {
+    existing
+  } else {
+    @ipmi.decode_sdr_latin1_name(code, raw)
   }
 }
 
@@ -91,7 +104,8 @@ fn sdr_mc_locator_lines(locator : @ipmi.SdrMcLocator) -> Array[String] {
     "MC Power/Init Flags    : 0x\{locator.power_and_initialization_flags.to_hex()}\n",
     "MC Declared Capabilities: \{capabilities}\n",
   ]
-  if locator.name is Some(name) {
+  if sdr_capture_id_text(locator.id_type_length, locator.raw_name, locator.name)
+    is Some(name) {
     lines.push("Stored Name      : \{name}\n")
   }
   lines
@@ -115,7 +129,8 @@ fn sdr_generic_locator_lines(
     "Generic Entity           : \{entity}\n",
     "Generic Type/Modifier    : 0x\{locator.device_type.to_hex()}/0x\{locator.device_modifier.to_hex()}\n",
   ]
-  if locator.name is Some(name) {
+  if sdr_capture_id_text(locator.id_type_length, locator.raw_name, locator.name)
+    is Some(name) {
     lines.push("Stored Name      : \{name}\n")
   }
   lines
@@ -136,7 +151,8 @@ fn sdr_event_only_lines(sensor : @ipmi.SdrEventOnlySensor) -> Array[String] {
     "Event-Only Type Codes   : 0x\{sensor.sensor_type.to_hex()}/0x\{sensor.event_type.to_hex()}\n",
     "Event-Only Share Field  : \{sensor.share_count_field()} (raw 0x\{sensor.share_and_direction.to_hex()}/0x\{sensor.share_modifier.to_hex()})\n",
   ]
-  if sensor.name is Some(name) {
+  if sdr_capture_id_text(sensor.id_type_length, sensor.raw_name, sensor.name)
+    is Some(name) {
     lines.push("Stored Name      : \{name}\n")
   }
   lines
@@ -210,7 +226,12 @@ fn sdr_capture_bytes(records : Array[@ipmi.SdrRecord], csv : Bool) -> Bytes {
       }
       let locator = record.fru_locator() catch { _ => None }
       if locator is Some(locator) {
-        if locator.name is Some(name) {
+        if sdr_capture_id_text(
+            locator.id_type_length,
+            locator.raw_name,
+            locator.name,
+          )
+          is Some(name) {
           output.push("Stored Name      : \{name}\n")
         }
         output.push(

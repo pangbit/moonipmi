@@ -22,9 +22,17 @@ recognized, never live reading/state; CSV contains ID, type and raw payload.
 The pure SDK entry is `decode_sdr_capture`. Pass the native CLI to
 `python3 tools/sdr_file_check.py` for a synthetic replay.
 
+For saved type-3 IDs the text view also decodes valid one-byte Latin-1 names
+(§43.15), preserving the raw payload and suppressing controls. This does
+not change names used to select live sensors or FRUs. It does not infer new
+text for the packed, variable-width or reserved encodings. SDK:
+`decode_sdr_latin1_name(type_length, raw)`.
+
 `moonipmi [-c] sdr readraw <file>` 离线读取已有的 0x51 二进制 SDR 记录，最多 4096 条；
 保留顺序、重复 ID 和未知记录，不需要凭据或设备。文本可显示保存的名称和本地 FRU ID，
 不表示实时在位或读数；CSV 仅给出记录 ID、类型及原始负载。尾部短记录会拒绝整个文件。
+离线文本可显示合法 type‑3 Latin‑1 名称，保留原始数据，不改变实时传感器/FRU 名称选择，
+不猜测打包、多字节或保留编码。
 
 `sdr compare-captures <before-file> <after-file>` compares two independent
 saved captures without a session. It pairs identical complete binary rows

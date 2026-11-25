@@ -12,7 +12,7 @@ fn fru_display_scalar(value : Int32) -> Bool {
 }
 
 ///|
-fn fru_latin1_text(raw : Bytes) -> String? {
+fn stored_latin1_text(raw : Bytes) -> String? {
   let display : Array[Char] = []
   for byte_ in raw {
     let value = byte_.to_int()
@@ -63,7 +63,7 @@ fn fru_language_field(
     (area_kind == 3 && (field_index == 2 || field_index == 4)) ||
     (area_kind == 4 && field_index == 4)
   if forced_english || language == Some(0) || language == Some(25) {
-    return fru_latin1_text(raw)
+    return stored_latin1_text(raw)
   }
   guard language is Some(code) && code >= 1 && code <= 136 else {
     return None
