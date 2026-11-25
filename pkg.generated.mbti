@@ -1038,6 +1038,7 @@ pub struct SelEvent {
 pub fn SelEvent::discrete_description(Self) -> String?
 pub fn SelEvent::equal(Self, Self) -> Bool
 pub fn SelEvent::not_equal(Self, Self) -> Bool
+pub fn SelEvent::psu_configuration_issue(Self) -> SelPsuConfigurationIssue?
 pub fn SelEvent::threshold_description(Self) -> String?
 pub fn SelEvent::to_repr(Self) -> @debug.Repr
 
@@ -1053,6 +1054,18 @@ pub struct SelInfo {
 pub fn SelInfo::equal(Self, Self) -> Bool
 pub fn SelInfo::not_equal(Self, Self) -> Bool
 pub fn SelInfo::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SelPsuConfigurationIssue {
+  VendorMismatch
+  RevisionMismatch
+  AssociatedProcessorMissing
+  CapacityMismatch
+  VoltageMismatch
+}
+pub fn SelPsuConfigurationIssue::equal(Self, Self) -> Bool
+pub fn SelPsuConfigurationIssue::not_equal(Self, Self) -> Bool
+pub fn SelPsuConfigurationIssue::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct SelRecord {

@@ -18,10 +18,12 @@ def main():
     event = bytes.fromhex(json.loads((EXAMPLE / "saved_inventory_sel.json").read_text())["original"][0])
     raw = b"\x21\x00" + event[2:]
     opaque = raw[:2] + b"\xf0" + raw[3:]
+    qualified = raw[:10] + b"\x08\x31\x6f\x36\xff\x04"
     assert len(raw) == 16 and raw[2] == 2
     variants = {
         "normal": (0, raw),
         "raw-only": (0, opaque),
+        "qualified": (0, qualified),
         "missing": (0xcb, b""),
         "wrong-id": (0, b"\x22\x00" + raw[2:]),
         "short": (0, raw[:-1]),
@@ -64,6 +66,9 @@ def main():
         check((unknown.returncode, unknown.stderr) == (0, "") and unknown.stdout.splitlines() == [
             "SEL Record ID    : 0x0021", "Record Type      : 0xf0", "Raw Record       : " + opaque.hex(),
         ], unknown)
+        power = run(COMMANDS[0], "qualified")
+        check((power.returncode, power.stderr) == (0, "") and qualified.hex() in power.stdout and
+              "Event Qualifier  : Supply voltage rating mismatch" in power.stdout, power)
         for state, expected in (
             ("missing", "Get SEL Entry failed (completion code 203)"),
             ("wrong-id", "SEL record identity mismatch"),
@@ -75,7 +80,7 @@ def main():
         for command in ("sel get 0", "sel get 0xffff", "sel get -1", "sel get 65536"):
             bad = run(command)
             check(bad.returncode == 1 and not bad.stdout and "numeric argument out of supported range" in bad.stderr, bad)
-    print("Passed 11 in-memory native single-SEL cases; exactly one read and no asset lookup.")
+    print("Passed 12 in-memory native single-SEL cases; exactly one read and no asset lookup.")
 
 
 if __name__ == "__main__":

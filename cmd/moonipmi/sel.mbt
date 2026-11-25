@@ -385,6 +385,16 @@ fn sel_get_text(record : @ipmi.SelRecord, csv : Bool) -> Bytes raise {
     if description is Some(text) {
       sel_text(output, "Description      : \{text}\n")
     }
+    if event.psu_configuration_issue() is Some(issue) {
+      let detail = match issue {
+        VendorMismatch => "Vendor compatibility mismatch"
+        RevisionMismatch => "Supply revision mismatch"
+        AssociatedProcessorMissing => "Associated processor missing"
+        CapacityMismatch => "Supply wattage rating mismatch"
+        VoltageMismatch => "Supply voltage rating mismatch"
+      }
+      sel_text(output, "Event Qualifier  : \{detail}\n")
+    }
   }
   Bytes::from_array(output)
 }

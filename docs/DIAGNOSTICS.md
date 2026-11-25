@@ -269,8 +269,11 @@ offset from [IPMI v2.0 rev. 1.1 E7 Table 42-2](https://www.intel.com/content/dam
 not optional auxiliary values or present health. Unsupported offsets are not
 guessed; `sel get` and `sel readraw` retain the complete original bytes.
 Power Supply type `0x08` describes base states including input loss and
-configuration errors, without guessing whether power was AC or DC or
-interpreting vendor qualifiers. Replay the labels in memory:
+configuration errors, without guessing whether power was AC or DC. The SDK's
+`psu_configuration_issue()` and detailed text decode the five defined
+configuration reasons only when Event Data 3 is marked as a sensor-specific
+extension. Reserved or vendor bytes stay raw; basic list and CSV do not
+infer a reason. Replay the labels in memory:
 `python3 tools/sel_label_check.py`.
 
 `sel get <id>` issues one Get SEL Entry for an exact ID in 1..65534. It checks
@@ -334,6 +337,7 @@ byte/word 访问沿用有界整仓读取；不支持的编码和畸形区域在 
 
 `sel get <id>` 通过一次 Get SEL Entry 读取指定 ID（1..65534），校验响应的记录身份和长度。
 输出完整的 16 字节原始记录和能识别的标准字段，不查询 SDR/FRU 或推断资产归属。CSV 只输出 ID、类型和原始字节。
+电源配置事件的详细文本只在第三事件数据字节被标记为标准扩展时显示已定义原因；厂商或保留编码保持原样。
 
 `moonipmi [-c] sel readraw <file>` 不建立会话、不要凭据，只接受本地普通文件。最多读取 4096 条
 连续的 16 字节记录，按文件顺序保留重复 ID 和无法识别的原始字节；末尾短记录导致整个操作失败。

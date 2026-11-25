@@ -299,3 +299,46 @@ test "SEL PSU events separate state from opaque configuration detail" {
   assert_eq(SelEvent::{ ..event, revision: 3, }.discrete_description(), None)
   assert_eq(SelEvent::{ ..event, sensor_type: 9, }.discrete_description(), None)
 }
+
+///|
+test "SEL PSU configuration qualifiers require a standard extension marker" {
+  let event : SelEvent = {
+    timestamp: 0,
+    generator_id: 0x20,
+    revision: 4,
+    sensor_type: 8,
+    sensor_number: 0x31,
+    event_type: 0x6f,
+    deassertion: true,
+    event_data: b"\x36\xff\x00",
+  }
+  for
+    offset, expected in [
+      VendorMismatch, RevisionMismatch, AssociatedProcessorMissing,
+      CapacityMismatch, VoltageMismatch,
+    ] {
+    for byte2_flags in [0, 0x40, 0x80, 0xc0] {
+      let known = SelEvent::{
+        ..event,
+        event_data: Bytes::from_array([byte(byte2_flags | 0x36), 0xff, byte(offset)]),
+      }
+      assert_eq(known.psu_configuration_issue(), Some(expected))
+      assert_eq(known.discrete_description(), Some("PSU configuration error"))
+    }
+  }
+  for data in [
+    b"\x06\xff\x03", // unspecified
+    b"\x16\xff\x03", // reserved marker
+    b"\x26\xff\x03", // OEM marker, same numeric payload
+    b"\x36\xff\x13", // reserved high nibble
+    b"\x36\xff\x05", // undefined subcode
+    b"\x36\xff\xff", // unspecified payload
+    b"\x37\xff\x03", // non-configuration offset
+    b"\x36\xff",     // malformed body
+  ] {
+    assert_eq(SelEvent::{ ..event, event_data: data, }.psu_configuration_issue(), None)
+  }
+  assert_eq(SelEvent::{ ..event, revision: 3, }.psu_configuration_issue(), None)
+  assert_eq(SelEvent::{ ..event, sensor_type: 9, }.psu_configuration_issue(), None)
+  assert_eq(SelEvent::{ ..event, event_type: 0x0a, }.psu_configuration_issue(), None)
+}

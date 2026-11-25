@@ -314,6 +314,47 @@ pub fn SelEvent::discrete_description(self : SelEvent) -> String? {
 }
 
 ///|
+/// Standard qualifiers of a recorded Power Supply configuration event.
+#derive(Eq, @debug.Debug)
+pub(all) enum SelPsuConfigurationIssue {
+  VendorMismatch
+  RevisionMismatch
+  AssociatedProcessorMissing
+  CapacityMismatch
+  VoltageMismatch
+}
+
+///|
+pub extend SelPsuConfigurationIssue with Eq::{equal, not_equal}
+
+///|
+pub extend SelPsuConfigurationIssue with @debug.Debug::{to_repr}
+
+///|
+/// Return a qualifier only when Event Data 3 is explicitly sensor-specific and
+/// contains a defined value. Unspecified, reserved and OEM data stay raw.
+pub fn SelEvent::psu_configuration_issue(
+  self : SelEvent,
+) -> SelPsuConfigurationIssue? {
+  guard self.revision == 4 &&
+    self.sensor_type == 8 &&
+    self.event_type == 0x6f &&
+    self.event_data.length() == 3 else {
+    return None
+  }
+  // IPMI v2.0 rev. 1.1 §29.7 and Table 42-3, type 0x08 offset 0x06.
+  guard (self.event_data[0] & 0x3f) == 0x36 else { return None }
+  match self.event_data[2] {
+    0 => Some(VendorMismatch)
+    1 => Some(RevisionMismatch)
+    2 => Some(AssociatedProcessorMissing)
+    3 => Some(CapacityMismatch)
+    4 => Some(VoltageMismatch)
+    _ => None
+  }
+}
+
+///|
 pub async fn Client::sel_info(self : Client) -> SelInfo {
   self.exchange(0x0a, 0x40, b"").sel_info()
 }

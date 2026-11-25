@@ -20,6 +20,8 @@ def main():
     generic = raw[:10] + b"\x08\x31\x8b\x86\x25\x09"
     reserved = generic[:13] + b"\x88" + generic[14:]
     supply = raw[:10] + b"\x08\x31\xef\xc6\x1b\xa5"
+    qualified = supply[:13] + b"\x36\xff\x03"
+    vendor = supply[:13] + b"\x26\xff\x03"
     raw_rows = "0x0021,0x02," + raw.hex() + "\n0x0017,0xf0," + opaque.hex() + "\n"
 
     with tempfile.TemporaryDirectory(prefix="moonipmi-sel-readraw-") as tmp:
@@ -60,6 +62,11 @@ def main():
               "Event Data       : c61ba5" in supply_details.stdout and
               "Event Direction  : Deasserted" in supply_details.stdout and
               "Asset" not in supply_details.stdout, supply_details)
+        qualification = run(make("qualified-and-oem.bin", qualified + vendor))
+        check((qualification.returncode, qualification.stderr) == (0, "") and
+              qualification.stdout.count("Event Qualifier  : Supply wattage rating mismatch") == 1 and
+              qualification.stdout.count("Description      : PSU configuration error") == 2 and
+              qualified.hex() in qualification.stdout and vendor.hex() in qualification.stdout, qualification)
         empty = run(make("empty.bin", b""))
         check((empty.returncode, empty.stdout, empty.stderr) == (0, "", "SEL capture is empty\n"), empty)
         limit = run(make("maximum.bin", raw * 4096), "-c")
@@ -81,7 +88,7 @@ def main():
             result = run(path, *options)
             check(result.returncode == 1 and not result.stdout and expected in result.stderr, result)
         assert capture.read_bytes() == raw + opaque
-    print("Passed 14 native SEL file cases; no credentials, BMC connection, or file modification.")
+    print("Passed 15 native SEL file cases; no credentials, BMC connection, or file modification.")
 
 
 if __name__ == "__main__":
