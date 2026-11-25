@@ -91,6 +91,59 @@ def main():
         def framed(record_id, kind, body):
             return record_id.to_bytes(2, "little") + bytes([0x51, kind, len(body)]) + body
 
+        first = bytearray(full[5:])
+        first[15] = (first[15] & 0x3f) | 0x80
+        first[18:31] = bytes.fromhex("70fed5efe5aabaa3009055fe01")
+        second = bytearray(first)
+        second[15] = (second[15] & 0x3f) | 0x40
+        second[23], second[25], second[28] = 0xaf, 0x84, 0
+        discrete = bytearray(first)
+        discrete[15] |= 0xc0
+        calibration = framed(0x98, 1, first) + compact + framed(0x99, 1, discrete) + opaque + framed(0x98, 1, second)
+        calibration_path = make("recorded calibration.bin", calibration)
+        cal = run(calibration_path, view="decode-calibration")
+        expected_first = [
+            "SDR record #1 (ID 0x0098) calibration fields (stored, not measured)",
+            "  Analog Format        : two's complement",
+            "  Linearization (raw)  : 0x70",
+            "  Factors (stored)     : M -2, B -17, R exp -5, B exp -6",
+            "  Tolerance (stored)   : 21 half-counts",
+            "  Accuracy (stored)    : 677 × 10^2 hundredths of a percent",
+            "  Direction (stored)   : output (raw 0x02)",
+            "  Characteristics flags (raw): 0xa3",
+            "  Nominal (raw)        : 0x00",
+            "  Normal maximum (raw) : 0x90",
+            "  Normal minimum (raw) : not specified",
+            "  Sensor bounds (raw)  : min 0x01, max 0xfe",
+            f"  Source Bytes         : {first[18:31].hex()}",
+        ]
+        expected_second = [
+            "SDR record #5 (ID 0x0098) calibration fields (stored, not measured)",
+            "  Analog Format        : one's complement",
+            *expected_first[2:5],
+            "  Accuracy (stored)    : 677 × 10^3 hundredths of a percent",
+            "  Direction (stored)   : unrecognized (raw 0x03)",
+            "  Characteristics flags (raw): 0x84",
+            "  Nominal (raw)        : not specified",
+            "  Normal maximum (raw) : not specified",
+            "  Normal minimum (raw) : 0x00",
+            expected_first[-2],
+            f"  Source Bytes         : {second[18:31].hex()}",
+        ]
+        require((cal.returncode, cal.stderr, cal.stdout.splitlines()) == (0, "", expected_first + expected_second), cal)
+        no_cal = run(make("no Full analog.bin", compact + framed(0x99, 1, discrete)), view="decode-calibration")
+        require((no_cal.returncode, no_cal.stderr, no_cal.stdout) ==
+                (0, "", "SDR capture: no Full analog sensor calibration records\n"), no_cal)
+        short_cal = make("bad full record.bin", calibration + framed(0x100, 1, b""))
+        for path, options, message in (
+            (short_cal, (), "truncated Full/Compact Sensor SDR"),
+            (calibration_path, ("-c",), "accepts no BMC or CSV options"),
+            (calibration_path, ("-Hfixture.invalid",), "accepts no BMC or CSV options"),
+        ):
+            result = run(path, *options, view="decode-calibration")
+            require(result.returncode == 1 and not result.stdout and message in result.stderr, result)
+        assert calibration_path.read_bytes() == calibration
+
         oems = (
             framed(110, 0xc0, b"\x57\x01\x00\xaa\xbb"),
             framed(111, 0xc0, b"\xff\xff\x0f"),
@@ -165,7 +218,7 @@ def main():
         assert dump.read_bytes() == total and names_file.read_bytes() == b"".join(named_rows)
         assert oem_file.read_bytes() == b"".join(oems) and legacy_file.read_bytes() == legacy
         assert fixed_file.read_bytes() == b"".join(fixed_names)
-    print("Passed 23 native SDR file cases; no credentials, live sensor reads, or input changes.")
+    print("Passed 28 native SDR file cases; no credentials, live sensor reads, or input changes.")
 
 
 if __name__ == "__main__":

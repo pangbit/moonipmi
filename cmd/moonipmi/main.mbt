@@ -41,6 +41,7 @@ let usage : String =
   #|       moonipmi [options] sdr dynamic-thresholds <name>
   #|       moonipmi [options] sdr thresholds <name>
   #|       moonipmi [-c] sdr readraw <file>
+  #|       moonipmi sdr decode-calibration <file>
   #|       moonipmi sdr compare-captures <before-file> <after-file>
   #|       moonipmi sdr decode-legacy-channel <file>
   #|       moonipmi host decode-capabilities <ssif|kcs|smic|bt> <file>
@@ -140,6 +141,10 @@ async fn run_cli() -> Int32 {
     }
     ReadSdrCapture(path, csv~) => {
       run_sdr_readraw(path, csv)
+      0
+    }
+    ReadSdrCalibration(path) => {
+      run_sdr_calibration_decode(path)
       0
     }
     ReadLegacySdrChannel(path) => {

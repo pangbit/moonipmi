@@ -20,6 +20,7 @@ enum Invocation {
   ReadSelCapture(String, csv~ : Bool)
   CompareSelCaptures(String, String)
   ReadSdrCapture(String, csv~ : Bool)
+  ReadSdrCalibration(String)
   ReadLegacySdrChannel(String)
   CompareSdrCaptures(String, String)
   ReadFruImage(String, FruImageView)
@@ -312,6 +313,15 @@ fn invocation(args : Array[String]) -> Invocation raise {
       raise CliError("host decode-event-buffer accepts no BMC or CSV options")
     }
     return ReadHostEventBuffer(command[2])
+  }
+  if command.length() >= 2 && command[0] == "sdr" && command[1] == "decode-calibration" {
+    guard command.length() == 3 && !command[2].is_empty() else {
+      raise CliError("expected sdr decode-calibration <file>")
+    }
+    guard !remote_options && !csv else {
+      raise CliError("sdr decode-calibration accepts no BMC or CSV options")
+    }
+    return ReadSdrCalibration(command[2])
   }
   if command.length() >= 2 &&
     (command[0] == "sel" || command[0] == "sdr") &&

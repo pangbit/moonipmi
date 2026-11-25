@@ -1441,6 +1441,27 @@ pub fn SdrAllocationInfo::not_equal(Self, Self) -> Bool
 pub fn SdrAllocationInfo::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
+pub struct SdrCalibrationMetadata {
+  conversion : SensorConversion
+  analog_format : Int32
+  tolerance_half_counts : Int32
+  accuracy_base_hundredths_percent : Int32
+  accuracy_exponent : Int32
+  direction_raw : Byte
+  characteristics_flags_raw : Byte
+  nominal_raw : Byte?
+  normal_max_raw : Byte?
+  normal_min_raw : Byte?
+  sensor_max_raw : Byte
+  sensor_min_raw : Byte
+  raw : Bytes
+}
+pub fn SdrCalibrationMetadata::direction_label(Self) -> String?
+pub fn SdrCalibrationMetadata::equal(Self, Self) -> Bool
+pub fn SdrCalibrationMetadata::not_equal(Self, Self) -> Bool
+pub fn SdrCalibrationMetadata::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
 pub struct SdrCaptureDiff {
   exact_matches : Int32
   only_before : Array[SdrRecord]
@@ -1654,6 +1675,7 @@ pub fn SdrRecord::not_equal(Self, Self) -> Bool
 pub fn SdrRecord::oem_envelope(Self) -> SdrOemEnvelope? raise ProtocolError
 pub fn SdrRecord::sensor(Self) -> SdrSensor? raise ProtocolError
 pub fn SdrRecord::sensor_type(Self) -> Int32? raise ProtocolError
+pub fn SdrRecord::stored_calibration(Self) -> SdrCalibrationMetadata? raise ProtocolError
 pub fn SdrRecord::system_entity_association(Self) -> SdrEntityAssociation? raise ProtocolError
 pub fn SdrRecord::to_repr(Self) -> @debug.Repr
 

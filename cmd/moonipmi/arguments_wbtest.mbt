@@ -821,12 +821,21 @@ test "CLI parses local SDR captures without BMC options" {
     fail("expected a local SDR capture")
   }
   assert_eq(path, "some sdr.bin")
+  guard invocation(["sdr", "decode-calibration", "calibration capture.bin"])
+    is ReadSdrCalibration(calibration) else {
+    fail("expected saved Full Sensor calibration fields")
+  }
+  assert_eq(calibration, "calibration capture.bin")
   for
     args in [
       ["sdr", "readraw"],
       ["sdr", "readraw", "x", "y"],
       ["-E", "sdr", "readraw", "x"],
       ["-Hfixture.invalid", "sdr", "readraw", "x"],
+      ["-c", "sdr", "decode-calibration", "x"],
+      ["-Hfixture.invalid", "sdr", "decode-calibration", "x"],
+      ["sdr", "decode-calibration"],
+      ["sdr", "decode-calibration", "x", "extra"],
     ] {
     let result = Ok(invocation(args)) catch { error => Err(error) }
     guard result is Err(_) else {

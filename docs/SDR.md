@@ -43,6 +43,19 @@ CSV still preserve the complete raw record data.
 对合法 `0xC0` OEM 信封，离线视图只分开厂商字段和未解释载荷。零表示未指定，保留位/码
 不推断厂家；其他类型及错误长度仍可看原始字节，不查询注册表或执行厂商逻辑。
 
+`sdr decode-calibration <file>` separately displays the stored calibration
+and analog range fields of Full Sensor SDRs (IPMI Table 43-1). It preserves
+signed factor fields, half-count tolerance, accuracy base and exponent,
+direction and raw flags. The three optional nominal/normal values are
+shown only if independently declared: zero is a value, not an absence.
+The command does not calculate engineering values, apply dynamic or
+reserved factors, read a sensor, or verify the declared accuracy. The SDK
+entry is `SdrRecord::stored_calibration()`.
+
+`sdr decode-calibration <file>` 离线显示 Full 模拟传感器记录的因子、半计数容差、精度基数/指数及
+方向。三项可选标称/正常值各按自身标志显示，区分未声明与零。保留原字节，不使用动态或保留因子、
+不换算工程值、不读取传感器，也不验证实际精度。
+
 `sdr compare-captures <before-file> <after-file>` compares two independent
 saved captures without a session. It pairs identical complete binary rows
 one-for-one, regardless of their order, and keeps every surplus duplicate
