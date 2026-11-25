@@ -245,10 +245,11 @@ def main():
                 raise SystemExit(str(result))
 
         def spmi(interface, interrupt, pci, space, *, length=65, revision=5, signature=b"SPMI",
+                 specification=(0x01, 0x50),
                  compatibility=(0xa1, 0x22, 0x44), gsi=0xfedcba98):
             table = bytearray(65)
             struct.pack_into("<4sIB", table, 0, signature, length, revision)
-            table[36:44] = bytes((interface, compatibility[0], 0x01, 0x50, interrupt, 0x2a, compatibility[1], pci))
+            table[36:44] = bytes((interface, compatibility[0], *specification, interrupt, 0x2a, compatibility[1], pci))
             struct.pack_into("<I", table, 44, gsi)
             table[48:64] = bytes((space, 8, 0, 1)) + bytes.fromhex("0022114433665588") + b"\x01\x02\x03\x04"
             table[64] = compatibility[2]
@@ -391,6 +392,39 @@ def main():
             result = run("smbios", raw, *options)
             if result.returncode != 1 or result.stdout or message not in result.stderr:
                 raise SystemExit(str(result))
+        def compare_declarations(acpi, smbios, *options):
+            query_path.write_bytes(acpi)
+            fixture.write_bytes(smbios)
+            result = subprocess.run([str(cli), *options, "host", "compare-declarations", str(query_path), str(fixture)],
+                                    env={"PATH": os.environ["PATH"], "LC_ALL": "C", "TZ": "UTC"},
+                                    capture_output=True, text=True, timeout=8)
+            assert query_path.read_bytes() == acpi and fixture.read_bytes() == smbios
+            return result
+
+        for acpi, smbios, matches in (
+            (normal, type38(1, 0x15), ("KCS (raw 0x01)", "KCS (raw 0x01)", "same", "1.5 (raw 0150)", "1.5 (raw 15)", "same")),
+            (normal, type38(3, 0x20), ("KCS (raw 0x01)", "BT (raw 0x03)", "different", "1.5 (raw 0150)", "2.0 (raw 20)", "different")),
+            (spmi(0xff, 0, 0, 1), type38(0xff, 0x15),
+             ("not interpreted (raw 0xff)", "not interpreted (raw 0xff)", "not comparable", "1.5 (raw 0150)", "1.5 (raw 15)", "same")),
+            (spmi(1, 0, 0, 1, specification=(0x01, 0x51)), type38(1, 0x15),
+             ("KCS (raw 0x01)", "KCS (raw 0x01)", "same", "not comparable in common format (raw 0151)", "1.5 (raw 15)", "not comparable")),
+        ):
+            prefixes = ("SPMI interface    ", "Type 38 interface ", "Interface fields  ",
+                        "SPMI revision     ", "Type 38 revision  ", "Revision fields   ")
+            expected = ["Saved host declarations (not identity, a route or current resources)"]
+            expected += [f"  {label}: {value}" for label, value in zip(prefixes, matches)]
+            result = compare_declarations(acpi, smbios)
+            if (result.returncode, result.stderr, result.stdout.splitlines()) != (0, "", expected):
+                raise SystemExit(str(result))
+        for acpi, smbios, options, message in (
+            (normal[:-1] + bytes([normal[-1] ^ 1]), base, (), "invalid SPMI table checksum"),
+            (normal, type38(1, 0x20, type_=42), (), "expected SMBIOS IPMI Device Information type 38"),
+            (normal, base, ("-c",), "host compare-declarations accepts no BMC or CSV options"),
+            (normal, base, ("-Hfixture.invalid",), "host compare-declarations accepts no BMC or CSV options"),
+        ):
+            result = compare_declarations(acpi, smbios, *options)
+            if result.returncode != 1 or result.stdout or message not in result.stderr:
+                raise SystemExit(str(result))
     print("Passed 10 native host capability file cases; no host interface or network was opened.")
     print("Passed 6 native host message flags file cases; no queue was read or changed.")
     print("Passed 6 native saved host event buffer cases; no log or queue was contacted.")
@@ -400,6 +434,7 @@ def main():
     print("Passed 13 native saved register-status file cases; no interface opened or state changed.")
     print("Passed 10 native saved SSIF repository block cases; no SMBus transaction or retry was issued.")
     print("Passed 10 native saved self-test file cases; no test, device or transport was started.")
+    print("Passed 8 native saved firmware declaration comparisons; no route or hardware identity was inferred.")
 
 
 if __name__ == "__main__":

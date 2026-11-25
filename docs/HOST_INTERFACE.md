@@ -73,6 +73,23 @@ interrupt settings for SSIF or unknown interfaces. SDK:
 该命令只查看一条明确保存的 Type 38 格式区，可有空的双 NUL 字符串尾。区分省略的可选字段与
 实际零字节，保留原始基址和扩展字节；不读固件，不重建或访问地址，也不将声明当成当前资源。
 
+## Saved declaration comparison / 已保存声明的对照
+
+`host compare-declarations <spmi-file> <smbios-type38-file>` validates
+both supplied files and compares their declared interface and revision
+fields independently (IPMI Appendix C3-1 and
+[DSP0134 v3.9.0 §7.39](https://www.dmtf.org/sites/default/files/standards/documents/DSP0134_3.9.0.pdf)).
+Same reserved bytes are not a known common interface. Revisions are
+compared only at shared BCD precision with a nonzero single-digit major;
+SPMI `01 50` and Type 38 `15` both describe 1.5, but extra
+nonzero SPMI precision is not silently rounded. Raw declarations stay
+visible; addresses and interrupts are not compared. Different interfaces
+can both be valid, and equal fields do not identify a BMC or route.
+SDK: `compare_saved_host_declarations(spmi, smbios)`.
+
+此命令只分别对照明确提供的两份文件中的接口类型和可直接比较的 BCD 修订；保留或更细精度不强作一致，
+不同接口也可能同时有效。保留原始字段，不比较地址/中断，不判定同一 BMC 或当前资源。
+
 ## Saved self-test report / 已保存的自检报告
 
 `host decode-selftest <request-file> <reply-file>` accepts one saved

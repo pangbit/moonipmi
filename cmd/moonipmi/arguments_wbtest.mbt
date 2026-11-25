@@ -1102,6 +1102,22 @@ test "CLI parses only supported framing for a saved host Device ID exchange" {
 }
 
 ///|
+test "CLI compares only two local host declaration files" {
+  let command = ["host", "compare-declarations"]
+  guard invocation(command + ["saved SPMI", "saved SMBIOS"])
+    is CompareSavedHostDeclarations("saved SPMI", "saved SMBIOS") else {
+    fail("expected separate ACPI/SMBIOS evidence paths")
+  }
+  for args in [
+    command, command + ["acpi"], command + ["", "smbios"],
+    ["-E"] + command + ["acpi", "smbios"], ["-c"] + command + ["acpi", "smbios"],
+  ] {
+    let result = Ok(invocation(args)) catch { e => Err(e) }
+    guard result is Err(_) else { fail("unexpected firmware declaration comparison invocation") }
+  }
+}
+
+///|
 test "CLI decodes only a specified saved SMBIOS IPMI record" {
   let command = ["host", "decode-smbios-ipmi"]
   guard invocation(command + ["stored Type 38.bin"])

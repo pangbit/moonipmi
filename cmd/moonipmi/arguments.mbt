@@ -39,6 +39,7 @@ enum Invocation {
   ReadSavedSsifSdr(String, String)
   ReadHostSpmi(String)
   ReadHostSmbiosIpmi(String)
+  CompareSavedHostDeclarations(String, String)
   ReadHostDeviceId(@ipmi.HostInterfaceKind, String, String)
   ReadHostMessageFlags(String)
   ReadHostEventBuffer(String)
@@ -370,6 +371,15 @@ fn invocation(args : Array[String]) -> Invocation raise {
       raise CliError("host decode-smbios-ipmi accepts no BMC or CSV options")
     }
     return ReadHostSmbiosIpmi(command[2])
+  }
+  if command.length() >= 2 && command[0] == "host" && command[1] == "compare-declarations" {
+    guard command.length() == 4 && !command[2].is_empty() && !command[3].is_empty() else {
+      raise CliError("expected host compare-declarations <spmi-file> <smbios-type38-file>")
+    }
+    guard !remote_options && !csv else {
+      raise CliError("host compare-declarations accepts no BMC or CSV options")
+    }
+    return CompareSavedHostDeclarations(command[2], command[3])
   }
   if command.length() >= 2 && command[0] == "host" && command[1] == "decode-capabilities" {
     guard command.length() == 4 && !command[3].is_empty() else {

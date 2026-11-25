@@ -59,6 +59,7 @@ let usage : String =
   #|       moonipmi host decode-selftest <request-file> <reply-file>
   #|       moonipmi host decode-spmi <file>
   #|       moonipmi host decode-smbios-ipmi <file>
+  #|       moonipmi host compare-declarations <spmi-file> <smbios-type38-file>
   #|       moonipmi host decode-device-id <kcs|smic|bt|ssif> <request-file> <reply-file>
   #|       moonipmi host decode-message-flags <file>
   #|       moonipmi host decode-event-buffer <file>
@@ -224,6 +225,10 @@ async fn run_cli() -> Int32 {
     }
     ReadHostSmbiosIpmi(path) => {
       run_host_smbios_ipmi_decode(path)
+      0
+    }
+    CompareSavedHostDeclarations(spmi, smbios) => {
+      run_host_declaration_compare(spmi, smbios)
       0
     }
     ReadHostDeviceId(kind, request_path, reply_path) => {

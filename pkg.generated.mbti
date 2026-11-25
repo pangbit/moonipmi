@@ -7,6 +7,8 @@ import {
 }
 
 // Values
+pub fn compare_saved_host_declarations(Bytes, Bytes) -> HostDeclarationComparison raise ProtocolError
+
 pub fn compare_sdr_captures(Bytes, Bytes, max_records? : Int32) -> SdrCaptureDiff raise ProtocolError
 
 pub fn compare_sel_captures(Bytes, Bytes, max_records? : Int32) -> SelCaptureDiff raise ProtocolError
@@ -900,6 +902,33 @@ pub fn HostBufferedEvent::equal(Self, Self) -> Bool
 pub fn HostBufferedEvent::not_equal(Self, Self) -> Bool
 pub fn HostBufferedEvent::reported_sel_id(Self) -> Int32?
 pub fn HostBufferedEvent::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct HostDeclarationComparison {
+  spmi_interface_raw : Byte
+  smbios_interface_raw : Byte
+  spmi_interface : HostInterfaceKind?
+  smbios_interface : HostInterfaceKind?
+  spmi_revision_raw : Bytes
+  smbios_revision_raw : Byte
+  spmi_revision : (Int32, Int32)?
+  smbios_revision : (Int32, Int32)?
+  interface_relation : HostDeclarationRelation
+  revision_relation : HostDeclarationRelation
+}
+pub fn HostDeclarationComparison::equal(Self, Self) -> Bool
+pub fn HostDeclarationComparison::not_equal(Self, Self) -> Bool
+pub fn HostDeclarationComparison::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum HostDeclarationRelation {
+  SameDeclaredField
+  DistinctDeclaredFields
+  UnknownOrIncomparable
+}
+pub fn HostDeclarationRelation::equal(Self, Self) -> Bool
+pub fn HostDeclarationRelation::not_equal(Self, Self) -> Bool
+pub fn HostDeclarationRelation::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct HostDeviceIdExchange {

@@ -119,6 +119,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `host decode-interface-status <kcs\\|smic\\|bt> <file>` | Decode one previously saved register byte, without register or device access / 离线查看一个已保存的状态字节，不访问寄存器或设备 |
 | `host decode-ssif-sdr <request-file> <read-blocks-file>` | Inspect one saved multipart repository read; no driver, bus access or retry / 离线重组一条保存的多段仓库读取，不开驱动、访问总线或重试 |
 | `host decode-selftest <request-file> <reply-file>` | Inspect a saved result; exit success confirms decoding, not health / 解码已存自检报告，成功退出不代表设备健康 |
+| `host compare-declarations <spmi-file> <smbios-type38-file>` | Compare two stored interface and revision declarations without resolving resources or identity / 离线对照双方声明的接口和版本，不选资源、不判定身份 |
 | `host decode-spmi <file>` | Inspect a saved revision-5 ACPI SPMI table without accessing described resources / 查看已保存的 ACPI SPMI 表，不访问表内地址或中断资源 |
 | `host decode-smbios-ipmi <file>` | Inspect one saved SMBIOS Type 38 formatted record, not current host resources / 查看一条已保存的 SMBIOS Type 38，不验证当前主机资源 |
 | `host decode-device-id <kind> <request-file> <reply-file>` | Validate saved KCS/SMIC/BT or single-part SSIF Get Device ID framing and display its reported result / 核对已保存的 KCS、SMIC、BT 或单段 SSIF 设备标识帧并显示声明 |
