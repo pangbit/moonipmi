@@ -95,6 +95,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `sel` / `sel info` | Complete base information and optional read-only `0a/41` allocation metadata / 完整基础信息及可选只读 `0a/41` 分配信息 |
 | `sel list|elist [first|last <count>]` | Bounded repository-order output in text or CSV; first stops after the selected prefix, last validates the full traversal / 按仓库顺序输出文本或 CSV，first 在所选前缀后停止，last 校验完整遍历 |
 | `sel get <id>` | One `0a/43` read at the exact nonreserved ID, with raw bytes and decoded fields where available; no asset lookup / 按已知 ID 单条读取原始记录；识别的字段可解释，不关联资产 |
+| `sel readraw <file>` | Offline binary capture reader; credential-free text or raw CSV, with no BMC or asset lookups / 本地二进制日志的文本或原始 CSV，不需要凭据，也不查询 BMC 或资产 |
 | `sel time get` | One `0a/48` read of the SEL clock with reference timestamp formatting / 单次 `0a/48` 读取事件日志时钟并按参考格式显示 |
 | `user summary [channel]` | One `06/44` read; maximum/enabled/fixed counts in reference text or CSV / 单次 `06/44` 读取，输出最大/启用/固定名字计数的参考文本或 CSV |
 | `user list [channel]` | Bounded `FollowMaximum` enumeration with reference table, access flags, privileges and CSV / 有界 `FollowMaximum` 枚举，输出参考表格、访问标志、权限和 CSV |

@@ -123,6 +123,29 @@ pub fn decode_sel_record(raw : Bytes) -> SelRecord raise ProtocolError {
 }
 
 ///|
+/// Read saved consecutive 16-byte SEL entries without sorting, deduplication,
+/// interpretation, or a session. An empty capture is valid.
+pub fn decode_sel_capture(
+  raw : Bytes,
+  max_records~ : Int32 = 4096,
+) -> Array[SelRecord] raise ProtocolError {
+  guard max_records >= 1 && max_records <= 4096 else {
+    raise invalid("SEL capture limit must be in 1..4096")
+  }
+  guard raw.length() <= max_records * 16 else {
+    raise invalid("SEL capture exceeds record limit")
+  }
+  guard raw.length() % 16 == 0 else {
+    raise invalid("SEL capture has an incomplete 16-byte record")
+  }
+  let records : Array[SelRecord] = []
+  for at = 0; at < raw.length(); at = at + 16 {
+    records.push(decode_sel_record(slice(raw, at, at + 16)))
+  }
+  records
+}
+
+///|
 #derive(Eq, @debug.Debug)
 pub struct SelEvent {
   timestamp : UInt32

@@ -265,6 +265,16 @@ supported standard fields, without SDR/FRU reads or asset attribution. `-c`
 prints one ID/type/raw-bytes row; unrecognized record types remain raw. Reproduce
 in memory with `python3 tools/sel_record_check.py`.
 
+`moonipmi [-c] sel readraw <file>` opens a local regular file, not a BMC
+session. It accepts up to 4096 consecutive 16-byte records, the binary framing
+read by [ipmitool 1.8.19](https://github.com/ipmitool/ipmitool/blob/IPMITOOL_1_8_19/lib/ipmi_sel.c#L2511-L2548).
+It preserves file order, duplicate IDs and raw bytes, including unsupported
+types. A trailing partial record is an error and no rows are printed. No
+password, SDR or FRU data is used. Text and CSV use the same detail and raw
+record formats as `sel get`. The SDK entry is `decode_sel_capture`.
+Pass the native CLI executable to `python3 tools/sel_readraw_check.py` to
+replay synthetic local files without a session.
+
 The CLI does not implement cross-device FRU discovery or bridging or arbitrary SEL filters,
 full vendor event tables, time changes, clear/delete/
 add, file export or any mutation. Acquisition differences are explicit: FRU uses
@@ -308,6 +318,10 @@ byte/word 访问沿用有界整仓读取；不支持的编码和畸形区域在 
 
 `sel get <id>` 通过一次 Get SEL Entry 读取指定 ID（1..65534），校验响应的记录身份和长度。
 输出完整的 16 字节原始记录和能识别的标准字段，不查询 SDR/FRU 或推断资产归属。CSV 只输出 ID、类型和原始字节。
+
+`moonipmi [-c] sel readraw <file>` 不建立会话、不要凭据，只接受本地普通文件。最多读取 4096 条
+连续的 16 字节记录，按文件顺序保留重复 ID 和无法识别的原始字节；末尾短记录导致整个操作失败。
+文本和 CSV 复用 `sel get` 格式，不查询当前 SDR/FRU，也不推断历史归属。
 
 本 CLI 不支持跨设备 FRU 发现或桥接、SEL 任意筛选、完整厂商事件表、
 时间修改、clear/delete/add、文件导出或任何修改。采集差异明确保留：FRU 使用整仓读取而非参考按区域读取，

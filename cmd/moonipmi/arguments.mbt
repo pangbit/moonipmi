@@ -17,6 +17,7 @@ struct Options {
 enum Invocation {
   Help
   Version
+  ReadSelCapture(String, csv~ : Bool)
   Read(Options, ReadCommand)
 }
 
@@ -126,6 +127,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
   let mut port = 623
   let mut exchange_timeout_ms = 2000
   let mut environment_password = false
+  let mut remote_options = false
   let mut csv = false
   let mut index = 0
   while index < args.length() && args[index].has_prefix("-") {
@@ -143,8 +145,12 @@ fn invocation(args : Array[String]) -> Invocation raise {
         "h" => return Help
         "V" => return Version
         "c" => csv = true
-        "E" => environment_password = true
+        "E" => {
+          remote_options = true
+          environment_password = true
+        }
         "H" | "p" | "U" | "I" | "C" | "L" | "N" | "R" => {
+          remote_options = true
           let value = if cursor < token.length() {
             token[cursor:].to_owned()
           } else {
@@ -188,6 +194,15 @@ fn invocation(args : Array[String]) -> Invocation raise {
     }
   }
   let command = args[index:]
+  if command.length() >= 2 && command[0] == "sel" && command[1] == "readraw" {
+    guard command.length() == 3 && !command[2].is_empty() else {
+      raise CliError("expected sel readraw <file>")
+    }
+    guard !remote_options else {
+      raise CliError("sel readraw accepts -c but no BMC options")
+    }
+    return ReadSelCapture(command[2], csv~)
+  }
   let read_command = if command.length() >= 4 &&
     command[0] == "chassis" &&
     command[1] == "bootparam" &&

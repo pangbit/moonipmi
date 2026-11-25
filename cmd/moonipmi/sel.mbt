@@ -390,6 +390,50 @@ fn sel_get_text(record : @ipmi.SelRecord, csv : Bool) -> Bytes raise {
 }
 
 ///|
+async fn run_sel_readraw(path : String, csv : Bool) -> Unit {
+  let raw = @async.with_timeout(5000, async fn() {
+    guard @fs.kind(path, follow_symlink=false) is Regular else {
+      raise CliError("SEL capture must be a regular file, not a link")
+    }
+    let file = @fs.open(path, mode=ReadOnly, create_mode=OpenExisting)
+    defer file.close()
+    guard file.kind() is Regular else {
+      raise CliError("SEL capture must be a regular file")
+    }
+    let size = file.size()
+    guard size >= 0L && size <= 65536L else {
+      raise CliError("SEL capture exceeds the 65536-byte limit")
+    }
+    let data = if size == 0L {
+      b""
+    } else {
+      file.read_exactly_at(size.to_int(), position=0L)
+    }
+    let end_probe : FixedArray[Byte] = FixedArray::make(1, 0)
+    guard file.read_at(end_probe, position=size) == 0 else {
+      raise CliError("SEL capture size changed during read")
+    }
+    data
+  }) catch {
+    CliError(message) => raise CliError(message)
+    _ => raise CliError("could not read a complete SEL capture")
+  }
+  let records = @ipmi.decode_sel_capture(raw)
+  if records.is_empty() {
+    @stdio.stderr.write("SEL capture is empty\n")
+    return
+  }
+  let output : Array[Byte] = []
+  for i, record in records {
+    if !csv && i > 0 {
+      sel_append(output, b"\n")
+    }
+    sel_append(output, sel_get_text(record, csv))
+  }
+  @stdio.stdout.write(Bytes::from_array(output))
+}
+
+///|
 fn sel_list_text(
   records : ArrayView[@ipmi.SelRecord],
   csv : Bool,

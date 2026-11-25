@@ -32,6 +32,7 @@ let usage : String =
   #|       moonipmi [options] sel list|elist [first|last <count>]
   #|       moonipmi [options] sel get <1..65534>
   #|       moonipmi [options] sel time get
+  #|       moonipmi [-c] sel readraw <file>
   #|       moonipmi [options] user summary [channel]
   #|       moonipmi [options] user list [channel]
   #|       moonipmi [options] channel getaccess <channel> [id]
@@ -59,7 +60,7 @@ let usage : String =
   #|  -L USER[+]    Fixed User privilege; RAKP role remains 0x02
   #|  -N seconds    Per-exchange timeout, 1..60 (default 2); multi-read LAN, SDR/sensor, FRU, SEL-list, user, channel-cipher, session-enumeration and DCMI-temperature acquisitions have a 10-second total
   #|  -R 1          One attempt; no automatic retry
-  #|  -c            Use CSV for sdr list full/compact/event, sdr elist, sdr type, sdr entity, sdr get, sensor reading, sel list/elist/get, user summary/list, channel getciphers and session info. Bare sdr list and sdr list all already print CSV.
+  #|  -c            Use CSV for sdr list full/compact/event, sdr elist, sdr type, sdr entity, sdr get, sensor reading, sel list/elist/get/readraw, user summary/list, channel getciphers and session info. Bare sdr list and sdr list all already print CSV.
   #|  -h / -V       This help / moonipmi version
   #|  IPMI_IANA_FILE  Optional override; otherwise user then configured system registry
   #|Options precede the command. Attached values and short flag clusters work.
@@ -94,6 +95,10 @@ async fn run_cli() -> Int32 {
     }
     Version => {
       @stdio.stdout.write("moonipmi 0.2.0 (unreleased management CLI)\n")
+      0
+    }
+    ReadSelCapture(path, csv~) => {
+      run_sel_readraw(path, csv)
       0
     }
     Read(options, command) => {

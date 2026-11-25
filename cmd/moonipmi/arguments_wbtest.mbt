@@ -375,6 +375,26 @@ test "CLI parses SEL reads and rejects mutations" {
 }
 
 ///|
+test "CLI parses local SEL captures without BMC options" {
+  guard invocation(["-c", "sel", "readraw", "some log.bin"])
+    is ReadSelCapture(path, csv=true) else {
+    fail("expected a local SEL capture")
+  }
+  assert_eq(path, "some log.bin")
+  for
+    args in [
+      ["sel", "readraw"],
+      ["sel", "readraw", "a", "b"],
+      ["-Hfixture.invalid", "sel", "readraw", "a"],
+      ["-E", "sel", "readraw", "a"],
+      ["-N1", "sel", "readraw", "a"],
+    ] {
+    let result = Ok(invocation(args)) catch { error => Err(error) }
+    guard result is Err(_) else { fail("invalid capture arguments were accepted") }
+  }
+}
+
+///|
 test "CLI parses user read channels and rejects account changes" {
   let prefix = ["-E", "-H127.0.0.1", "-Utester"]
   for

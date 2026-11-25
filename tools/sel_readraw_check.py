@@ -1,0 +1,74 @@
+"""Verify the normal native CLI can decode local SEL captures without a session."""
+
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+EXAMPLE = Path(__file__).resolve().parents[1] / "examples/power_supply_replacement"
+
+
+def main():
+    if len(sys.argv) != 2:
+        raise SystemExit("Usage: python3 tools/sel_readraw_check.py <native-moonipmi-executable>")
+    executable = Path(sys.argv[1]).resolve(strict=True)
+    event = bytes.fromhex(json.loads((EXAMPLE / "saved_inventory_sel.json").read_text())["original"][0])
+    raw = b"\x21\x00" + event[2:]
+    opaque = b"\x17\x00\xf0" + event[3:]
+    raw_rows = "0x0021,0x02," + raw.hex() + "\n0x0017,0xf0," + opaque.hex() + "\n"
+
+    with tempfile.TemporaryDirectory(prefix="moonipmi-sel-readraw-") as tmp:
+        tmp = Path(tmp)
+
+        def make(name, data):
+            path = tmp / name
+            path.write_bytes(data)
+            return path
+
+        def run(path, *options):
+            return subprocess.run([str(executable), *options, "sel", "readraw", str(path)],
+                                  env={"PATH": os.environ["PATH"], "LC_ALL": "C", "TZ": "UTC"},
+                                  capture_output=True, text=True, timeout=10)
+
+        def check(condition, result):
+            if not condition:
+                raise SystemExit(str(result))
+
+        capture = make("some log.bin", raw + opaque)
+        text = run(capture)
+        check((text.returncode, text.stderr) == (0, "") and
+              text.stdout.index("0x0021") < text.stdout.index("0x0017") and
+              "Description      : Present" in text.stdout and opaque.hex() in text.stdout, text)
+        csv = run(capture, "-c")
+        check((csv.returncode, csv.stderr, csv.stdout) == (0, "", raw_rows), csv)
+        repeated = run(make("repeats.bin", raw + opaque + raw), "-c")
+        check((repeated.returncode, repeated.stderr, repeated.stdout) ==
+              (0, "", raw_rows + raw_rows.splitlines()[0] + "\n"), repeated)
+        empty = run(make("empty.bin", b""))
+        check((empty.returncode, empty.stdout, empty.stderr) == (0, "", "SEL capture is empty\n"), empty)
+        limit = run(make("maximum.bin", raw * 4096), "-c")
+        check((limit.returncode, limit.stderr) == (0, "") and
+              len(limit.stdout.splitlines()) == 4096, limit)
+        symlink = tmp / "alias"
+        symlink.symlink_to(capture)
+        pipe = tmp / "pipe"
+        os.mkfifo(pipe)
+        for path, options, expected in (
+            (make("short.bin", raw + b"\0"), (), "SEL capture has an incomplete 16-byte record"),
+            (make("large.bin", raw * 4097), (), "SEL capture exceeds the 65536-byte limit"),
+            (tmp / "missing", (), "could not read a complete SEL capture"),
+            (tmp, (), "SEL capture must be a regular file"),
+            (symlink, (), "SEL capture must be a regular file"),
+            (pipe, (), "SEL capture must be a regular file"),
+            (capture, ("-H", "fixture.invalid"), "sel readraw accepts -c but no BMC options"),
+        ):
+            result = run(path, *options)
+            check(result.returncode == 1 and not result.stdout and expected in result.stderr, result)
+        assert capture.read_bytes() == raw + opaque
+    print("Passed 12 native SEL file cases; no credentials, BMC connection, or file modification.")
+
+
+if __name__ == "__main__":
+    main()
