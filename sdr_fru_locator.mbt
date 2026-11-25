@@ -40,16 +40,17 @@ pub extend SdrFruLocator with Eq::{equal, not_equal}
 pub extend SdrFruLocator with @debug.Debug::{to_repr}
 
 ///|
-fn sdr_locator_name(
+fn sdr_stored_id(
   data : Bytes,
+  id_at : Int32,
   label : String,
 ) -> (Byte, Bytes, String?) raise ProtocolError {
-  guard data.length() >= 11 && data.length() <= 27 else {
+  guard data.length() > id_at && data.length() <= id_at + 17 else {
     raise invalid("invalid SDR \{label} body length")
   }
-  let code = data[10]
+  let code = data[id_at]
   let length = code.to_int() & 0x1f
-  let raw_name = slice(data, 11, data.length())
+  let raw_name = slice(data, id_at + 1, data.length())
   let ascii = code >> 6 == 3
   guard length != 31 && (length == 0) == raw_name.is_empty() &&
     (!ascii || (length != 1 && length == raw_name.length())) else {
@@ -62,6 +63,14 @@ fn sdr_locator_name(
     None
   }
   (code, raw_name, name)
+}
+
+///|
+fn sdr_locator_name(
+  data : Bytes,
+  label : String,
+) -> (Byte, Bytes, String?) raise ProtocolError {
+  sdr_stored_id(data, 10, label)
 }
 
 ///|

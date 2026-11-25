@@ -193,6 +193,28 @@ def main():
                 [f"0x{int.from_bytes(r[:2], 'little'):04x},0x10,{r[5:].hex()}" for r in generic_devices],
                 "generic locator view altered raw CSV")
 
+        event_sensors = (
+            framed_sdr(50, 0x03, bytes.fromhex("203e310a81256f538600bcc5") + b"Event"),
+            framed_sdr(51, 0x03, bytes.fromhex("6b00fe0702076f00000000c280ff")),
+            framed_sdr(52, 0x03, bytes.fromhex("2000ff0a01256f0000000000")),
+        )
+        events_file = base / "event-only records.bin"
+        events_file.write_bytes(b"".join(event_sensors))
+        view = run("sdr", "readraw", events_file)
+        require(required_rows(view, "Event-Only Sensor Number") == ["0x31", "0xfe"] and
+                required_rows(view, "Event-Only Owner") ==
+                ["IPMB 7-bit address 0x10 (raw 0x20)", "system software ID 0x35 (raw 0x6b)"] and
+                required_rows(view, "Event-Only Channel/LUNs") ==
+                ["3 / 2 / 3 (channel/sensor/FRU)", "0 / 0 / 0 (channel/sensor/FRU)"] and
+                required_rows(view, "Event-Only Entity") == ["10.1 (logical)", "7.2"] and
+                required_rows(view, "Event-Only Type Codes") == ["0x25/0x6f", "0x07/0x6f"] and
+                required_rows(view, "Event-Only Share Field") == ["3 (raw 0x53/0x86)", "0 (raw 0x00/0x00)"] and
+                required_rows(view, "Stored Name") == ["Event"],
+                "Event-Only viewer conflated owners, expanded sharing, or inferred reserved data")
+        require(run("-c", "sdr", "readraw", events_file).splitlines() ==
+                [f"0x{int.from_bytes(r[:2], 'little'):04x},0x03,{r[5:].hex()}" for r in event_sensors],
+                "Event-Only labels altered raw CSV")
+
         before_log = base / "before log.bin"
         after_log = base / "after log.bin"
         a = bytes.fromhex(sel_snapshots["original"][0])
@@ -272,6 +294,7 @@ def main():
     print("PASS: six saved SDR association records; no endpoints were resolved or used for routing.")
     print("PASS: three saved management controller locators; capabilities are declarations only.")
     print("PASS: three saved generic device locators; no addresses were expanded or contacted.")
+    print("PASS: three saved Event-Only records; no measurements or associations were inferred.")
 
 
 if __name__ == "__main__":

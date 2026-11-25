@@ -1105,6 +1105,40 @@ pub fn SdrEntityMember::not_equal(Self, Self) -> Bool
 pub fn SdrEntityMember::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
+pub struct SdrEventOnlySensor {
+  owner : SdrEventOwner
+  owner_byte : Byte
+  channel_lun_byte : Byte
+  number : Byte
+  entity_id : Byte
+  entity_instance : Byte
+  sensor_type : Byte
+  event_type : Byte
+  share_and_direction : Byte
+  share_modifier : Byte
+  oem : Byte
+  id_type_length : Byte
+  raw_name : Bytes
+  name : String?
+}
+pub fn SdrEventOnlySensor::channel(Self) -> Int32
+pub fn SdrEventOnlySensor::equal(Self, Self) -> Bool
+pub fn SdrEventOnlySensor::fru_owner_lun(Self) -> Int32
+pub fn SdrEventOnlySensor::not_equal(Self, Self) -> Bool
+pub fn SdrEventOnlySensor::sensor_lun(Self) -> Int32
+pub fn SdrEventOnlySensor::share_count_field(Self) -> Int32
+pub fn SdrEventOnlySensor::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SdrEventOwner {
+  IpmbAddress(Byte)
+  SoftwareId(Byte)
+}
+pub fn SdrEventOwner::equal(Self, Self) -> Bool
+pub fn SdrEventOwner::not_equal(Self, Self) -> Bool
+pub fn SdrEventOwner::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
 pub struct SdrFruLocator {
   access_address : Byte
   device : FruLocatorDevice
@@ -1177,6 +1211,7 @@ pub struct SdrRecord {
 }
 pub fn SdrRecord::addressed_entity_association(Self) -> SdrAddressedEntityAssociation? raise ProtocolError
 pub fn SdrRecord::equal(Self, Self) -> Bool
+pub fn SdrRecord::event_only_sensor(Self) -> SdrEventOnlySensor? raise ProtocolError
 pub fn SdrRecord::fru_locator(Self) -> SdrFruLocator? raise ProtocolError
 pub fn SdrRecord::generic_locator(Self) -> SdrGenericLocator? raise ProtocolError
 pub fn SdrRecord::mc_locator(Self) -> SdrMcLocator? raise ProtocolError

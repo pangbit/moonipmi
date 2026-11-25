@@ -3,7 +3,6 @@ fn sdr_capture_name(record : @ipmi.SdrRecord) -> String? {
   try {
     match record.record_type {
       1 | 2 => if record.sensor() is Some(sensor) { sensor.name } else { None }
-      3 => Some(sdr_metadata_name(record.data, 11, "Event-Only", "sensor"))
       _ => None
     }
   } catch {
@@ -123,6 +122,27 @@ fn sdr_generic_locator_lines(
 }
 
 ///|
+fn sdr_event_only_lines(sensor : @ipmi.SdrEventOnlySensor) -> Array[String] {
+  let owner = match sensor.owner {
+    IpmbAddress(id) => "IPMB 7-bit address 0x\{id.to_hex()}"
+    SoftwareId(id) => "system software ID 0x\{id.to_hex()}"
+  }
+  let entity = sdr_stored_entity(sensor.entity_id, sensor.entity_instance)
+  let lines = [
+    "Event-Only Sensor Number: 0x\{sensor.number.to_hex()}\n",
+    "Event-Only Owner        : \{owner} (raw 0x\{sensor.owner_byte.to_hex()})\n",
+    "Event-Only Channel/LUNs : \{sensor.channel()} / \{sensor.sensor_lun()} / \{sensor.fru_owner_lun()} (channel/sensor/FRU)\n",
+    "Event-Only Entity       : \{entity}\n",
+    "Event-Only Type Codes   : 0x\{sensor.sensor_type.to_hex()}/0x\{sensor.event_type.to_hex()}\n",
+    "Event-Only Share Field  : \{sensor.share_count_field()} (raw 0x\{sensor.share_and_direction.to_hex()}/0x\{sensor.share_modifier.to_hex()})\n",
+  ]
+  if sensor.name is Some(name) {
+    lines.push("Stored Name      : \{name}\n")
+  }
+  lines
+}
+
+///|
 fn sdr_capture_bytes(records : Array[@ipmi.SdrRecord], csv : Bool) -> Bytes {
   let output : Array[String] = []
   for i, record in records {
@@ -168,6 +188,10 @@ fn sdr_capture_bytes(records : Array[@ipmi.SdrRecord], csv : Bool) -> Bytes {
       let generic_locator = record.generic_locator() catch { _ => None }
       if generic_locator is Some(locator) {
         output.append(sdr_generic_locator_lines(locator))
+      }
+      let event_only = record.event_only_sensor() catch { _ => None }
+      if event_only is Some(sensor) {
+        output.append(sdr_event_only_lines(sensor))
       }
     }
   }
