@@ -44,6 +44,50 @@ def main():
             assert query_path.read_bytes() == query and fixture.read_bytes() == reply
             return result
 
+        def run_status(kind, data, *options):
+            fixture.write_bytes(data)
+            result = subprocess.run([str(cli), *options, "host", "decode-interface-status", kind, str(fixture)],
+                                    env={"PATH": os.environ["PATH"], "LC_ALL": "C", "TZ": "UTC"},
+                                    capture_output=True, text=True, timeout=8)
+            assert fixture.read_bytes() == data
+            return result
+
+        for kind, value, rows in (
+            ("kcs", 0x00, ("Reported phase: idle", "Last register class: input-data register", "SMS attention: clear",
+                           "Input buffer full: clear", "Output buffer full: clear")),
+            ("kcs", 0x4b, ("Reported phase: read", "Last register class: command register", "SMS attention: clear",
+                           "Input buffer full: set", "Output buffer full: set")),
+            ("kcs", 0x85, ("Reported phase: write", "Last register class: input-data register", "SMS attention: set",
+                           "Input buffer full: clear", "Output buffer full: set")),
+            ("kcs", 0xf0, ("Reported phase: error", "Last register class: input-data register", "SMS attention: clear",
+                           "Input buffer full: clear", "Output buffer full: clear")),
+            ("smic", 0x9f, ("Receive data ready: set", "Transmit data ready: clear", "SMI indicated: set",
+                            "Event attention: set", "SMS attention: set", "Busy: set")),
+            ("smic", 0x62, ("Receive data ready: clear", "Transmit data ready: set", "SMI indicated: clear",
+                            "Event attention: clear", "SMS attention: clear", "Busy: clear")),
+            ("bt", 0x94, ("BMC busy: set", "Host busy: clear", "SMS attention: set",
+                          "BMC-to-host attention: clear", "Host-to-BMC attention: set", "Unexpected readback bits: 0x00")),
+            ("bt", 0x6b, ("BMC busy: clear", "Host busy: set", "SMS attention: clear",
+                          "BMC-to-host attention: set", "Host-to-BMC attention: clear", "Unexpected readback bits: 0x03")),
+        ):
+            prefix = {"kcs": "KCS status byte", "smic": "SMIC flags byte", "bt": "BT control readback"}[kind]
+            caption = {"kcs": "Status", "smic": "Flags", "bt": "Control"}[kind]
+            expected = [f"Saved {prefix} (not current interface state)", f"  {caption} (raw): 0x{value:02x}"]
+            expected.extend(f"  {row}" for row in rows)
+            seen = run_status(kind, bytes([value]))
+            if (seen.returncode, seen.stderr, seen.stdout.splitlines()) != (0, "", expected):
+                raise SystemExit(str(seen))
+        for kind, raw, options, message in (
+            ("kcs", b"", (), "saved host interface status must contain one byte"),
+            ("smic", b"\x00\x01", (), "saved host interface status exceeds the 1-byte limit"),
+            ("ssif", b"\x80", (), "host status byte layout must be kcs, smic or bt"),
+            ("bt", b"\x00", ("-c",), "host decode-interface-status accepts no BMC or CSV options"),
+            ("kcs", b"\x00", ("-Hfixture.invalid",), "host decode-interface-status accepts no BMC or CSV options"),
+        ):
+            seen = run_status(kind, raw, *options)
+            if seen.returncode != 1 or seen.stdout or message not in seen.stderr:
+                raise SystemExit(str(seen))
+
         for kind, raw, details in (
             ("ssif", b"\x00\x88\x41\x3f",
              ("Interface Version: 1 (code 0)", "Transactions     : multipart start, middle and end",
@@ -268,6 +312,7 @@ def main():
     print("Passed 12 native saved ACPI SPMI cases; no firmware, host interface, or route was accessed.")
     print("Passed 16 native saved host Device ID frame and block cases; no driver, queue, or device was opened.")
     print("Passed 13 native saved SMBIOS IPMI cases; no firmware or address was accessed.")
+    print("Passed 13 native saved register-status file cases; no interface opened or state changed.")
 
 
 if __name__ == "__main__":

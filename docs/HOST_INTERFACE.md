@@ -26,6 +26,23 @@ obtained by the caller, `Response::host_interface_capabilities(kind)`.
 KCS/SMIC 的 `0xFF` 表示至少 255 字节，不补造输出上限。BT 的长度字段和超时/重试值仅供查看。
 不打开主机接口或网络、不改变设备、不宣称驱动可用。
 
+## Saved host register readback / 已保存的主机寄存器读回
+
+`host decode-interface-status <kcs|smic|bt> <file>` inspects one byte that
+has already been saved. Specify the layout: KCS Status (IPMI Tables 9-1/2),
+SMIC Flags (Table 10-1) or BT Control readback (Table 11-2). It separates
+KCS phase and buffer flags from SMIC readiness/attention and BT busy/
+attention fields. Unspecified and OEM bits stay raw. Nonzero BT readback
+bits 0–1 are reported as unexpected, not as evidence that an operation
+occurred. This is not a transfer trace, a driver or current status.
+Nothing is opened except the supplied file. No register is touched,
+no queue is read and no flow is started. SDK:
+`decode_saved_host_interface_status(kind, bytes)`.
+
+该入口只解码用户指定的一个历史字节，分别对应 KCS Status、SMIC Flags 或 BT Control 读回。
+不混用状态位；保留厂商和未定义位。BT 低两位非零只报告异常读回，不推断动作；不打开寄存器、
+驱动或设备，不启动通信。
+
 ## Saved ACPI SPMI table / 已保存的 ACPI SPMI 表
 
 `moonipmi host decode-spmi <file>` examines the explicitly supplied 65-byte

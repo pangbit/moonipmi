@@ -1160,6 +1160,31 @@ test "CLI only reads host message flags from a local payload file" {
 }
 
 ///|
+test "CLI parses only saved KCS SMIC and BT interface status files" {
+  let command = ["host", "decode-interface-status"]
+  guard invocation(command + ["kcs", "kcs status.bin"])
+    is ReadHostInterfaceStatus(Kcs, "kcs status.bin") else {
+    fail("expected an offline KCS status byte")
+  }
+  guard invocation(command + ["smic", "smic flags.bin"])
+    is ReadHostInterfaceStatus(Smic, "smic flags.bin") else {
+    fail("expected an offline SMIC flags byte")
+  }
+  guard invocation(command + ["bt", "bt readback.bin"])
+    is ReadHostInterfaceStatus(Bt, "bt readback.bin") else {
+    fail("expected an offline BT control readback")
+  }
+  for args in [
+    command, command + ["bt"], command + ["ssif", "x"],
+    command + ["bt", "x", "extra"], ["-E"] + command + ["bt", "x"],
+    ["-c"] + command + ["bt", "x"],
+  ] {
+    let result = Ok(invocation(args)) catch { e => Err(e) }
+    guard result is Err(_) else { fail("unexpected saved interface status invocation") }
+  }
+}
+
+///|
 test "CLI only decodes a saved host event buffer record" {
   let command = ["host", "decode-event-buffer"]
   guard invocation(command + ["some buffered event.bin"])

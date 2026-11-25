@@ -33,6 +33,7 @@ enum Invocation {
   ReadSavedFruCapture(String)
   CompareFruIdentity(String, String)
   ReadHostCapabilities(@ipmi.HostInterfaceKind, String)
+  ReadHostInterfaceStatus(@ipmi.HostInterfaceKind, String)
   ReadHostSpmi(String)
   ReadHostSmbiosIpmi(String)
   ReadHostDeviceId(@ipmi.HostInterfaceKind, String, String)
@@ -287,6 +288,21 @@ fn invocation(args : Array[String]) -> Invocation raise {
     }
   }
   let command = args[index:]
+  if command.length() >= 2 && command[0] == "host" && command[1] == "decode-interface-status" {
+    guard command.length() == 4 && !command[3].is_empty() else {
+      raise CliError("expected host decode-interface-status <kcs|smic|bt> <file>")
+    }
+    guard !remote_options && !csv else {
+      raise CliError("host decode-interface-status accepts no BMC or CSV options")
+    }
+    let kind : @ipmi.HostInterfaceKind = match command[2] {
+      "kcs" => Kcs
+      "smic" => Smic
+      "bt" => Bt
+      _ => raise CliError("host status byte layout must be kcs, smic or bt")
+    }
+    return ReadHostInterfaceStatus(kind, command[3])
+  }
   if command.length() >= 2 && command[0] == "sdr" && command[1] == "decode-legacy-channel" {
     guard command.length() == 3 && !command[2].is_empty() else {
       raise CliError("expected sdr decode-legacy-channel <file>")
