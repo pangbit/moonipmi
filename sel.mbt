@@ -241,6 +241,20 @@ pub async fn Client::sel_records(
   max_records~ : Int32 = 256,
   timeout_ms~ : Int32 = 10000,
 ) -> Array[SelRecord] {
+  self.sel_first_records(0, max_records~, timeout_ms~)
+}
+
+///|
+/// Read up to count entries in repository order. Zero requests the whole log.
+/// max_records still bounds the advertised size. The final repository metadata
+/// check also applies to prefixes, but unread entries are not validated.
+pub async fn Client::sel_first_records(
+  self : Client,
+  count : Int32,
+  max_records~ : Int32 = 256,
+  timeout_ms~ : Int32 = 10000,
+) -> Array[SelRecord] {
+  guard count >= 0 else { raise invalid("SEL first count must be nonnegative") }
   guard max_records >= 1 && max_records <= 4096 else {
     raise invalid("SEL record limit must be in 1..4096")
   }
@@ -257,11 +271,12 @@ pub async fn Client::sel_records(
     if info.entries == 0 {
       return records
     }
+    let wanted = if count == 0 { info.entries } else { count.min(info.entries) }
     let seen : Map[Int32, Bool] = Map([])
     let mut id = 0
-    while id != 0xffff {
-      guard records.length() < info.entries else {
-        raise invalid("SEL record count changed or chain is cyclic")
+    while records.length() < wanted {
+      guard id != 0xffff else {
+        raise invalid("SEL chain ended before advertised record count")
       }
       let data = command_data(
         self.exchange(
@@ -285,8 +300,14 @@ pub async fn Client::sel_records(
       records.push(record)
       id = u16(data, 0)
     }
-    guard records.length() == info.entries else {
-      raise invalid("SEL chain ended before advertised record count")
+    if wanted == info.entries {
+      guard id == 0xffff else {
+        raise invalid("SEL record count changed or chain is cyclic")
+      }
+    } else {
+      guard id != 0 && id != 0xffff && !seen.contains(id) else {
+        raise invalid("invalid next SEL record after selected prefix")
+      }
     }
     let after = self.sel_info()
     guard after.entries == info.entries &&

@@ -261,7 +261,10 @@ fn sel_record_text(record : @ipmi.SelRecord, csv : Bool) -> Bytes raise {
 }
 
 ///|
-fn sel_list_text(records : Array[@ipmi.SelRecord], csv : Bool) -> Bytes raise {
+fn sel_list_text(
+  records : ArrayView[@ipmi.SelRecord],
+  csv : Bool,
+) -> Bytes raise {
   let output : Array[Byte] = []
   for record in records {
     sel_append(output, sel_record_text(record, csv))
@@ -270,11 +273,23 @@ fn sel_list_text(records : Array[@ipmi.SelRecord], csv : Bool) -> Bytes raise {
 }
 
 ///|
-async fn run_sel_list(client : @ipmi.Client, csv : Bool) -> Unit {
-  let records = client.sel_records(max_records=256, timeout_ms=10000)
+async fn run_sel_list(
+  client : @ipmi.Client,
+  selection : SelSelection,
+  csv : Bool,
+) -> Unit {
+  let records = match selection {
+    First(count) =>
+      client.sel_first_records(count, max_records=256, timeout_ms=10000)
+    _ => client.sel_records(max_records=256, timeout_ms=10000)
+  }
   if records.is_empty() {
     @stdio.stderr.write("SEL has no entries\n")
     return
   }
-  @stdio.stdout.write(sel_list_text(records, csv))
+  let start = match selection {
+    Last(count) if count > 0 => records.length() - count.min(records.length())
+    _ => 0
+  }
+  @stdio.stdout.write(sel_list_text(records[start:], csv))
 }

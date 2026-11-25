@@ -311,11 +311,20 @@ test "CLI parses SEL reads and rejects mutations" {
     }
     assert_eq(options.channel, None)
   }
-  guard invocation(prefix + ["-c", "sel", "list"]) is Read(options, SelList) else {
+  guard invocation(prefix + ["-c", "sel", "list"])
+    is Read(options, SelList(All)) else {
     fail("expected SEL list")
   }
   assert_eq(options.channel, None)
   assert_eq(options.csv, true)
+  guard invocation(prefix + ["sel", "list", "first", "2"])
+    is Read(_, SelList(First(2))) else {
+    fail("expected SEL prefix")
+  }
+  guard invocation(prefix + ["sel", "list", "last", "0"])
+    is Read(_, SelList(Last(0))) else {
+    fail("expected SEL tail")
+  }
   guard invocation(prefix + ["sel", "time", "get"]) is Read(options, SelTimeGet) else {
     fail("expected SEL clock read")
   }
@@ -327,7 +336,10 @@ test "CLI parses SEL reads and rejects mutations" {
       ["sel", "time", "set", "01/01/24"],
       ["sel", "add", "events.txt"],
       ["sel", "writeraw", "records.bin"],
-      ["sel", "list", "first", "2"],
+      ["sel", "list", "first"],
+      ["sel", "list", "last", "-1"],
+      ["sel", "list", "first", "2147483648"],
+      ["sel", "list", "last", "1", "2"],
       ["sel", "elist"],
       ["sel", "get", "1"],
     ] {

@@ -8,7 +8,7 @@ for `lan print`/`printconf`, `lan stats get [channel]` and
 and `chassis bootparam get <0..7> [set-selector]` plus explicit hex
 `chassis bootmbox get block n` (parameter 7 with the selected IANA data),
 `sdr info`, `sdr list [all|full|compact|event]`, `sdr elist [all|full|compact|event|fru]`, `sdr type [name]`, `sdr entity <id>[.<instance>]`, `sensor list` and `sensor reading <id>...`,
-`fru print [id]`, `fru list <id>`, `sel [info]`, `sel list`, `sel time get`, `user summary`, `user list`,
+`fru print [id]`, `fru list <id>`, `sel [info]`, `sel list [first|last <count>]`, `sel time get`, `user summary`, `user list`,
 `channel authcap`, `channel getaccess`, `channel info`,
 `channel getciphers <ipmi|sol> [channel]`, `session info active/all/id/handle`,
 `dcmi discover` and `dcmi get_temp_reading` read flows, and explicitly selected
@@ -23,7 +23,7 @@ C04/C05/C06/C08/C09/C10/C11/C12/C14/C19/C20/C21/C22 acceptance.
 `power status`、`chassis policy list`、`chassis restart_cause` 和启动参数读取
 `chassis bootparam get <0..7> [set-selector]` 及显式十六进制 `chassis bootmbox get block n`
 （参数 7 名称取决于指定 IANA 数据），并接入 `sdr info`、`sdr list [all|full|compact|event]`、`sdr elist [all|full|compact|event|fru]`、`sdr type [name]`、`sdr entity <id>[.<instance>]`、`sensor list`、
-`sensor reading <id>...`、`fru print [id]`、`fru list <id>`、`sel [info]`、`sel list`、`sel time get`、
+`sensor reading <id>...`、`fru print [id]`、`fru list <id>`、`sel [info]`、`sel list [first|last <count>]`、`sel time get`、
 `user summary`、`user list`、`channel authcap`、`channel getaccess`、`channel info`、
 `channel getciphers <ipmi|sol> [channel]`、`session info active/all/id/handle`、
 `dcmi discover` 与 `dcmi get_temp_reading` 只读流程及显式 `chassis power` / `power` 电源控制，使用类型化 LAN、管理状态、机箱、SDR、FRU、SEL、
@@ -90,7 +90,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `fru print` | Local asset inventory with locator names, product serials and asset tags. Reads the advertised built-in FRU first, then local logical FRUs in SDR order. / 本地资产清单，先读设备声明支持的内建 FRU，再按 SDR 顺序列出本地逻辑 FRU 的定位名称、产品序列号和资产标签 |
 | `fru print/list <id>` | Explicit-ID byte/word inventory with BCD Plus, binary hex, printable and packed 6-bit ASCII, Extra fields and manufacturing time; bounded whole-inventory validation, no discovery or writes / 显式 ID 的 byte/word 清单，支持 BCD Plus、二进制十六进制、可打印 ASCII、压缩 6 位 ASCII、Extra 和制造时间，有界整仓校验，不支持发现或写入 |
 | `sel` / `sel info` | Complete base information and optional read-only `0a/41` allocation metadata / 完整基础信息及可选只读 `0a/41` 分配信息 |
-| `sel list` | Bounded threshold/Physical Security/raw OEM output in text or CSV; empty repositories print the reference diagnostic / 有界阈值/Physical Security/原始 OEM 文本或 CSV 输出，空仓库输出参考诊断 |
+| `sel list [first|last <count>]` | Bounded repository-order output in text or CSV; first stops after the selected prefix, last validates the full traversal / 按仓库顺序输出文本或 CSV，first 在所选前缀后停止，last 校验完整遍历 |
 | `sel time get` | One `0a/48` read of the SEL clock with reference timestamp formatting / 单次 `0a/48` 读取事件日志时钟并按参考格式显示 |
 | `user summary [channel]` | One `06/44` read; maximum/enabled/fixed counts in reference text or CSV / 单次 `06/44` 读取，输出最大/启用/固定名字计数的参考文本或 CSV |
 | `user list [channel]` | Bounded `FollowMaximum` enumeration with reference table, access flags, privileges and CSV / 有界 `FollowMaximum` 枚举，输出参考表格、访问标志、权限和 CSV |

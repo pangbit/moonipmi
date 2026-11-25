@@ -224,7 +224,13 @@ layouts and both text and `-c` CSV. Unsupported revisions, event meanings,
 auxiliary data and Linux panic records fail without partial output. An empty
 repository prints `SEL has no entries` to stderr and exits successfully.
 
-The CLI does not implement cross-device FRU discovery or bridging, SEL `elist/get` or filters,
+`sel list first N` stops after the selected prefix, and `sel list last N`
+validates the complete bounded traversal before rendering the tail. Both retain
+repository order; zero requests all entries. The 256-entry limit on the
+advertised size and final consistency check still apply. The SDK prefix API is
+`Client::sel_first_records`. Reproduce in memory with `python3 tools/sel_selection_check.py`.
+
+The CLI does not implement cross-device FRU discovery or bridging, SEL `elist/get` or arbitrary filters,
 SDR-based event-name lookup, full vendor event tables, time changes, clear/delete/
 add, file export or any mutation. Acquisition differences are explicit: FRU uses
 whole-inventory reads rather than the reference's per-area reads, and valid short
@@ -254,7 +260,11 @@ byte/word 访问沿用有界整仓读取；不支持的编码和畸形区域在 
 原始 OEM 布局及文本/`-c` CSV。不支持的版本、事件语义、附加数据和 Linux panic 记录均不输出部分清单。
 空仓库在 stderr 输出 `SEL has no entries`，成功退出。
 
-本 CLI 不支持跨设备 FRU 发现或桥接、SEL `elist/get` 或筛选、SDR 事件名称联查、完整厂商事件表、
+`sel list first N` 只读取所选前缀；`sel list last N` 校验完整遍历后输出尾部。
+均按仓库顺序输出，零表示全部。继续检查仓库一致性，仓库声明的记录数上限仍为 256。
+无需连接设备，`python3 tools/sel_selection_check.py` 可用进程内合成响应复验。
+
+本 CLI 不支持跨设备 FRU 发现或桥接、SEL `elist/get` 或任意筛选、SDR 事件名称联查、完整厂商事件表、
 时间修改、clear/delete/add、文件导出或任何修改。采集差异明确保留：FRU 使用整仓读取而非参考按区域读取，
 有效短读在本库可成功，而参考报告 offset 错误并保留部分输出；输出一致不标记为请求流程一致。
 

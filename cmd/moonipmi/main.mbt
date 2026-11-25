@@ -27,7 +27,7 @@ let usage : String =
   #|       moonipmi [options] sensor reading <id>...
   #|       moonipmi [options] fru print [id] | fru list <id>
   #|       moonipmi [options] sel [info]
-  #|       moonipmi [options] sel list
+  #|       moonipmi [options] sel list [first|last <count>]
   #|       moonipmi [options] sel time get
   #|       moonipmi [options] user summary [channel]
   #|       moonipmi [options] user list [channel]
@@ -165,7 +165,7 @@ async fn run_cli() -> Int32 {
         (FruPrint(argument), _) => exit_code = run_fru_print(client, argument)
         (FruPrintAll, _) => exit_code = run_fru_print_all(client)
         (SelInfo, _) => run_sel_info(client)
-        (SelList, _) => run_sel_list(client, options.csv)
+        (SelList(selection), _) => run_sel_list(client, selection, options.csv)
         (SelTimeGet, _) =>
           @stdio.stdout.write(
             boot_timestamp(client.sel_clock_time(), context="SEL clock") + b"\n",

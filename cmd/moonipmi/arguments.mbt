@@ -35,6 +35,13 @@ priv enum SdrMetadataFilter {
 }
 
 ///|
+priv enum SelSelection {
+  All
+  First(Int32)
+  Last(Int32)
+}
+
+///|
 enum ReadCommand {
   LanPrint
   Lan6Print(Lan6Field, Int32)
@@ -61,7 +68,7 @@ enum ReadCommand {
   FruPrint(String)
   FruPrintAll
   SelInfo
-  SelList
+  SelList(SelSelection)
   SelTimeGet
   UserSummary(Int32)
   UserList(Int32)
@@ -309,8 +316,13 @@ fn invocation(args : Array[String]) -> Invocation raise {
         14
       },
     )
-  } else if command.length() == 2 && command[0] == "sel" && command[1] == "list" {
-    SelList
+  } else if command.length() >= 2 && command[0] == "sel" && command[1] == "list" {
+    match command[2:] {
+      [] => SelList(All)
+      ["first", count] => SelList(First(number(count, 0, 2147483647)))
+      ["last", count] => SelList(Last(number(count, 0, 2147483647)))
+      _ => raise CliError("expected sel list [first|last <count>]")
+    }
   } else if command.length() == 3 &&
     command[0] == "sel" &&
     command[1] == "time" &&
@@ -484,7 +496,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | FruPrint(_)
     | FruPrintAll
     | SelInfo
-    | SelList
+    | SelList(_)
     | SelTimeGet
     | UserSummary(_)
     | UserList(_)
