@@ -474,6 +474,23 @@ test "CLI parses read-only SDR dynamic value as an explicit sensor read" {
 }
 
 ///|
+test "CLI parses read-only SDR thresholds without accepting changes" {
+  let prefix = ["-E", "-Hfixture.invalid", "-Ufixture"]
+  guard invocation(prefix + ["sdr", "thresholds", "Outlet Temp"])
+    is Read(_, SdrThresholds("Outlet Temp")) else {
+    fail("expected one explicit sensor")
+  }
+  for args in [
+    ["sdr", "thresholds"],
+    ["sdr", "thresholds", "sensor", "2"],
+    ["sensor", "thresh", "sensor", "unc", "2"],
+  ] {
+    let rejected = Ok(invocation(prefix + args)) catch { e => Err(e) }
+    guard rejected is Err(_) else { fail("invalid thresholds invocation accepted") }
+  }
+}
+
+///|
 test "CLI parses local SDR captures without BMC options" {
   guard invocation(["-c", "sdr", "readraw", "some sdr.bin"])
     is ReadSdrCapture(path, csv=true) else {

@@ -221,6 +221,17 @@ synthetic CLI: `python3 tools/sensor_dynamic_check.py`.
 只有得到可用读数才请求对应的系数，不扫描系数表、不套用 SDR 的标称系数。
 现有 read/list/get 命令不偷偷增加请求，OEM 换算未实现。
 
+`sdr thresholds <name>` explicitly reports the six raw threshold fields of
+one local Full sensor. Fixed thresholds come from the SDR according to its
+mask. Readable thresholds come from exactly one `04/27` query and its returned
+mask. Unadvertised thresholds and mask omissions are not substituted by zeros.
+There is no setter, measurement or conversion in this view. SDK:
+`Client::read_advertised_sensor_thresholds(record)`; synthetic CLI:
+`python3 tools/sensor_threshold_source_check.py`.
+
+`sdr thresholds <name>` 根据声明来源读取一个本地 Full 阈值传感器；
+固定值从 SDR 中取，可读值只发一次 Get，按对应掩码区分缺项与零值。不会设置、测量或换算。
+
 ## Restricted SDR and sensor CLI / 受限 SDR 与传感器 CLI
 
 `cmd/moonipmi` supports `sdr info`, `sdr list [all|full|compact|event]`,

@@ -30,6 +30,7 @@ let usage : String =
   #|       moonipmi [options] sdr sensor-type <name>
   #|       moonipmi [options] sdr factors <name> <0..255>
   #|       moonipmi [options] sdr dynamic-value <name>
+  #|       moonipmi [options] sdr thresholds <name>
   #|       moonipmi [-c] sdr readraw <file>
   #|       moonipmi [options] sensor list
   #|       moonipmi [options] sensor reading <id>...
@@ -182,6 +183,7 @@ async fn run_cli() -> Int32 {
         (SdrReportedType(name), _) => run_sdr_reported_type(client, name)
         (SdrFactors(name, value), _) => run_sdr_factors(client, name, value)
         (SdrDynamicValue(name), _) => run_sdr_dynamic_value(client, name)
+        (SdrThresholds(name), _) => run_sdr_thresholds(client, name)
         (SdrMetadataList(filter), _) =>
           run_sdr_metadata_list(client, filter, csv=options.csv)
         (SdrList(filter), _) =>

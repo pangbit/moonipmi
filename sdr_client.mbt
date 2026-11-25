@@ -537,3 +537,48 @@ pub async fn Client::read_sensor_thresholds(
   }
   self.read(GetSensorThresholds(sensor.number)).sensor_thresholds()
 }
+
+///|
+/// Advertised source for one Full threshold sensor; unsupported is not zero.
+#derive(Eq, @debug.Debug)
+pub(all) enum SensorThresholdSource {
+  NoThresholds
+  SdrFixed(SensorThresholds)
+  DeviceRead(SensorThresholds)
+}
+
+///|
+pub extend SensorThresholdSource with Eq::{equal, not_equal}
+
+///|
+pub extend SensorThresholdSource with @debug.Debug::{to_repr}
+
+///|
+/// Read thresholds from their advertised source. Fixed thresholds come from
+/// the SDR, readable ones from one Get Sensor Thresholds command.
+pub async fn Client::read_advertised_sensor_thresholds(
+  self : Client,
+  record : SdrRecord,
+) -> SensorThresholdSource {
+  let error = "advertised thresholds require a Full threshold sensor"
+  let sensor = local_sensor_for_read(record, error)
+  guard sensor.record_type == 1 && sensor.event_type == 1 else {
+    raise invalid(error)
+  }
+  match (record.data[6].to_int() >> 2) & 3 {
+    0 => NoThresholds
+    3 => {
+      let d = record.data
+      SdrFixed({
+        readable_mask: d[13].to_int() & 63,
+        lower_noncritical: d[36],
+        lower_critical: d[35],
+        lower_nonrecoverable: d[34],
+        upper_noncritical: d[33],
+        upper_critical: d[32],
+        upper_nonrecoverable: d[31],
+      })
+    }
+    _ => DeviceRead(self.read_sensor_thresholds(sensor))
+  }
+}

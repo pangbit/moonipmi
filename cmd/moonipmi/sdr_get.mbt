@@ -392,3 +392,41 @@ fn sensor_engineering_number_for_dynamic(value : Double) -> String raise {
     sensor_number(value, false)
   }
 }
+
+///|
+async fn run_sdr_thresholds(client : @ipmi.Client, name : String) -> Unit {
+  let result = @async.with_timeout(10000, async fn() {
+    client.read_advertised_sensor_thresholds(
+      named_sdr_read_record(client, name),
+    )
+  })
+  let output = match result {
+    NoThresholds => "Sensor \{name}: thresholds not advertised\n"
+    SdrFixed(value) | DeviceRead(value) => {
+      let source = if result is SdrFixed(_) {
+        "fixed SDR"
+      } else {
+        "sensor read"
+      }
+      let fields = ["Sensor \{name}: thresholds (raw bytes from \{source})"]
+      for
+        (index, label, raw) in [
+          (0, "Lower noncritical", value.lower_noncritical),
+          (1, "Lower critical", value.lower_critical),
+          (2, "Lower nonrecoverable", value.lower_nonrecoverable),
+          (3, "Upper noncritical", value.upper_noncritical),
+          (4, "Upper critical", value.upper_critical),
+          (5, "Upper nonrecoverable", value.upper_nonrecoverable),
+        ] {
+        let text = if (value.readable_mask & (1 << index)) != 0 {
+          "0x" + raw.to_hex()
+        } else {
+          "not reported"
+        }
+        fields.push("  \{label.pad_end(21, ' ')}: \{text}")
+      }
+      fields.join("\n") + "\n"
+    }
+  }
+  @stdio.stdout.write(output)
+}
