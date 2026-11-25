@@ -608,6 +608,10 @@ test "CLI parses local FRU images without BMC options" {
     is ReadFruImage(_, DcRails) else {
     fail("expected local FRU rail information")
   }
+  guard invocation(["fru", "decode", "image.bin", "input"])
+    is ReadFruImage(_, PowerInput) else {
+    fail("expected local FRU power input information")
+  }
   for
     args in [
       ["fru", "decode"],

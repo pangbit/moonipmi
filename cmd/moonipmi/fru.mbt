@@ -213,6 +213,40 @@ async fn run_fru_rails(client : @ipmi.Client, id : Byte) -> Unit {
 }
 
 ///|
+fn fru_power_input_text(specs : Array[@ipmi.FruPowerInput]) -> Bytes {
+  guard !specs.is_empty() else {
+    return b"FRU image: no Power Supply Information records\n"
+  }
+  let output : Array[String] = []
+  for i, input in specs {
+    let r1 = input.range1
+    let r2 = match input.range2 {
+      Some(r) => "\{r.low_mv}..\{r.high_mv} mV"
+      None => "not recorded"
+    }
+    let frequency = match input.frequency_hz {
+      Some((low, high)) => "\{low}..\{high} Hz"
+      None => "DC only (recorded 0/0)"
+    }
+    let inrush = if input.inrush_amps is Some(amps) &&
+      input.inrush_ms is Some(ms) {
+      "\{amps} A for \{ms} ms"
+    } else {
+      "unspecified"
+    }
+    output.append([
+      "FRU image Power Supply Input #\{i + 1}",
+      "  Input voltage range 1 : \{r1.low_mv}..\{r1.high_mv} mV",
+      "  Input voltage range 2 : \{r2}",
+      "  Input frequency range : \{frequency}",
+      "  Inrush rating         : \{inrush}",
+      "  Dropout tolerance     : \{input.dropout_ms} ms",
+    ])
+  }
+  @utf8.encode(output.join("\n") + "\n")
+}
+
+///|
 async fn run_fru_decode(path : String, view : FruImageView) -> Unit {
   let raw = read_local_capture(path, 65535L, "FRU image")
   let inventory = @ipmi.decode_fru_inventory(raw)
@@ -226,6 +260,7 @@ async fn run_fru_decode(path : String, view : FruImageView) -> Unit {
       }
     }
     PowerSupplies => fru_power_text("FRU image", inventory.power_supplies())
+    PowerInput => fru_power_input_text(inventory.power_input_specs())
     DcRails => fru_rail_text("FRU image", inventory.power_rails())
   }
   @stdio.stdout.write(output)

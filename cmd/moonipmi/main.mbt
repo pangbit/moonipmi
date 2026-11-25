@@ -41,7 +41,7 @@ let usage : String =
   #|       moonipmi [options] sensor reading <id>...
   #|       moonipmi [options] fru print [id] | fru list <id>
   #|       moonipmi [options] fru power <id> | fru rails <id>
-  #|       moonipmi fru decode <file> [inventory|power|rails]
+  #|       moonipmi fru decode <file> [inventory|power|input|rails]
   #|       moonipmi fru compare-identity <before-file> <after-file>
   #|       moonipmi [options] sel [info]
   #|       moonipmi [options] sel list|elist [first|last <count>]

@@ -74,6 +74,16 @@ defined in sections 18.2–18.3. Other record types stay opaque. No FRU editing
 or writing. A mutable FRU is not an atomic snapshot;
 checksums detect some inconsistent reads, not all concurrent changes.
 
+`fru decode <file> input` displays the stored Power Supply Information input
+ratings (Table 18-1). It shows signed voltage endpoints as recorded, an optional
+second range, declared DC-only or frequency endpoints, the optional inrush
+rating, and dropout tolerance. The SDK entry is
+`FruInventory::power_input_specs()`. These are stored specifications, not
+measured values, safety limits for actual equipment, or power controls.
+
+`fru decode <file> input` 离线显示电源输入规格，保留带符号的原始电压端点、可选第二范围、
+频率或声明的直流输入、浪涌及掉电容限。仅为镜像里的标称信息，不代表实际测量、电气安全建议或控制。
+
 `FruInventory::product_identity()` returns nonempty Product Area serial
 number and asset-tag text without substituting a Board or Chassis serial.
 `fru compare-identity <before-file> <after-file>` validates both local FRU

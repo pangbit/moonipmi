@@ -492,6 +492,15 @@ pub fn FruInfo::not_equal(Self, Self) -> Bool
 pub fn FruInfo::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
+pub struct FruInputVoltageRange {
+  low_mv : Int32
+  high_mv : Int32
+}
+pub fn FruInputVoltageRange::equal(Self, Self) -> Bool
+pub fn FruInputVoltageRange::not_equal(Self, Self) -> Bool
+pub fn FruInputVoltageRange::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
 pub struct FruInventory {
   raw : Bytes
   chassis : FruArea?
@@ -502,6 +511,7 @@ pub struct FruInventory {
 }
 pub fn FruInventory::equal(Self, Self) -> Bool
 pub fn FruInventory::not_equal(Self, Self) -> Bool
+pub fn FruInventory::power_input_specs(Self) -> Array[FruPowerInput] raise ProtocolError
 pub fn FruInventory::power_rails(Self) -> Array[FruPowerRail] raise ProtocolError
 pub fn FruInventory::power_supplies(Self) -> Array[FruPowerSupply] raise ProtocolError
 pub fn FruInventory::product_identity(Self) -> FruProductIdentity
@@ -515,6 +525,19 @@ pub(all) enum FruLocatorDevice {
 pub fn FruLocatorDevice::equal(Self, Self) -> Bool
 pub fn FruLocatorDevice::not_equal(Self, Self) -> Bool
 pub fn FruLocatorDevice::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct FruPowerInput {
+  range1 : FruInputVoltageRange
+  range2 : FruInputVoltageRange?
+  frequency_hz : (Int32, Int32)?
+  inrush_amps : Int32?
+  inrush_ms : Int32?
+  dropout_ms : Int32
+}
+pub fn FruPowerInput::equal(Self, Self) -> Bool
+pub fn FruPowerInput::not_equal(Self, Self) -> Bool
+pub fn FruPowerInput::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct FruPowerRail {
