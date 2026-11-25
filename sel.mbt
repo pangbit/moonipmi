@@ -496,6 +496,23 @@ fn power_unit_state_description(offset : Int32) -> String? {
 }
 
 ///|
+fn drive_slot_state_description(offset : Int32) -> String? {
+  // IPMI v2.0 rev. 1.1 type 0x0D. Keep the established short display labels.
+  match offset {
+    0 => Some("Drive Present")
+    1 => Some("Drive Fault")
+    2 => Some("Predictive Failure")
+    3 => Some("Hot Spare")
+    4 => Some("Parity Check In Progress")
+    5 => Some("In Critical Array")
+    6 => Some("In Failed Array")
+    7 => Some("Rebuild In Progress")
+    8 => Some("Rebuild Aborted")
+    _ => None
+  }
+}
+
+///|
 /// Describe standard generic discrete states and selected sensor-specific events.
 /// Direction and any optional Event Data 2/3 are separate from the base state.
 pub fn SelEvent::discrete_description(self : SelEvent) -> String? {
@@ -517,6 +534,9 @@ pub fn SelEvent::discrete_description(self : SelEvent) -> String? {
   }
   if self.sensor_type == 0x0c {
     return memory_state_description(offset)
+  }
+  if self.sensor_type == 0x0d {
+    return drive_slot_state_description(offset)
   }
   guard self.sensor_type == 5 else { return None }
   let names = [

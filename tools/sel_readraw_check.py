@@ -147,6 +147,16 @@ def main():
                "Description      : PSU presence detected"] and
               unit_reserved.hex() in power_result.stdout and "Event Data       : c81234" in power_result.stdout,
               power_result)
+        drive_present = raw[:10] + b"\x0d\x36\x6f\xc0\x12\x34"
+        drive_rebuild = raw[:10] + b"\x0d\x36\xef\xc8\x37\x38"
+        drive_reserved = raw[:10] + b"\x0d\x36\x6f\xc9\x12\x34"
+        drive_result = run(make("drive-slot-state.bin", drive_present + drive_rebuild + drive_reserved))
+        check((drive_result.returncode, drive_result.stderr) == (0, "") and
+              [line for line in drive_result.stdout.splitlines() if line.startswith("Description")] ==
+              ["Description      : Drive Present", "Description      : Rebuild Aborted"] and
+              "Event Direction  : Deasserted" in drive_result.stdout and
+              drive_reserved.hex() in drive_result.stdout and "Event Data       : c83738" in drive_result.stdout,
+              drive_result)
         empty = run(make("empty.bin", b""))
         check((empty.returncode, empty.stdout, empty.stderr) == (0, "", "SEL capture is empty\n"), empty)
         limit = run(make("maximum.bin", raw * 4096), "-c")
@@ -168,7 +178,7 @@ def main():
             result = run(path, *options)
             check(result.returncode == 1 and not result.stdout and expected in result.stderr, result)
         assert capture.read_bytes() == raw + opaque
-    print("Passed 23 native SEL file cases; no credentials, BMC connection, or file modification.")
+    print("Passed 24 native SEL file cases; no credentials, BMC connection, or file modification.")
 
 
 if __name__ == "__main__":
