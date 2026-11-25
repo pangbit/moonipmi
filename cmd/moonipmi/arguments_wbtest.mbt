@@ -612,6 +612,10 @@ test "CLI parses local FRU images without BMC options" {
     is ReadFruImage(_, PowerInput) else {
     fail("expected local FRU power input information")
   }
+  guard invocation(["fru", "decode", "image.bin", "rail-voltage"])
+    is ReadFruImage(_, RailVoltage) else {
+    fail("expected local FRU rail voltage fields")
+  }
   for
     args in [
       ["fru", "decode"],

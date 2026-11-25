@@ -31,6 +31,7 @@ priv enum FruImageView {
   PowerSupplies
   PowerInput
   DcRails
+  RailVoltage
 }
 
 ///|
@@ -270,7 +271,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
   if command.length() >= 2 && command[0] == "fru" && command[1] == "decode" {
     guard (command.length() == 3 || command.length() == 4) &&
       !command[2].is_empty() else {
-      raise CliError("expected fru decode <file> [inventory|power|input|rails]")
+      raise CliError("expected fru decode <file> [inventory|power|input|rails|rail-voltage]")
     }
     guard !remote_options && !csv else {
       raise CliError("fru decode accepts no BMC or CSV options")
@@ -280,8 +281,9 @@ fn invocation(args : Array[String]) -> Invocation raise {
       Some("power") => PowerSupplies
       Some("input") => PowerInput
       Some("rails") => DcRails
+      Some("rail-voltage") => RailVoltage
       Some(_) =>
-        raise CliError("expected fru decode <file> [inventory|power|input|rails]")
+        raise CliError("expected fru decode <file> [inventory|power|input|rails|rail-voltage]")
     }
     return ReadFruImage(command[2], view)
   }

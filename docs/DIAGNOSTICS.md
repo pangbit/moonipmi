@@ -84,6 +84,18 @@ measured values, safety limits for actual equipment, or power controls.
 `fru decode <file> input` 离线显示电源输入规格，保留带符号的原始电压端点、可选第二范围、
 频率或声明的直流输入、浪涌及掉电容限。仅为镜像里的标称信息，不代表实际测量、电气安全建议或控制。
 
+`fru decode <file> rail-voltage` shows the three signed stored voltage
+fields for DC Output, DC Load, and their extended variants (§18.2–18.3).
+It distinguishes the named Output extrema from the Load minimum/maximum
+fields. Each uses the stored signed 10 mV unit, independent of current
+scaling. The wording for Output differs between the table and prose;
+this view does not add or subtract those fields from nominal, reorder
+them, or treat them as operating or measured limits. SDK:
+`FruInventory::rail_voltage_specs()`. Existing `rails` output is unchanged.
+
+`fru decode <file> rail-voltage` 只显示普通和扩展 DC 输出/负载记录中的三个带符号电压字段，
+单位均为 10 mV 步长；不据措辞差异将其与标称值相加减，也不推断实际范围。原有 `rails` 输出不变。
+
 `FruInventory::product_identity()` returns nonempty Product Area serial
 number and asset-tag text without substituting a Board or Chassis serial.
 `fru compare-identity <before-file> <after-file>` validates both local FRU

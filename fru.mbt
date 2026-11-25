@@ -295,6 +295,17 @@ pub extend FruPowerRailKind with Eq::{equal, not_equal}
 pub extend FruPowerRailKind with @debug.Debug::{to_repr}
 
 ///|
+fn fru_power_rail_kind(code : Int32) -> FruPowerRailKind? {
+  match code {
+    1 => Some(DcOutput)
+    2 => Some(DcLoad)
+    9 => Some(ExtendedDcOutput)
+    10 => Some(ExtendedDcLoad)
+    _ => None
+  }
+}
+
+///|
 /// An advertised rail rating, not a sensor reading. Number zero in the FRU
 /// is unknown. A standby flag exists only for output records.
 #derive(Eq, @debug.Debug)
@@ -324,13 +335,7 @@ pub fn FruInventory::power_rails(
   let result : Array[FruPowerRail] = []
   guard self.multirecord is Some(data) else { return result }
   fru_multirecord(data, 0, data.length(), fn(code, at, end) raise ProtocolError {
-    let kind : FruPowerRailKind = match code {
-      1 => DcOutput
-      2 => DcLoad
-      9 => ExtendedDcOutput
-      10 => ExtendedDcLoad
-      _ => return
-    }
+    guard fru_power_rail_kind(code) is Some(kind) else { return }
     // FRU Information Storage Definition rev. 1.3, sections 18.2 and 18.3.
     guard end - at == 13 else {
       raise invalid("invalid FRU DC rail record length")

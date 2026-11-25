@@ -172,18 +172,23 @@ async fn run_fru_power(client : @ipmi.Client, id : Byte) -> Unit {
 }
 
 ///|
+fn fru_rail_kind_text(kind : @ipmi.FruPowerRailKind) -> String {
+  match kind {
+    DcOutput => "DC Output"
+    ExtendedDcOutput => "Extended DC Output"
+    DcLoad => "DC Load"
+    ExtendedDcLoad => "Extended DC Load"
+  }
+}
+
+///|
 fn fru_rail_text(source : String, rails : Array[@ipmi.FruPowerRail]) -> Bytes {
   guard !rails.is_empty() else {
     return @utf8.encode("\{source}: no DC rail records\n")
   }
   let output : Array[Byte] = []
   for rail in rails {
-    let kind = match rail.kind {
-      DcOutput => "DC Output"
-      ExtendedDcOutput => "Extended DC Output"
-      DcLoad => "DC Load"
-      ExtendedDcLoad => "Extended DC Load"
-    }
+    let kind = fru_rail_kind_text(rail.kind)
     let number = match rail.number {
       Some(value) => value.to_string()
       None => "Unspecified"
@@ -200,6 +205,32 @@ fn fru_rail_text(source : String, rails : Array[@ipmi.FruPowerRail]) -> Bytes {
     fru_append(output, @utf8.encode(lines.join("\n") + "\n"))
   }
   Bytes::from_array(output)
+}
+
+///|
+fn fru_rail_voltage_text(specs : Array[@ipmi.FruRailVoltageSpec]) -> Bytes {
+  guard !specs.is_empty() else { return b"FRU image: no DC rail records\n" }
+  let output : Array[String] = []
+  for rail in specs {
+    let kind = fru_rail_kind_text(rail.kind)
+    let number = match rail.number {
+      Some(id) => id.to_string()
+      None => "unspecified"
+    }
+    let (first, second) = match rail.kind {
+      DcOutput | ExtendedDcOutput =>
+        ("Maximum negative voltage field", "Maximum positive voltage field")
+      DcLoad | ExtendedDcLoad =>
+        ("Specified minimum voltage field", "Specified maximum voltage field")
+    }
+    output.append([
+      "FRU image \{kind} voltage fields (output \{number})",
+      "  Nominal voltage: \{rail.nominal_mv} mV",
+      "  \{first}: \{rail.first_field_mv} mV",
+      "  \{second}: \{rail.second_field_mv} mV",
+    ])
+  }
+  @utf8.encode(output.join("\n") + "\n")
 }
 
 ///|
@@ -262,6 +293,7 @@ async fn run_fru_decode(path : String, view : FruImageView) -> Unit {
     PowerSupplies => fru_power_text("FRU image", inventory.power_supplies())
     PowerInput => fru_power_input_text(inventory.power_input_specs())
     DcRails => fru_rail_text("FRU image", inventory.power_rails())
+    RailVoltage => fru_rail_voltage_text(inventory.rail_voltage_specs())
   }
   @stdio.stdout.write(output)
 }
