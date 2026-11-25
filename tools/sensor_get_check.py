@@ -50,6 +50,8 @@ def main():
     switch_record = named_compact(0x0a, 0x14, switch_name)
     battery_name = b"Battery Status"
     battery_record = named_compact(0x0a, 0x29, battery_name)
+    chipset_name = b"Chipset Status"
+    chipset_record = named_compact(7, 0x19, chipset_name)
     boot_name = b"Boot Status"
     boot_record = named_compact(7, 0x1d, boot_name)
     os_stop_name = b"OS Stop"
@@ -124,6 +126,7 @@ def main():
         "compact-interrupt-reserved": ([interrupt_record], (0, b"\x00\xc0\x80\x10"), None, interrupt_name.decode()),
         "compact-service-switch": ([switch_record], (0, b"\x00\xc0\x18"), None, switch_name.decode()),
         "compact-battery": ([battery_record], (0, b"\x00\xc0\x07"), None, battery_name.decode()),
+        "compact-chipset": ([chipset_record], (0, b"\x00\xc0\x03"), None, chipset_name.decode()),
         "compact-boot-status": ([boot_record], (0, b"\x00\xc0\x08"), None, boot_name.decode()),
         "compact-boot-status-reserved": ([boot_record], (0, b"\x00\xc0\x08\x01"), None, boot_name.decode()),
         "compact-os-stop": ([os_stop_record], (0, b"\x00\xc0\x0c"), None, os_stop_name.decode()),
@@ -246,6 +249,7 @@ def main():
             ("compact-service-switch", ("[FRU latch open]", "[FRU service requested]")),
             ("compact-battery", ("[Low battery (predictive failure)]", "[Battery failure]",
                                  "[Battery presence detected]")),
+            ("compact-chipset", ("[Chipset did not respond to a power-state request]", "[Chipset thermal trip]")),
             ("compact-boot-status", ("[User requested network boot (PXE)]",)),
             ("compact-boot-status-reserved", ("[0x108]",)),
             ("compact-os-stop", ("[Graceful OS stop; system stayed powered]", "[Graceful shutdown by the OS]")),
@@ -267,7 +271,7 @@ def main():
             labels = tuple(line.strip() for line in result.stdout.splitlines() if line.strip().startswith("["))
             if (result.returncode, result.stderr, labels) != (0, "", expected) or "Entity Presence:" in result.stdout:
                 raise SystemExit(str(result))
-    print("Passed 55 in-memory native sensor get cases; no new route or writes.")
+    print("Passed 56 in-memory native sensor get cases; no new route or writes.")
 
 
 if __name__ == "__main__":

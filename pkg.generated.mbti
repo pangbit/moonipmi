@@ -1789,6 +1789,17 @@ pub fn SelChangedClock::not_equal(Self, Self) -> Bool
 pub fn SelChangedClock::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
+pub struct SelChipsetPowerFailure {
+  requested_raw : Byte?
+  at_request_raw : Byte?
+}
+pub fn SelChipsetPowerFailure::at_request_label(Self) -> String?
+pub fn SelChipsetPowerFailure::equal(Self, Self) -> Bool
+pub fn SelChipsetPowerFailure::not_equal(Self, Self) -> Bool
+pub fn SelChipsetPowerFailure::requested_label(Self) -> String?
+pub fn SelChipsetPowerFailure::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
 pub struct SelClockSyncMarker {
   clock : SelChangedClock
   second_of_pair : Bool
@@ -1809,6 +1820,7 @@ pub struct SelEvent {
   event_data : Bytes
 }
 pub fn SelEvent::auxiliary_log_event(Self) -> SelAuxiliaryLogEvent?
+pub fn SelEvent::chipset_power_failure(Self) -> SelChipsetPowerFailure?
 pub fn SelEvent::discrete_description(Self) -> String?
 pub fn SelEvent::equal(Self, Self) -> Bool
 pub fn SelEvent::firmware_detail(Self) -> String?

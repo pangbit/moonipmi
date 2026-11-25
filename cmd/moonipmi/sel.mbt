@@ -471,6 +471,22 @@ fn sel_get_text(record : @ipmi.SelRecord, csv : Bool) -> Bytes raise {
       sel_text(output, "Auxiliary Log Code: \{log} (0x\{log_code})\n")
       sel_text(output, "Auxiliary Action  : \{action} (0x\{action_code})\n")
     }
+    if event.chipset_power_failure() is Some(context) {
+      if context.requested_raw is Some(code) {
+        let label = context.requested_label().unwrap_or("unrecognized")
+        sel_text(
+          output,
+          "Requested Power   : \{label} (raw 0x\{code.to_hex()})\n",
+        )
+      }
+      if context.at_request_raw is Some(code) {
+        let label = context.at_request_label().unwrap_or("unrecognized")
+        sel_text(
+          output,
+          "Power at Request  : \{label} (raw 0x\{code.to_hex()})\n",
+        )
+      }
+    }
     if event.restart_context() is Some(context) {
       if context.cause_raw is Some(code) {
         let label = context.cause_label().unwrap_or("unrecognized")

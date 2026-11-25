@@ -344,6 +344,23 @@ def main():
               platform.stdout.count("Event Direction  : Deasserted") == 2 and
               all(row.hex() in platform.stdout for row in platform_reports) and
               "Asset" not in platform.stdout and "Prior FRU State" not in platform.stdout, platform)
+        chipset = raw[:10] + b"\x19\x36"
+        chipset_reports = [chipset + data for data in (
+            b"\x6f\xc0\x05\x00", b"\xef\x30\x05\x00", b"\x6f\xf0\x0d\x0d",
+            b"\x6f\xa0\x05\x00", b"\x6f\xf1\x05\x00", b"\x6f\xf2\x05\x00",
+        )]
+        chipset_result = run(make("chipset-power-history.bin", b"".join(chipset_reports)))
+        check((chipset_result.returncode, chipset_result.stderr) == (0, "") and
+              [line for line in chipset_result.stdout.splitlines()
+               if line.startswith(("Requested Power", "Power at Request"))] ==
+              ["Requested Power   : System ACPI S5/G2 soft-off (raw 0x05)",
+               "Power at Request  : System ACPI S0/G0 working (raw 0x00)",
+               "Requested Power   : unrecognized (raw 0x0d)",
+               "Power at Request  : state at request reported as unknown (raw 0x0d)"] and
+              [line for line in chipset_result.stdout.splitlines() if line.startswith("Description")] ==
+              ["Description      : Chipset did not respond to a power-state request"] * 4 +
+              ["Description      : Chipset thermal trip"] and
+              all(row.hex() in chipset_result.stdout for row in chipset_reports), chipset_result)
         version_reports = [raw[:10] + b"\x2b\x36" + payload for payload in (
             b"\xef\xc1\x09\xff", b"\xef\xc6\x15\xff", b"\x6f\x87\x09\xff",
             b"\xef\xc5\x00\xff", b"\x6f\xc2\x80\xff", b"\x6f\xc8\x01\xff",
@@ -378,7 +395,7 @@ def main():
             result = run(path, *options)
             check(result.returncode == 1 and not result.stdout and expected in result.stderr, result)
         assert capture.read_bytes() == raw + opaque
-    print("Passed 36 native SEL file cases; no credentials, BMC connection, or file modification.")
+    print("Passed 37 native SEL file cases; no credentials, BMC connection, or file modification.")
 
 
 if __name__ == "__main__":

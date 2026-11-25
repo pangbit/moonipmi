@@ -451,6 +451,16 @@ safe to remove equipment, or initiate power or diagnostic operations.
 锁扣打开不等于申请维护；电池低电量不等于故障或存在。保留事件方向和未解释字节；不确认实物换件、
 是否适宜移除设备，也不触发电源或诊断操作。
 
+Chip Set (`0x19/0x6F`) keeps a failed soft power-state request separate from
+a thermal trip. For the former, an independently tagged Event Data 2 or 3
+shows the requested state or the state at request time, respectively. Code
+`0x0D` means explicit unknown only for the latter; reserved or unknown bits
+are not masked into valid states. Neither field provides a current reading
+or a new power command, even when the two stored codes agree.
+
+芯片组历史事件区分软电源请求未响应与热跳闸。两个字节仅在各自有标准标签时分别显示请求状态
+与当时状态；`0x0D` 只在当时状态字段表示明确未知。相同码不代表已成功切换，也不读取或控制当前状态。
+
 Boot/restart initiation, boot errors and base OS or hypervisor installation
 status (`0x1D–0x1F/0x6F`) and OS stop or shutdown (`0x20/0x6F`) use separate
 standard offset tables. A System Restart event can separately report the
