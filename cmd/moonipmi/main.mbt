@@ -11,6 +11,7 @@ let usage : String =
   #|       moonipmi [options] mc acpi get
   #|       moonipmi [options] mc info
   #|       moonipmi [options] mc guid [auto|smbios|ipmi|rfc|dump]
+  #|       moonipmi [options] mc controller-guid
   #|       moonipmi [options] mc getsysinfo <argument>
   #|       moonipmi [options] mc watchdog get
   #|       moonipmi [options] mc selftest | chassis selftest
@@ -193,6 +194,7 @@ async fn run_cli() -> Int32 {
         (Lan6Print(field, channel), _) =>
           exit_code = run_lan6_print(client, field, channel)
         (DeviceGuid(mode), _) => exit_code = run_guid(client, mode)
+        (ControllerGuid, _) => run_controller_guid(client)
         (SystemInfo(name), _) => exit_code = run_system_info(client, name)
         (DeviceInfo, _) =>
           @stdio.stdout.write(

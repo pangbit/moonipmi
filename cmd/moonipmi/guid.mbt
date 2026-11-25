@@ -71,7 +71,7 @@ async fn run_guid(client : @ipmi.Client, mode : String) -> Int32 {
   } else {
     "auto"
   }
-  let response = client.device_guid_response()
+  let response = client.system_guid_response()
   if response.completion_code != 0 {
     @stdio.stderr.write(
       "IPMI command failed: \{completion_text(response.completion_code)}\n",
@@ -82,7 +82,7 @@ async fn run_guid(client : @ipmi.Client, mode : String) -> Int32 {
     @stdio.stderr.write("Unexpected data length received.\n")
     return 1
   }
-  let guid = response.device_guid()
+  let guid = response.system_guid()
   let decoded = match mode {
     "rfc" => guid.decode(Rfc4122)
     "smbios" => guid.decode(Smbios)
@@ -128,4 +128,11 @@ async fn run_guid(client : @ipmi.Client, mode : String) -> Int32 {
     None => @stdio.stdout.write(@utf8.encode(output.to_string()))
   }
   0
+}
+
+///|
+async fn run_controller_guid(client : @ipmi.Client) -> Unit {
+  let guid = client.controller_guid()
+  let raw = [ for byte_ in guid.raw => byte_.to_hex() ].join("")
+  @stdio.stdout.write("Controller GUID (raw): \{raw}\n")
 }

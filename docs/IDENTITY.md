@@ -1,31 +1,40 @@
 # GUID and System Info reads / GUID 与系统信息读取
 
-The unreleased library provides `Client.device_guid()` (`06/37`) and
-`Client.system_info(parameter)` (`06/59`) over the existing suite-17/User session.
-The read-only CLI now also implements `mc/bmc guid` and `mc/bmc getsysinfo`.
+The unreleased library reads the system GUID (`06/37`), the distinct controller
+Device GUID (`06/08`), and System Info parameters (`06/59`) over the existing
+suite-17/User session. `mc/bmc guid` remains the reference-compatible System
+GUID command; `mc/bmc controller-guid` makes only the distinct Device GUID read.
 Response-level entries let the CLI reproduce reference behavior without weakening
 the strict SDK decoders. No configuration write or real device was used;
 Mooncakes 0.1.0 is unchanged.
 
-未发布库提供上述两个实际客户端读取及公开离线响应解码器，沿用套件 17/User 会话；
-只读 CLI 现已实现 `mc/bmc guid` 与 `mc/bmc getsysinfo`。response 入口用于复现参考 CLI 行为，
+未发布库沿用套件 17/User 会话读取系统 GUID、独立的管理控制器 GUID 及系统信息。
+`mc/bmc guid` 保持读取系统 GUID；`mc/bmc controller-guid` 仅读控制器 GUID。response 入口用于复现参考 CLI 行为，
 严格 SDK 解码保持不变；未实现配置写入、未连接真实设备，Mooncakes 0.1.0 不变。
 
 ```moonbit
 // An already authenticated client for an explicitly authorised peer.
-let guid = client.device_guid()
+let guid = client.system_guid()
 let explicit = guid.decode(Ipmi)
 let detected = guid.detect(2026) // Supply the current UTC year, or a frozen test year.
 let info = client.system_info(SystemName, max_bytes=255, timeout_ms=10000)
 let ascii = info.ascii_text()
+let controller_bytes = client.controller_guid().raw
 ```
 
-`device_guid_response()` and `system_info_block_response(parameter, block)` expose
-the corresponding read-only `Response` values for command-specific completion and
-metadata handling. The existing strict methods are unchanged.
+`system_guid_response()` and `system_info_block_response(parameter, block)` expose
+read-only `Response` values. For compatibility, `device_guid()`,
+`device_guid_response()`, and the SDK type `DeviceGuid` keep their historical
+System GUID meaning and errors. Use `controller_guid()` or
+`Response::controller_guid()` for the distinct Device GUID. IPMI §20.8 treats
+the value as opaque. MoonIPMI prints its 16 bytes in wire order without
+auto-detection, unauthenticated requests, or fallback. No BMC or asset identity
+is inferred. Reproduce with `python3 tools/controller_guid_check.py`.
 
-`device_guid_response()` 与 `system_info_block_response(parameter, block)` 提供相应只读
-`Response`，供命令按自身规则处理完成码和元数据；既有严格方法不变。
+`system_guid_response()` 与 `system_info_block_response(parameter, block)` 提供只读 `Response`。
+兼容名称 `device_guid()`、`device_guid_response()` 及 `DeviceGuid` 仍表示原来的系统 GUID，用法或出错文本不变。
+`controller_guid()` 与 `Response::controller_guid()` 才对应标准独立控制器 GUID，按报文顺序保留 16 字节，
+不自动探测格式、不尝试无认证请求或回退，也不将字节认作已验证设备或资产身份。
 
 ## GUID interpretation / GUID 解释
 

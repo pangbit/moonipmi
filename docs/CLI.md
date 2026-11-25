@@ -69,7 +69,8 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `mc getenables` / `bmc getenables` | One empty-payload `06/2f` read; seven reference enable lines, omitting reserved bit 4 / 一次无参数读取，输出参考七行使能状态，不显示第 4 保留位 |
 | `mc acpi get` / `bmc acpi get` | One empty-payload `06/07` read of recorded system and device ACPI settings, not actual power or a setter / 一次无参数读取控制器记录的系统和设备 ACPI，不测量或修改电源 |
 | `mc info` / `bmc info` | One empty-payload `06/01` read; complete normal Device ID text, selected-source manufacturer bytes and fixed OEM product names / 一次无参数身份读取，完整正常字段、选定来源的制造商名称字节及固定产品名；默认 IANA 数据仍缺 |
-| `mc guid [mode]` / `bmc guid [mode]` | Default/unknown mode auto, explicit rfc/smbios/ipmi/auto/dump; reference GUID text, encoding warning and uint32 timestamp / 默认及未知模式为 auto，保留参考 GUID 文本、编码警告和 uint32 时间 |
+| `mc guid [mode]` / `bmc guid [mode]` | System GUID (`06/37`); reference text, automatic or explicit encoding and uint32 timestamp / 系统 GUID，保留参考输出、自动或显式编码和 uint32 时间 |
+| `mc controller-guid` / `bmc controller-guid` | One controller Get Device GUID (`06/08`) read; raw bytes only, no fallback / 仅一次管理控制器 GUID 读取，显示原始字节，不回退 |
 | `mc getsysinfo <name>` / `bmc getsysinfo <name>` | Six named strings with reference block/text/NUL/padding behavior and positive-completion exit zero / 六项字符串，保留参考分块、文本、NUL、填充及正完成码零退出 |
 | `mc watchdog get` / `bmc watchdog get` | One empty-payload `06/25` read; complete watchdog status and one-decimal countdown text / 一次无参数读取，输出完整看门狗状态和一位小数倒计时 |
 | `mc selftest` / `bmc selftest` | One empty-payload `06/04` stored-result read; reference text and exit 1 for result codes `56/57/58/ff`, exit 0 otherwise / 无参数读取已有自检结果；结果码 `56/57/58/ff` 退出 1，其余退出 0 |

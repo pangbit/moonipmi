@@ -304,6 +304,7 @@ pub async fn Client::chassis_capabilities(Self) -> ChassisCapabilities
 pub async fn Client::close(Self) -> Unit
 pub async fn Client::close_response(Self) -> Response
 pub async fn Client::connect(@socket.Addr, Bytes, Bytes, timeout_ms? : Int32) -> Self
+pub async fn Client::controller_guid(Self) -> ControllerGuid
 pub async fn Client::dcmi_capabilities(Self, Int32) -> DcmiCapabilities
 pub async fn Client::dcmi_temperature_readings(Self) -> Array[DcmiTemperatureReading]
 pub async fn Client::dcmi_temperature_report(Self) -> DcmiTemperatureReport
@@ -379,6 +380,8 @@ pub async fn Client::sel_records(Self, max_records? : Int32, timeout_ms? : Int32
 pub async fn Client::self_test(Self) -> SelfTestResult
 pub async fn Client::session_info(Self, selector? : SessionSelector) -> SessionInfo
 pub async fn Client::sessions(Self, max_slots? : Int32, timeout_ms? : Int32) -> Array[SessionEntry]
+pub async fn Client::system_guid(Self) -> DeviceGuid
+pub async fn Client::system_guid_response(Self) -> Response
 pub async fn Client::system_info(Self, SystemInfoParameter, max_bytes? : Int32, timeout_ms? : Int32) -> SystemInfoString
 pub async fn Client::system_info_block_response(Self, SystemInfoParameter, Byte) -> Response
 pub async fn Client::user_access(Self, Int32, channel? : Int32) -> UserAccess
@@ -386,6 +389,14 @@ pub async fn Client::user_name(Self, Int32) -> UserName
 pub async fn Client::user_record(Self, Int32, channel? : Int32, timeout_ms? : Int32) -> UserRecord
 pub async fn Client::users(Self, channel? : Int32, mode? : UserListMode, max_users? : Int32, timeout_ms? : Int32) -> Array[UserRecord]
 pub async fn Client::watchdog_timer(Self) -> WatchdogTimer
+
+#derive(Eq, @debug.Debug)
+pub struct ControllerGuid {
+  raw : Bytes
+}
+pub fn ControllerGuid::equal(Self, Self) -> Bool
+pub fn ControllerGuid::not_equal(Self, Self) -> Bool
+pub fn ControllerGuid::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct DcmiCapabilities {
@@ -1305,6 +1316,7 @@ pub fn Response::channel_payload_support(Self) -> ChannelPayloadSupport raise Pr
 pub fn Response::channel_payload_version(Self) -> ChannelPayloadVersion raise ProtocolError
 pub fn Response::chassis_capabilities(Self) -> ChassisCapabilities raise ProtocolError
 pub fn Response::chassis_status(Self) -> ChassisStatus raise ProtocolError
+pub fn Response::controller_guid(Self) -> ControllerGuid raise ProtocolError
 pub fn Response::dcmi_capabilities(Self, Int32) -> DcmiCapabilities raise ProtocolError
 pub fn Response::dcmi_temperatures(Self, Int32, Int32) -> DcmiTemperaturePage raise ProtocolError
 pub fn Response::device_guid(Self) -> DeviceGuid raise ProtocolError
@@ -1347,6 +1359,7 @@ pub fn Response::sensor_reading_factors(Self) -> SensorReadingFactors raise Prot
 pub fn Response::sensor_thresholds(Self) -> SensorThresholds raise ProtocolError
 pub fn Response::sensor_type_info(Self) -> SensorTypeInfo raise ProtocolError
 pub fn Response::session_info(Self) -> SessionInfo raise ProtocolError
+pub fn Response::system_guid(Self) -> DeviceGuid raise ProtocolError
 pub fn Response::system_info_block(Self) -> SystemInfoBlock raise ProtocolError
 pub fn Response::to_repr(Self) -> @debug.Repr
 pub fn Response::user_access(Self) -> UserAccess raise ProtocolError

@@ -9,6 +9,7 @@ pub(all) enum GuidEncoding {
 }
 
 ///|
+/// The historical SDK type for Get System GUID (06/37) values.
 #derive(Eq, @debug.Debug)
 pub struct DeviceGuid {
   raw : Bytes
@@ -25,12 +26,29 @@ pub struct DecodedGuid {
 }
 
 ///|
-pub fn Response::device_guid(self : Response) -> DeviceGuid raise ProtocolError {
-  let data = command_data(self, "Get Device GUID")
-  guard data.length() == 16 else {
-    raise invalid("Device GUID must contain 16 bytes")
-  }
+fn system_guid_from_response(
+  response : Response,
+  command : String,
+  length_error : String,
+) -> DeviceGuid raise ProtocolError {
+  let data = command_data(response, command)
+  guard data.length() == 16 else { raise invalid(length_error) }
   { raw: data, }
+}
+
+///|
+/// Compatibility spelling for the system GUID decoder and its error text.
+pub fn Response::device_guid(self : Response) -> DeviceGuid raise ProtocolError {
+  system_guid_from_response(
+    self, "Get Device GUID", "Device GUID must contain 16 bytes",
+  )
+}
+
+///|
+pub fn Response::system_guid(self : Response) -> DeviceGuid raise ProtocolError {
+  system_guid_from_response(
+    self, "Get System GUID", "Get System GUID payload must contain 16 bytes",
+  )
 }
 
 ///|
@@ -137,18 +155,31 @@ pub fn DeviceGuid::detect(
 }
 
 ///|
-/// Read the Device GUID response without interpreting its completion code.
+/// Compatibility spelling. This has always read Get System GUID (06/37),
+/// not Get Device GUID (06/08). Completion codes are returned unchanged.
 ///
 /// ```mbt nocheck
 /// let response = client.device_guid_response()
 /// ```
 pub async fn Client::device_guid_response(self : Client) -> Response {
+  self.system_guid_response()
+}
+
+///|
+/// Compatibility spelling for the system GUID; preserves legacy errors.
+pub async fn Client::device_guid(self : Client) -> DeviceGuid {
+  self.device_guid_response().device_guid()
+}
+
+///|
+/// Get System GUID (06/37) on the existing authenticated session.
+pub async fn Client::system_guid_response(self : Client) -> Response {
   self.exchange(6, 0x37, b"")
 }
 
 ///|
-pub async fn Client::device_guid(self : Client) -> DeviceGuid {
-  self.device_guid_response().device_guid()
+pub async fn Client::system_guid(self : Client) -> DeviceGuid {
+  self.system_guid_response().system_guid()
 }
 
 ///|

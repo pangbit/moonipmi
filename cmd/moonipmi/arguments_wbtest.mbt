@@ -73,6 +73,23 @@ test "CLI parses GUID modes and reference fallback" {
 }
 
 ///|
+test "CLI parses controller GUID separately from system GUID and rejects extra arguments" {
+  let prefix = ["-E", "-Hfixture.invalid", "-Utester"]
+  for group in ["mc", "bmc"] {
+    guard invocation(prefix + [group, "controller-guid"]) is Read(_, ControllerGuid) else {
+      fail("expected explicit controller GUID request")
+    }
+  }
+  for args in [
+    ["mc", "controller-guid", "dump"],
+    ["-c", "bmc", "controller-guid"],
+  ] {
+    let result = Ok(invocation(prefix + args)) catch { error => Err(error) }
+    assert_true(result is Err(_))
+  }
+}
+
+///|
 test "CLI parses System Info names help and missing arguments" {
   let prefix = ["-E", "-H127.0.0.1", "-Utester"]
   for

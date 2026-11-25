@@ -71,6 +71,7 @@ enum ReadCommand {
   Alerts(Int32?)
   Enables
   DeviceGuid(String)
+  ControllerGuid
   SystemInfo(String)
   DeviceInfo
   Watchdog
@@ -691,6 +692,13 @@ fn invocation(args : Array[String]) -> Invocation raise {
     DeviceGuid(if command.length() >= 3 { command[2] } else { "auto" })
   } else if command.length() >= 2 &&
     (command[0] == "mc" || command[0] == "bmc") &&
+    command[1] == "controller-guid" {
+    guard command.length() == 2 && !csv else {
+      raise CliError("expected mc controller-guid without extra or CSV options")
+    }
+    ControllerGuid
+  } else if command.length() >= 2 &&
+    (command[0] == "mc" || command[0] == "bmc") &&
     command[1] == "info" {
     DeviceInfo
   } else if command.length() >= 2 &&
@@ -764,6 +772,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     DeviceInfo
     | Lan6Print(_, _)
     | DeviceGuid(_)
+    | ControllerGuid
     | SystemInfo(_)
     | Enables
     | Watchdog
