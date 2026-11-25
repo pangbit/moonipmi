@@ -83,6 +83,7 @@ let usage : String =
   #|       moonipmi [options] sel aux-info mca|oem1|oem2
   #|       moonipmi [options] sel receiver get
   #|       moonipmi [-c] sel readraw <file>
+  #|       moonipmi sel readraw --json <file>
   #|       moonipmi sel compare-captures <before-file> <after-file>
   #|       moonipmi sel decode-entry <request-file> <reply-file> [raw]
   #|       moonipmi [options] user summary [channel]
@@ -153,8 +154,8 @@ async fn run_cli() -> Int32 {
       @stdio.stdout.write("moonipmi 0.2.0 (unreleased management CLI)\n")
       0
     }
-    ReadSelCapture(path, csv~) => {
-      run_sel_readraw(path, csv)
+    ReadSelCapture(path, csv~, as_json~) => {
+      run_sel_readraw(path, csv, as_json~)
       0
     }
     ReadSavedSelEntry(request, reply, raw~) => {

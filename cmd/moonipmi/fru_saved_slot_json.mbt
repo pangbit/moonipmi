@@ -26,16 +26,6 @@ priv struct SlotLocatorJson {
 }
 
 ///|
-// Derived option fields are omitted by default; retain explicit nulls so a
-// missing value is never confused with an older or incomplete JSON shape.
-fn[T : @json.ToJson] slot_json_nullable(value : T?) -> Json {
-  match value {
-    Some(value) => @json.ToJson::to_json(value)
-    None => Json::null()
-  }
-}
-
-///|
 #derive(ToJson)
 priv struct SavedSlotJson {
   schema : String
@@ -73,7 +63,7 @@ fn saved_slot_presence_json(
         ConflictingStates(mask) => ("conflicting_states", Some(mask))
         UnrecognizedMask(mask) => ("unrecognized_mask", Some(mask))
       }
-      { status, completion_code: 0, mask: slot_json_nullable(mask), }
+      { status, completion_code: 0, mask: capture_json_nullable(mask) }
     }
   }
 }
@@ -89,10 +79,10 @@ fn saved_slot_fru_json(fru : @ipmi.SavedSlotFru) -> SlotFruJson {
   {
     status,
     area_info_completion_code: code.to_int(),
-    declared_size_bytes: slot_json_nullable(info.map(value => value.size_bytes)),
-    word_access: slot_json_nullable(info.map(value => value.word_access)),
-    product_serial: slot_json_nullable(serial),
-    product_asset_tag: slot_json_nullable(tag),
+    declared_size_bytes: capture_json_nullable(info.map(value => value.size_bytes)),
+    word_access: capture_json_nullable(info.map(value => value.word_access)),
+    product_serial: capture_json_nullable(serial),
+    product_asset_tag: capture_json_nullable(tag),
   }
 }
 
@@ -109,7 +99,7 @@ fn saved_slot_json(result : @ipmi.SavedSlotInventory) -> String {
     locators: result.locator_sources.map(fn(source) {
       {
         sdr_record_id: source.record_id,
-        name: slot_json_nullable(source.locator.name),
+        name: capture_json_nullable(source.locator.name),
         raw_name_hex: [
           for byte_ in source.locator.raw_name => byte_.to_hex()
         ].join(""),

@@ -197,6 +197,7 @@ capture="$sample/original-fru-unreadable"
 "$CLI" fru inspect-slot --json \
   "$capture/sdr.bin" "$capture/sensor-request.bin" "$capture/sensor-reply.bin" \
   "$capture/fru-request.bin" "$capture/fru-reply.bin"
+"$CLI" sel readraw --json "$capture/sel.bin"
 ```
 
 This capture has `presence.status: "present"`, independently of
@@ -210,6 +211,9 @@ or unrecognized states. IDs and reply completions are decimal, and aliases
 keep their source record IDs, optional decoded names and raw name bytes as
 hex. Invalid inputs exit nonzero with no JSON. The output is one snapshot's
 observation, not an identity key, event join or verification of origin.
+The separate SEL command produces one ordered record list, not new fields
+attached to the slot. Do not fill missing historical identity using a later
+slot observation.
 
 此例的在位为 `present`，独立的 FRU 结果是 `area_info_failed`，完成码为 `203`，
 产品字段为 `null`。成功声明大小但没有镜像为 `image_not_supplied`；具有合法镜像为
@@ -217,6 +221,7 @@ observation, not an identity key, event join or verification of origin.
 其他在位状态保留原因，冲突或不可解释时保留十进制掩码。编号与完成码均为十进制，别名保留
 来源记录号、可选名称、原始十六进制字节。输入无效时非零退出且不输出 JSON；单期结果不能作为
 资产身份键、事件关联或来源证明。
+后面的 SEL 命令只产生独立、有序的记录列表，不添加到槽位字段，也不要用后期槽位结果补旧件身份。
 
 ### Reuse bytes from saved exchanges / 复用保存的交换字节
 

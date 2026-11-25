@@ -36,8 +36,9 @@ def main():
             path.write_bytes(data)
             return path
 
-        def run(path, *options):
-            return subprocess.run([str(executable), *options, "sel", "readraw", str(path)],
+        def run(path, *options, as_json=False):
+            mode = ("--json",) if as_json else ()
+            return subprocess.run([str(executable), *options, "sel", "readraw", *mode, str(path)],
                                   env={"PATH": os.environ["PATH"], "LC_ALL": "C", "TZ": "UTC"},
                                   capture_output=True, text=True, timeout=10)
 
@@ -52,6 +53,20 @@ def main():
               "Description      : Present" in text.stdout and opaque.hex() in text.stdout, text)
         csv = run(capture, "-c")
         check((csv.returncode, csv.stderr, csv.stdout) == (0, "", raw_rows), csv)
+        structured = run(capture, as_json=True)
+        check((structured.returncode, structured.stderr, structured.stdout.count("\n")) == (0, "", 1) and
+              json.loads(structured.stdout) == {
+                  "schema": "moonipmi.saved-sel/v1", "scope": "saved_inputs_origin_unverified", "record_count": 2,
+                  "records": [
+                      {"record_id": 33, "record_type": 2, "raw_hex": raw.hex(), "kind": "standard_system_event",
+                       "timestamp": {"raw": 1700000000, "kind": "unix_seconds"},
+                       "event": {"generator_id": 32, "revision": 4, "sensor_type": 37, "sensor_number": 49,
+                                 "event_type": 111, "direction": "asserted", "event_data_hex": "000000",
+                                 "description": "Present"}},
+                      {"record_id": 23, "record_type": 240, "raw_hex": opaque.hex(), "kind": "oem_untimed",
+                       "timestamp": None, "event": None},
+                  ],
+              }, structured)
         def saved_entry(query, reply, *options):
             query_path = make("selected Get SEL Entry request.bin", query)
             reply_path = make("selected Get SEL Entry reply.bin", reply)
@@ -476,6 +491,37 @@ def main():
               all(row.hex() in versions.stdout for row in version_reports) and "Asset" not in versions.stdout, versions)
         empty = run(make("empty.bin", b""))
         check((empty.returncode, empty.stdout, empty.stderr) == (0, "", "SEL capture is empty\n"), empty)
+        empty_json = run(tmp / "empty.bin", as_json=True)
+        check((empty_json.returncode, empty_json.stderr) == (0, "") and json.loads(empty_json.stdout) == {
+            "schema": "moonipmi.saved-sel/v1", "scope": "saved_inputs_origin_unverified",
+            "record_count": 0, "records": [],
+        }, empty_json)
+        json_times = run(tmp / "time-classes.bin", as_json=True)
+        check((json_times.returncode, json_times.stderr) == (0, "") and
+              [row["timestamp"] for row in json.loads(json_times.stdout)["records"]] ==
+              [{"raw": stamp, "kind": kind} for stamp, kind in zip(stamps, (
+                  "relative", "relative", "unix_seconds", "unspecified",
+              ))], json_times)
+        json_repeat = run(tmp / "repeats.bin", as_json=True)
+        check((json_repeat.returncode, json_repeat.stderr) == (0, "") and
+              [row["raw_hex"] for row in json.loads(json_repeat.stdout)["records"]] ==
+              [row.hex() for row in (raw, opaque, raw)], json_repeat)
+        opaque_type = raw[:2] + b"\x7e" + raw[3:]
+        unknown_rev = raw[:9] + b"\x03" + raw[10:]
+        unexplained = run(make("unknown-rows.bin", opaque_type + unknown_rev), as_json=True)
+        check((unexplained.returncode, unexplained.stderr) == (0, ""), unexplained)
+        unknown = json.loads(unexplained.stdout)["records"]
+        check(unknown[0] == {"record_id": 33, "record_type": 126, "raw_hex": opaque_type.hex(),
+                             "kind": "unrecognized", "timestamp": None, "event": None} and
+              unknown[1]["event"]["description"] is None and unknown[1]["raw_hex"] == unknown_rev.hex(),
+              unexplained)
+        for path, options, diagnostic in (
+            (make("json-short.bin", raw + b"\x00"), (), "incomplete 16-byte record"),
+            (capture, ("-c",), "cannot be combined with -c"),
+            (capture, ("-E",), "no BMC options"),
+        ):
+            bad_json = run(path, *options, as_json=True)
+            check(bad_json.returncode == 1 and not bad_json.stdout and diagnostic in bad_json.stderr, bad_json)
         limit = run(make("maximum.bin", raw * 4096), "-c")
         check((limit.returncode, limit.stderr) == (0, "") and
               len(limit.stdout.splitlines()) == 4096, limit)
@@ -495,7 +541,7 @@ def main():
             result = run(path, *options)
             check(result.returncode == 1 and not result.stdout and expected in result.stderr, result)
         assert capture.read_bytes() == raw + opaque
-    print("Passed 49 native SEL file cases; no credentials, BMC connection, or file modification.")
+    print("Passed 57 native SEL file cases; no credentials, BMC connection, or file modification.")
 
 
 if __name__ == "__main__":

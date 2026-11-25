@@ -142,7 +142,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `sel` / `sel info` | Complete base information and optional read-only `0a/41` allocation metadata / 完整基础信息及可选只读 `0a/41` 分配信息 |
 | `sel list|elist [first|last <count>]` | Bounded repository-order output in text or CSV; first stops after the selected prefix, last validates the full traversal / 按仓库顺序输出文本或 CSV，first 在所选前缀后停止，last 校验完整遍历 |
 | `sel get <id>` | One `0a/43` read at the exact nonreserved ID, with raw bytes and decoded fields where available; no asset lookup / 按已知 ID 单条读取原始记录；识别的字段可解释，不关联资产 |
-| `sel readraw <file>` | Offline binary capture reader; credential-free text or raw CSV, with no BMC or asset lookups / 本地二进制日志的文本或原始 CSV，不需要凭据，也不查询 BMC 或资产 |
+| `sel readraw [--json] <file>` | Offline binary capture reader; credential-free text, raw CSV or JSON, with no BMC or asset lookups / 本地二进制日志的文本、原始 CSV 或 JSON，不需要凭据，也不查询 BMC 或资产 |
 | `sel decode-entry <request-file> <reply-file> [raw]` | Validate one saved whole entry exchange; `raw` writes exactly one 16-byte record / 核对一对已保存整条读取报文；`raw` 仅输出一条 16 字节记录 |
 | `sel compare-captures <before-file> <after-file>` | Compare exact 16-byte rows one-for-one; duplicate counts are kept and IDs alone are not matched / 离线逐条核对完全相同的 16 字节记录，保留重复次数，不仅凭 ID 关联 |
 | `sel time get` | One `0a/48` read of the SEL clock with reference timestamp formatting / 单次 `0a/48` 读取事件日志时钟并按参考格式显示 |

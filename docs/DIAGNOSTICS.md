@@ -735,6 +735,23 @@ For the standard entity-presence fixture, the
 checks six nonempty files and records the difference in stderr for an empty
 file. It does not start the upstream full CLI or open an interface.
 
+`sel readraw --json <file>` writes one `moonipmi.saved-sel/v1` object
+with `record_count` and rows in file order. Each row carries its original
+16 bytes as hex, numeric record ID and type, and an explicit record kind.
+When available, timestamp contains the stored number and its type
+(`relative`, `unix_seconds` or `unspecified`). Standard events can
+carry a recognized description; unknown descriptions and unavailable
+timestamps are null. OEM/reserved bytes are retained without vendor
+interpretation. An empty saved file yields zero rows with no diagnostic in
+this mode; the default text/CSV behavior is unchanged. Incomplete records
+fail without JSON. Do not combine `--json` with `-c`. These are not
+current state, sensor/asset correlation or verified capture origin.
+
+`sel readraw --json <file>` 按原保存顺序输出一份对象，包含条数、逐条原始 16 字节十六进制、
+数字记录号、类型和记录分类。存在时间戳时保留数值和分类，不校准时钟；未识别说明及缺失时间戳
+为 `null`。OEM/保留字节不解释。空文件是空列表且无提示，默认文本/CSV 行为不变。
+条目截断时不输出 JSON，`--json` 不与 `-c` 混用，不关联传感器或资产，也不证明来源。
+
 `sel decode-entry <request-file> <reply-file> [raw]` checks one previously saved
 direct LUN-0, whole Get SEL Entry exchange (IPMI §31.5). Use logical
 NetFn/LUN and command bytes followed by request data, or by completion

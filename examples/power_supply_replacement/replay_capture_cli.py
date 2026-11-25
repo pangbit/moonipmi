@@ -96,6 +96,13 @@ def main():
             require(descriptions == SEL_DESCRIPTIONS[name], name + ": recorded transitions changed")
             require(not any(text in sel_text for text in ("PSU 1 presence", "Product Serial", "Product Asset Tag")),
                     name + ": SEL result inferred a link to other capture files")
+            projected_log = json.loads(run("sel", "readraw", "--json", sel))
+            require(projected_log["schema"] == "moonipmi.saved-sel/v1" and
+                    projected_log["record_count"] == len(sel_entries) and
+                    [row["raw_hex"] for row in projected_log["records"]] == [entry.hex() for entry in sel_entries] and
+                    [row["event"]["description"] for row in projected_log["records"]] == descriptions and
+                    not any(token in json.dumps(projected_log).lower() for token in ("asset", "serial", "slot", "fru")),
+                    name + ": structured SEL captures changed rows or introduced identity")
 
             if snapshot["fru_image"]:
                 fru = directory / "fru.bin"
@@ -499,6 +506,7 @@ def main():
     for text in verdicts:
         print(text)
     print("PASS: four synthetic snapshots, three local capture readers, no identity inferred from SEL.")
+    print("PASS: four structured SEL snapshots match saved rows without an identity join.")
     print("PASS: ten saved slot inspection cases; presence and inventory remain independent.")
     print("PASS: nine machine-readable slot cases; missing fields stay null and failed inputs emit no JSON.")
     print("PASS: reassembled FRU/SDR/SEL bytes feed the normal local readers; incomplete inputs emit no bytes.")

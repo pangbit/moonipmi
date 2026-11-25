@@ -28,6 +28,8 @@ keep independent earlier and later capture identities separate. The CLI
 also reads the saved files, checks byte-level comparisons, and runs
 [`fru inspect-slot`](../examples/power_supply_replacement/README.md#inspect-one-slot)
 on all four snapshots in text and JSON, plus missing and mismatched inputs.
+The corresponding SEL JSON replays are separate and preserve each row's
+original bytes and order.
 There is no hardware endpoint; a successful run is not a registry
 publication or a real replacement test.
 
@@ -35,6 +37,7 @@ publication or a real replacement test.
 独立消费者核对包内文件与检出一致，要求许可和声明文件，不接收本地证据或参考适配器；不等同完整披露/许可审查。
 三项分别覆盖空位与不可读、同本地 ID/别名而资产变更，以及旧新快照不倒填身份。
 正常 CLI 用 `fru inspect-slot` 的文本和 JSON 两种格式复查四期保存数据，并检查缺失或不匹配输入。
+SEL 单独复放 JSON，保留每条原始字节和顺序。
 
 To also replay the six standalone saved FRU (including input and voltage),
 SDR, SEL and host-reply suites, add `--capture-regressions`. They use the same

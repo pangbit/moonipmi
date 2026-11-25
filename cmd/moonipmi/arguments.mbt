@@ -17,7 +17,7 @@ struct Options {
 enum Invocation {
   Help
   Version
-  ReadSelCapture(String, csv~ : Bool)
+  ReadSelCapture(String, csv~ : Bool, as_json~ : Bool)
   ReadSavedSelEntry(String, String, raw~ : Bool)
   CompareSelCaptures(String, String)
   ReadSdrCapture(String, csv~ : Bool)
@@ -491,14 +491,20 @@ fn invocation(args : Array[String]) -> Invocation raise {
     (command[0] == "sel" || command[0] == "sdr") &&
     command[1] == "readraw" {
     let group = command[0]
-    guard command.length() == 3 && !command[2].is_empty() else {
-      raise CliError("expected \{group} readraw <file>")
+    let as_json = group == "sel" && command.length() > 2 && command[2] == "--json"
+    let path_index = if as_json { 3 } else { 2 }
+    guard command.length() == path_index + 1 && !command[path_index].is_empty() else {
+      let mode = if group == "sel" { " [--json]" } else { "" }
+      raise CliError("expected \{group} readraw\{mode} <file>")
     }
     guard !remote_options else {
       raise CliError("\{group} readraw accepts -c but no BMC options")
     }
     if group == "sel" {
-      return ReadSelCapture(command[2], csv~)
+      guard !(as_json && csv) else {
+        raise CliError("sel readraw --json cannot be combined with -c")
+      }
+      return ReadSelCapture(command[path_index], csv~, as_json~)
     }
     return ReadSdrCapture(command[2], csv~)
   }

@@ -65,3 +65,13 @@ async fn read_local_capture(
     _ => raise CliError("could not read a complete \{label}")
   }
 }
+
+///|
+// Derived option fields are omitted by default. These schemas keep explicit
+// nulls so a missing value cannot be confused with an omitted schema field.
+fn[T : @json.ToJson] capture_json_nullable(value : T?) -> Json {
+  match value {
+    Some(value) => @json.ToJson::to_json(value)
+    None => Json::null()
+  }
+}

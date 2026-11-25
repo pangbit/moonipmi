@@ -613,9 +613,13 @@ fn sel_capture_record_text(record : @ipmi.SelRecord, csv : Bool) -> Bytes raise 
 }
 
 ///|
-async fn run_sel_readraw(path : String, csv : Bool) -> Unit {
+async fn run_sel_readraw(path : String, csv : Bool, as_json~ : Bool) -> Unit {
   let raw = read_local_capture(path, 65536L, "SEL capture")
   let records = @ipmi.decode_sel_capture(raw)
+  if as_json {
+    @stdio.stdout.write(saved_sel_json(records))
+    return
+  }
   if records.is_empty() {
     @stdio.stderr.write("SEL capture is empty\n")
     return
