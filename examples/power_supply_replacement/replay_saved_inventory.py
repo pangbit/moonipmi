@@ -1,0 +1,192 @@
+"""Check the three synthetic power-supply scenarios with a separately built SDK caller."""
+
+import argparse
+import json
+import os
+from pathlib import Path, PurePosixPath
+import re
+import shutil
+import subprocess
+import tempfile
+from zipfile import ZipFile
+
+
+EXAMPLE = Path(__file__).resolve().parent
+ROOT = EXAMPLE.parents[1]
+ROLES = ("empty-slot", "original", "original-fru-unreadable", "replacement")
+
+
+def unpack_matching_sdk(archive, sdk):
+    """Accept only ZIP members matching files in the same checkout."""
+    required = {
+        "moon.mod", "moon.pkg", "build.py", "native_crypto/moon.pkg",
+        "examples/power_supply_replacement/snapshots.json",
+        "examples/power_supply_replacement/saved_inventory_sel.json",
+        "examples/power_supply_replacement/saved_inventory_reader.mbt.in",
+        "examples/power_supply_replacement/replay_saved_inventory.py",
+    }
+    with ZipFile(archive) as package:
+        entries = [item for item in package.infolist() if not item.is_dir()]
+        names = {item.filename for item in entries}
+        if len(entries) != len(names) or not required <= names:
+            raise SystemExit("Build the SDK ZIP from this checkout before running the saved inventory replay.")
+        for item in entries:
+            name = item.filename
+            rel = PurePosixPath(name)
+            if (rel.is_absolute() or ".." in rel.parts or str(rel) != name
+                    or "\\" in name or set(rel.parts) & {".git", ".mooncakes", "_build"}):
+                raise SystemExit(f"Unexpected SDK member: {name}")
+            payload = package.read(item)
+            checkout = ROOT / name
+            if not checkout.is_file() or checkout.read_bytes() != payload:
+                raise SystemExit(f"SDK member differs from this checkout: {name}")
+            dest = sdk / name
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(payload)
+
+
+def checked(data):
+    return data + bytes([-sum(data) % 256])
+
+
+def write_saved_inputs(root):
+    inventory = json.loads((EXAMPLE / "snapshots.json").read_text())
+    sel = json.loads((EXAMPLE / "saved_inventory_sel.json").read_text())
+    if set(inventory["snapshots"]) != set(ROLES) or set(sel) != set(ROLES):
+        raise SystemExit("Incomplete saved inventory inputs.")
+    sdr = [bytes.fromhex(record) for record in inventory["sdr_records"]]
+    fru_ids = {record[6] for record in sdr if record[3] == 0x11}
+    if len(fru_ids) != 1:
+        raise SystemExit("The synthetic fixture must contain one local FRU with two aliases.")
+    for role in ROLES:
+        snapshot = inventory["snapshots"][role]
+        readings = bytes.fromhex(snapshot["sensor_reading"])
+        completion = snapshot["fru_info_completion"]
+        sel_records = [bytes.fromhex(record) for record in sel[role]]
+        if not sel_records or any(len(record) != 16 for record in sel_records):
+            raise SystemExit(f"Invalid saved SEL entries: {role}")
+        files = {
+            "controller.txt": b"fixture-controller",
+            "sdr.bin": b"".join(sdr),
+            "reading.bin": checked(b"\x81\x14") + checked(b"\x20\x00\x2d\x00" + readings),
+            "fru-status.bin": bytes([next(iter(fru_ids)), completion]),
+            "sel.bin": b"".join(sel_records),
+        }
+        if completion == 0 and snapshot["fru_image"] is not None:
+            files["fru.bin"] = bytes.fromhex(snapshot["fru_image"])
+        elif completion == 0 or snapshot["fru_image"] is not None:
+            raise SystemExit(f"Inconsistent saved FRU status: {role}")
+        path = root / role
+        path.mkdir(parents=True)
+        for name, data in files.items():
+            (path / name).write_bytes(data)
+
+
+def build_reader(workspace, sdk, cache, env):
+    module = (sdk / "moon.mod").read_text()
+    sdk_version = re.search(r'^version\s*=\s*"([^"]+)"$', module, re.M)
+    async_version = re.search(r'"moonbitlang/async@([^"]+)"', module)
+    if sdk_version is None or async_version is None:
+        raise SystemExit("Cannot determine the checkout's SDK and async versions.")
+    cached = cache / "moonbitlang/async"
+    manifest = next((cached / name for name in ("moon.mod", "moon.mod.json")
+                     if (cached / name).is_file()), None)
+    if manifest is None or not re.search(
+        r'\bversion(?:"\s*:\s*|\s*=\s*)"' + re.escape(async_version[1]) + '"', manifest.read_text()
+    ):
+        raise SystemExit(f"Preinstalled moonbitlang/async {async_version[1]} is required for offline replay.")
+    shutil.copytree(cached, workspace / ".mooncakes/moonbitlang/async")
+    app = workspace / "reader"
+    command = app / "cmd/main"
+    command.mkdir(parents=True)
+    (workspace / "moon.work").write_text('members = ["./reader", "./sdk"]\n')
+    (app / "moon.mod").write_text(
+        'name = "demo/saved-inventory"\nversion = "0.1.0"\npreferred_target = "native"\n'
+        f'import {{ "pangbit/moonipmi@{sdk_version[1]}", "moonbitlang/async@{async_version[1]}" }}\n'
+    )
+    (command / "moon.pkg").write_text(
+        'import {\n  "pangbit/moonipmi" @ipmi,\n  "moonbitlang/async",\n'
+        '  "moonbitlang/async/fs",\n  "moonbitlang/core/json",\n'
+        '  "moonbitlang/core/env",\n  "moonbitlang/core/encoding/utf8",\n'
+        '}\npkgtype(kind: "executable")\noptions(supported_targets: "native")\n'
+    )
+    shutil.copyfile(EXAMPLE / "saved_inventory_reader.mbt.in", command / "main.mbt")
+    subprocess.run(
+        ["moon", "build", "cmd/main", "--target", "native", "--deny-warn", "--frozen"],
+        cwd=app, env=env, timeout=150, check=True,
+    )
+    return workspace / "_build/native/debug/build/demo/saved-inventory/cmd/main/main.exe"
+
+
+def observe(reader, captures, env, *roles):
+    result = subprocess.run(
+        [str(reader), *(str(captures / role) for role in roles)],
+        env=env, capture_output=True, text=True, timeout=15, check=True,
+    )
+    rows = list(map(json.loads, result.stdout.splitlines()))
+    if result.stderr or len(rows) != len(roles):
+        raise SystemExit("Unexpected output from the native saved inventory reader.")
+    return dict(zip(roles, rows))
+
+
+def verify(known, missing):
+    if missing["replacement"] != known["replacement"]:
+        raise SystemExit("The replacement changed when earlier inventory was missing.")
+    rows = known | missing
+    expected = {
+        "empty-slot": ("Absent", 0xCB, None, None, 2),
+        "original": ("Present", 0, "SN-010", "AT-ORIGINAL", 1),
+        "replacement": ("Present", 0, "SN-020", "AT-NEW", 3),
+        "original-fru-unreadable": ("Present", 0xCB, None, None, 1),
+    }
+    event_prefix = [
+        (33, 1700000000, 49, 0, "Present"),
+        (23, 1700000060, 49, 1, "Absent"),
+        (50, 1700000120, 49, 0, "Present"),
+    ]
+    event_keys = {"id", "timestamp", "sensor", "offset", "label"}
+    for role, row in rows.items():
+        want = expected[role]
+        values = tuple(row.get(k) for k in ("presence", "completion", "serial", "tag"))
+        if (values != want[:4] or (row["controller"], row["slot"], row["sensor"]) !=
+                ("fixture-controller", "10.1", "PSU 1 presence")
+                or (row["fru_id"], row["locator_keys"], row["aliases"]) !=
+                (10, 1, ["PSU inventory", "PSU slot alias"])):
+            raise SystemExit(f"Unexpected inventory observation: {role}")
+        events = row["events"]
+        actual = [tuple(event.get(key) for key in ("id", "timestamp", "sensor", "offset", "label"))
+                  for event in events]
+        if any(set(event) != event_keys for event in events) or actual != event_prefix[:want[4]]:
+            raise SystemExit(f"Unexpected or attributed SEL events: {role}")
+    if rows["original"]["events"] != rows["original-fru-unreadable"]["events"]:
+        raise SystemExit("The earlier events changed when the contemporaneous FRU was unreadable.")
+    print("PASS: empty slot differs from present with unreadable FRU; both identities remain unknown.")
+    print("PASS: two aliases resolve to one local FRU; same slot and ID, different serial and asset tag.")
+    print("PASS: independent saved SEL/SDR/FRU snapshots; missing earlier identity stays unknown.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("sdk_zip", type=Path, help="SDK ZIP made with moon package from this checkout")
+    parser.add_argument("--dependency-cache", type=Path, default=ROOT / ".mooncakes",
+                        help="preinstalled MoonBit dependencies (default: this checkout's .mooncakes)")
+    args = parser.parse_args()
+    build_variables = ("PATH", "HOME", "TMPDIR", "MOON_HOME", "PKG_CONFIG_PATH", "PKG_CONFIG_LIBDIR")
+    env = {key: os.environ[key] for key in build_variables if key in os.environ}
+    env.update(LC_ALL="C", TZ="UTC", RUST_LOG="error", HOMEBREW_NO_AUTO_UPDATE="1")
+    with tempfile.TemporaryDirectory(prefix="moonipmi-saved-inventory-") as temp:
+        workspace = Path(temp).resolve()
+        if ROOT in workspace.parents:
+            raise SystemExit("Use temporary storage outside the checkout.")
+        sdk = workspace / "sdk"
+        unpack_matching_sdk(args.sdk_zip, sdk)
+        captures = workspace / "captures"
+        write_saved_inputs(captures)
+        reader = build_reader(workspace, sdk, args.dependency_cache, env)
+        known = observe(reader, captures, env, "empty-slot", "original", "replacement")
+        missing = observe(reader, captures, env, "original-fru-unreadable", "replacement")
+        verify(known, missing)
+
+
+if __name__ == "__main__":
+    main()

@@ -34,3 +34,24 @@ python3 examples/power_supply_replacement/replay.py --reference-profile path/to/
 **如何区分空槽和读取失败。** 两种情况下，`fru print` 都会为两个名称输出相同的 `Device not present` 诊断。同一快照中，`PSU 1 presence` 对空槽明确报告 `Absent`，读取失败的原件仍报告 `Present`。定位记录中的 `ns` 是元数据状态。两个定位名在同一控制器、同一快照中指向本地 FRU 10，只计一个部件。更换后这个 ID 会复用。跨快照核对时，使用实体、在位状态和实际读到的序列号及标签。
 
 An inventory read failure leaves the serial and tag unknown. The empty bay is confirmed by its explicit `Absent` sensor event. Every `sdr elist all` exits 0. The two expected `fru print` exits of 1 are successful checks for the replay itself. Both clients use the same fixture bytes, with their own SDR and FRU read sizes and ordering.
+
+## Replay saved SEL, SDR and FRU snapshots / 回放保存的 SEL、SDR 和 FRU 快照
+
+The saved replay uses only the synthetic fixtures in this checkout. With MoonBit
+native, OpenSSL development files and the project's dependencies already
+installed, build a new SDK ZIP and import it into an independent native app:
+
+```sh
+moon package --frozen
+python3 examples/power_supply_replacement/replay_saved_inventory.py _build/publish/pangbit-moonipmi-0.2.0.zip
+```
+
+Use the ZIP produced by your checkout if its version differs. The script
+checks the ZIP members against that checkout, builds in a temporary directory,
+and reads independent snapshot directories. No BMC, credentials or listener
+is required.
+
+原生示例将仓库内的合成数据还原为各期独立快照，从新打的 SDK ZIP 构建仓外应用。
+它用 SDR 在位状态区分空槽和 FRU 不可读，按同一控制器及 FRU ID 合并别名，用序列号和
+资产标签核对换件。SEL 事件和同期身份信息供人工对照；旧快照缺 FRU 时身份保持未知，
+不会以更换后身份倒推旧事件，也不会自动关联事件与部件。

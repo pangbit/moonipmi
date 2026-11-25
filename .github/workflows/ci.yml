@@ -44,3 +44,4 @@ jobs:
         run: |
           moon package --frozen
           python3 tools/offline_package_check.py _build/publish/pangbit-moonipmi-*.zip
+          python3 examples/power_supply_replacement/replay_saved_inventory.py _build/publish/pangbit-moonipmi-*.zip
