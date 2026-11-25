@@ -80,12 +80,14 @@ def main():
     padded_record[4] = len(padded_record) - 5
     leading_metadata = [bytes.fromhex(row) for row in fixtures["named-metadata-first"]["sdr_records"]]
 
-    def declared(access, *, owner=0x20, record_id=None, number=0x42):
+    def declared(access, *, owner=0x20, record_id=None, number=0x42, unit=None):
         data = bytearray(full)
         data[5], data[7] = owner, number
         data[11] = (data[11] & ~0x0c) | (access << 2)
         data[18] = 0x3f
         data[36:42] = b"\xff\xa0\x70\x31\x12\x00"
+        if unit is not None:
+            data[21] = unit
         if record_id is not None:
             data[:2] = record_id.to_bytes(2, "little")
         return bytes(data)
@@ -98,6 +100,8 @@ def main():
         "not-advertised": ([declared(0)], value, None, NAME),
         "unavailable": ([declared(1)], (0, b"\x7d\xe0\x00\x00"), queried, NAME),
         "missing-status": ([declared(0)], (0, b"\x7d\xc0"), None, NAME),
+        "standard-pressure-unit": ([declared(0, unit=14)], value, None, NAME),
+        "standard-counter-unit": ([declared(0, unit=85)], value, None, NAME),
         "duplicate": ([declared(3), declared(1, record_id=0x20, number=0x55)], value, None, NAME),
         "get-failed": ([declared(1)], (0xc1, b""), None, NAME),
         "get-short": ([declared(1)], (0, b"\x7d"), None, NAME),
@@ -196,6 +200,8 @@ def main():
             ("not-advertised", normal, "ok", None, None),
             ("unavailable", "No Reading", "Not Available", "sensor read", current),
             ("missing-status", normal, "Not Available", None, None),
+            ("standard-pressure-unit", "12.500 (+/- 0) kPa", "ok", None, None),
+            ("standard-counter-unit", "12.500 (+/- 0) packets", "ok", None, None),
             ("duplicate", normal, "ok", "fixed SDR", fixed),
         ):
             want = prefix + f" Sensor Reading        : {rendered}\n Status                : {status}\n\n"
@@ -283,7 +289,7 @@ def main():
             labels = tuple(line.strip() for line in result.stdout.splitlines() if line.strip().startswith("["))
             if (result.returncode, result.stderr, labels) != (0, "", expected) or "Entity Presence:" in result.stdout:
                 raise SystemExit(str(result))
-    print("Passed 59 in-memory native sensor get cases; no new route or writes.")
+    print("Passed 61 in-memory native sensor get cases; no new route or writes.")
 
 
 if __name__ == "__main__":

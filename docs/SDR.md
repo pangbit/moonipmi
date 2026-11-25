@@ -175,9 +175,11 @@ configuration, verify a channel or use a route. SDK:
   while retaining the complete mask. `sensor.discrete_state_name(bit_offset)` names
   the defined generic discrete offsets plus common chassis-intrusion and
   power-supply events; unknown event types or offsets return `None`. A discrete mask is not overall health.
-- `sensor.unit()` covers temperature, voltage, current, power/energy, airflow,
-  RPM, frequency and time units, with percentage, modifier and rate metadata.
-  Unknown/reserved codes return `None` and preserve their numeric metadata.
+- `sensor.unit()` labels the assigned units in IPMI E7 Table 43-15, with
+  independently encoded percentage, modifier and rate metadata. This labels
+  the value without a scale conversion. Unknown or reserved encodings return
+  `None` and keep their raw metadata. A CLI display can label these values
+  as having an unknown unit rather than assigning a unit.
 
 - 仓库信息接口读取版本、记录数、可用空间、时间戳和操作位；遍历先预留，再按最多 16 字节读取。
   默认最多 1024 条，可设为 1..4096；示例上限 64。空仓库返回空数组，**绝不重建**。
@@ -197,8 +199,8 @@ configuration, verify a channel or use a route. SDK:
 - 状态保留六位阈值或十五位离散掩码；缺少状态不等于正常，可选离散高字节缺失按零处理。
   不可用与停扫分开，只有事件消息关闭仍可读。阈值严重度保留完整掩码；通用离散偏移以及常见入侵、电源事件
   可查询名称，未知返回 `None`。离散状态不能直接等同整体健康。
-- 单位支持常见温度、电压、电流、功率/能量、风量、RPM、频率和时间，以及百分比、修饰/速率。
-  未知/保留单位返回 `None`，保留数值元数据。
+- 单位标签覆盖 IPMI E7 表 43-15 已分配编码，并独立表示百分比、修饰和速率。仅标注，不缩放。
+  未知/保留组合返回 `None`，保留原元数据；CLI 不猜单位。
 
 After connecting to an explicitly authorised peer, a minimal application flow is:
 连接明确授权的对端后，最小使用流程为：

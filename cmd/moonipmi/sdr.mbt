@@ -217,7 +217,7 @@ fn sdr_status(result : SensorResult, missing~ : String = "ns") -> String {
 
 ///|
 fn sdr_display_unit(sensor : @ipmi.SdrSensor) -> String {
-  let unit = sensor.unit().unwrap()
+  guard sensor.unit() is Some(unit) else { return "unknown" }
   // For a rate, the SDK appends one final /time after the base and modifier.
   // ipmitool prints the base and modifier, including any division between them.
   if sensor.unit_flags >> 3 != 0 && unit.rev_find("/") is Some(index) {
