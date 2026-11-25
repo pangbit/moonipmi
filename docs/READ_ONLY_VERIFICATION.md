@@ -1,0 +1,65 @@
+# Read-only verification map / 只读功能复现索引
+
+This is an evidence index, not a declaration of IPMI conformance, hardware
+support, publication or a release plan. A result only applies to the source
+revision, platform and fixture that produced it. Command names below are
+MoonIPMI entry points; they are not all names used by other clients.
+
+本页只索引可复跑的当前只读行为，不改变项目计划，不宣称完整符合性、实机兼容或已经发布。
+结果只适用于实际测试的提交、平台和夹具。
+
+## Start with one command / 一键入口
+
+From a clean checkout with a native MoonBit toolchain, cached dependencies,
+Python 3, a C compiler, `pkg-config` and OpenSSL 3 development files:
+
+```sh
+python3 examples/power_supply_replacement/check_offline.py --expect-commit "$(git rev-parse HEAD)"
+```
+
+It builds a temporary SDK archive, reports its SHA-256, tests it from an
+independent consumer, and builds the normal native CLI. The three consumer
+cases separate an empty slot from an occupied slot with unreadable FRU,
+retain local aliases while comparing changed serial and asset values, and
+keep independent earlier and later capture identities separate. The CLI
+also reads the saved files and checks byte-level comparisons and selected
+metadata. There is no hardware endpoint; a successful run is not a registry
+publication or a real replacement test.
+
+此入口严格校验所选清洁提交，临时打包 SDK，再用独立消费者和正常原生 CLI 验证合成历史捕获。
+三项分别覆盖空位与不可读、同本地 ID/别名而资产变更，以及旧新快照不倒填身份。
+
+## Targeted checks / 单项复现
+
+Build once when a check takes a CLI path:
+
+```sh
+moon build cmd/moonipmi --target native --deny-warn --frozen
+CLI=_build/native/debug/build/cmd/moonipmi/moonipmi.exe
+```
+
+The table cites [IPMI v2.0 rev. 1.1 E7](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf)
+and the [FRU Information Storage Definition rev. 1.3](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-platform-mgt-fru-info-storage-def-v1-0-rev-1-3-spec-update.pdf).
+Section references identify the layouts exercised, not every requirement in the section.
+
+| Surface | Reproducible check | What it does not establish |
+|---|---|---|
+| Saved FRU inventory, language-specific text, ratings, system GUID and compatibility declarations (FRU §§7, 10–18) | `python3 tools/fru_file_check.py "$CLI"` | No asset identity inferred from system GUID or vendor compatibility codes; no equipment-fit decision. |
+| Saved SDR records and names, associations, event-only and locator metadata (IPMI §§43.1–12, 43.15) | `python3 tools/sdr_file_check.py "$CLI"` and the one-command check | No channel/routing verification, inferred live reading, arbitrary OEM decoding or shared-record expansion. |
+| Saved SEL records and standard event descriptions (§§29.7, 32, 42) | `python3 tools/sel_readraw_check.py "$CLI"` | No controller/asset joins, current state or clock alignment. |
+| Saved SSIF/KCS/SMIC/BT capabilities, host message flags and buffered event replies (§§22.4, 22.8–10) | `python3 tools/host_capabilities_file_check.py "$CLI"` | No driver, hardware transport or consuming buffer read. |
+| Local FRU area information and one opt-in busy restart (§§34.1–2) | `python3 tools/fru_reserved_check.py` and `python3 tools/fru_busy_check.py` | Uses an in-memory peer. Can discard an interrupted read, but cannot make an actual inventory an atomic snapshot. |
+| Device SDR count/header and bounded record reads (§§33.17, 35.2–3) | `python3 tools/device_sdr_info_check.py`, `python3 tools/device_sdr_record_check.py`, `python3 tools/sdr_repository_header_check.py` | Only the individual queries those scripts assert; not arbitrary Device SDR operations. |
+| Local sensor readings and explicit threshold/factor sources (§§35.5, 35.9, 35.14, 36.2–3) | `python3 tools/sensor_get_check.py`, `python3 tools/sensor_dynamic_check.py`, `python3 tools/sensor_dynamic_thresholds_check.py` | Existing local scope only. No OEM conversion, threshold write or evidence of current readings on a physical sensor. |
+| Controller ACPI/chassis settings and reported channel payload capability/version (§§20.7, 24.8–9, 28.1) | `python3 tools/mc_acpi_check.py`, `python3 tools/chassis_capabilities_check.py`, `python3 tools/channel_payload_support_check.py`, `python3 tools/channel_payload_version_check.py` | No physical power measurement, channel activation or permission inference. |
+| Event Receiver and auxiliary log metadata (§§29.2, 31.12) | `python3 tools/sel_receiver_check.py` and `python3 tools/sel_auxiliary_check.py` | No event send, route following, modifying log or consuming entries. |
+
+The in-memory checks exercise production command dispatch and formatting after
+substituting the transport. They do not prove real BMC behavior, authenticated
+interop, platform-specific driver support, or the presence of optional
+features. Package and test results do not carry forward automatically to a
+different commit or platform. For offline file reads, use completed files;
+change detection is not an atomic filesystem snapshot.
+
+内存检查验证命令分派、请求序列及渲染，不证明真机、实际认证互操作、平台驱动或可选功能存在。
+不同提交与平台须分别复跑，离线文件也应在写完后再读取。

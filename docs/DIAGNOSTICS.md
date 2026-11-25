@@ -7,6 +7,9 @@ All examples below assume an already authenticated client for an explicitly auth
 当前源码扩展既有 suite 17/User 客户端；这些 API 尚未发布，Mooncakes 0.1.0 不变。
 不增加运行时依赖或控制命令。以下代码假定已连接明确授权的对端。
 
+See the [read-only verification map](READ_ONLY_VERIFICATION.md) for offline
+checks and their evidence limits. 离线复现命令与证据边界见[只读功能复现索引](READ_ONLY_VERIFICATION.md)。
+
 ## Chassis diagnostics / 机箱诊断
 
 ```moonbit
