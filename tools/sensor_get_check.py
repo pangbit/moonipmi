@@ -28,11 +28,16 @@ def main():
     shared_presence = presence[:23] + bytes([(presence[23] & 0xf0) | 2]) + presence[24:]
     foreign_presence = presence[:5] + b"\x22" + presence[6:]
     reserved_presence = presence[:7] + b"\xff" + presence[8:]
+    def named_compact(entity, sensor_type, name):
+        data = bytearray(presence[:32])
+        data[8], data[12], data[31] = entity, sensor_type, 0xc0 + len(name)
+        data[4] = len(data) - 5 + len(name)
+        return bytes(data) + name
+
     memory_name = b"Memory Health"
-    memory_record = bytearray(presence[:32])
-    memory_record[8], memory_record[12], memory_record[31] = 8, 0x0c, 0xc0 + len(memory_name)
-    memory_record[4] = len(memory_record) - 5 + len(memory_name)
-    memory_record = bytes(memory_record) + memory_name
+    memory_record = named_compact(8, 0x0c, memory_name)
+    unit_name = b"Power Domain"
+    unit_record = named_compact(0x13, 0x09, unit_name)
     leading_metadata = [bytes.fromhex(row) for row in fixtures["named-metadata-first"]["sdr_records"]]
 
     def declared(access, *, owner=0x20, record_id=None, number=0x42):
@@ -76,6 +81,8 @@ def main():
         "full-reserved": ([declared(1, number=0xff)], None, None, NAME),
         "compact-memory": ([memory_record], (0, b"\x00\xc0\x01\x04"), None, memory_name.decode()),
         "compact-memory-reserved": ([memory_record], (0, b"\x00\xc0\x01\x0c"), None, memory_name.decode()),
+        "compact-power-unit": ([unit_record], (0, b"\x00\xc0\x11\x00"), None, unit_name.decode()),
+        "compact-power-unit-reserved": ([unit_record], (0, b"\x00\xc0\x11\x01"), None, unit_name.decode()),
     }
 
     def exchanges(_fixture, snapshot, _command):
@@ -168,12 +175,14 @@ def main():
         for state, expected in (
             ("compact-memory", ("[Correctable memory error (ECC or other)]", "[Memory critical overtemperature]")),
             ("compact-memory-reserved", ("[0xc01]",)),
+            ("compact-power-unit", ("[Power unit powered off or down]", "[Power unit input lost]")),
+            ("compact-power-unit-reserved", ("[0x111]",)),
         ):
             result = run(state)
             labels = tuple(line.strip() for line in result.stdout.splitlines() if line.strip().startswith("["))
             if (result.returncode, result.stderr, labels) != (0, "", expected) or "Entity Presence:" in result.stdout:
                 raise SystemExit(str(result))
-    print("Passed 28 in-memory native sensor get cases; no new route or writes.")
+    print("Passed 30 in-memory native sensor get cases; no new route or writes.")
 
 
 if __name__ == "__main__":

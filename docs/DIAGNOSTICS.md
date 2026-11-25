@@ -249,6 +249,15 @@ algorithm, a physical DIMM or current health.
 标准 revision-4 内存事件与 SDR 共用 0–10 的离散类别，如可纠正/不可纠正错误、奇偶校验、巡检
 失败与节流。保留额外字节和未知 offset，不据此认定具体 DIMM、ECC 算法或当前健康。
 
+System-level Power Unit (`0x09/0x6F`) states are separate from individual
+Power Supply (`0x08/0x6F`) states. Standard Power Unit offsets 0–7 describe
+the recorded condition; e.g. offset 0 is unit power-off/down, not PSU
+presence. The labels do not identify the failed supply or cause any
+control action. Other offsets and auxiliary bytes remain raw.
+
+系统电源单元 `0x09/0x6F` 与单个电源 `0x08/0x6F` 不混用。前者 offset 0 是单元掉电，
+不是 PSU 在位；解码不会归因到某个电源或执行操作。未知 offset 与附加字节保留原样。
+
 默认最多 256 条、整体 10 秒；范围为 1..4096 条（每条 16 字节）与 1..60000 毫秒。
 读取前先检查记录数。完整记录使用零预留 ID，不执行预留、清除、删除、添加、修复或改时间。
 空仓库返回空数组。检查记录身份、重复 ID、长度、数量，以及结束时的信息计数/添加/删除时间。

@@ -480,6 +480,22 @@ fn memory_state_description(offset : Int32) -> String? {
 }
 
 ///|
+fn power_unit_state_description(offset : Int32) -> String? {
+  // IPMI v2.0 rev. 1.1 Sensor Type Codes, system Power Unit (0x09).
+  match offset {
+    0 => Some("Power unit powered off or down")
+    1 => Some("Power unit cycled")
+    2 => Some("Power unit 240 VA power-down")
+    3 => Some("Power unit interlock power-down")
+    4 => Some("Power unit input lost")
+    5 => Some("Power unit soft-power control failure")
+    6 => Some("Power unit failure detected")
+    7 => Some("Power unit failure predicted")
+    _ => None
+  }
+}
+
+///|
 /// Describe standard generic discrete states and selected sensor-specific events.
 /// Direction and any optional Event Data 2/3 are separate from the base state.
 pub fn SelEvent::discrete_description(self : SelEvent) -> String? {
@@ -495,6 +511,9 @@ pub fn SelEvent::discrete_description(self : SelEvent) -> String? {
   }
   if self.sensor_type == 0x08 {
     return sel_power_supply_description(offset)
+  }
+  if self.sensor_type == 0x09 {
+    return power_unit_state_description(offset)
   }
   if self.sensor_type == 0x0c {
     return memory_state_description(offset)

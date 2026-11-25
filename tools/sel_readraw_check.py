@@ -137,6 +137,16 @@ def main():
               "Event Data       : c01234" in memory_result.stdout and
               memory_reserved.hex() in memory_result.stdout and
               "DIMM" not in memory_result.stdout, memory_result)
+        unit_off = raw[:10] + b"\x09\x36\x6f\xc0\x12\x34"
+        unit_reserved = raw[:10] + b"\x09\x36\x6f\xc8\x12\x34"
+        psu_present = raw[:10] + b"\x08\x36\x6f\xc0\x12\x34"
+        power_result = run(make("power-unit-and-supply.bin", unit_off + unit_reserved + psu_present))
+        check((power_result.returncode, power_result.stderr) == (0, "") and
+              [line for line in power_result.stdout.splitlines() if line.startswith("Description")] ==
+              ["Description      : Power unit powered off or down",
+               "Description      : PSU presence detected"] and
+              unit_reserved.hex() in power_result.stdout and "Event Data       : c81234" in power_result.stdout,
+              power_result)
         empty = run(make("empty.bin", b""))
         check((empty.returncode, empty.stdout, empty.stderr) == (0, "", "SEL capture is empty\n"), empty)
         limit = run(make("maximum.bin", raw * 4096), "-c")
@@ -158,7 +168,7 @@ def main():
             result = run(path, *options)
             check(result.returncode == 1 and not result.stdout and expected in result.stderr, result)
         assert capture.read_bytes() == raw + opaque
-    print("Passed 22 native SEL file cases; no credentials, BMC connection, or file modification.")
+    print("Passed 23 native SEL file cases; no credentials, BMC connection, or file modification.")
 
 
 if __name__ == "__main__":

@@ -535,6 +535,8 @@ pub fn SdrSensor::discrete_state_name(
     } else {
       None
     }
+  } else if self.event_type == 0x6f && self.sensor_type == 0x09 {
+    power_unit_state_description(offset)
   } else if self.event_type == 0x6f && self.sensor_type == 0x0c {
     memory_state_description(offset)
   } else if self.record_type == 2 && self.event_type == 0x6f {
