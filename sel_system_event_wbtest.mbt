@@ -42,3 +42,32 @@ test "system history distinguishes known categories without claiming action resu
   }
   assert_eq(sdr.discrete_state_name(4), Some("Platform event filtering prepared an action; outcome unknown"))
 }
+
+///|
+test "system history preserves tagged auxiliary action and log codes independently" {
+  let actions = [
+    "entry added", "entry added without a standard IPMI mapping",
+    "entry added alongside SEL entries (reported)", "log cleared", "log disabled", "log enabled",
+  ]
+  let logs : Array[SelAuxiliaryLog] = [MachineCheckLog, OemLogOne, OemLogTwo]
+  for raw in 0..<256 {
+    let byte_ = raw.to_byte()
+    let event = system_report(0x12, 4, 0x6f, 0xc3, byte_)
+    guard event.auxiliary_log_event() is Some(auxiliary) else {
+      fail("expected standard tagged auxiliary action")
+    }
+    let action = raw >> 4
+    let log = raw & 15
+    assert_eq(auxiliary.action_code.to_int(), action)
+    assert_eq(auxiliary.log_code.to_int(), log)
+    assert_eq(auxiliary.action_label(), actions.get(action))
+    assert_eq(auxiliary.log_kind(), logs.get(log))
+    assert_eq(event.event_data, Bytes::from_array([0xc3, byte_, 0xaa]))
+  }
+  for tag in [0x03, 0x43, 0x83, 0xc2, 0xc4, 0xc5] {
+    assert_eq(system_report(0x12, 4, 0x6f, tag.to_byte(), 0x20).auxiliary_log_event(), None)
+  }
+  assert_eq(system_report(0x11, 4, 0x6f, 0xc3, 0x20).auxiliary_log_event(), None)
+  assert_eq(system_report(0x12, 3, 0x6f, 0xc3, 0x20).auxiliary_log_event(), None)
+  assert_eq(system_report(0x12, 4, 0x08, 0xc3, 0x20).auxiliary_log_event(), None)
+}

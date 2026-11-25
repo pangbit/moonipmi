@@ -1692,6 +1692,17 @@ pub fn SelAuxiliaryLog::not_equal(Self, Self) -> Bool
 pub fn SelAuxiliaryLog::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
+pub struct SelAuxiliaryLogEvent {
+  action_code : Byte
+  log_code : Byte
+}
+pub fn SelAuxiliaryLogEvent::action_label(Self) -> String?
+pub fn SelAuxiliaryLogEvent::equal(Self, Self) -> Bool
+pub fn SelAuxiliaryLogEvent::log_kind(Self) -> SelAuxiliaryLog?
+pub fn SelAuxiliaryLogEvent::not_equal(Self, Self) -> Bool
+pub fn SelAuxiliaryLogEvent::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
 pub struct SelAuxiliaryStatus {
   log : SelAuxiliaryLog
   last_addition : UInt32
@@ -1741,6 +1752,7 @@ pub struct SelEvent {
   deassertion : Bool
   event_data : Bytes
 }
+pub fn SelEvent::auxiliary_log_event(Self) -> SelAuxiliaryLogEvent?
 pub fn SelEvent::discrete_description(Self) -> String?
 pub fn SelEvent::equal(Self, Self) -> Bool
 pub fn SelEvent::firmware_detail(Self) -> String?

@@ -291,6 +291,8 @@ def main():
                               (40, b"\xc5\x00\xff"), (5, b"\xc5\x80\xff"),
                               (50, b"\xc5\x81\xff"), (42, b"\xc5\x91\xff"),
                               (60, b"\x85\x01\xff"), (17, b"\xc4\x0c\xff"),
+                              (70, b"\xc3\x20\xff"), (71, b"\xc3\x41\xff"),
+                              (72, b"\xc3\xb9\xff"), (73, b"\x83\x41\xff"),
                           )]
         system = run(make("system-event-history.bin", b"".join(system_reports)))
         check((system.returncode, system.stderr) == (0, "") and
@@ -299,7 +301,11 @@ def main():
                "Clock Marker      : SEL, second of pair (reported)",
                "Clock Marker      : SDR repository, second of pair (reported)"] and
               [line for line in system.stdout.splitlines() if line.startswith("Timestamp (raw)")] ==
-              [f"Timestamp (raw)  : {stamp}" for stamp in (40, 5, 50, 42, 60, 17)] and
+              [f"Timestamp (raw)  : {stamp}" for stamp in (40, 5, 50, 42, 60, 17, 70, 71, 72, 73)] and
+              [line for line in system.stdout.splitlines() if line.startswith(("Auxiliary Log Code", "Auxiliary Action"))] ==
+              ["Auxiliary Log Code: MCA (0x0)", "Auxiliary Action  : entry added alongside SEL entries (reported) (0x2)",
+               "Auxiliary Log Code: OEM 1 (0x1)", "Auxiliary Action  : log disabled (0x4)",
+               "Auxiliary Log Code: unrecognized (0x9)", "Auxiliary Action  : unrecognized (0xb)"] and
               "Description      : Platform event filtering prepared an action; outcome unknown" in system.stdout and
               all(row.hex() in system.stdout for row in system_reports), system)
         fru_prefix = raw[:10] + b"\x2c\x36\x6f"

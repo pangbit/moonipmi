@@ -406,10 +406,15 @@ event, a pending platform event filtering action (not its completion) and a
 clock marker. An explicitly tagged standard clock extension reports SEL or
 SDR repository clock and first or second marker. The CLI does not pair marks,
 prove that clocks share a timebase, reorder entries or adjust timestamps.
-Other extension data remain raw.
+An explicitly tagged auxiliary log extension displays its independent
+action and log codes, preserving unknown values. Even an action reporting
+that other SEL entries were added does not identify those entries or read
+or clear either log. Other extension data remain raw.
 
 系统事件会区分未知硬件故障、辅助日志、尚未执行的 PEF 动作记录和时钟标记。时钟标记仅在标准
 扩展有效时显示 SEL 或 SDR 时钟及前后标记，不配对、不假定共用时钟、不重排或校正时间。
+辅助日志扩展仅显示分别编码的历史动作和日志类型，即使报告同时产生了 SEL 条目，也不自动关联，
+不会读取或清除任一日志。
 
 Boot/restart initiation, boot errors and base OS or hypervisor installation
 status (`0x1D–0x1F/0x6F`) and OS stop or shutdown (`0x20/0x6F`) use separate

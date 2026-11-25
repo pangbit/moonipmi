@@ -1,10 +1,15 @@
 ///|
-fn sel_auxiliary_status_text(status : @ipmi.SelAuxiliaryStatus) -> String {
-  let log = match status.log {
+fn sel_auxiliary_log_name(log : @ipmi.SelAuxiliaryLog) -> String {
+  match log {
     MachineCheckLog => "MCA"
     OemLogOne => "OEM 1"
     OemLogTwo => "OEM 2"
   }
+}
+
+///|
+fn sel_auxiliary_status_text(status : @ipmi.SelAuxiliaryStatus) -> String {
+  let log = sel_auxiliary_log_name(status.log)
   let stamp = ipmi_timestamp_class(status.last_addition)
   let detail = match status.detail {
     MachineCheckCount(count) => {

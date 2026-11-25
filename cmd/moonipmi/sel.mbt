@@ -463,6 +463,14 @@ fn sel_get_text(record : @ipmi.SelRecord, csv : Bool) -> Bytes raise {
     if event.logged_sel_fill_percent() is Some(percent) {
       sel_text(output, "Logged SEL fill  : \{percent.to_int()}%\n")
     }
+    if event.auxiliary_log_event() is Some(history) {
+      let log = history.log_kind().map(sel_auxiliary_log_name).unwrap_or("unrecognized")
+      let action = history.action_label().unwrap_or("unrecognized")
+      let action_code = sensor_hex(history.action_code.to_int(), 1)
+      let log_code = sensor_hex(history.log_code.to_int(), 1)
+      sel_text(output, "Auxiliary Log Code: \{log} (0x\{log_code})\n")
+      sel_text(output, "Auxiliary Action  : \{action} (0x\{action_code})\n")
+    }
     if event.restart_context() is Some(context) {
       if context.cause_raw is Some(code) {
         let label = context.cause_label().unwrap_or("unrecognized")
