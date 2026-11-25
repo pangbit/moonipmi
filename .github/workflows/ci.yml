@@ -1,9 +1,9 @@
 name: Offline review
 "on":
   push:
-    branches: [review/offline-public-candidate]
+    branches: [review/offline-public-candidate, main]
   pull_request:
-    branches: [review/offline-public-candidate]
+    branches: [review/offline-public-candidate, main]
 
 permissions:
   contents: read
