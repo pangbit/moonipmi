@@ -29,6 +29,15 @@ fn named_sdr_record(
 }
 
 ///|
+fn sdr_get_entity_label(id : Int32) -> String {
+  match id {
+    0x0a => "Power Supply"
+    0x04 => "Disk or Disk Bay"
+    _ => ""
+  }
+}
+
+///|
 fn sdr_get_text(
   record : @ipmi.SdrRecord,
   sensor : @ipmi.SdrSensor,
@@ -50,10 +59,11 @@ fn sdr_get_text(
     let detail = if has_states { labels.join(", ") } else { "No Reading" }
     return "\{name},\{sensor.number.to_hex().to_upper()}h,\{status},\{entity},\{detail}\n"
   }
-  let entity_label = match sensor.entity_id {
-    0x0a => " (Power Supply)"
-    0x04 => " (Disk or Disk Bay)"
-    _ => ""
+  let entity_label = sdr_get_entity_label(sensor.entity_id)
+  let entity_text = if entity_label == "" {
+    entity
+  } else {
+    "\{entity} (\{entity_label})"
   }
   let value = if !reading.scanning_enabled {
     "Disabled"
@@ -68,7 +78,7 @@ fn sdr_get_text(
   ]
   let lines = [
     "Sensor ID              : \{name} (0x\{sensor_hex(number, 1)})\n",
-    " Entity ID             : \{entity}\{entity_label}\n",
+    " Entity ID             : \{entity_text}\n",
     " Sensor Type (Discrete): \{kind} (0x\{sensor_hex(sensor.sensor_type, 2)})\n",
     " Sensor Reading        : \{value}\n",
     " Event Message Control : \{modes[record.data[6].to_int() & 3]}\n",
@@ -88,11 +98,112 @@ fn sdr_get_text(
 }
 
 ///|
+fn full_sdr_get_text(
+  record : @ipmi.SdrRecord,
+  sensor : @ipmi.SdrSensor,
+  reading : @ipmi.SensorReading,
+  csv~ : Bool,
+) -> String raise {
+  let name = sensor.name.unwrap()
+  let entity = "\{sensor.entity_id}.\{sensor.entity_instance}"
+  let label = sdr_get_entity_label(sensor.entity_id)
+  let kind = sel_sensor_type(sensor.sensor_type)
+  let unit = sdr_display_unit(sensor)
+  let status = match sensor.state(reading) {
+    Threshold(mask) => Some(sdr_threshold_labels(mask).1)
+    _ => None
+  }
+  let value = match sensor.value(reading) {
+    Numeric(value) => Some(sensor_number(value, false))
+    _ => None
+  }
+  let data = record.data
+  if csv {
+    let fields = [
+      name,
+      value.unwrap_or(""),
+      if value is Some(_) {
+        unit
+      } else {
+        ""
+      },
+      status.unwrap_or("ns"),
+      entity,
+      label,
+      kind,
+    ]
+    // Full SDR body offsets. The three normal readings and six thresholds
+    // have independent presence masks; the two range endpoints are mandatory.
+    let specified = data[25].to_int()
+    let readable = data[13].to_int()
+    for
+      (offset, present) in [
+        (26, specified & 1),
+        (28, specified & 4),
+        (27, specified & 2),
+        (31, readable & 32),
+        (32, readable & 16),
+        (33, readable & 8),
+        (34, readable & 4),
+        (35, readable & 2),
+        (36, readable & 1),
+        (30, 1),
+        (29, 1),
+      ] {
+      fields.push(
+        if present == 0 {
+          ""
+        } else {
+          sensor_threshold_text(sensor, true, data[offset])
+        },
+      )
+    }
+    return fields.join(",") + "\n"
+  }
+  let display = if !reading.scanning_enabled {
+    "Disabled"
+  } else if value is Some(number) {
+    let factors = sensor.conversion.unwrap()
+    // The six tolerance bits encode half raw units; the additive offset is irrelevant.
+    let raw_tolerance = data[20].to_int() & 63
+    let tolerance = (factors.m.abs() * raw_tolerance).to_double() /
+      2.0 *
+      @math.pow(10.0, factors.result_exponent.to_double())
+    "\{number} (+/- \{sensor_number(tolerance, false)}) \{unit}"
+  } else {
+    "No Reading"
+  }
+  let entity_text = if label == "" { entity } else { "\{entity} (\{label})" }
+  let status_text = status.unwrap_or("Not Available")
+  [
+    "Sensor ID              : \{name} (0x\{sensor_hex(sensor.number.to_int(), 1)})\n",
+    " Entity ID             : \{entity_text}\n",
+    " Sensor Type (Threshold)  : \{kind} (0x\{sensor_hex(sensor.sensor_type, 2)})\n",
+    " Sensor Reading        : \{display}\n",
+    " Status                : \{status_text}\n\n",
+  ].join("")
+}
+
+///|
 async fn run_sdr_get(client : @ipmi.Client, name : String, csv~ : Bool) -> Unit {
   @async.with_timeout(10000, async fn() {
     let records = client.sdr_records(max_records=64)
     guard named_sdr_record(records, name) is Some(record) else {
       @stdio.stderr.write("Unable to find sensor id '\{name}'\n")
+      return
+    }
+    if record.record_type == 1 {
+      let sensor = checked_sdr_sensor(record)
+      guard sensor.event_type == 1 &&
+        sensor.analog_format != 3 &&
+        sensor.sensor_type > 0 &&
+        sensor.sensor_type < sensor_type_names.length() else {
+        raise CliError(
+          "sdr get requires a standard linear Full analog threshold sensor",
+        )
+      }
+      let reading = client.read_sensor(sensor)
+      @stdio.stdout.write(full_sdr_get_text(record, sensor, reading, csv~))
       return
     }
     guard record.record_type == 2 &&
@@ -105,7 +216,7 @@ async fn run_sdr_get(client : @ipmi.Client, name : String, csv~ : Bool) -> Unit 
       sensor.sensor_type > 0 &&
       sensor.sensor_type < sensor_type_names.length() else {
       raise CliError(
-        "sdr get supports local non-threshold Compact sensors only",
+        "sdr get supports local Full analog threshold or Compact discrete sensors only",
       )
     }
     let reading = client.read_sensor(sensor)

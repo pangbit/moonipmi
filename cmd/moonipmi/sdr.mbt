@@ -223,25 +223,28 @@ fn sdr_list_text(result : SensorResult) -> String raise {
 }
 
 ///|
+fn sdr_threshold_labels(mask : Int32) -> (String, String) {
+  for
+    (bit, short, full) in [
+      (4, "lnr", "Lower Non-Recoverable"),
+      (32, "unr", "Upper Non-Recoverable"),
+      (2, "lcr", "Lower Critical"),
+      (16, "ucr", "Upper Critical"),
+      (1, "lnc", "Lower Non-Critical"),
+      (8, "unc", "Upper Non-Critical"),
+    ] {
+    if (mask & bit) != 0 {
+      return (short, full)
+    }
+  }
+  ("ok", "ok")
+}
+
+///|
 fn sdr_extended_status(result : SensorResult) -> String {
   match result.sensor.state(result.reading) {
     Unavailable | ScanningDisabled => "ns"
-    Threshold(mask) => {
-      for
-        (bit, label) in [
-          (4, "lnr"),
-          (32, "unr"),
-          (2, "lcr"),
-          (16, "ucr"),
-          (1, "lnc"),
-          (8, "unc"),
-        ] {
-        if (mask & bit) != 0 {
-          return label
-        }
-      }
-      "ok"
-    }
+    Threshold(mask) => sdr_threshold_labels(mask).0
     Discrete(_) | MissingStatus => "ok"
   }
 }

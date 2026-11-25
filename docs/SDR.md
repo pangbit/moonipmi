@@ -116,6 +116,15 @@ Reproduce the synthetic cases with `python3 tools/sdr_read_check.py`.
 停采、无有效读数或缺少状态字节时，不沿用旧状态。无法解释的断言偏移保留完整掩码。
 无同名项时输出诊断并退出 0；不查询事件使能或推断部件身份。
 
+For a local, linear Full threshold sensor, `sdr get "Outlet Temp"` prints the converted
+reading, nonnegative tolerance and threshold status. CSV also uses the SDR's
+static normal range, readable thresholds and sensor range. This adds no live
+threshold query: only one Get Sensor Reading is sent. Unsupported routing or
+conversion remains an error. Unavailable or disabled values stay empty in
+CSV, and a missing comparison byte does not imply `ok`.
+
+同一命令亦支持本地 Full 线性模拟阈值传感器。详细文本输出换算读数、容差与阈值状态；CSV 的范围与阈值来自 SDR，只发送一次读数，不额外查询当前阈值。缺失阈值比较字节不记为正常。
+
 ## Restricted SDR and sensor CLI / 受限 SDR 与传感器 CLI
 
 `cmd/moonipmi` supports `sdr info`, `sdr list [all|full|compact|event]`,
