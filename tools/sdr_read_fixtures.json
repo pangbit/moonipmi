@@ -1175,5 +1175,44 @@
         ]
       }
     }
+  },
+  "named-reserved-selector": {
+    "sdr_records": [
+      "03 00 51 01 36 20 00 ff 0a 01 67 68 01 01 ff 7f ff 7f 3f 00 00 01 00 00 01 00 00 00 00 f0 00 00 00 00 ff 00 00 00 00 00 00 00 00 00 00 00 00 cb 4f 75 74 6c 65 74 20 54 65 6d 70"
+    ],
+    "commands": {
+      "sdr get \"Outlet Temp\"": {
+        "stdout": [],
+        "stderr": [
+          "moonipmi: reserved sensor number\n"
+        ],
+        "exit": 1,
+        "reads": []
+      },
+      "sensor reading \"Outlet Temp\"": {
+        "stdout": [],
+        "stderr": [
+          "moonipmi: reserved sensor number\n"
+        ],
+        "exit": 1,
+        "reads": []
+      },
+      "sensor list": {
+        "stdout": [],
+        "stderr": [
+          "moonipmi: reserved sensor number\n"
+        ],
+        "exit": 1,
+        "reads": []
+      },
+      "sdr list all": {
+        "stdout": [],
+        "stderr": [
+          "moonipmi: reserved sensor number\n"
+        ],
+        "exit": 1,
+        "reads": []
+      }
+    }
   }
 }

@@ -16,6 +16,12 @@ pub extend ReadCommand with Eq::{equal, not_equal}
 pub extend ReadCommand with @debug.Debug::{to_repr}
 
 ///|
+fn sensor_request_data(sensor : Byte) -> Bytes raise ProtocolError {
+  guard sensor != 0xff else { raise invalid("reserved sensor number") }
+  Bytes::from_array([sensor])
+}
+
+///|
 pub fn ReadCommand::encode(
   self : ReadCommand,
   sequence : Int32,
@@ -24,9 +30,9 @@ pub fn ReadCommand::encode(
     GetDeviceId => encode_request(6, 1, sequence, b"")
     GetChassisStatus => encode_request(0, 1, sequence, b"")
     GetSensorReading(sensor) =>
-      encode_request(4, 0x2d, sequence, Bytes::from_array([sensor]))
+      encode_request(4, 0x2d, sequence, sensor_request_data(sensor))
     GetSensorThresholds(sensor) =>
-      encode_request(4, 0x27, sequence, Bytes::from_array([sensor]))
+      encode_request(4, 0x27, sequence, sensor_request_data(sensor))
   }
 }
 

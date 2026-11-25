@@ -195,9 +195,9 @@ pub async fn Client::read(self : Client, command : ReadCommand) -> Response {
     GetDeviceId => self.exchange(6, 1, b"")
     GetChassisStatus => self.exchange(0, 1, b"")
     GetSensorReading(sensor) =>
-      self.exchange(4, 0x2d, Bytes::from_array([sensor]))
+      self.exchange(4, 0x2d, sensor_request_data(sensor))
     GetSensorThresholds(sensor) =>
-      self.exchange(4, 0x27, Bytes::from_array([sensor]))
+      self.exchange(4, 0x27, sensor_request_data(sensor))
   }
 }
 

@@ -63,6 +63,29 @@ test "response checksum and identity fail closed" {
 }
 
 ///|
+test "typed sensor reads reject reserved FFh before encoding" {
+  for
+    selector in [
+      ReadCommand::GetSensorReading(0xff),
+      ReadCommand::GetSensorThresholds(0xff),
+    ] {
+    rejected(() => ignore(selector.encode(0)))
+  }
+  for (code, sensor) in [(0x2d, 0), (0x2d, 0xfe), (0x27, 0), (0x27, 0xfe)] {
+    let number = sensor.to_byte()
+    let command : ReadCommand = if code == 0x2d {
+      GetSensorReading(number)
+    } else {
+      GetSensorThresholds(number)
+    }
+    assert_eq(
+      command.encode(0),
+      encode_request(4, code, 0, Bytes::from_array([number])),
+    )
+  }
+}
+
+///|
 test "completion failures retain code but refuse typed successful decoding" {
   let response = decode_response(response_fixture(6, 1, 0, 0xc1, b""), 6, 1, 0)
   assert_eq(response.completion_code, 0xc1)

@@ -246,6 +246,12 @@ claim ipmitool's full verbose output. Validate with
 原始阈值，Compact 不查阈值；已识别的在位布局会单列明确状态，不将未知当空槽。不跳过不支持的
 同名项、不设置阈值；必要读取失败不输出半份结果。这不是完整参考 verbose 对齐。
 
+The typed Get Sensor Reading and Get Sensor Thresholds encoders and
+client reject the reserved sensor number `FFh` before sending (IPMI
+§35.9 and §35.14). This does not prevent raw inspection of a saved SDR.
+
+类型化的传感器读数及阈值读取在发送前均拒绝保留的 `FFh`，不影响查看保存的原始 SDR。
+
 `sdr allocation` reads the basic repository flags first. If supported, it
 reads optional allocation information via `0A/21` without loading records
 or reserving the repository. Counts are reported in allocation units, with
