@@ -60,6 +60,10 @@ def main():
     fru_state_record = named_compact(0x0a, 0x2c, fru_state_name)
     version_name = b"Version Change"
     version_record = named_compact(7, 0x2b, version_name)
+    padded_name = b"Padded Status"
+    padded_record = bytearray(named_compact(0x0a, 0x2c, padded_name))
+    padded_record.extend(bytes(16 - len(padded_name)))
+    padded_record[4] = len(padded_record) - 5
     leading_metadata = [bytes.fromhex(row) for row in fixtures["named-metadata-first"]["sdr_records"]]
 
     def declared(access, *, owner=0x20, record_id=None, number=0x42):
@@ -125,6 +129,7 @@ def main():
         "compact-fru-state-reserved": ([fru_state_record], (0, b"\x00\xc0\x08\x01"), None, fru_state_name.decode()),
         "compact-version-change": ([version_record], (0, b"\x00\xc0\x42"), None, version_name.decode()),
         "compact-version-change-reserved": ([version_record], (0, b"\x00\xc0\x40\x01"), None, version_name.decode()),
+        "compact-fixed-name": ([bytes(padded_record)], (0, b"\x00\xc0\x10"), None, padded_name.decode()),
     }
 
     def exchanges(_fixture, snapshot, _command):
@@ -240,12 +245,13 @@ def main():
             ("compact-fru-state-reserved", ("[0x108]",)),
             ("compact-version-change", ("[Firmware or software change detected]", "[Hardware change result reported]")),
             ("compact-version-change-reserved", ("[0x140]",)),
+            ("compact-fixed-name", ("[FRU active]",)),
         ):
             result = run(state)
             labels = tuple(line.strip() for line in result.stdout.splitlines() if line.strip().startswith("["))
             if (result.returncode, result.stderr, labels) != (0, "", expected) or "Entity Presence:" in result.stdout:
                 raise SystemExit(str(result))
-    print("Passed 50 in-memory native sensor get cases; no new route or writes.")
+    print("Passed 51 in-memory native sensor get cases; no new route or writes.")
 
 
 if __name__ == "__main__":

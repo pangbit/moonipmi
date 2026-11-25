@@ -80,6 +80,10 @@ configuration, verify a channel or use a route. SDK:
   their bytes; `record.sensor()` returns `None` for them. Full (0x01) and Compact
   (0x02) records expose names, owner/channel/LUN, sensor number/type, entity ID,
   instance and logical-entity flag, event type and unit metadata.
+  The parser accepts a fixed-length Full/Compact type-3 name field when the
+  declared single-byte name is followed by zeros up to the standard 16-byte
+  field size (§43.1/43.2). Padding stays in the record bytes, not the name;
+  nonzero or structurally ambiguous trailing data is not interpreted.
 - Printable ASCII ID strings are decoded; other encodings retain `raw_name` and
   `name_encoding`, with `name=None`. No guessed or lossy decoded name is returned.
 - `sensor.read_support()` explains unsupported routing. `client.read_sensor(sensor)`

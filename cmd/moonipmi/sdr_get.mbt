@@ -16,6 +16,19 @@ fn named_sdr_record(
     guard data.length() > id_offset else {
       raise CliError("truncated SDR identifier")
     }
+    if record.record_type == 1 || record.record_type == 2 {
+      // Use the SDK's validated significant name bytes, including for a
+      // fixed-length record. Exact matching and first-match order are unchanged.
+      let sensor = record.sensor() catch {
+        _ => raise CliError("invalid SDR identifier length")
+      }
+      if sensor is Some(sensor) &&
+        sensor.name_encoding == 3 &&
+        sensor.raw_name[:] == wanted[:] {
+        return Some(record)
+      }
+      continue
+    }
     let code = data[id_offset].to_int()
     let length = code & 31
     guard length <= 16 && data.length() == id_offset + 1 + length else {

@@ -168,10 +168,20 @@ pub fn SdrRecord::sensor(self : SdrRecord) -> SdrSensor? raise ProtocolError {
   }
   let name_code = d[name_offset].to_int()
   let name_length = name_code & 31
-  guard name_length <= 16 && d.length() == name_offset + 1 + name_length else {
+  let name_end = name_offset + 1 + name_length
+  guard name_length <= 16 && d.length() >= name_end else {
     raise invalid("invalid SDR sensor ID length")
   }
-  let raw_name = slice(d, name_offset + 1, d.length())
+  if d.length() != name_end {
+    // Sections 43.1/43.2 allow fixed-length SDRs. Only accept an
+    // unambiguous single-byte name with a zero-filled 16-byte ID field.
+    guard (name_code & 0xe0) == 0xc0 && name_length != 1 &&
+      d.length() == name_offset + 17 &&
+      slice(d, name_end, d.length()).to_array().all(value => value == 0) else {
+      raise invalid("invalid SDR sensor ID length")
+    }
+  }
+  let raw_name = slice(d, name_offset + 1, name_end)
   let name_encoding = name_code >> 6
   // Printable ASCII is a safe subset of the 8-bit ASCII/Latin-1 encoding.
   let name = if name_encoding == 3 &&

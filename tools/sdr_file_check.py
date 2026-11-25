@@ -70,6 +70,23 @@ def main():
                 name_csv.stdout.splitlines() ==
                 [f"0x{int.from_bytes(r[:2], 'little'):04x},0x{r[3]:02x},{r[5:].hex()}" for r in named_rows],
                 name_csv)
+        fixtures = json.loads((EXAMPLE.parents[1] / "tools/sdr_read_fixtures.json").read_text())
+        full = bytes.fromhex(fixtures["fixed-log"]["sdr_records"][0])
+        fixed_names = (
+            write_id(full, 104, 47, 0xc5, b"Power" + bytes(11)),
+            write_id(compact, 105, 31, 0xc6, b"Padded" + bytes(10)),
+            write_id(compact, 106, 31, 0xc6, b"Hidden" + bytes(9) + b"\xff"),
+        )
+        fixed_file = make("fixed length SDR.bin", b"".join(fixed_names))
+        fixed_text = run(fixed_file)
+        require((fixed_text.returncode, fixed_text.stderr) == (0, "") and
+                [row for row in fixed_text.stdout.splitlines() if row.startswith("Stored Name")] ==
+                ["Stored Name      : Power", "Stored Name      : Padded"], fixed_text)
+        fixed_csv = run(fixed_file, "-c")
+        require((fixed_csv.returncode, fixed_csv.stderr) == (0, "") and
+                fixed_csv.stdout.splitlines() ==
+                [f"0x{int.from_bytes(r[:2], 'little'):04x},0x{r[3]:02x},{r[5:].hex()}" for r in fixed_names],
+                fixed_csv)
 
         def framed(record_id, kind, body):
             return record_id.to_bytes(2, "little") + bytes([0x51, kind, len(body)]) + body
@@ -147,7 +164,8 @@ def main():
             require(result.returncode == 1 and not result.stdout and expected in result.stderr, result)
         assert dump.read_bytes() == total and names_file.read_bytes() == b"".join(named_rows)
         assert oem_file.read_bytes() == b"".join(oems) and legacy_file.read_bytes() == legacy
-    print("Passed 21 native SDR file cases; no credentials, live sensor reads, or input changes.")
+        assert fixed_file.read_bytes() == b"".join(fixed_names)
+    print("Passed 23 native SDR file cases; no credentials, live sensor reads, or input changes.")
 
 
 if __name__ == "__main__":
