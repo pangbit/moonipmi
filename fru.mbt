@@ -50,6 +50,35 @@ pub extend FruInventory with Eq::{equal, not_equal}
 pub extend FruInventory with @debug.Debug::{to_repr}
 
 ///|
+/// Only readable Product Area identity text. This does not establish a slot,
+/// controller, presence state, or whether two images belong to the same unit.
+#derive(Eq, @debug.Debug)
+pub struct FruProductIdentity {
+  serial_number : String?
+  asset_tag : String?
+}
+
+///|
+pub extend FruProductIdentity with Eq::{equal, not_equal}
+
+///|
+pub extend FruProductIdentity with @debug.Debug::{to_repr}
+
+///|
+pub fn FruInventory::product_identity(self : FruInventory) -> FruProductIdentity {
+  guard self.product is Some(product) else {
+    return { serial_number: None, asset_tag: None }
+  }
+  let field = fn(index : Int32) {
+    match product.fields.get(index) {
+      Some(value) if value.text is Some(text) && !text.is_empty() => Some(text)
+      _ => None
+    }
+  }
+  { serial_number: field(4), asset_tag: field(5) }
+}
+
+///|
 fn fru_sum(data : Bytes, start : Int32, end : Int32) -> Int32 {
   let mut sum = 0
   for i in start..<end {

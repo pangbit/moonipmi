@@ -502,6 +502,7 @@ pub fn FruInventory::equal(Self, Self) -> Bool
 pub fn FruInventory::not_equal(Self, Self) -> Bool
 pub fn FruInventory::power_rails(Self) -> Array[FruPowerRail] raise ProtocolError
 pub fn FruInventory::power_supplies(Self) -> Array[FruPowerSupply] raise ProtocolError
+pub fn FruInventory::product_identity(Self) -> FruProductIdentity
 pub fn FruInventory::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
@@ -540,6 +541,15 @@ pub struct FruPowerSupply {
 pub fn FruPowerSupply::equal(Self, Self) -> Bool
 pub fn FruPowerSupply::not_equal(Self, Self) -> Bool
 pub fn FruPowerSupply::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct FruProductIdentity {
+  serial_number : String?
+  asset_tag : String?
+}
+pub fn FruProductIdentity::equal(Self, Self) -> Bool
+pub fn FruProductIdentity::not_equal(Self, Self) -> Bool
+pub fn FruProductIdentity::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct GlobalEnables {

@@ -142,11 +142,12 @@ async fn run_fru_print(client : @ipmi.Client, argument : String) -> Int32 {
 }
 
 ///|
-fn fru_power_text(source : String, supplies : Array[@ipmi.FruPowerSupply]) -> Bytes {
+fn fru_power_text(
+  source : String,
+  supplies : Array[@ipmi.FruPowerSupply],
+) -> Bytes {
   guard !supplies.is_empty() else {
-    return @utf8.encode(
-      "\{source}: no Power Supply Information records\n",
-    )
+    return @utf8.encode("\{source}: no Power Supply Information records\n")
   }
   let output : Array[Byte] = []
   for i, supply in supplies {
@@ -165,7 +166,9 @@ fn fru_power_text(source : String, supplies : Array[@ipmi.FruPowerSupply]) -> By
 ///|
 async fn run_fru_power(client : @ipmi.Client, id : Byte) -> Unit {
   let inventory = client.fru_inventory(id)
-  @stdio.stdout.write(fru_power_text("FRU ID \{id.to_int()}", inventory.power_supplies()))
+  @stdio.stdout.write(
+    fru_power_text("FRU ID \{id.to_int()}", inventory.power_supplies()),
+  )
 }
 
 ///|
@@ -201,7 +204,12 @@ fn fru_rail_text(source : String, rails : Array[@ipmi.FruPowerRail]) -> Bytes {
 
 ///|
 async fn run_fru_rails(client : @ipmi.Client, id : Byte) -> Unit {
-  @stdio.stdout.write(fru_rail_text("FRU ID \{id.to_int()}", client.fru_inventory(id).power_rails()))
+  @stdio.stdout.write(
+    fru_rail_text(
+      "FRU ID \{id.to_int()}",
+      client.fru_inventory(id).power_rails(),
+    ),
+  )
 }
 
 ///|
@@ -221,6 +229,48 @@ async fn run_fru_decode(path : String, view : FruImageView) -> Unit {
     DcRails => fru_rail_text("FRU image", inventory.power_rails())
   }
   @stdio.stdout.write(output)
+}
+
+///|
+fn fru_identity_comparison(
+  label : String,
+  before : String?,
+  after : String?,
+) -> String {
+  let show = fn(value : String?) {
+    match value {
+      Some(text) => Json::string(text).stringify()
+      None => "unavailable"
+    }
+  }
+  let status = match (before, after) {
+    (Some(old), Some(current)) if old == current => "unchanged"
+    (Some(_), Some(_)) => "changed"
+    _ => "not comparable"
+  }
+  "\{label}: \{show(before)} -> \{show(after)} (\{status})\n"
+}
+
+///|
+async fn run_fru_compare_identity(before : String, after : String) -> Unit {
+  let original = @ipmi.decode_fru_inventory(
+    read_local_capture(before, 65535L, "before FRU image"),
+  ).product_identity()
+  let current = @ipmi.decode_fru_inventory(
+    read_local_capture(after, 65535L, "after FRU image"),
+  ).product_identity()
+  @stdio.stdout.write(
+    fru_identity_comparison(
+      "Product Serial",
+      original.serial_number,
+      current.serial_number,
+    ) +
+    fru_identity_comparison(
+      "Product Asset Tag",
+      original.asset_tag,
+      current.asset_tag,
+    ),
+  )
 }
 
 ///|

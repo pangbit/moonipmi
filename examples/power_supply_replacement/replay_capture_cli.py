@@ -20,6 +20,16 @@ def required_rows(output, text_prefix):
     return [line.split(":", 1)[1].strip() for line in output.splitlines() if line.startswith(text_prefix)]
 
 
+def product_image(serial_field, tag_field):
+    # Other Product Area fields are present but empty. The provided type/length
+    # bytes let the test distinguish binary or empty fields from usable text.
+    area = bytearray(b"\x01\0\0\xc0\xc0\xc0\xc0" + serial_field + tag_field + b"\xc0\xc1")
+    area.extend(bytes((-len(area) - 1) % 8))
+    area[1] = (len(area) + 1) // 8
+    area.append(-sum(area) % 256)
+    return b"\x01\x00\x00\x00\x01\x00\x00\xfe" + area
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("moonipmi", type=Path, help="path to the native MoonIPMI executable just built")
@@ -30,9 +40,12 @@ def main():
     sdr_rows = [f"0x{int.from_bytes(r[:2], 'little'):04x},0x{r[3]:02x},{r[5:].hex()}" for r in sdr_records]
     assert set(inventory["snapshots"]) == set(sel_snapshots) == set(SEL_DESCRIPTIONS)
 
+    def invoke(*args):
+        return subprocess.run([str(cli), *map(str, args)], capture_output=True, text=True,
+                              env={"PATH": os.environ["PATH"], "LC_ALL": "C", "TZ": "UTC"}, timeout=10)
+
     def run(*args):
-        result = subprocess.run([str(cli), *map(str, args)], capture_output=True, text=True,
-                                env={"PATH": os.environ["PATH"], "LC_ALL": "C", "TZ": "UTC"}, timeout=10)
+        result = invoke(*args)
         if result.returncode or result.stderr:
             raise SystemExit(f"{' '.join(map(str, args))}: {result.stderr.strip() or result.returncode}")
         return result.stdout
@@ -81,9 +94,49 @@ def main():
                 identity = "unknown (no saved FRU image)"
             verdicts.append(f"{name}: recorded SEL {', '.join(descriptions)}; separately saved FRU {identity}")
 
+        base = Path(temp)
+        original = base / "original/fru.bin"
+        replacement = base / "replacement/fru.bin"
+        absent_area = base / "no-product.bin"
+        absent_area.write_bytes(b"\x01\0\0\0\0\0\0\xff")
+        unreadable = base / "unreadable-fields.bin"
+        unreadable.write_bytes(product_image(b"\x02AB", b"\xc0"))
+        escaped = base / "separators in identity.bin"
+        identity = b'SN-"\\'
+        escaped.write_bytes(product_image(bytes([0xc0 + len(identity)]) + identity, b"\xc0"))
+        compare = ("fru", "compare-identity")
+        for before, after, expected in (
+            (original, replacement,
+             'Product Serial: "SN-010" -> "SN-020" (changed)\n'
+             'Product Asset Tag: "AT-ORIGINAL" -> "AT-NEW" (changed)\n'),
+            (original, original,
+             'Product Serial: "SN-010" -> "SN-010" (unchanged)\n'
+             'Product Asset Tag: "AT-ORIGINAL" -> "AT-ORIGINAL" (unchanged)\n'),
+            (absent_area, replacement,
+             'Product Serial: unavailable -> "SN-020" (not comparable)\n'
+             'Product Asset Tag: unavailable -> "AT-NEW" (not comparable)\n'),
+            (unreadable, unreadable,
+             'Product Serial: unavailable -> unavailable (not comparable)\n'
+             'Product Asset Tag: unavailable -> unavailable (not comparable)\n'),
+            (escaped, replacement,
+             f'Product Serial: {json.dumps(identity.decode())} -> "SN-020" (changed)\n'
+             'Product Asset Tag: unavailable -> "AT-NEW" (not comparable)\n'),
+        ):
+            require(run(*compare, before, after) == expected, f"wrong FRU comparison: {before}, {after}")
+        broken = base / "invalid.bin"
+        broken.write_bytes(b"\x01\0")
+        for args, message in (
+            ((*compare, original, broken), "FRU"),
+            (("-Hfixture.invalid", *compare, original, replacement), "no BMC"),
+        ):
+            result = invoke(*args)
+            require(result.returncode == 1 and not result.stdout and message in result.stderr,
+                    "invalid comparison produced output or accepted BMC options")
+
     for text in verdicts:
         print(text)
     print("PASS: four synthetic snapshots, three local capture readers, no identity inferred from SEL.")
+    print("PASS: seven saved FRU identity comparison cases; no inferred location or replacement.")
 
 
 if __name__ == "__main__":

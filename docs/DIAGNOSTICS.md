@@ -74,6 +74,16 @@ defined in sections 18.2–18.3. Other record types stay opaque. No FRU editing
 or writing. A mutable FRU is not an atomic snapshot;
 checksums detect some inconsistent reads, not all concurrent changes.
 
+`FruInventory::product_identity()` returns nonempty Product Area serial
+number and asset-tag text without substituting a Board or Chassis serial.
+`fru compare-identity <before-file> <after-file>` validates both local FRU
+images before printing their fields and whether each changed. If either
+field is unavailable, that field is not comparable. The CLI does not infer
+device location, physical presence, or a part replacement from these fields.
+
+`fru compare-identity` 校验两份本地镜像后逐项对照产品序列号和资产标签，不用主板或机箱
+序列号替代；任一侧不可读时该字段不可比较。它不据此推断槽位、实体在位或实物更换。
+
 设备 ID 必须明确指定，不自动发现或桥接。默认最多 8192 字节、整体 10 秒；允许范围为
 8..65535 字节与 1..60000 毫秒。整体时限覆盖信息、全部分块和解析，逐次超时仍生效。
 每次最多请求 16 字节。清单大小始终以字节计；字访问设备的偏移和返回计数以字计，
@@ -107,8 +117,9 @@ fn main raise {
   let header = b"\x01\x00\x00\x00\x01\x00\x00\xfe"
   let area = b"\x01\x02\x00\xc0\xc0\xc0\xc0\xc0\x83\x6c\x28\x46\xc0\xc1\x00\x5f"
   let inventory = @ipmi.decode_fru_inventory(header + area)
-  guard inventory.product is Some(product) else { fail("missing product area") }
-  guard product.fields[5].text is Some(tag) else { fail("missing product asset tag") }
+  guard inventory.product_identity().asset_tag is Some(tag) else {
+    fail("missing product asset tag")
+  }
   println("Product asset tag: \{tag}")
 }
 ```

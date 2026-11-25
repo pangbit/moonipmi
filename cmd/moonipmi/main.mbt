@@ -42,6 +42,7 @@ let usage : String =
   #|       moonipmi [options] fru print [id] | fru list <id>
   #|       moonipmi [options] fru power <id> | fru rails <id>
   #|       moonipmi fru decode <file> [inventory|power|rails]
+  #|       moonipmi fru compare-identity <before-file> <after-file>
   #|       moonipmi [options] sel [info]
   #|       moonipmi [options] sel list|elist [first|last <count>]
   #|       moonipmi [options] sel get <1..65534>
@@ -122,6 +123,10 @@ async fn run_cli() -> Int32 {
     }
     ReadFruImage(path, view) => {
       run_fru_decode(path, view)
+      0
+    }
+    CompareFruIdentity(before, after) => {
+      run_fru_compare_identity(before, after)
       0
     }
     Read(options, command) => {

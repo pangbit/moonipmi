@@ -20,6 +20,7 @@ enum Invocation {
   ReadSelCapture(String, csv~ : Bool)
   ReadSdrCapture(String, csv~ : Bool)
   ReadFruImage(String, FruImageView)
+  CompareFruIdentity(String, String)
   Read(Options, ReadCommand)
 }
 
@@ -267,6 +268,19 @@ fn invocation(args : Array[String]) -> Invocation raise {
         raise CliError("expected fru decode <file> [inventory|power|rails]")
     }
     return ReadFruImage(command[2], view)
+  }
+  if command.length() >= 2 &&
+    command[0] == "fru" &&
+    command[1] == "compare-identity" {
+    guard command.length() == 4 &&
+      !command[2].is_empty() &&
+      !command[3].is_empty() else {
+      raise CliError("expected fru compare-identity <before-file> <after-file>")
+    }
+    guard !remote_options && !csv else {
+      raise CliError("fru compare-identity accepts no BMC or CSV options")
+    }
+    return CompareFruIdentity(command[2], command[3])
   }
   let read_command = if sdr_diagnostic_command(command) is Some(named) {
     named

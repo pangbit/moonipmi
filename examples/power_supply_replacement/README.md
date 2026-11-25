@@ -69,9 +69,13 @@ python3 examples/power_supply_replacement/replay_capture_cli.py \
 The example prepares separate local files and runs `sdr readraw`, `sel readraw`
 and `fru decode` without any BMC session. It checks capture order and bytes,
 shows the recorded transitions independently, and reports a missing FRU image
-as unknown, not as a previous or replacement part. The saved SDK replay above
-also checks snapshot-level presence and alias deduplication.
+as unknown, not as a previous or replacement part. When two FRU files actually
+exist, `fru compare-identity <before-file> <after-file>` compares only their
+Product Area serial and asset tag. It does not identify a slot or certify a
+replacement. The saved SDK replay above separately checks snapshot-level
+presence and alias deduplication.
 
 这条路径用同一批合成数据生成独立的 SDR、SEL、FRU 文件，再用正常 CLI 离线查看。
 保留原始数据和记录顺序；缺少 FRU 镜像时身份仍未知，不自动把事件关联到旧件或新件。
-上面的 SDK 回放另行验证每期的在位状态和别名去重。
+若两份 FRU 镜像都存在，可用 `fru compare-identity <before-file> <after-file>` 逐项对照
+产品序列号和资产标签，不据此认定槽位或更换。上面的 SDK 回放另行验证每期的在位状态和别名去重。

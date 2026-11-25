@@ -94,10 +94,11 @@ async fn read_capture(path : String) -> InventoryRow {
     let image = @ipmi.decode_fru_inventory(
       @fs.read_file(path + "/fru.bin").binary(),
     )
-    guard image.product is Some(product) && product.fields.length() >= 6 else {
+    guard image.product is Some(_) else {
       fail("expected product fields")
     }
-    (product.fields[4].text, product.fields[5].text)
+    let identity = image.product_identity()
+    (identity.serial_number, identity.asset_tag)
   } else {
     (None, None)
   }
