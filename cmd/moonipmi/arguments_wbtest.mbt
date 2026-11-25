@@ -325,6 +325,12 @@ test "CLI parses SEL reads and rejects mutations" {
     is Read(_, SelList(Last(0), extended=true)) else {
     fail("expected SEL tail")
   }
+  guard invocation(prefix + ["-c", "sel", "get", "0xfffe"])
+    is Read(options, SelGet(65534)) else {
+    fail("expected an exact SEL record")
+  }
+  assert_eq(options.csv, true)
+  assert_eq(options.channel, None)
   guard invocation(prefix + ["sel", "time", "get"]) is Read(options, SelTimeGet) else {
     fail("expected SEL clock read")
   }
@@ -341,7 +347,10 @@ test "CLI parses SEL reads and rejects mutations" {
       ["sel", "list", "first", "2147483648"],
       ["sel", "list", "last", "1", "2"],
       ["sel", "elist", "last"],
-      ["sel", "get", "1"],
+      ["sel", "get"],
+      ["sel", "get", "0"],
+      ["sel", "get", "0xffff"],
+      ["sel", "get", "1", "2"],
     ] {
     let result = Ok(invocation(prefix + args)) catch { error => Err(error) }
     guard result is Err(_) else {

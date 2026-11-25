@@ -347,6 +347,49 @@ fn sel_record_text(
 }
 
 ///|
+fn sel_get_text(record : @ipmi.SelRecord, csv : Bool) -> Bytes raise {
+  let id = "0x" + sensor_hex(record.record_id, 4)
+  let kind = "0x" + sensor_hex(record.record_type, 2)
+  let raw = sel_raw_hex(record.raw, 0, record.raw.length())
+  if csv {
+    return @utf8.encode("\{id},\{kind},\{raw}\n")
+  }
+  let output : Array[Byte] = []
+  sel_text(output, "SEL Record ID    : \{id}\n")
+  sel_text(output, "Record Type      : \{kind}\n")
+  sel_text(output, "Raw Record       : \{raw}\n")
+  if record.event() is Some(event) {
+    let generator = "0x" + sensor_hex(event.generator_id, 4)
+    let number = "0x" + sensor_hex(event.sensor_number, 2)
+    let event_type = "0x" + sensor_hex(event.event_type, 2)
+    let direction = if event.deassertion { "Deasserted" } else { "Asserted" }
+    sel_text(output, "Timestamp (raw)  : \{event.timestamp}\n")
+    sel_text(output, "Generator ID     : \{generator}\n")
+    sel_text(output, "Event Revision   : \{event.revision}\n")
+    sel_text(
+      output,
+      "Sensor Type      : 0x\{sensor_hex(event.sensor_type, 2)}\n",
+    )
+    sel_text(output, "Sensor Number    : \{number}\n")
+    sel_text(output, "Event Type       : \{event_type}\n")
+    sel_text(output, "Event Direction  : \{direction}\n")
+    sel_text(
+      output,
+      "Event Data       : \{sel_raw_hex(event.event_data, 0, 3)}\n",
+    )
+    let description = if event.event_type == 1 {
+      event.threshold_description()
+    } else {
+      event.discrete_description()
+    }
+    if description is Some(text) {
+      sel_text(output, "Description      : \{text}\n")
+    }
+  }
+  Bytes::from_array(output)
+}
+
+///|
 fn sel_list_text(
   records : ArrayView[@ipmi.SelRecord],
   csv : Bool,

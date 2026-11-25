@@ -239,7 +239,13 @@ is an error, not a partial selection. Basic `sel list` does not query SDR. Stand
 Presence events are described in either mode. Replay the labels in memory:
 `python3 tools/sel_label_check.py`.
 
-The CLI does not implement cross-device FRU discovery or bridging, SEL `get` or arbitrary filters,
+`sel get <id>` issues one Get SEL Entry for an exact ID in 1..65534. It checks
+that the complete reply contains that ID and prints the raw 16-byte record with
+supported standard fields, without SDR/FRU reads or asset attribution. `-c`
+prints one ID/type/raw-bytes row; unrecognized record types remain raw. Reproduce
+in memory with `python3 tools/sel_record_check.py`.
+
+The CLI does not implement cross-device FRU discovery or bridging or arbitrary SEL filters,
 full vendor event tables, time changes, clear/delete/
 add, file export or any mutation. Acquisition differences are explicit: FRU uses
 whole-inventory reads rather than the reference's per-area reads, and valid short
@@ -277,7 +283,10 @@ byte/word 访问沿用有界整仓读取；不支持的编码和畸形区域在 
 不读取当前传感器值或 FRU，也不据此判断历史部件身份。SDR 读取失败（包括超过 64 条）不输出部分结果。
 普通 `sel list` 不查询 SDR；两者都解释标准实体在位事件。
 
-本 CLI 不支持跨设备 FRU 发现或桥接、SEL `get` 或任意筛选、完整厂商事件表、
+`sel get <id>` 通过一次 Get SEL Entry 读取指定 ID（1..65534），校验响应的记录身份和长度。
+输出完整的 16 字节原始记录和能识别的标准字段，不查询 SDR/FRU 或推断资产归属。CSV 只输出 ID、类型和原始字节。
+
+本 CLI 不支持跨设备 FRU 发现或桥接、SEL 任意筛选、完整厂商事件表、
 时间修改、clear/delete/add、文件导出或任何修改。采集差异明确保留：FRU 使用整仓读取而非参考按区域读取，
 有效短读在本库可成功，而参考报告 offset 错误并保留部分输出；输出一致不标记为请求流程一致。
 

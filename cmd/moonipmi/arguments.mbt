@@ -70,6 +70,7 @@ enum ReadCommand {
   FruPrintAll
   SelInfo
   SelList(SelSelection, extended~ : Bool)
+  SelGet(Int32)
   SelTimeGet
   UserSummary(Int32)
   UserList(Int32)
@@ -330,6 +331,10 @@ fn invocation(args : Array[String]) -> Invocation raise {
     }
   } else if command.length() == 3 &&
     command[0] == "sel" &&
+    command[1] == "get" {
+    SelGet(number(command[2], 1, 65534))
+  } else if command.length() == 3 &&
+    command[0] == "sel" &&
     command[1] == "time" &&
     command[2] == "get" {
     SelTimeGet
@@ -508,6 +513,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | FruPrintAll
     | SelInfo
     | SelList(_, ..)
+    | SelGet(_)
     | SelTimeGet
     | UserSummary(_)
     | UserList(_)

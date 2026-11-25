@@ -1,0 +1,82 @@
+"""Exercise the single read-only SEL entry CLI with no BMC transport."""
+
+import importlib.util
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+EXAMPLE = Path(__file__).resolve().parents[1] / "examples/power_supply_replacement"
+COMMANDS = ("sel get 33", "sel get 0x21")
+
+
+def main():
+    spec = importlib.util.spec_from_file_location("offline_replay", EXAMPLE / "replay.py")
+    replay = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(replay)
+    event = bytes.fromhex(json.loads((EXAMPLE / "saved_inventory_sel.json").read_text())["original"][0])
+    raw = b"\x21\x00" + event[2:]
+    opaque = raw[:2] + b"\xf0" + raw[3:]
+    assert len(raw) == 16 and raw[2] == 2
+    variants = {
+        "normal": (0, raw),
+        "raw-only": (0, opaque),
+        "missing": (0xcb, b""),
+        "wrong-id": (0, b"\x22\x00" + raw[2:]),
+        "short": (0, raw[:-1]),
+        "long": (0, raw + b"\x00"),
+    }
+
+    def exchanges(_fixture, snapshot, _command):
+        code, body = variants[snapshot["state"]]
+        # The deliberately unrelated next record ID is not followed.
+        yield 10, 0x43, b"\0\0\x21\0\0\xff", code, b"\x02\x00" + body if not code else body
+
+    replay.COMMANDS = COMMANDS
+    replay.exchanges = exchanges
+    fixture = {"snapshots": {name: {"state": name} for name in variants}}
+    with tempfile.TemporaryDirectory(prefix="moonipmi-one-sel-") as tmp:
+        executable = replay.build_replay(Path(tmp), fixture)
+
+        def run(command, state=None, csv=False):
+            args = [str(executable), "-E", "-H", "fixture.invalid", "-U", "fixture"]
+            if csv:
+                args.append("-c")
+            env = {"PATH": os.environ["PATH"], "LC_ALL": "C", "TZ": "UTC"}
+            if state:
+                env["PSU_REPLAY"] = state + "/" + command
+            return subprocess.run(args + command.split(), env=env, capture_output=True, text=True, timeout=15)
+
+        def check(condition, result):
+            if not condition:
+                raise SystemExit(str(result))
+
+        detail = run(COMMANDS[0], "normal")
+        check((detail.returncode, detail.stderr) == (0, "") and all(s in detail.stdout for s in (
+            "SEL Record ID    : 0x0021", "Record Type      : 0x02",
+            "Raw Record       : " + raw.hex(), "Generator ID     : 0x0020",
+            "Sensor Number    : 0x31", "Event Direction  : Asserted", "Description      : Present",
+        )), detail)
+        row = run(COMMANDS[1], "normal", csv=True)
+        check((row.returncode, row.stderr, row.stdout) == (0, "", "0x0021,0x02," + raw.hex() + "\n"), row)
+        unknown = run(COMMANDS[0], "raw-only")
+        check((unknown.returncode, unknown.stderr) == (0, "") and unknown.stdout.splitlines() == [
+            "SEL Record ID    : 0x0021", "Record Type      : 0xf0", "Raw Record       : " + opaque.hex(),
+        ], unknown)
+        for state, expected in (
+            ("missing", "Get SEL Entry failed (completion code 203)"),
+            ("wrong-id", "SEL record identity mismatch"),
+            ("short", "Get SEL Entry must return a complete record"),
+            ("long", "Get SEL Entry must return a complete record"),
+        ):
+            result = run(COMMANDS[0], state)
+            check(result.returncode == 1 and not result.stdout and expected in result.stderr, result)
+        for command in ("sel get 0", "sel get 0xffff", "sel get -1", "sel get 65536"):
+            bad = run(command)
+            check(bad.returncode == 1 and not bad.stdout and "numeric argument out of supported range" in bad.stderr, bad)
+    print("Passed 11 in-memory native single-SEL cases; exactly one read and no asset lookup.")
+
+
+if __name__ == "__main__":
+    main()

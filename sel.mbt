@@ -245,6 +245,37 @@ pub async fn Client::sel_clock_time(self : Client) -> UInt32 {
 }
 
 ///|
+async fn Client::sel_entry_data(self : Client, id : Int32) -> Bytes {
+  let data = command_data(
+    self.exchange(
+      0x0a,
+      0x43,
+      Bytes::from_array([0, 0, byte(id), byte(id >> 8), 0, 0xff]),
+    ),
+    "Get SEL Entry",
+  )
+  guard data.length() == 18 else {
+    raise invalid("Get SEL Entry must return a complete record")
+  }
+  data
+}
+
+///|
+/// Read exactly one concrete record ID, not the first/last sentinel values.
+/// The returned raw bytes do not imply a current SDR or FRU association.
+pub async fn Client::sel_record(self : Client, id : Int32) -> SelRecord {
+  guard id >= 1 && id < 0xffff else {
+    raise invalid("expected a concrete SEL record ID in 1..65534")
+  }
+  let data = self.sel_entry_data(id)
+  let record = decode_sel_record(slice(data, 2, 18))
+  guard record.record_id == id else {
+    raise invalid("SEL record identity mismatch")
+  }
+  record
+}
+
+///|
 /// Whole-record reads need no reservation. Reject cycles, identity/count changes,
 /// and changed repository timestamps. This is not an atomic snapshot: mutations
 /// that preserve count/timestamps can escape detection. No clear/delete/repair.
@@ -290,17 +321,7 @@ pub async fn Client::sel_first_records(
       guard id != 0xffff else {
         raise invalid("SEL chain ended before advertised record count")
       }
-      let data = command_data(
-        self.exchange(
-          0x0a,
-          0x43,
-          Bytes::from_array([0, 0, byte(id), byte(id >> 8), 0, 0xff]),
-        ),
-        "Get SEL Entry",
-      )
-      guard data.length() == 18 else {
-        raise invalid("Get SEL Entry must return a complete record")
-      }
+      let data = self.sel_entry_data(id)
       let record = decode_sel_record(slice(data, 2, 18))
       guard record.record_id != 0 &&
         record.record_id != 0xffff &&

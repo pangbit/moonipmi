@@ -298,6 +298,7 @@ pub async fn Client::sel_allocation_info(Self) -> SelAllocationInfo
 pub async fn Client::sel_clock_time(Self) -> UInt32
 pub async fn Client::sel_first_records(Self, Int32, max_records? : Int32, timeout_ms? : Int32) -> Array[SelRecord]
 pub async fn Client::sel_info(Self) -> SelInfo
+pub async fn Client::sel_record(Self, Int32) -> SelRecord
 pub async fn Client::sel_records(Self, max_records? : Int32, timeout_ms? : Int32) -> Array[SelRecord]
 pub async fn Client::self_test(Self) -> SelfTestResult
 pub async fn Client::session_info(Self, selector? : SessionSelector) -> SessionInfo
