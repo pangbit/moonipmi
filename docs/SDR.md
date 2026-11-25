@@ -253,6 +253,20 @@ synthetic CLI: `python3 tools/sdr_clock_check.py`.
 `sdr time get` 只读取 SDR 仓库时钟，保留秒数原值，并区分相对时间、Unix 秒数和未指定。
 它不会换算成猜测的日期，不读取 SEL 来替代，也不设置时钟；若设备不支持该命令，则报告其完成码。
 
+`sdr device-info [sensors|records]` is a separate, direct Get Device SDR
+Info (`04/20`, §35.2). With no argument or with `sensors` it reports the
+sensor count of addressed LUN 0. `records` explicitly requests the device's
+total number of SDR records. A list of reported LUNs describes the device;
+it does not trigger further requests. For dynamic populations the returned
+change indicator is left raw (it may be a counter or a timestamp). It does
+not fetch Device SDR records or perform discovery, bridging or fallback.
+SDK: `Client::device_sdr_info(scope)`; synthetic CLI:
+`python3 tools/device_sdr_info_check.py`.
+
+`sdr device-info` 只向当前设备发一次 Get。默认或指定 `sensors` 时读取 LUN 0
+的传感器数，`records` 请求设备 SDR 记录总数。列出的 LUN 不再逐个查询；动态传感器
+群的变更标记保留原值，不猜测是计数还是时间。不会发现设备、桥接或读取 Device SDR 记录。
+
 ## Restricted SDR and sensor CLI / 受限 SDR 与传感器 CLI
 
 `cmd/moonipmi` supports `sdr info`, `sdr list [all|full|compact|event]`,

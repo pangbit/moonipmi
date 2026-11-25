@@ -257,6 +257,7 @@ pub async fn Client::dcmi_temperatures(Self, Int32, entity_instance? : Int32) ->
 pub async fn Client::dcmi_temperatures_response(Self, Int32, entity_instance? : Int32) -> Response
 pub async fn Client::device_guid(Self) -> DeviceGuid
 pub async fn Client::device_guid_response(Self) -> Response
+pub async fn Client::device_sdr_info(Self, DeviceSdrCount) -> DeviceSdrInfo
 pub async fn Client::find_lan_channel(Self, start? : Byte, timeout_ms? : Int32) -> Int32?
 pub async fn Client::fru_info(Self, Byte) -> FruInfo
 pub async fn Client::fru_inventory(Self, Byte, max_bytes? : Int32, timeout_ms? : Int32) -> FruInventory
@@ -414,6 +415,26 @@ pub struct DeviceId {
 pub fn DeviceId::equal(Self, Self) -> Bool
 pub fn DeviceId::not_equal(Self, Self) -> Bool
 pub fn DeviceId::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum DeviceSdrCount {
+  LocalLunSensors
+  DeviceRecords
+}
+pub fn DeviceSdrCount::equal(Self, Self) -> Bool
+pub fn DeviceSdrCount::not_equal(Self, Self) -> Bool
+pub fn DeviceSdrCount::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct DeviceSdrInfo {
+  scope : DeviceSdrCount
+  count : Byte
+  lun_mask : Byte
+  change_indicator : UInt32?
+}
+pub fn DeviceSdrInfo::equal(Self, Self) -> Bool
+pub fn DeviceSdrInfo::not_equal(Self, Self) -> Bool
+pub fn DeviceSdrInfo::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct DynamicSensorSample {
@@ -936,6 +957,7 @@ pub fn Response::dcmi_capabilities(Self, Int32) -> DcmiCapabilities raise Protoc
 pub fn Response::dcmi_temperatures(Self, Int32, Int32) -> DcmiTemperaturePage raise ProtocolError
 pub fn Response::device_guid(Self) -> DeviceGuid raise ProtocolError
 pub fn Response::device_id(Self) -> DeviceId raise ProtocolError
+pub fn Response::device_sdr_info(Self, DeviceSdrCount) -> DeviceSdrInfo raise ProtocolError
 pub fn Response::equal(Self, Self) -> Bool
 pub fn Response::fru_info(Self) -> FruInfo raise ProtocolError
 pub fn Response::global_enables(Self) -> GlobalEnables raise ProtocolError

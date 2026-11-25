@@ -389,6 +389,40 @@ async fn run_sdr_time_get(client : @ipmi.Client) -> Unit {
 }
 
 ///|
+async fn run_device_sdr_info(
+  client : @ipmi.Client,
+  scope : @ipmi.DeviceSdrCount,
+) -> Unit {
+  let info = client.device_sdr_info(scope)
+  let count_label = match info.scope {
+    LocalLunSensors => "Sensors on LUN 0"
+    DeviceRecords => "Device SDR records"
+  }
+  let luns : Array[String] = []
+  for lun in 0..<4 {
+    if (info.lun_mask.to_int() & (1 << lun)) != 0 {
+      luns.push(lun.to_string())
+    }
+  }
+  let lun_text = if luns.is_empty() { "none reported" } else { luns.join(", ") }
+  let population = if info.change_indicator is Some(_) {
+    "dynamic"
+  } else {
+    "static"
+  }
+  let change_text = match info.change_indicator {
+    Some(raw) => "Population change indicator (raw): \{raw}\n"
+    None => ""
+  }
+  @stdio.stdout.write(
+    "\{count_label}: \{info.count.to_int()}\n" +
+    "LUNs with sensors: \{lun_text}\n" +
+    "Sensor population: \{population}\n" +
+    change_text,
+  )
+}
+
+///|
 async fn run_sdr_list(
   client : @ipmi.Client,
   filter : SdrFilter,

@@ -70,6 +70,7 @@ enum ReadCommand {
   SdrInfo
   SdrAllocation
   SdrTimeGet
+  SdrDeviceInfo(@ipmi.DeviceSdrCount)
   SdrType(String?)
   SdrEntity(SdrEntitySelector)
   SdrGet(String)
@@ -449,6 +450,14 @@ fn invocation(args : Array[String]) -> Invocation raise {
     command[2] == "get" {
     SdrTimeGet
   } else if command.length() >= 2 &&
+    command[0] == "sdr" &&
+    command[1] == "device-info" {
+    match command[2:] {
+      [] | ["sensors"] => SdrDeviceInfo(LocalLunSensors)
+      ["records"] => SdrDeviceInfo(DeviceRecords)
+      _ => raise CliError("sdr device-info accepts only sensors or records")
+    }
+  } else if command.length() >= 2 &&
     command[0] == "sensor" &&
     command[1] == "reading" {
     SensorReading(command[2:].to_owned())
@@ -594,6 +603,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | SdrInfo
     | SdrAllocation
     | SdrTimeGet
+    | SdrDeviceInfo(_)
     | SdrType(_)
     | SdrEntity(_)
     | SdrGet(_)

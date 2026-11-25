@@ -117,6 +117,73 @@ pub async fn Client::sdr_clock_time(self : Client) -> UInt32 {
 }
 
 ///|
+/// Device SDR counts and sensor counts describe different scopes (§35.2).
+#derive(Eq, @debug.Debug)
+pub(all) enum DeviceSdrCount {
+  LocalLunSensors
+  DeviceRecords
+}
+
+///|
+pub extend DeviceSdrCount with Eq::{equal, not_equal}
+
+///|
+pub extend DeviceSdrCount with @debug.Debug::{to_repr}
+
+///|
+/// Change indicator, when present, is an opaque counter or timestamp.
+#derive(Eq, @debug.Debug)
+pub struct DeviceSdrInfo {
+  scope : DeviceSdrCount
+  count : Byte
+  lun_mask : Byte
+  change_indicator : UInt32?
+}
+
+///|
+pub extend DeviceSdrInfo with Eq::{equal, not_equal}
+
+///|
+pub extend DeviceSdrInfo with @debug.Debug::{to_repr}
+
+///|
+pub fn Response::device_sdr_info(
+  self : Response,
+  scope : DeviceSdrCount,
+) -> DeviceSdrInfo raise ProtocolError {
+  let data = command_data(self, "Get Device SDR Info")
+  guard data.length() >= 2 else {
+    raise invalid("Get Device SDR Info payload must contain count and flags")
+  }
+  let dynamic = (data[1] & 0x80) != 0
+  let change_indicator = if dynamic {
+    guard data.length() == 6 else {
+      raise invalid("dynamic Device SDR Info payload must contain 6 bytes")
+    }
+    Some(u32(data, 2))
+  } else {
+    guard data.length() == 2 else {
+      raise invalid("static Device SDR Info payload must contain 2 bytes")
+    }
+    None
+  }
+  { scope, count: data[0], lun_mask: data[1] & 0x0f, change_indicator }
+}
+
+///|
+/// Query only the directly addressed device. This client addresses LUN 0.
+pub async fn Client::device_sdr_info(
+  self : Client,
+  scope : DeviceSdrCount,
+) -> DeviceSdrInfo {
+  let data = match scope {
+    LocalLunSensors => b""
+    DeviceRecords => b"\x01"
+  }
+  self.exchange(0x04, 0x20, data).device_sdr_info(scope)
+}
+
+///|
 fn sdr_request(
   reservation : Int32,
   id : Int32,

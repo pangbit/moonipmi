@@ -519,6 +519,24 @@ test "CLI parses an SDR clock read but no SDR clock changes" {
 }
 
 ///|
+test "CLI parses Device SDR count scopes without accepting target LUNs" {
+  let prefix = ["-E", "-Hfixture.invalid", "-Ufixture", "sdr", "device-info"]
+  guard invocation(prefix) is Read(_, SdrDeviceInfo(LocalLunSensors)) else {
+    fail("expected LUN 0 sensor count by default")
+  }
+  guard invocation(prefix + ["sensors"]) is Read(_, SdrDeviceInfo(LocalLunSensors)) else {
+    fail("expected LUN 0 sensor count")
+  }
+  guard invocation(prefix + ["records"]) is Read(_, SdrDeviceInfo(DeviceRecords)) else {
+    fail("expected device SDR count")
+  }
+  for args in [["1"], ["sensors", "2"], ["records", "all"]] {
+    let result = Ok(invocation(prefix + args)) catch { error => Err(error) }
+    guard result is Err(_) else { fail("unsupported Device SDR options accepted") }
+  }
+}
+
+///|
 test "CLI parses local SDR captures without BMC options" {
   guard invocation(["-c", "sdr", "readraw", "some sdr.bin"])
     is ReadSdrCapture(path, csv=true) else {
