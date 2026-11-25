@@ -70,6 +70,7 @@ enum ReadCommand {
   ReportedAcpiPowerState
   SelfTest(chassis~ : Bool)
   ChassisStatus(power_only~ : Bool)
+  ChassisCapabilities
   PowerControl(String)
   PowerOnHours
   Identify(String)
@@ -583,6 +584,8 @@ fn invocation(args : Array[String]) -> Invocation raise {
       ["event"] => SdrMetadataList(EventOnly(extended=false))
       _ => raise CliError("unsupported read command; see -h")
     }
+  } else if command.length() == 2 && command[0] == "chassis" && command[1] == "capabilities" {
+    ChassisCapabilities
   } else if command.length() >= 2 &&
     command[0] == "chassis" &&
     command[1] == "identify" {
@@ -690,6 +693,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | ReportedAcpiPowerState
     | SelfTest(_)
     | ChassisStatus(_)
+    | ChassisCapabilities
     | PowerControl(_)
     | PowerOnHours
     | Identify(_)

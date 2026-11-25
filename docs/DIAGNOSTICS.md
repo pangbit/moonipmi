@@ -19,11 +19,21 @@ Capabilities retain the flags and FRU/SDR/SEL/system-management addresses plus t
 optional bridge address. Addresses are metadata, never destinations to follow.
 Restart cause/channel are numeric; `restart.description()` names known causes and
 returns `None` for reserved values. Known descriptions match ipmitool 1.8.19. Each request has the client's exchange deadline.
-No power, reset, boot, identify or front-panel controls are exposed.
+None of the reads described here issues a power, reset, boot, identify or front-panel control.
 
 能力结果保留标志、FRU/SDR/SEL/系统管理地址及可选桥接地址；地址仅作元数据，不自动访问。
 重启原因和通道保留数值，`restart.description()` 返回与 ipmitool 1.8.19 一致的已知描述，保留值返回 `None`。
-每次请求沿用客户端交换超时。不提供电源、复位、启动、指示灯或前面板控制。
+每次请求沿用客户端交换超时。本节的读取不会发送电源、复位、启动、定位或前面板控制。
+
+`chassis capabilities` shows the result of one `00/00` Get Chassis Capabilities
+command (§28.1). It treats flags as declarations, not current conditions. Raw
+addresses stay visible; zero is unspecified, malformed encodings are not
+guessed, and an omitted optional bridge address is not presented as a returned
+value. The command does not contact or route to any listed address. In-memory
+verification: `python3 tools/chassis_capabilities_check.py`.
+
+`chassis capabilities` 仅显示能力声明和地址元数据，不代表当前状态。保留原始地址，区分
+零、异常编码和省略的桥接字段，不向所报告的地址发送请求。
 
 Stored self-test results and the power-on counter are now available alongside
 these chassis reads; see [management status](MANAGEMENT.md) for API examples,

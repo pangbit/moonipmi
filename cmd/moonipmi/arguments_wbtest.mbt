@@ -194,6 +194,21 @@ test "CLI FRU busy restart requires one explicit nonreserved device ID" {
 }
 
 ///|
+test "CLI chassis capabilities has a separate read without destination or setters" {
+  let opts = ["-E", "-Hfixture.invalid", "-Ufixture"]
+  guard invocation(opts + ["chassis", "capabilities"]) is Read(_, ChassisCapabilities) else {
+    fail("expected exactly the capabilities read")
+  }
+  for args in [
+    ["chassis", "capabilities", "0x20"],
+    ["chassis", "capabilities", "set"], ["chassis", "set-capabilities"],
+  ] {
+    let result = Ok(invocation(opts + args)) catch { e => Err(e) }
+    guard result is Err(_) else { fail("unexpected chassis capabilities invocation") }
+  }
+}
+
+///|
 test "CLI distinguishes MC and chassis stored self-test reads" {
   let prefix = ["-E", "-H127.0.0.1", "-Utester"]
   for name in ["mc", "bmc", "chassis"] {

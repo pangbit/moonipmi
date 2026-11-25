@@ -15,6 +15,7 @@ let usage : String =
   #|       moonipmi [options] mc watchdog get
   #|       moonipmi [options] mc selftest | chassis selftest
   #|       moonipmi [options] chassis status
+  #|       moonipmi [options] chassis capabilities
   #|       moonipmi [options] chassis power status | power status
   #|       moonipmi [options] chassis power <action> | power <action>
   #|       moonipmi [options] chassis poh
@@ -283,6 +284,8 @@ async fn run_cli() -> Int32 {
             @ipmi.SessionSelector::Handle((handle & 255).reinterpret_as_int()),
             options.csv,
           )
+        (ChassisCapabilities, _) =>
+          @stdio.stdout.write(chassis_capabilities_text(client.chassis_capabilities()))
         (ChassisStatus(power_only~), _) =>
           @stdio.stdout.write(
             chassis_text(
