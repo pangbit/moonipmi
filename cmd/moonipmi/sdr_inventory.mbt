@@ -26,15 +26,65 @@ fn sdr_locator_row(record : @ipmi.SdrRecord, csv~ : Bool) -> String raise {
 }
 
 ///|
+priv struct SdrEntitySelector {
+  id : Int32
+  instance : Int32
+}
+
+///|
+fn sdr_entity_selector(text : String) -> SdrEntitySelector raise {
+  let decimal = fn(digits : StringView, maximum : Int32) -> Int32 raise {
+    guard !digits.is_empty() && digits.all(c => c >= '0' && c <= '9') else {
+      raise CliError("expected a decimal SDR entity ID or ID.instance")
+    }
+    let value = @string.parse_int(digits, base=10) catch {
+      _ => raise CliError("SDR entity selector out of range")
+    }
+    guard value <= maximum else {
+      raise CliError("SDR entity selector out of range")
+    }
+    value
+  }
+  // Instance 127 selects every instance, as when the instance is omitted.
+  match text.split_once(".") {
+    Some((id, instance)) =>
+      { id: decimal(id, 255), instance: decimal(instance, 127), }
+    None => { id: decimal(text[:], 255), instance: 127, }
+  }
+}
+
+///|
+fn SdrEntitySelector::matches(
+  self : SdrEntitySelector,
+  record : @ipmi.SdrRecord,
+) -> Bool raise {
+  let offset = match record.record_type {
+    1 | 2 | 3 => 3
+    0x10 | 0x11 | 0x12 => 7
+    _ => return false
+  }
+  let data = record.data
+  guard data.length() > offset + 1 else {
+    raise CliError("truncated SDR entity")
+  }
+  data[offset].to_int() == self.id &&
+  (self.instance == 127 || (data[offset + 1].to_int() & 0x7f) == self.instance)
+}
+
+///|
 async fn sdr_inventory_rows(
   records : Array[@ipmi.SdrRecord],
   type_id : Int32?,
   read_sensor : async (@ipmi.SdrSensor) -> @ipmi.SensorReading,
   csv~ : Bool,
+  entity~ : SdrEntitySelector? = None,
 ) -> String {
   let rows = []
   for record in records {
     if type_id is Some(_) && record.sensor_type() != type_id {
+      continue
+    }
+    if entity is Some(selector) && !selector.matches(record) {
       continue
     }
     match record.record_type {
@@ -62,6 +112,7 @@ async fn run_sdr_inventory(
   client : @ipmi.Client,
   type_id : Int32?,
   csv~ : Bool,
+  entity~ : SdrEntitySelector? = None,
 ) -> Unit {
   let rows = @async.with_timeout(10000, async fn() {
     sdr_inventory_rows(
@@ -69,6 +120,7 @@ async fn run_sdr_inventory(
       type_id,
       async fn(sensor) { client.read_sensor(sensor) },
       csv~,
+      entity~,
     )
   })
   @stdio.stdout.write(rows)

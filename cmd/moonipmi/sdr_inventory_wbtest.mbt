@@ -108,3 +108,95 @@ test "SDR elist fru preserves locator aliases and emits only FRU metadata" {
     assert_eq(sdr_metadata_rows([sensor, other], filter, csv=options.csv), "")
   }
 }
+
+///|
+async test "SDR entity follows local ID and instance before reading sensors" {
+  let records = [
+    @ipmi.decode_sdr_record(
+      b"\x01\x00\x51\x11\x15\x20\x0a\x80\x00\x00\x10\x00\x0a\x01\x00\xcaBay module",
+    ),
+    type_test_record(1, 4, 0x30, b"Other fan", entity=7, instance=2),
+    type_test_record(1, 4, 0x36, b"Bay fan", entity=10, instance=0x82),
+    @ipmi.decode_sdr_record(
+      b"\x03\x00\x51\x11\x15\x20\x0b\x80\x00\x00\x10\x00\x0a\x02\x00\xcaBay module",
+    ),
+    type_test_record(3, 4, 0x39, b"Bay alarm", entity=10, instance=2),
+    @ipmi.decode_sdr_record(
+      b"\x06\x00\x51\x11\x16\x20\x0b\x80\x00\x00\x10\x00\x0a\x82\x00\xcbShelf right",
+    ),
+  ]
+  let reads = []
+  let read_sensor = async fn(sensor : @ipmi.SdrSensor) {
+    @async.pause()
+    reads.push(sensor.number)
+    @ipmi.ReadCommand::GetSensorReading(sensor.number)
+    .decode(b"\x81\x14\x6b\x20\x00\x2d\x00\x14\xc0\x00\x00\xdf", 0)
+    .sensor_reading()
+  }
+  let prefix = ["-E", "-Hfixture.invalid", "-Ufixture"]
+  let matched = "Bay fan,1200,RPM,ok\nBay module,00h,ns,10.2\nBay alarm,39h,ns,10.2,Event-Only\nShelf right,00h,ns,10.2\n"
+  let text = "Bay fan          | 36h | ok  | 10.2 | 1200 RPM\n" +
+    "Bay module       | 00h | ns  | 10.2 | Logical FRU @0Bh\n" +
+    "Bay alarm        | 39h | ns  | 10.2 | Event-Only\n" +
+    "Shelf right      | 00h | ns  | 10.2 | Logical FRU @0Bh\n"
+  let all_slots = "Bay module,00h,ns,10.1\n" + matched
+  for
+    (selector, use_csv, expected, numbers) in [
+      ("10.2", false, text, [b'\x36']),
+      ("10.2", true, matched, [b'\x36']),
+      ("010.002", true, matched, [b'\x36']),
+      ("10", true, all_slots, [b'\x36']),
+      ("10.127", true, all_slots, [b'\x36']),
+      ("10.1", true, "Bay module,00h,ns,10.1\n", []),
+      ("11.2", true, "", []),
+    ] {
+    let flags = if use_csv { ["-c"] } else { [] }
+    guard invocation(prefix + flags + ["sdr", "entity", selector])
+      is Read(options, SdrEntity(filter)) else {
+      fail("expected entity inventory")
+    }
+    assert_eq(
+      sdr_inventory_rows(
+        records,
+        None,
+        read_sensor,
+        csv=options.csv,
+        entity=Some(filter),
+      ),
+      expected,
+    )
+    assert_eq(reads, numbers)
+    reads.clear()
+  }
+}
+
+///|
+test "SDR entity rejects invalid selectors before session setup" {
+  let prefix = ["-E", "-Hfixture.invalid", "-Ufixture", "sdr", "entity"]
+  for
+    args in [
+      [],
+      ["10", "20"],
+      [""],
+      ["-1"],
+      ["256"],
+      ["10.128"],
+      ["10.-1"],
+      ["10."],
+      [".1"],
+      ["10.1.2"],
+      ["0x0a"],
+      ["10.1 "],
+      ["１０.１"],
+      ["9999999999999999999"],
+    ] {
+    let rejected = try {
+      ignore(invocation(prefix + args))
+      false
+    } catch {
+      CliError(_) => true
+      other => raise other
+    }
+    assert_true(rejected)
+  }
+}

@@ -101,7 +101,7 @@ Do not silently rerun an inconsistent snapshot.
 ## Restricted SDR and sensor CLI / 受限 SDR 与传感器 CLI
 
 `cmd/moonipmi` supports `sdr info`, `sdr list [all|full|compact|event]`,
-`sdr elist [all|full|compact|event|fru]`, `sdr type [name]`, `sensor list` and `sensor reading <id>...`. `sdr info` uses one repository-info request and
+`sdr elist [all|full|compact|event|fru]`, `sdr type [name]`, `sdr entity <id>[.<instance>]`, `sensor list` and `sensor reading <id>...`. `sdr info` uses one repository-info request and
 prints all reference fields, including free-space sentinels, operation flags and
 capability-dependent timestamps. List commands validate up to 64 repository records
 and acquire the selected readings before writing output, within a 10-second overall
@@ -135,6 +135,14 @@ An empty repository produces no rows and exits successfully.
 `sdr elist fru` selects only FRU locator records in repository order, including
 aliases. Text includes the logical FRU ID; CSV ends with entity ID and instance.
 The command reads SDR metadata only, never sensors or FRU images.
+
+`sdr entity 10.1` filters the same inventory to one SDR entity instance before
+reading a sensor. The decimal entity ID is 0–255; an omitted instance or 127
+selects all its instances, and explicit instances are 0–126. Matching Full and
+Compact sensors are read in repository order within the existing inventory limits.
+Event-only records and locators remain metadata; FRU images are never read.
+Both extended text and `-c` CSV retain locator aliases. An empty match is successful
+with no rows. This identifies a slot, not which part owned a past SEL event.
 
 This command saves the listing using the CLI's usual host, user and environment password.
 
@@ -175,7 +183,7 @@ transport errors remain fail-closed and extra reading bytes are a strict local
 boundary. Empty repositories return no rows and are never rebuilt, deliberately
 avoiding ipmitool 1.8.19's rebuild attempt.
 
-`cmd/moonipmi` 支持 `sdr info`、`sdr list [all|full|compact|event]`、`sdr elist [all|full|compact|event|fru]`、`sdr type [name]`、`sensor list` 与
+`cmd/moonipmi` 支持 `sdr info`、`sdr list [all|full|compact|event]`、`sdr elist [all|full|compact|event|fru]`、`sdr type [name]`、`sdr entity <id>[.<instance>]`、`sensor list` 与
 `sensor reading <id>...`。`sdr info` 单次读取并输出全部参考字段，包括空间特殊值、操作位和
 依赖能力的时间戳。清单命令在 10 秒内验证完整仓库（最多 64 条记录）并读取所选传感器，再输出结果。
 仓库、路由或换算失败时不输出半份清单。读取 Full/Compact 传感器要求 owner=`0x20`、channel=0、
@@ -199,6 +207,11 @@ Full 和 Compact 传感器需要读数。文本列出通用设备地址、逻辑
 `sdr elist fru` 仅读取 SDR 元数据，按仓库顺序列出 FRU 定位记录及别名，不读取传感器或 FRU 镜像。
 文本包含逻辑 FRU ID，CSV 末列为实体 ID 和实例。
 
+`sdr entity 10.1` 先按 SDR 槽位过滤，再按仓库顺序读取命中的 Full/Compact 传感器。
+实体 ID 为十进制 0–255，实例取 0–126；省略或填 127 时匹配该实体全部实例。
+Event-Only 和定位条目仅显示元数据，不读取 FRU 镜像；文本和 CSV 保留定位别名。
+没有匹配项时不输出并成功退出。该命令只定位槽位，不推断历史 SEL 事件归属。
+
 `sdr list event` 和 `sdr elist event` 选择类型 `0x03`，按仓库顺序仅读取 Event-Only 记录元数据。
 短表显示名称、`Event-Only` 和 `ns`。扩展文本和 `-c` CSV 还显示传感器编号、实体 ID 和实例。
 记录没有名称时，名称列留空。
@@ -221,6 +234,12 @@ Full 或 Compact 传感器读一次，Event-Only 行只取元数据。默认输�
 停扫读数不输出记录，可读 Full 离散传感器输出参考诊断但不改变成功退出。完成码失败和 Full 短读按参考
 跳过；传输错误仍中止，多余读数字节为严格本地边界。空仓库不输出记录且绝不重建，有意不执行
 ipmitool 1.8.19 的重建路径。
+
+Reproduce the entity-selection checks on synthetic records, without a BMC: 用合成记录复验实体筛选，无需连接 BMC：
+
+```sh
+moon test cmd/moonipmi --target native --deny-warn --frozen --filter 'SDR entity*'
+```
 
 ## Actual ipmitool comparison / 实际 ipmitool 对照
 

@@ -4,6 +4,8 @@ fn type_test_record(
   sensor_type : Byte,
   number : Byte,
   name : Bytes,
+  entity~ : Byte = 7,
+  instance~ : Byte = 1,
 ) -> @ipmi.SdrRecord raise {
   let id_offset = match kind {
     1 => 42
@@ -14,8 +16,8 @@ fn type_test_record(
   let body : Array[Byte] = Array::make(id_offset, 0)
   body[0] = 0x20
   body[2] = number
-  body[3] = 7
-  body[4] = 1
+  body[3] = entity
+  body[4] = instance
   if kind == 3 {
     body[5] = sensor_type
     body[6] = 0x6f

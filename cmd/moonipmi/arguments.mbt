@@ -52,6 +52,7 @@ enum ReadCommand {
   Identify(String)
   SdrInfo
   SdrType(String?)
+  SdrEntity(SdrEntitySelector)
   SdrMetadataList(SdrMetadataFilter)
   SdrList(SdrFilter)
   SdrExtendedList(SdrFilter)
@@ -341,6 +342,13 @@ fn invocation(args : Array[String]) -> Invocation raise {
     SdrType(command.get(2))
   } else if command.length() >= 2 &&
     command[0] == "sdr" &&
+    command[1] == "entity" {
+    guard command.length() == 3 else {
+      raise CliError("sdr entity requires one decimal ID or ID.instance")
+    }
+    SdrEntity(sdr_entity_selector(command[2]))
+  } else if command.length() >= 2 &&
+    command[0] == "sdr" &&
     command[1] == "elist" {
     match command[2:] {
       [] => SdrExtendedList(Sensors)
@@ -467,6 +475,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | Identify(_)
     | SdrInfo
     | SdrType(_)
+    | SdrEntity(_)
     | SdrMetadataList(_)
     | SdrList(_)
     | SdrExtendedList(_)
