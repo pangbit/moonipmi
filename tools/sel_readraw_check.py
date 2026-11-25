@@ -208,6 +208,20 @@ def main():
               "Event Data       : f71405" in boot.stdout and
               all(row.hex() in boot.stdout for row in boot_records) and "Restart Cause" not in boot.stdout,
               boot)
+        watchdog_prefix = raw[:10] + b"\x23\x36\x6f"
+        reports = [watchdog_prefix + body for body in (
+            b"\xc8\x23\x12", b"\xc1\xa4\x12", b"\xc0\xff\x12",
+            b"\x88\x23\x12", b"\xc4\x23\x12",
+        )]
+        watchdog = run(make("watchdog-2-history.bin", b"".join(reports)))
+        check((watchdog.returncode, watchdog.stderr) == (0, "") and
+              [line for line in watchdog.stdout.splitlines() if line.startswith("Watchdog ")] ==
+              ["Watchdog Interrupt: NMI (0x2)", "Watchdog Timer Use: loading the OS (0x3)",
+               "Watchdog Interrupt: unrecognized (0xa)", "Watchdog Timer Use: system-management software or OS (0x4)",
+               "Watchdog Interrupt: unspecified (0xf)", "Watchdog Timer Use: unspecified (0xf)"] and
+              watchdog.stdout.count("Description      : Watchdog timer interrupt reported") == 2 and
+              "Description      : Watchdog hard reset reported" in watchdog.stdout and
+              all(row.hex() in watchdog.stdout for row in reports), watchdog)
         empty = run(make("empty.bin", b""))
         check((empty.returncode, empty.stdout, empty.stderr) == (0, "", "SEL capture is empty\n"), empty)
         limit = run(make("maximum.bin", raw * 4096), "-c")
@@ -229,7 +243,7 @@ def main():
             result = run(path, *options)
             check(result.returncode == 1 and not result.stdout and expected in result.stderr, result)
         assert capture.read_bytes() == raw + opaque
-    print("Passed 28 native SEL file cases; no credentials, BMC connection, or file modification.")
+    print("Passed 29 native SEL file cases; no credentials, BMC connection, or file modification.")
 
 
 if __name__ == "__main__":

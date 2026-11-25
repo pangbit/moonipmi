@@ -457,6 +457,17 @@ fn sel_get_text(record : @ipmi.SelRecord, csv : Bool) -> Bytes raise {
     if event.logged_sel_fill_percent() is Some(percent) {
       sel_text(output, "Logged SEL fill  : \{percent.to_int()}%\n")
     }
+    if event.watchdog2_context() is Some(context) {
+      let interrupt = context.interrupt_label().unwrap_or("unrecognized")
+      let timer_use = context.timer_use_label().unwrap_or("unrecognized")
+      let interrupt_raw = sensor_hex(context.interrupt_code.to_int(), 1)
+      let use_raw = sensor_hex(context.timer_use_code.to_int(), 1)
+      sel_text(
+        output,
+        "Watchdog Interrupt: \{interrupt} (0x\{interrupt_raw})\n",
+      )
+      sel_text(output, "Watchdog Timer Use: \{timer_use} (0x\{use_raw})\n")
+    }
   }
   Bytes::from_array(output)
 }

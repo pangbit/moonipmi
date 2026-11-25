@@ -310,6 +310,15 @@ or installation of a guest virtual machine.
 启动/重启开始、引导错误、宿主 OS 或虚拟化管理程序安装的类别表独立，只解释已记录类别。
 附加重启字节保留原样，不能据此确认当前启动介质、当前重启原因或虚拟机来宾安装。
 
+Watchdog 2 (`0x23/0x6F`) decodes recorded expiry, action and interrupt
+categories. A standard, explicitly tagged Event Data 2 field supplies
+independent interrupt and timer-use codes; an unknown nibble remains raw.
+OEM payloads are not interpreted. The historical event does not probe,
+reset or describe the current watchdog configuration.
+
+Watchdog 2 历史事件可显示到期、动作和中断类别。只解释明确标记的标准 Event Data 2 的
+中断和计时器用途，未知半字节保留原值；不解释厂商载荷、不查询或改变当前看门狗。
+
 默认最多 256 条、整体 10 秒；范围为 1..4096 条（每条 16 字节）与 1..60000 毫秒。
 读取前先检查记录数。完整记录使用零预留 ID，不执行预留、清除、删除、添加、修复或改时间。
 空仓库返回空数组。检查记录身份、重复 ID、长度、数量，以及结束时的信息计数/添加/删除时间。

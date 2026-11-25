@@ -1423,6 +1423,7 @@ pub fn SelEvent::psu_configuration_issue(Self) -> SelPsuConfigurationIssue?
 pub fn SelEvent::threshold_description(Self) -> String?
 pub fn SelEvent::threshold_samples(Self) -> SelThresholdSamples?
 pub fn SelEvent::to_repr(Self) -> @debug.Repr
+pub fn SelEvent::watchdog2_context(Self) -> SelWatchdogContext?
 
 #derive(Eq, @debug.Debug)
 pub struct SelGenericEventContext {
@@ -1497,6 +1498,17 @@ pub(all) enum SelTime {
 pub fn SelTime::equal(Self, Self) -> Bool
 pub fn SelTime::not_equal(Self, Self) -> Bool
 pub fn SelTime::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct SelWatchdogContext {
+  interrupt_code : Byte
+  timer_use_code : Byte
+}
+pub fn SelWatchdogContext::equal(Self, Self) -> Bool
+pub fn SelWatchdogContext::interrupt_label(Self) -> String?
+pub fn SelWatchdogContext::not_equal(Self, Self) -> Bool
+pub fn SelWatchdogContext::timer_use_label(Self) -> String?
+pub fn SelWatchdogContext::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct SelfTestResult {

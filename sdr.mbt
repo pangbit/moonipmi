@@ -531,6 +531,8 @@ pub fn SdrSensor::discrete_state_name(
     self.sensor_type >= 0x1d &&
     self.sensor_type <= 0x1f {
     boot_event_description(self.sensor_type, offset)
+  } else if self.event_type == 0x6f && self.sensor_type == 0x23 {
+    watchdog2_event_description(offset)
   } else if self.record_type == 2 && self.event_type == 0x6f {
     match self.sensor_type {
       0x0d => drive_slot_state_description(offset)
