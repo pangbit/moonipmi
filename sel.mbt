@@ -216,6 +216,48 @@ fn threshold_event_description(offset : Int32) -> String? {
 }
 
 ///|
+// IPMI v2.0 rev. 1.1 Table 42-2, generic discrete types 0x02-0x0c.
+// These labels describe the recorded state, not the overall device health.
+let generic_discrete_labels : Array[Array[String]] = [
+  ["Usage: idle", "Usage: active", "Usage: busy"],
+  ["State: clear", "State: active"],
+  ["Failure prediction: clear", "Failure prediction: active"],
+  ["Below or at limit", "Above limit"],
+  ["Meets performance target", "Below performance target"],
+  [
+    "Severity: normal", "Severity: normal to noncritical", "Severity: rose to critical",
+    "Severity: rose to unrecoverable", "Severity: fell to noncritical",
+    "Severity: unrecoverable to critical", "Severity: unrecoverable", "Severity: monitor",
+    "Severity: informational",
+  ],
+  ["Device Absent", "Device Present"],
+  ["Device Disabled", "Device Enabled"],
+  [
+    "Operation: running", "Operation: testing", "Operation: powered off", "Operation: online",
+    "Operation: offline", "Operation: not on duty", "Operation: degraded",
+    "Operation: saving power", "Operation: installation error",
+  ],
+  [
+    "Redundancy: full", "Redundancy: lost", "Redundancy: partial",
+    "No redundancy: sufficient resources after loss", "No redundancy: minimum resources restored",
+    "No redundancy: insufficient resources", "Redundancy: degraded from fully redundant",
+    "Redundancy: partially restored",
+  ],
+  ["ACPI D0", "ACPI D1", "ACPI D2", "ACPI D3"],
+]
+
+///|
+fn generic_discrete_description(event_type : Int32, offset : Int32) -> String? {
+  guard event_type >= 2 && event_type <= 0x0c else { return None }
+  let names = generic_discrete_labels[event_type - 2]
+  if offset >= 0 && offset < names.length() {
+    Some(names[offset])
+  } else {
+    None
+  }
+}
+
+///|
 fn entity_presence_description(offset : Int32) -> String? {
   match offset {
     0 => Some("Present")
@@ -226,14 +268,16 @@ fn entity_presence_description(offset : Int32) -> String? {
 }
 
 ///|
-/// Describe supported Physical Security and Entity Presence sensor-specific events.
+/// Describe standard generic discrete states and selected sensor-specific events.
+/// Direction and any optional Event Data 2/3 are separate from the base state.
 pub fn SelEvent::discrete_description(self : SelEvent) -> String? {
-  if self.revision != 4 ||
-    self.event_type != 0x6f ||
-    self.event_data.length() != 3 {
+  if self.revision != 4 || self.event_data.length() != 3 {
     return None
   }
   let offset = self.event_data[0].to_int() & 15
+  if self.event_type != 0x6f {
+    return generic_discrete_description(self.event_type, offset)
+  }
   if self.sensor_type == 0x25 {
     return entity_presence_description(offset)
   }

@@ -159,7 +159,7 @@ test "SEL clock time decodes four little-endian bytes and rejects failed reads" 
 }
 
 ///|
-test "SEL generic discrete descriptions stay within defined Physical Security offsets" {
+test "SEL sensor-specific descriptions stay within defined Physical Security offsets" {
   let event : SelEvent = {
     timestamp: 0,
     generator_id: 0x20,
@@ -193,4 +193,62 @@ test "SEL generic discrete descriptions stay within defined Physical Security of
     SelEvent::{ ..event, event_data: b"\x07\x00\x00", }.discrete_description(),
     None,
   )
+}
+
+///|
+test "SEL and SDR decode only defined generic discrete offsets" {
+  let sensor = full_sensor_test()
+  let event : SelEvent = {
+    timestamp: 0,
+    generator_id: 0x20,
+    revision: 4,
+    sensor_type: 8,
+    sensor_number: 0x31,
+    event_type: 2,
+    deassertion: true,
+    event_data: b"\x00\x00\x00",
+  }
+  for i, limit in [3, 2, 2, 2, 2, 9, 2, 2, 9, 8, 4] {
+    let event_type = i + 2
+    let candidate = { ..sensor, event_type, }
+    for offset in 0..<16 {
+      let record = SelEvent::{
+        ..event,
+        event_type,
+        event_data: Bytes::from_array([byte(0x80 | offset), 0x25, 0x09]),
+      }
+      let text = record.discrete_description()
+      assert_eq(text is Some(_), offset < limit)
+      assert_eq(candidate.discrete_state_name(offset), text)
+      assert_eq(
+        SelEvent::{ ..record, revision: 3, }.discrete_description(),
+        None,
+      )
+    }
+    assert_eq(candidate.discrete_state_name(-1), None)
+  }
+  for
+    (event_type, offset, expected) in [
+      (2, 2, "Usage: busy"),
+      (3, 1, "State: active"),
+      (4, 0, "Failure prediction: clear"),
+      (5, 0, "Below or at limit"),
+      (6, 1, "Below performance target"),
+      (7, 5, "Severity: unrecoverable to critical"),
+      (8, 1, "Device Present"),
+      (9, 0, "Device Disabled"),
+      (10, 6, "Operation: degraded"),
+      (11, 6, "Redundancy: degraded from fully redundant"),
+      (12, 3, "ACPI D3"),
+    ] {
+    let record = SelEvent::{
+      ..event,
+      event_type,
+      event_data: Bytes::from_array([byte(offset), 0, 0]),
+    }
+    assert_eq(record.discrete_description(), Some(expected))
+  }
+  for event_type in [0, 1, 13, 0x70, 0x7f] {
+    assert_eq(SelEvent::{ ..event, event_type, }.discrete_description(), None)
+  }
 }

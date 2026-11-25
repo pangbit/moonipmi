@@ -246,8 +246,8 @@ fields before writing stdout. Allocation completion failures therefore produce
 no base-info output, unlike the reference's already-printed prefix. `sel list`
 buffers the bounded traversal and its final repository consistency check. It
 supports revision-4 threshold transitions without auxiliary threshold data,
-all defined Physical Security offsets, raw timestamped/non-timestamped OEM
-layouts and both text and `-c` CSV. Unsupported revisions, event meanings,
+standard generic discrete codes `0x02..0x0C`, all defined Physical Security
+offsets, raw timestamped/non-timestamped OEM layouts and both text and `-c` CSV. Unsupported revisions, event meanings,
 auxiliary data and Linux panic records fail without partial output. An empty
 repository prints `SEL has no entries` to stderr and exits successfully.
 
@@ -263,7 +263,11 @@ current SDR. With no unambiguous match the numeric identity remains. This is
 current metadata, not a historical part identity; there are no live sensor
 values or FRU reads. Incomplete SDR acquisition (including more than 64 SDRs)
 is an error, not a partial selection. Basic `sel list` does not query SDR. Standard Entity
-Presence events are described in either mode. Replay the labels in memory:
+Presence events are described in either mode. Generic labels use the base
+offset from [IPMI v2.0 rev. 1.1 E7 Table 42-2](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf),
+not optional auxiliary values or present health. Unsupported offsets are not
+guessed; `sel get` and `sel readraw` retain the complete original bytes.
+Replay the labels in memory:
 `python3 tools/sel_label_check.py`.
 
 `sel get <id>` issues one Get SEL Entry for an exact ID in 1..65534. It checks
@@ -313,8 +317,8 @@ byte/word 访问沿用有界整仓读取；不支持的编码和畸形区域在 
 `sel` 与 `sel info` 输出全部基础字段，包括计算的百分比、能力时间和支持命令文本。
 声明分配能力时，还通过只读 `0a/41` 获取全部五个分配字段，然后才写 stdout；分配完成码失败时
 不输出基本信息，与参考已输出的前缀不同。`sel list` 缓存有界遍历及最终仓库一致性检查，
-支持无附加阈值数据的 revision-4 阈值转换、全部已定义 Physical Security 偏移、带/不带时间戳的
-原始 OEM 布局及文本/`-c` CSV。不支持的版本、事件语义、附加数据和 Linux panic 记录均不输出部分清单。
+支持无附加阈值数据的 revision-4 阈值转换、通用离散 0x02..0x0C、全部已定义 Physical Security
+偏移、带/不带时间戳的原始 OEM 布局及文本/`-c` CSV。不支持的版本、事件语义、附加数据和 Linux panic 记录均不输出部分清单。
 空仓库在 stderr 输出 `SEL has no entries`，成功退出。
 
 `sel list first N` 只读取所选前缀；`sel list last N` 校验完整遍历后输出尾部。

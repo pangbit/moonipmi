@@ -66,8 +66,8 @@ The pure SDK entry is `decode_sdr_capture`. Pass the native CLI to
   distinct. Disabling event messages alone does not invalidate a reading.
 - `state.threshold_status()` groups threshold severity as `ok`, `nc`, `cr`, `nr`,
   while retaining the complete mask. `sensor.discrete_state_name(bit_offset)` names
-  common device-presence, chassis-intrusion and power-supply events; unknown
-  event types or offsets return `None`. A discrete mask is not overall health.
+  the defined generic discrete offsets plus common chassis-intrusion and
+  power-supply events; unknown event types or offsets return `None`. A discrete mask is not overall health.
 - `sensor.unit()` covers temperature, voltage, current, power/energy, airflow,
   RPM, frequency and time units, with percentage, modifier and rate metadata.
   Unknown/reserved codes return `None` and preserve their numeric metadata.
@@ -88,7 +88,7 @@ The pure SDK entry is `decode_sdr_capture`. Pass the native CLI to
   `engineering_value` 可单独换算；`linear_value` 仍只处理线性。无效定义域、溢出和指数下溢
   不会产生读数；Compact、离散及不可用内容不伪造模拟量，动态/OEM 换算因子未实现。
 - 状态保留六位阈值或十五位离散掩码；缺少状态不等于正常，可选离散高字节缺失按零处理。
-  不可用与停扫分开，只有事件消息关闭仍可读。阈值严重度保留完整掩码；常见存在、入侵、电源事件
+  不可用与停扫分开，只有事件消息关闭仍可读。阈值严重度保留完整掩码；通用离散偏移以及常见入侵、电源事件
   可查询名称，未知返回 `None`。离散状态不能直接等同整体健康。
 - 单位支持常见温度、电压、电流、功率/能量、风量、RPM、频率和时间，以及百分比、修饰/速率。
   未知/保留单位返回 `None`，保留数值元数据。

@@ -491,18 +491,8 @@ pub fn SdrSensor::discrete_state_name(
   if self.event_type == 0x01 &&
     (self.record_type == 2 || self.analog_format == 3) {
     threshold_event_description(offset)
-  } else if self.event_type == 0x08 {
-    match offset {
-      0 => Some("Device Absent")
-      1 => Some("Device Present")
-      _ => None
-    }
-  } else if self.event_type == 0x09 {
-    match offset {
-      0 => Some("Device Disabled")
-      1 => Some("Device Enabled")
-      _ => None
-    }
+  } else if self.event_type >= 2 && self.event_type <= 0x0c {
+    generic_discrete_description(self.event_type, offset)
   } else if self.event_type == 0x6f && self.sensor_type == 0x05 {
     let names = [
       "General Chassis intrusion", "Drive Bay intrusion", "I/O Card area intrusion",

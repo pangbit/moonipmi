@@ -17,6 +17,8 @@ def main():
     event = bytes.fromhex(json.loads((EXAMPLE / "saved_inventory_sel.json").read_text())["original"][0])
     raw = b"\x21\x00" + event[2:]
     opaque = b"\x17\x00\xf0" + event[3:]
+    generic = raw[:10] + b"\x08\x31\x8b\x86\x25\x09"
+    reserved = generic[:13] + b"\x88" + generic[14:]
     raw_rows = "0x0021,0x02," + raw.hex() + "\n0x0017,0xf0," + opaque.hex() + "\n"
 
     with tempfile.TemporaryDirectory(prefix="moonipmi-sel-readraw-") as tmp:
@@ -46,6 +48,11 @@ def main():
         repeated = run(make("repeats.bin", raw + opaque + raw), "-c")
         check((repeated.returncode, repeated.stderr, repeated.stdout) ==
               (0, "", raw_rows + raw_rows.splitlines()[0] + "\n"), repeated)
+        generic_read = run(make("generic-and-unknown.bin", generic + reserved))
+        check((generic_read.returncode, generic_read.stderr) == (0, "") and
+              generic_read.stdout.count("Description      : Redundancy: degraded from fully redundant") == 1 and
+              generic_read.stdout.count("Event Direction  : Deasserted") == 2 and
+              generic.hex() in generic_read.stdout and reserved.hex() in generic_read.stdout, generic_read)
         empty = run(make("empty.bin", b""))
         check((empty.returncode, empty.stdout, empty.stderr) == (0, "", "SEL capture is empty\n"), empty)
         limit = run(make("maximum.bin", raw * 4096), "-c")
@@ -67,7 +74,7 @@ def main():
             result = run(path, *options)
             check(result.returncode == 1 and not result.stdout and expected in result.stderr, result)
         assert capture.read_bytes() == raw + opaque
-    print("Passed 12 native SEL file cases; no credentials, BMC connection, or file modification.")
+    print("Passed 13 native SEL file cases; no credentials, BMC connection, or file modification.")
 
 
 if __name__ == "__main__":

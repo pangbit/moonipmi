@@ -41,6 +41,7 @@ def main():
     foreign = event[:7] + b"\x22" + event[8:]
     sources = {
         "normal": (event, sdrs),
+        "generic": (event[:10] + b"\x08\x31\x8b\x86\x25\x09", []),
         "duplicate": (event, [*sdrs, duplicate]),
         "opaque": (event, [*sdrs, opaque]),
         "shared": (event, [bytes(shared), *sdrs]),
@@ -91,7 +92,10 @@ def main():
         row, = csv.reader(run("sel elist first 1", "quoted", csv_mode=True).splitlines())
         require(len(row) == 6 and row[3] == 'Entity Presence #0x31 (current SDR: Bay, "A")', "escaped CSV")
         run("sel elist first 1", "over-limit", error="SDR repository exceeds record limit")
-    print("Passed 9 in-memory native SEL-label cases; no live sensor or FRU requests.")
+        generic = run("sel list first 1", "generic")
+        require("Power Supply #0x31 | Redundancy: degraded from fully redundant | Deasserted" in generic,
+                "generic SEL direction and base label")
+    print("Passed 10 in-memory native SEL-label cases; no live sensor or FRU requests.")
 
 
 if __name__ == "__main__":
