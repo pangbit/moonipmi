@@ -259,3 +259,25 @@ async fn run_sdr_readraw(path : String, csv : Bool) -> Unit {
   }
   @stdio.stdout.write(sdr_capture_bytes(records, csv))
 }
+
+///|
+async fn run_sdr_compare_captures(before : String, after : String) -> Unit {
+  let old = read_local_capture(before, 1064960L, "before SDR capture")
+  let current = read_local_capture(after, 1064960L, "after SDR capture")
+  let diff = @ipmi.compare_sdr_captures(old, current)
+  let output = ["Exact matching rows: \{diff.exact_matches}\n"]
+  for
+    (side, records) in [
+      ("before", diff.only_before),
+      ("after", diff.only_after),
+    ] {
+    output.push("Only in \{side} capture: \{records.length()}\n")
+    for row in records {
+      let id = sensor_hex(row.record_id, 4)
+      let kind = sensor_hex(row.record_type, 2)
+      let raw = [ for value in row.captured_bytes() => value.to_hex() ].join("")
+      output.push("  0x\{id} 0x\{kind} \{raw}\n")
+    }
+  }
+  @stdio.stdout.write(output.join(""))
+}

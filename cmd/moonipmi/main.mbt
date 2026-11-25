@@ -39,6 +39,7 @@ let usage : String =
   #|       moonipmi [options] sdr dynamic-thresholds <name>
   #|       moonipmi [options] sdr thresholds <name>
   #|       moonipmi [-c] sdr readraw <file>
+  #|       moonipmi sdr compare-captures <before-file> <after-file>
   #|       moonipmi [options] sensor list
   #|       moonipmi [options] sensor reading <id>...
   #|       moonipmi [options] sensor get <name>
@@ -130,6 +131,10 @@ async fn run_cli() -> Int32 {
     }
     ReadSdrCapture(path, csv~) => {
       run_sdr_readraw(path, csv)
+      0
+    }
+    CompareSdrCaptures(before, after) => {
+      run_sdr_compare_captures(before, after)
       0
     }
     ReadFruImage(path, view) => {

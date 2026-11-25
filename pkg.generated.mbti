@@ -7,6 +7,8 @@ import {
 }
 
 // Values
+pub fn compare_sdr_captures(Bytes, Bytes, max_records? : Int32) -> SdrCaptureDiff raise ProtocolError
+
 pub fn compare_sel_captures(Bytes, Bytes, max_records? : Int32) -> SelCaptureDiff raise ProtocolError
 
 pub fn decode_channel_cipher_suites(Bytes) -> Array[ChannelCipherSuite] raise ProtocolError
@@ -1200,6 +1202,16 @@ pub fn SdrAllocationInfo::not_equal(Self, Self) -> Bool
 pub fn SdrAllocationInfo::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
+pub struct SdrCaptureDiff {
+  exact_matches : Int32
+  only_before : Array[SdrRecord]
+  only_after : Array[SdrRecord]
+}
+pub fn SdrCaptureDiff::equal(Self, Self) -> Bool
+pub fn SdrCaptureDiff::not_equal(Self, Self) -> Bool
+pub fn SdrCaptureDiff::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
 pub(all) enum SdrConfirmationProductId {
   Unspecified
   IgnoreForComparison
@@ -1372,6 +1384,7 @@ pub struct SdrRecord {
   data : Bytes
 }
 pub fn SdrRecord::addressed_entity_association(Self) -> SdrAddressedEntityAssociation? raise ProtocolError
+pub fn SdrRecord::captured_bytes(Self) -> Bytes
 pub fn SdrRecord::equal(Self, Self) -> Bool
 pub fn SdrRecord::event_only_sensor(Self) -> SdrEventOnlySensor? raise ProtocolError
 pub fn SdrRecord::fru_locator(Self) -> SdrFruLocator? raise ProtocolError

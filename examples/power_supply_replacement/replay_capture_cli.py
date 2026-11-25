@@ -243,6 +243,42 @@ def main():
                 [f"0x{int.from_bytes(r[:2], 'little'):04x},0x13,{r[5:].hex()}" for r in confirmations],
                 "controller confirmation view altered raw CSV")
 
+        sdr_compare = ("sdr", "compare-captures")
+        require(run(*sdr_compare, base / "original/sdr.bin", base / "replacement/sdr.bin") ==
+                f"Exact matching rows: {len(sdr_records)}\nOnly in before capture: 0\nOnly in after capture: 0\n",
+                "recorded SDR aliases should remain unchanged, irrespective of separate FRU identity")
+        before_sdr = base / "before inventory.bin"
+        after_sdr = base / "after inventory.bin"
+        locator, alias = [row for row in sdr_records if row[3] == 0x11]
+        changed = alias[:-1] + bytes([alias[-1] ^ 1])
+        opaque = framed_sdr(200, 0xf1, bytes(range(255)))
+        before_sdr.write_bytes(locator + alias + opaque + locator)
+        after_sdr.write_bytes(changed + locator + opaque + changed)
+        sdr_select = (*sdr_compare, before_sdr, after_sdr)
+
+        def raw_sdr_line(row):
+            return f"  0x{int.from_bytes(row[:2], 'little'):04x} 0x{row[3]:02x} {row.hex()}\n"
+
+        require(run(*sdr_select) ==
+                "Exact matching rows: 2\nOnly in before capture: 2\n" +
+                raw_sdr_line(alias) + raw_sdr_line(locator) +
+                "Only in after capture: 2\n" + raw_sdr_line(changed) * 2,
+                "SDR comparison lost a duplicate, framing, or treated record ID as identity")
+        require(before_sdr.read_bytes() == locator + alias + opaque + locator and
+                after_sdr.read_bytes() == changed + locator + opaque + changed,
+                "comparison changed an input file")
+        after_sdr.write_bytes(locator + locator + opaque + alias)
+        require(run(*sdr_select) == "Exact matching rows: 4\nOnly in before capture: 0\nOnly in after capture: 0\n",
+                "SDR comparison depends on matching-row order")
+        after_sdr.write_bytes(opaque[:-1])
+        result = invoke(*sdr_select)
+        require(result.returncode == 1 and not result.stdout and
+                "after SDR capture: SDR capture has an incomplete record body" in result.stderr,
+                "truncated SDR capture produced a partial result")
+        result = invoke("-E", *sdr_select)
+        require(result.returncode == 1 and not result.stdout and "no BMC" in result.stderr,
+                "SDR capture comparison accepted a BMC option")
+
         before_log = base / "before log.bin"
         after_log = base / "after log.bin"
         a = bytes.fromhex(sel_snapshots["original"][0])
@@ -319,6 +355,7 @@ def main():
     print("PASS: seven saved FRU identity comparison cases; no inferred location or replacement.")
     print("PASS: five saved FRU locator cases; raw CSV and conservative local ID labels.")
     print("PASS: five saved SEL capture comparison cases; no inferred event or asset identity.")
+    print("PASS: five saved SDR capture comparison cases; no record ID joined across captures.")
     print("PASS: six saved SDR association records; no endpoints were resolved or used for routing.")
     print("PASS: three saved management controller locators; capabilities are declarations only.")
     print("PASS: three saved generic device locators; no addresses were expanded or contacted.")

@@ -26,6 +26,18 @@ The pure SDK entry is `decode_sdr_capture`. Pass the native CLI to
 保留顺序、重复 ID 和未知记录，不需要凭据或设备。文本可显示保存的名称和本地 FRU ID，
 不表示实时在位或读数；CSV 仅给出记录 ID、类型及原始负载。尾部短记录会拒绝整个文件。
 
+`sdr compare-captures <before-file> <after-file>` compares two independent
+saved captures without a session. It pairs identical complete binary rows
+one-for-one, regardless of their order, and keeps every surplus duplicate
+in its own capture order. Each unmatched row includes the full header and
+body. Neither a shared record ID nor matching names imply device or asset
+identity. Either invalid file prevents all output. The SDK entry is
+`compare_sdr_captures`; `replay_capture_cli.py` also exercises the native CLI.
+
+`sdr compare-captures <before-file> <after-file>` 不建立会话，逐字节核对两份独立 SDR 文件。
+允许相同记录重新排序，未匹配的重复项按各自顺序保留完整头和记录体；不以 ID 或名称推断设备或资产身份，
+任何一个文件不合法则不输出局部结果。
+
 ## API and supported data / API 与支持范围
 
 - `Client.sdr_repository_info()` reads version, count, free space, timestamps and

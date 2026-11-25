@@ -828,6 +828,25 @@ test "CLI compares two SEL captures without BMC options" {
 }
 
 ///|
+test "CLI compares two SDR captures without BMC options" {
+  let command = ["sdr", "compare-captures"]
+  guard invocation(command + ["before inventory.bin", "after.bin"])
+    is CompareSdrCaptures(before, after) else {
+    fail("expected two local SDR files")
+  }
+  assert_eq(before, "before inventory.bin")
+  assert_eq(after, "after.bin")
+  for args in [
+    command, command + ["x", ""], command + ["x", "y", "z"],
+    ["-c"] + command + ["x", "y"], ["-Hfixture.invalid"] + command + ["x", "y"],
+    ["-E"] + command + ["x", "y"],
+  ] {
+    let result = Ok(invocation(args)) catch { e => Err(e) }
+    guard result is Err(_) else { fail("unexpected SDR comparison arguments") }
+  }
+}
+
+///|
 test "CLI parses local SEL captures without BMC options" {
   guard invocation(["-c", "sel", "readraw", "some log.bin"])
     is ReadSelCapture(path, csv=true) else {
