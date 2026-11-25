@@ -884,6 +884,10 @@ test "CLI parses local SDR captures without BMC options" {
     is ReadSavedSensorReading("saved record", "request", "reply") else {
     fail("expected one saved SDR and two logical reading frames")
   }
+  guard invocation(["sdr", "decode-reading", "record", "req", "reply", "factor req", "factor reply"])
+    is ReadSavedSensorReadingWithFactors("record", "req", "reply", "factor req", "factor reply") else {
+    fail("expected a complete optional factor pair")
+  }
   guard invocation(["sdr", "reassemble-device-record", "saved pairs.bin"])
     is ReadDeviceSdrFragments("saved pairs.bin") else {
     fail("expected a captured Device SDR fragment stream")
@@ -903,6 +907,8 @@ test "CLI parses local SDR captures without BMC options" {
       ["-c", "sdr", "threshold-metadata", "x"],
       ["-Hfixture.invalid", "sdr", "threshold-metadata", "x"],
       ["sdr", "decode-reading", "record", "request"],
+      ["sdr", "decode-reading", "record", "request", "reply", "factor-request"],
+      ["sdr", "decode-reading", "record", "request", "reply", "factor-request", ""],
       ["sdr", "decode-reading", "record", "", "reply"],
       ["-c", "sdr", "decode-reading", "record", "request", "reply"],
       ["-Hfixture.invalid", "sdr", "decode-reading", "record", "request", "reply"],

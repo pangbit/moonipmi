@@ -7,6 +7,7 @@ fn saved_reading_record(
   sharing~ : Byte = 0,
   event_type~ : Byte = 1,
   linearization~ : Byte = 0,
+  units_raw~ : Byte = 0,
 ) -> Bytes {
   let last = if compact { 26 } else { 42 }
   let body : FixedArray[Byte] = FixedArray::make(last + 1, 0)
@@ -14,6 +15,7 @@ fn saved_reading_record(
   body[1] = channel_lun
   body[2] = sensor_number
   body[8] = event_type
+  body[15] = units_raw
   body[16] = 1
   if compact {
     body[18] = sharing
@@ -103,6 +105,59 @@ test "saved sensor reading rejects wrong source shape, selectors and reply layou
       ProtocolError(message) => assert_eq(message, expected)
     } noraise {
       _ => fail("mismatched saved sensor exchange accepted")
+    }
+  }
+}
+
+///|
+test "saved sensor reading applies signed dynamic factors only to the matching usable raw byte" {
+  let result = decode_saved_sensor_reading(
+    saved_reading_record(linearization=0x70, units_raw=0x80),
+    b"\x10\x2d\x34",
+    b"\x14\x2d\x00\xfe\x40\xd5",
+  )
+  let factor_reply = b"\x14\x23\x00\x42\xfe\xc5\xff\xc0\x00\x00"
+  let converted = result.with_saved_factors(b"\x10\x23\x34\xfe", factor_reply)
+  assert_eq(converted.value, 3.0)
+  assert_eq(converted.factors.next_reading, 0x42)
+  assert_eq(converted.factors.raw, b"\x42\xfe\xc5\xff\xc0\x00\x00")
+  assert_eq((converted.factors.m, converted.factors.b), (-2, -1))
+  assert_eq(converted.factors.tolerance_half_counts, 5)
+  assert_eq(result.reported_state(), Some(Threshold(0x15)))
+  assert_true(result.interpreted_value() is Unsupported(_))
+}
+
+///|
+test "saved sensor reading refuses incomplete, unsupported and mismatched factor pairs" {
+  let request = b"\x10\x2d\x34"
+  let input = b"\x14\x2d\x00\xfe\x40\xd5"
+  let reply = b"\x14\x23\x00\x42\xfe\xc5\xff\xc0\x00\x00"
+  let dynamic = saved_reading_record(linearization=0x70)
+  let factors = b"\x10\x23\x34\xfe"
+  let current = decode_saved_sensor_reading(dynamic, request, input)
+  let stopped = decode_saved_sensor_reading(dynamic, request, b"\x14\x2d\x00\xfe\x80\xd5")
+  let unavailable = decode_saved_sensor_reading(dynamic, request, b"\x14\x2d\x00\xfe\xe0\xd5")
+  let fixed = decode_saved_sensor_reading(saved_reading_record(), request, input)
+  let vendor = decode_saved_sensor_reading(saved_reading_record(linearization=0x71), request, input)
+  for row in [
+    (stopped, factors, reply, "saved reading has no available scanned sample to apply factors"),
+    (unavailable, factors, reply, "saved reading has no available scanned sample to apply factors"),
+    (fixed, factors, reply, "saved reading factors require a standard 0x70 Full analog threshold sensor"),
+    (vendor, factors, reply, "saved reading factors require a standard 0x70 Full analog threshold sensor"),
+    (current, b"\x10\x23\x34", reply, "expected a saved direct LUN-0 Get Sensor Reading Factors request"),
+    (current, b"\x10\x24\x34\xfe", reply, "expected a saved direct LUN-0 Get Sensor Reading Factors request"),
+    (current, b"\x10\x23\x35\xfe", reply, "saved reading factor sensor number or raw sample does not match"),
+    (current, b"\x10\x23\x34\x42", reply, "saved reading factor sensor number or raw sample does not match"),
+    (current, factors, b"\x15\x23\x00", "saved Get Sensor Reading Factors reply header does not match"),
+    (current, factors, b"\x14\x23\xc1", "Get Sensor Reading Factors failed (completion code 193)"),
+    (current, factors, b"\x14\x23\x00\x00", "Get Sensor Reading Factors payload must contain 7 bytes"),
+    (current, factors, reply + b"\x00", "saved Get Sensor Reading Factors reply exceeds ten bytes"),
+  ] {
+    let (sample, query, response, expected) = row
+    try sample.with_saved_factors(query, response) catch {
+      ProtocolError(message) => assert_eq(message, expected)
+    } noraise {
+      _ => fail("mismatched saved reading factors accepted")
     }
   }
 }

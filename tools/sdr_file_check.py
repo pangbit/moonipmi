@@ -245,8 +245,9 @@ def main():
                 body[18:25] = bytes([linearization, 2, 0, 1, 0, 0, 0])
             return framed(number, 2 if is_compact else 1, body)
 
-        def run_reading(record, request, reply, *options):
-            return subprocess.run([str(cli), *options, "sdr", "decode-reading", str(record), str(request), str(reply)],
+        def run_reading(record, request, reply, *options, factors=()):
+            return subprocess.run([str(cli), *options, "sdr", "decode-reading", str(record), str(request), str(reply),
+                                   *(str(path) for path in factors)],
                                   env={"PATH": os.environ["PATH"], "LC_ALL": "C", "TZ": "UTC"},
                                   capture_output=True, text=True, encoding="utf-8", timeout=10)
 
@@ -305,6 +306,32 @@ def main():
             result = run_reading(record, query, response, *flags)
             require(result.returncode == 1 and not result.stdout and reason in result.stderr, result)
         assert analog_input.read_bytes() == analog_bytes and reading_request.read_bytes() == b"\x10\x2d\x34"
+
+        factors_request = make("matching factors request.bin", bytes.fromhex("10233414"))
+        factor_raw = "1423007f040002000000"
+        factors_reply = make("saved factors reply.bin", bytes.fromhex(factor_raw))
+        paired = run_reading(dynamic_input, reading_request, regular_reply, factors=(factors_request, factors_reply))
+        require((paired.returncode, paired.stderr) == (0, "") and
+                "degrees C (matching saved factors)" in paired.stdout and
+                "Status : threshold status bits 0x15" in paired.stdout and
+                "Factor data (raw): " + factor_raw[6:] in paired.stdout, paired)
+        value = next(row for row in paired.stdout.splitlines() if row.strip().startswith("Reading: "))
+        require(float(value.split()[1]) == 82.0, paired)
+        for record, reply, factors, message in (
+            (dynamic_input, regular_reply, (make("factors for another raw value.bin", bytes.fromhex("10233415")), factors_reply),
+             "number or raw sample does not match"),
+            (dynamic_input, regular_reply, (make("factors for another sensor.bin", bytes.fromhex("10233514")), factors_reply),
+             "number or raw sample does not match"),
+            (dynamic_input, regular_reply, (factors_request, make("factors rejected.bin", bytes.fromhex("1423c1"))),
+             "Get Sensor Reading Factors failed (completion code 193)"),
+            (analog_input, regular_reply, (factors_request, factors_reply), "require a standard 0x70"),
+            (dynamic_input, make("unavailable dynamic reply.bin", bytes.fromhex("142d0014e0d5")),
+             (factors_request, factors_reply), "no available scanned sample"),
+            (dynamic_input, regular_reply, (factors_request,), "expected sdr decode-reading"),
+        ):
+            result = run_reading(record, reading_request, reply, factors=factors)
+            require(result.returncode == 1 and not result.stdout and message in result.stderr, result)
+        assert factors_request.read_bytes().hex() == "10233414" and factors_reply.read_bytes().hex() == factor_raw
 
         def pair(reservation, selector, offset, count, reply):
             return struct.pack("<HHBBH", reservation, selector, offset, count, len(reply)) + reply
@@ -415,7 +442,7 @@ def main():
         assert dump.read_bytes() == total and names_file.read_bytes() == b"".join(named_rows)
         assert oem_file.read_bytes() == b"".join(oems) and legacy_file.read_bytes() == legacy
         assert fixed_file.read_bytes() == b"".join(fixed_names)
-    print("Passed 65 native SDR file cases; no credentials, live sensor reads, or input changes.")
+    print("Passed 72 native SDR file cases; no credentials, live sensor reads, or input changes.")
 
 
 if __name__ == "__main__":

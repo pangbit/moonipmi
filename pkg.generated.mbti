@@ -1532,6 +1532,15 @@ pub fn RestartCause::not_equal(Self, Self) -> Bool
 pub fn RestartCause::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
+pub struct SavedSensorDynamicValue {
+  value : Double
+  factors : SensorReadingFactors
+}
+pub fn SavedSensorDynamicValue::equal(Self, Self) -> Bool
+pub fn SavedSensorDynamicValue::not_equal(Self, Self) -> Bool
+pub fn SavedSensorDynamicValue::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
 pub struct SavedSensorReading {
   record_id : Int32
   sensor : SdrSensor
@@ -1543,6 +1552,7 @@ pub fn SavedSensorReading::interpreted_value(Self) -> SensorValue
 pub fn SavedSensorReading::not_equal(Self, Self) -> Bool
 pub fn SavedSensorReading::reported_state(Self) -> SensorState?
 pub fn SavedSensorReading::to_repr(Self) -> @debug.Repr
+pub fn SavedSensorReading::with_saved_factors(Self, Bytes, Bytes) -> SavedSensorDynamicValue raise ProtocolError
 
 #derive(Eq, @debug.Debug)
 pub struct SdrAddressedEntity {

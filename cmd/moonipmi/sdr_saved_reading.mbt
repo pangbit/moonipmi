@@ -3,6 +3,7 @@ async fn run_saved_sensor_reading(
   sdr : String,
   request : String,
   reply : String,
+  factor_paths~ : (String, String)? = None,
 ) -> Unit {
   let result = @ipmi.decode_saved_sensor_reading(
     read_local_capture(sdr, 260L, "saved sensor SDR"),
@@ -14,10 +15,30 @@ async fn run_saved_sensor_reading(
   let scanning = if reading.scanning_enabled { "enabled" } else { "disabled" }
   let events = if reading.events_enabled { "enabled" } else { "disabled" }
   let raw = [ for byte_ in result.response_data => byte_.to_hex() ].join("")
-  let observed = match result.interpreted_value() {
+  let resolved = match factor_paths {
+    None => None
+    Some((request, reply)) =>
+      Some(
+        result.with_saved_factors(
+          read_local_capture(request, 4L, "saved reading factors request"),
+          read_local_capture(reply, 10L, "saved reading factors reply"),
+        ),
+      )
+  }
+  let value : @ipmi.SensorValue = if resolved is Some(sample) {
+    Numeric(sample.value)
+  } else {
+    result.interpreted_value()
+  }
+  let observed = match value {
     Numeric(value) => {
       let unit = result.sensor.unit().unwrap_or("unrecognized unit")
-      "\{value} \{unit} (stored factors)"
+      let origin = if resolved is Some(_) {
+        "matching saved factors"
+      } else {
+        "stored factors"
+      }
+      "\{value} \{unit} (\{origin})"
     }
     Unavailable => "unavailable"
     ScanningDisabled => "scanning disabled"
@@ -49,5 +70,11 @@ async fn run_saved_sensor_reading(
     "  Status : \{state}",
     "  Reply data (raw): \{raw}",
   ]
+  if resolved is Some(sample) {
+    let raw_factors = [
+      for byte_ in sample.factors.raw => byte_.to_hex()
+    ].join("")
+    lines.push("  Factor data (raw): \{raw_factors}")
+  }
   @stdio.stdout.write(lines.join("\n") + "\n")
 }

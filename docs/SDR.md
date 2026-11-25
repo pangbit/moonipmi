@@ -83,17 +83,26 @@ bytes only: NetFn/LUN, command and sensor number in the request;
 NetFn/LUN, command, completion and payload in the reply. Do not include
 transport addresses, checksums, sequence fields or packet framing.
 The decoder checks headers and the requested number and accepts only
-local BMC sensor metadata. It applies supported fixed factors to an
-available Full analog threshold reading, not dynamic or OEM factors.
+local BMC sensor metadata. By default it applies supported fixed factors
+to an available Full analog threshold reading, not dynamic or OEM factors.
 Unavailable, stopped scanning, omitted status and standard threshold
 or discrete status bits are shown separately. Unknown event types and
 reserved bits stay available in raw form. Matching headers and sensor
 number do not establish common origin, live state or asset identity.
 SDK: `decode_saved_sensor_reading(record, request, reply)`.
 
+For a Full analog threshold sensor declared as standard dynamic `0x70`,
+optionally append `<factors-request-file> <factors-reply-file>`.
+Supply the separately saved Get Sensor Reading Factors logical exchange
+(§§35.5, 36.2), with the same sensor and exact available raw sample in its
+request. Both files are required. Neither a different sample nor the table's
+next-reading field is followed or substituted. This adds no network fallback
+or support for OEM factors. SDK: `SavedSensorReading::with_saved_factors()`.
+
 `sdr decode-reading` 只核对一条保存的本地 Full/非共享 Compact SDR 与一对逻辑层阅读报文，不需要
 设备地址、会话或传输校验字段；不信任同编号等同同来源。仅对有效标准 Full 模拟阈值读数用现有固定因子，
-不查询动态/OEM 因子。不可用、停扫、未给状态和已保存的状态位分开报告。
+不查询动态/OEM 因子。标准 `0x70` 可以显式再提供一对已保存的因子报文，要求传感器号与原始样本完全一致；
+不跟随下一样本字段。不可用、停扫、未给状态和已保存的状态位分开报告。
 
 `sdr compare-captures <before-file> <after-file>` compares two independent
 saved captures without a session. It pairs identical complete binary rows

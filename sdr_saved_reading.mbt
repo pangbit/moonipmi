@@ -69,3 +69,58 @@ pub fn decode_saved_sensor_reading(
   }
   { record_id: record.record_id, sensor, reading, response_data }
 }
+
+///|
+/// A derived value using only the explicitly supplied factor reply.
+#derive(Eq, @debug.Debug)
+pub struct SavedSensorDynamicValue {
+  value : Double
+  factors : SensorReadingFactors
+}
+
+///|
+pub extend SavedSensorDynamicValue with Eq::{equal, not_equal}
+
+///|
+pub extend SavedSensorDynamicValue with @debug.Debug::{to_repr}
+
+///|
+/// Apply one saved direct, LUN-0 Get Sensor Reading Factors pair
+/// (IPMI §35.5/§36.2) to the matching raw sample of a 0x70 Full analog
+/// threshold sensor. A matching selector is not proof of shared origin.
+/// The next-reading byte is retained but never followed or used to substitute.
+pub fn SavedSensorReading::with_saved_factors(
+  self : SavedSensorReading,
+  request : Bytes,
+  reply : Bytes,
+) -> SavedSensorDynamicValue raise ProtocolError {
+  let sensor = self.sensor
+  guard sensor.record_type == 1 && sensor.event_type == 1 &&
+    sensor.analog_format != 3 && sensor.conversion is Some(conversion) &&
+    conversion.linearization == 0x70 else {
+    raise invalid("saved reading factors require a standard 0x70 Full analog threshold sensor")
+  }
+  guard self.reading.usable_raw_reading() is Some(sample) else {
+    raise invalid("saved reading has no available scanned sample to apply factors")
+  }
+  guard request.length() == 4 && request[0] == 0x10 && request[1] == 0x23 else {
+    raise invalid("expected a saved direct LUN-0 Get Sensor Reading Factors request")
+  }
+  let raw = sample.to_byte()
+  guard request[2] == sensor.number && request[3] == raw else {
+    raise invalid("saved reading factor sensor number or raw sample does not match")
+  }
+  guard reply.length() >= 3 && reply[0] == 0x14 && reply[1] == 0x23 else {
+    raise invalid("saved Get Sensor Reading Factors reply header does not match")
+  }
+  guard reply.length() <= 10 else {
+    raise invalid("saved Get Sensor Reading Factors reply exceeds ten bytes")
+  }
+  let factors = Response::{
+    completion_code: reply[2].to_int(),
+    data: slice(reply, 3, reply.length()),
+  }.sensor_reading_factors()
+  let value = value_with_reading_factors(sensor, factors, raw)
+  guard value.is_finite() else { raise invalid("saved dynamic sensor value is out of range") }
+  { value, factors }
+}

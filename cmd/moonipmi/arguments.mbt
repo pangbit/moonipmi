@@ -23,6 +23,7 @@ enum Invocation {
   ReadSdrCalibration(String)
   ReadSdrThresholdMetadata(String)
   ReadSavedSensorReading(String, String, String)
+  ReadSavedSensorReadingWithFactors(String, String, String, String, String)
   ReadDeviceSdrFragments(String)
   ReadLegacySdrChannel(String)
   CompareSdrCaptures(String, String)
@@ -383,11 +384,15 @@ fn invocation(args : Array[String]) -> Invocation raise {
     return ReadSdrThresholdMetadata(command[2])
   }
   if command.length() >= 2 && command[0] == "sdr" && command[1] == "decode-reading" {
-    guard command.length() == 5 && command[2:5].all(value => !value.is_empty()) else {
-      raise CliError("expected sdr decode-reading <record-file> <request-file> <reply-file>")
+    guard (command.length() == 5 || command.length() == 7) &&
+      command[2:].all(value => !value.is_empty()) else {
+      raise CliError("expected sdr decode-reading <record-file> <request-file> <reply-file> [<factors-request-file> <factors-reply-file>]")
     }
     guard !remote_options && !csv else {
       raise CliError("sdr decode-reading accepts no BMC or CSV options")
+    }
+    if command.length() == 7 {
+      return ReadSavedSensorReadingWithFactors(command[2], command[3], command[4], command[5], command[6])
     }
     return ReadSavedSensorReading(command[2], command[3], command[4])
   }

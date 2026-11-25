@@ -109,7 +109,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `sdr readraw <file>` | Offline 0x51 record framing and stored sensor/FRU locator metadata, text or raw CSV / 离线查看 0x51 记录原始数据及本地传感器/FRU 定位元数据 |
 | `sdr decode-calibration <file>` | Inspect Full analog calibration declarations, not a measurement or validation / 离线查看 Full 模拟校准声明，不测量或验证实际精度 |
 | `sdr threshold-metadata <file>` | Separate saved Full threshold access, comparison-field and initialization declarations / 离线区分阈值访问、比较字段与初始化声明 |
-| `sdr decode-reading <record-file> <request-file> <reply-file>` | Inspect one saved local sensor reading with an explicit SDR; not current state or source verification / 离线核对一条读数和显式 SDR，不判断实时状态或来源 |
+| `sdr decode-reading <record-file> <request-file> <reply-file> [<factors-request-file> <factors-reply-file>]` | Inspect one saved local reading with an explicit SDR and optionally matching 0x70 factors; not current state or source verification / 离线核对一条读数、显式 SDR 与可选的对应 0x70 因子，不判断实时状态或来源 |
 | `sdr reassemble-device-record <file>` | Reconstruct one saved Device SDR from consistent request/reply fragments / 从一致的已保存请求和回复分段重组一条 Device SDR |
 | `sdr compare-captures <before-file> <after-file>` | Compare exact saved binary records and duplicate counts, not sensor or FRU identities / 离线逐字节核对快照与重复项，不关联传感器或 FRU 身份 |
 | `sdr decode-legacy-channel <file>` | Decode one saved version-01h/type-14h channel record, not present configuration or a route / 离线解码一条旧通道声明，不确认当前配置或选路 |

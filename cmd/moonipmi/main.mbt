@@ -47,7 +47,7 @@ let usage : String =
   #|       moonipmi [-c] sdr readraw <file>
   #|       moonipmi sdr decode-calibration <file>
   #|       moonipmi sdr threshold-metadata <file>
-  #|       moonipmi sdr decode-reading <record-file> <request-file> <reply-file>
+  #|       moonipmi sdr decode-reading <record-file> <request-file> <reply-file> [<factors-request-file> <factors-reply-file>]
   #|       moonipmi sdr reassemble-device-record <file>
   #|       moonipmi sdr compare-captures <before-file> <after-file>
   #|       moonipmi sdr decode-legacy-channel <file>
@@ -165,6 +165,10 @@ async fn run_cli() -> Int32 {
     }
     ReadSavedSensorReading(sdr, request, reply) => {
       run_saved_sensor_reading(sdr, request, reply)
+      0
+    }
+    ReadSavedSensorReadingWithFactors(sdr, request, reply, factor_request, factor_reply) => {
+      run_saved_sensor_reading(sdr, request, reply, factor_paths=Some((factor_request, factor_reply)))
       0
     }
     ReadDeviceSdrFragments(path) => {
