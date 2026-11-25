@@ -978,6 +978,25 @@ test "CLI legacy SDR channel record is an offline single-file read" {
 }
 
 ///|
+test "CLI parses only supported framing for a saved host Device ID exchange" {
+  let command = ["host", "decode-device-id"]
+  guard invocation(command + ["bt", "saved request.bin", "saved reply.bin"])
+    is ReadHostDeviceId(Bt, "saved request.bin", "saved reply.bin") else {
+    fail("expected an explicit offline BT frame pair")
+  }
+  for args in [
+    command + ["kcs", "one.bin"],
+    command + ["ssif", "query", "reply"],
+    command + ["smic", "", "reply"],
+    ["-E"] + command + ["bt", "query", "reply"],
+    ["-c"] + command + ["bt", "query", "reply"],
+  ] {
+    let result = Ok(invocation(args)) catch { error => Err(error) }
+    assert_true(result is Err(_))
+  }
+}
+
+///|
 test "CLI decodes saved SPMI tables without a connection" {
   let command = ["host", "decode-spmi"]
   guard invocation(command + ["saved SPMI.bin"])

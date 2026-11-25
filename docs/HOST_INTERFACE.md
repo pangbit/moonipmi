@@ -41,6 +41,22 @@ methods, opens a device or accesses a reported register. SDK: `decode_host_spmi(
 不声称 ACPI 完整符合性。仅报告启动时声明的接口/中断，并保留 GAS 和 PCI/UID 原字节，不选路、不访问
 固件或 ACPI 方法，也不打开设备或寄存器。操作系统分配后，表中资源可能不再有效。
 
+## Saved host Device ID frames / 已保存的主机设备标识帧
+
+`moonipmi host decode-device-id <kcs|smic|bt> <request-file> <reply-file>`
+accepts two explicitly saved message byte strings, not bus/register traces.
+It supports only a direct LUN-0 Get Device ID pair. KCS and SMIC use the
+NetFn/LUN and command fields, while BT must also carry exact length bytes
+and the same full sequence byte (IPMI §§9.2–3, 10.14–15, 11.1–3; §20.1).
+Only a successful completion and a valid Device ID payload produce output.
+SSIF blocks, other commands, and incomplete or unmatched frames are not
+interpreted. Matching fields are not proof of origin, execution or
+hardware support. SDK: `decode_host_device_id_exchange(kind, request, reply)`.
+
+`host decode-device-id` 只接受分别保存的 KCS/SMIC/BT 本地 LUN 0 Get Device ID 请求和回复。
+BT 还校验长度和完整序号；匹配且成功的响应才显示设备声明及原始数据。不开主机驱动，不发送命令，
+不验证实际设备或帧来源。
+
 ## Saved message flags / 已保存的消息标志
 
 `moonipmi host decode-message-flags <file>` reads one byte from a successful

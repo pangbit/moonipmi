@@ -19,6 +19,8 @@ pub fn decode_handshake(Bytes) -> HandshakePacket raise ProtocolError
 
 pub fn decode_host_buffered_event(Bytes) -> HostBufferedEvent raise ProtocolError
 
+pub fn decode_host_device_id_exchange(HostInterfaceKind, Bytes, Bytes) -> HostDeviceIdExchange raise ProtocolError
+
 pub fn decode_host_interface_capabilities(HostInterfaceKind, Bytes) -> HostInterfaceCapabilities raise ProtocolError
 
 pub fn decode_host_message_flags(Bytes) -> HostMessageFlags raise ProtocolError
@@ -848,6 +850,17 @@ pub fn HostBufferedEvent::equal(Self, Self) -> Bool
 pub fn HostBufferedEvent::not_equal(Self, Self) -> Bool
 pub fn HostBufferedEvent::reported_sel_id(Self) -> Int32?
 pub fn HostBufferedEvent::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct HostDeviceIdExchange {
+  kind : HostInterfaceKind
+  bt_sequence : Byte?
+  reported : DeviceId
+  response_data : Bytes
+}
+pub fn HostDeviceIdExchange::equal(Self, Self) -> Bool
+pub fn HostDeviceIdExchange::not_equal(Self, Self) -> Bool
+pub fn HostDeviceIdExchange::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct HostInterfaceCapabilities {

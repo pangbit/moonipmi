@@ -15,6 +15,7 @@ def main():
     command = ("host", "decode-capabilities")
     with tempfile.TemporaryDirectory(prefix="moonipmi-host-capability-file-") as tmp:
         fixture = Path(tmp) / "stored payload.bin"
+        query_path = Path(tmp) / "stored request.bin"
 
         def run(kind, data, *options):
             fixture.write_bytes(data)
@@ -30,6 +31,15 @@ def main():
                                     env={"PATH": os.environ["PATH"], "LC_ALL": "C", "TZ": "UTC"},
                                     capture_output=True, text=True, timeout=8)
             assert fixture.read_bytes() == data
+            return result
+
+        def run_device_id(kind, query, reply, *options):
+            query_path.write_bytes(query)
+            fixture.write_bytes(reply)
+            result = subprocess.run([str(cli), *options, "host", "decode-device-id", kind, str(query_path), str(fixture)],
+                                    env={"PATH": os.environ["PATH"], "LC_ALL": "C", "TZ": "UTC"},
+                                    capture_output=True, text=True, timeout=8)
+            assert query_path.read_bytes() == query and fixture.read_bytes() == reply
             return result
 
         for kind, raw, details in (
@@ -160,10 +170,44 @@ def main():
             result = run("spmi", raw, *options)
             if result.returncode != 1 or result.stdout or message not in result.stderr:
                 raise SystemExit(str(result))
+
+        payload = bytes.fromhex("2081010202005701003412")
+        aux = b"\x00\x12\xfe\xff"
+        simple_query = b"\x18\x01"
+        bt_query = b"\x03\x18\xfd\x01"
+        for kind, query, reply, sequence, data in (
+            ("kcs", simple_query, b"\x1c\x01\x00" + payload, "not on wire", payload),
+            ("smic", simple_query, b"\x1c\x01\x00" + payload + aux, "not on wire", payload + aux),
+            ("bt", bt_query, b"\x0f\x1c\xfd\x01\x00" + payload, "0xfd", payload),
+        ):
+            result = run_device_id(kind, query, reply)
+            expected = [
+                f"Saved {kind.upper()} Get Device ID frames (matching fields, not verified hardware)",
+                f"  Sequence (recorded): {sequence}",
+                "  Device ID          : 0x20", "  IPMI Version       : 2.0",
+                "  Manufacturer ID    : 343", "  Product ID         : 0x1234",
+                f"  Reply Data (raw)   : {data.hex()}",
+            ]
+            if (result.returncode, result.stderr, result.stdout.splitlines()) != (0, "", expected):
+                raise SystemExit(str(result))
+        for kind, query, reply, message, options in (
+            ("kcs", b"\x1a\x01", b"", "expected a saved LUN-0 Get Device ID request", ()),
+            ("smic", simple_query, b"\x1c\x02\x00", "host Get Device ID response header does not match", ()),
+            ("bt", bt_query, b"\x10\x1c\xfd\x01\x00" + payload, "invalid BT Get Device ID response length", ()),
+            ("bt", bt_query, b"\x0f\x1c\x7d\x01\x00" + payload, "BT Get Device ID response sequence does not match", ()),
+            ("bt", bt_query, b"\x04\x1c\xfd\x01\xc1", "Get Device ID failed (completion code 193)", ()),
+            ("bt", bt_query, b"\x05\x1c\xfd\x01\x00\x80", "Get Device ID payload must contain 11 or 15 bytes", ()),
+            ("ssif", simple_query, b"", "host Device ID framing must be kcs, smic or bt", ()),
+            ("kcs", simple_query, b"", "host decode-device-id accepts no BMC or CSV options", ("-Hfixture.invalid",)),
+        ):
+            result = run_device_id(kind, query, reply, *options)
+            if result.returncode != 1 or result.stdout or message not in result.stderr:
+                raise SystemExit(str(result))
     print("Passed 10 native host capability file cases; no host interface or network was opened.")
     print("Passed 6 native host message flags file cases; no queue was read or changed.")
     print("Passed 6 native saved host event buffer cases; no log or queue was contacted.")
     print("Passed 12 native saved ACPI SPMI cases; no firmware, host interface, or route was accessed.")
+    print("Passed 11 native saved host Device ID frame cases; no driver, queue, or device was opened.")
 
 
 if __name__ == "__main__":
