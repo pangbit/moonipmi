@@ -24,9 +24,14 @@ The pure SDK entry is `decode_sdr_capture`. Pass the native CLI to
 
 For saved type-3 IDs the text view also decodes valid one-byte Latin-1 names
 (§43.15), preserving the raw payload and suppressing controls. This does
-not change names used to select live sensors or FRUs. It does not infer new
-text for the packed, variable-width or reserved encodings. SDK:
-`decode_sdr_latin1_name(type_length, raw)`.
+not change names used to select live sensors or FRUs. It also displays
+packed six-bit ASCII for stored Full, Compact, Event-Only and device
+locator records (§§43.15–16). The count is in characters, not bytes, so
+padding does not add spaces to a name. Only Full/Compact records also
+accept zero padding up to a full 16-byte field. BCD Plus, Unicode
+and reserved or ambiguous encodings remain raw. SDK:
+`decode_sdr_latin1_name(type_length, raw)` and
+`SdrRecord::stored_packed_ascii_name()`.
 
 For a well-framed `0xC0` OEM record (Table 43-11), the text view separates
 the recorded manufacturer field from opaque vendor bytes. Zero is reported
@@ -38,8 +43,9 @@ CSV still preserve the complete raw record data.
 `moonipmi [-c] sdr readraw <file>` 离线读取已有的 0x51 二进制 SDR 记录，最多 4096 条；
 保留顺序、重复 ID 和未知记录，不需要凭据或设备。文本可显示保存的名称和本地 FRU ID，
 不表示实时在位或读数；CSV 仅给出记录 ID、类型及原始负载。尾部短记录会拒绝整个文件。
-离线文本可显示合法 type‑3 Latin‑1 名称，保留原始数据，不改变实时传感器/FRU 名称选择，
-不猜测打包、多字节或保留编码。
+离线文本可显示合法 type‑3 Latin‑1，及 Full、Compact、Event‑Only 和设备定位记录中的
+压缩六位 ASCII；按声明字符数显示，填充不是名称，原始字节仍保留。不改变实时传感器/FRU 名称选择，
+不猜测 BCD Plus、Unicode 或保留及歧义格式。
 对合法 `0xC0` OEM 信封，离线视图只分开厂商字段和未解释载荷。零表示未指定，保留位/码
 不推断厂家；其他类型及错误长度仍可看原始字节，不查询注册表或执行厂商逻辑。
 

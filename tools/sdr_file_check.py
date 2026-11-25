@@ -92,6 +92,40 @@ def main():
         def framed(record_id, kind, body):
             return record_id.to_bytes(2, "little") + bytes([0x51, kind, len(body)]) + body
 
+        def packed_record(number, kind, code, payload):
+            id_offset = {1: 42, 2: 26, 3: 11, 0x10: 10, 0x11: 10, 0x12: 10}[kind]
+            return framed(number, kind, bytes(id_offset) + bytes([code]) + payload)
+
+        packed_name = bytes.fromhex("29dca6")  # IPMI E7 Figure 43-1.
+        packed_ids = (
+            packed_record(0x500, 1, 0x84, packed_name),
+            packed_record(0x501, 2, 0x84, packed_name + bytes(13)),
+            packed_record(0x502, 3, 0x81, b"\xe9"),
+            packed_record(0x503, 0x10, 0x82, bytes.fromhex("29fc")),
+            packed_record(0x504, 0x11, 0x83, bytes.fromhex("29dcce")),
+            packed_record(0x505, 0x12, 0x84, packed_name),
+        )
+        packed_file = make("packed six bit names.bin", b"".join(packed_ids))
+        packed = run(packed_file)
+        require((packed.returncode, packed.stderr) == (0, "") and
+                [row for row in packed.stdout.splitlines() if row.startswith("Stored Name")] ==
+                [f"Stored Name      : {name}" for name in ("IPMI", "IPMI", "I", "IP", "IPM", "IPMI")], packed)
+        raw_packed = run(packed_file, "-c")
+        require((raw_packed.returncode, raw_packed.stderr, raw_packed.stdout.splitlines()) ==
+                (0, "", [f"0x{int.from_bytes(r[:2], 'little'):04x},0x{r[3]:02x},{r[5:].hex()}" for r in packed_ids]), raw_packed)
+        opaque_names = (
+            packed_record(0x510, 1, 0xa4, packed_name),
+            packed_record(0x511, 2, 0x84, packed_name[:2]),
+            packed_record(0x512, 0x11, 0x84, packed_name + bytes(13)),
+            packed_record(0x513, 2, 0x84, packed_name + bytes(12) + b"\x01"),
+            packed_record(0x514, 1, 0x44, packed_name),
+        )
+        unknown_packed = run(make("ambiguous six bit names.bin", b"".join(opaque_names)))
+        require((unknown_packed.returncode, unknown_packed.stderr) == (0, "") and
+                "Stored Name" not in unknown_packed.stdout and
+                unknown_packed.stdout.count("Raw Payload") == len(opaque_names), unknown_packed)
+        assert packed_file.read_bytes() == b"".join(packed_ids)
+
         first = bytearray(full[5:])
         first[15] = (first[15] & 0x3f) | 0x80
         first[18:31] = bytes.fromhex("70fed5efe5aabaa3009055fe01")
@@ -381,7 +415,7 @@ def main():
         assert dump.read_bytes() == total and names_file.read_bytes() == b"".join(named_rows)
         assert oem_file.read_bytes() == b"".join(oems) and legacy_file.read_bytes() == legacy
         assert fixed_file.read_bytes() == b"".join(fixed_names)
-    print("Passed 62 native SDR file cases; no credentials, live sensor reads, or input changes.")
+    print("Passed 65 native SDR file cases; no credentials, live sensor reads, or input changes.")
 
 
 if __name__ == "__main__":

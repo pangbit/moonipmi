@@ -223,6 +223,8 @@ fn sdr_capture_bytes(records : Array[@ipmi.SdrRecord], csv : Bool) -> Bytes {
       output.push("Raw Payload      : \{body}\n")
       if sdr_capture_name(record) is Some(name) {
         output.push("Stored Name      : \{name}\n")
+      } else if record.stored_packed_ascii_name() is Some(name) {
+        output.push("Stored Name      : \{name}\n")
       }
       let locator = record.fru_locator() catch { _ => None }
       if locator is Some(locator) {

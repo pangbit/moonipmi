@@ -24,3 +24,98 @@ test "saved SDR Latin-1 names do not change live sensor selection names" {
   assert_eq(sensor.raw_name, b"Caf\xe9")
   assert_eq(decode_sdr_latin1_name(data[26], sensor.raw_name), Some("Café"))
 }
+
+///|
+fn sdr_packed_name_record(
+  kind : Byte,
+  code : Byte,
+  payload : Bytes,
+) -> SdrRecord raise ProtocolError {
+  let at = match kind {
+    1 => 42
+    2 => 26
+    3 => 11
+    _ => 10
+  }
+  let body = Bytes::make(at, 0) + Bytes::from_array([code]) + payload
+  decode_sdr_record(
+    b"\x1f\x00\x51" + Bytes::from_array([kind, body.length().to_byte()]) + body,
+  )
+}
+
+///|
+test "saved packed SDR names use declared characters and the published byte order" {
+  let supported : Array[Byte] = [1, 2, 3, 0x10, 0x11, 0x12]
+  for kind in supported {
+    let record = sdr_packed_name_record(kind, 0x84, b"\x29\xdc\xa6")
+    assert_eq(record.stored_packed_ascii_name(), Some("IPMI"))
+    let expected_end = b"\x84\x29\xdc\xa6"
+    assert_eq(
+      slice(record.data, record.data.length() - 4, record.data.length()),
+      expected_end,
+    )
+  }
+  assert_eq(
+    sdr_packed_name_record(1, 0x81, b"\xe9").stored_packed_ascii_name(),
+    Some("I"),
+  )
+  assert_eq(
+    sdr_packed_name_record(2, 0x82, b"\x29\xfc").stored_packed_ascii_name(),
+    Some("IP"),
+  )
+  assert_eq(
+    sdr_packed_name_record(3, 0x83, b"\x29\xdc\xce").stored_packed_ascii_name(),
+    Some("IPM"),
+  )
+  let zeroes = Bytes::make(16, 0)
+  assert_eq(
+    sdr_packed_name_record(1, 0x95, zeroes).stored_packed_ascii_name(),
+    Some("                     "),
+  )
+  assert_eq(
+    sdr_packed_name_record(1, 0x96, zeroes).stored_packed_ascii_name(),
+    None,
+  )
+}
+
+///|
+test "saved packed SDR names keep other encodings, sizes and extra bytes opaque" {
+  let data = b"\x29\xdc\xa6"
+  let padded = data + Bytes::make(13, 0)
+  assert_eq(
+    sdr_packed_name_record(1, 0x84, padded).stored_packed_ascii_name(),
+    Some("IPMI"),
+  )
+  assert_eq(
+    sdr_packed_name_record(2, 0x84, padded).stored_packed_ascii_name(),
+    Some("IPMI"),
+  )
+  assert_eq(
+    sdr_packed_name_record(0x11, 0x84, padded).stored_packed_ascii_name(),
+    None,
+  )
+  let inputs : Array[(Byte, Byte, Bytes)] = [
+    (1, 0xa4, data),
+    (2, 0x44, data),
+    (3, 0x04, data),
+    (2, 0xc4, data),
+    (2, 0x80, data),
+    (2, 0x9f, data),
+    (0xc0, 0x84, data),
+    (1, 0x84, b"\x29\xdc"),
+    (2, 0x84, data + b"\x00"),
+    (2, 0x84, slice(padded, 0, 15) + b"\x01"),
+    (2, 0x84, padded + b"\x00"),
+  ]
+  for input in inputs {
+    let (kind, code, raw) = input
+    assert_eq(
+      sdr_packed_name_record(kind, code, raw).stored_packed_ascii_name(),
+      None,
+    )
+  }
+  assert_eq(
+    decode_sdr_record(b"\x00\x00\x51\x01\x00").stored_packed_ascii_name(),
+    None,
+  )
+}

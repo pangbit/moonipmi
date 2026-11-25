@@ -1821,6 +1821,7 @@ pub fn SdrRecord::oem_envelope(Self) -> SdrOemEnvelope? raise ProtocolError
 pub fn SdrRecord::sensor(Self) -> SdrSensor? raise ProtocolError
 pub fn SdrRecord::sensor_type(Self) -> Int32? raise ProtocolError
 pub fn SdrRecord::stored_calibration(Self) -> SdrCalibrationMetadata? raise ProtocolError
+pub fn SdrRecord::stored_packed_ascii_name(Self) -> String?
 pub fn SdrRecord::stored_threshold_declarations(Self) -> SdrThresholdDeclarations? raise ProtocolError
 pub fn SdrRecord::system_entity_association(Self) -> SdrEntityAssociation? raise ProtocolError
 pub fn SdrRecord::to_repr(Self) -> @debug.Repr
