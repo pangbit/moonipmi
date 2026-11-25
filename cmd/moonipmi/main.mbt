@@ -5,6 +5,8 @@ let usage : String =
   #|       moonipmi [options] lan6 print <channel> traffic_class|static_hops|flow_label
   #|       moonipmi [options] lan6 print <channel> static_addr <index>
   #|       moonipmi [options] lan6 print <channel> dynamic_addr <index>
+  #|       moonipmi [options] lan6 router-policy <channel>
+  #|       moonipmi [options] lan6 router-slots <channel>
   #|       moonipmi [options] lan stats get [channel]
   #|       moonipmi [options] lan alert print [channel [destination]]
   #|       moonipmi [options] mc getenables
@@ -208,6 +210,8 @@ async fn run_cli() -> Int32 {
         (LanPrint, channel) => exit_code = run_lan_print(client, channel)
         (Lan6Print(field, channel), _) =>
           exit_code = run_lan6_print(client, field, channel)
+        (Lan6RouterPolicy(channel), _) => run_lan6_router_policy(client, channel)
+        (Lan6RouterSlots(channel), _) => run_lan6_router_slots(client, channel)
         (DeviceGuid(mode), _) => exit_code = run_guid(client, mode)
         (ControllerGuid, _) => run_controller_guid(client)
         (SystemInfo(name), _) => exit_code = run_system_info(client, name)

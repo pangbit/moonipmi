@@ -62,6 +62,8 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `lan6 print <channel> status` | Explicit channel 1..14. One `0c/02 [channel, 0x37, 0, 0]` read reports static and dynamic IPv6 address limits and DHCPv6/SLAAC support / 显式指定 1..14，一次读取显示静态与动态 IPv6 地址容量上限及 DHCPv6/SLAAC 支持位 |
 | `lan6 print <channel> static_addr <index>` | Explicit channel 1..14 and index 0..255. One `0c/02 [channel, 0x38, index, 0]` read reports enablement, IPv6 address/prefix and status / 显式指定通道 1..14、索引 0..255，一次读取显示启用状态、IPv6 地址及前缀和记录状态 |
 | `lan6 print <channel> dynamic_addr <index>` | Explicit channel 1..14 and index 0..255. One `0c/02 [channel, 0x3b, index, 0]` read reports address source/type, IPv6 address/prefix and status / 显式指定通道 1..14、索引 0..255，一次读取显示地址来源、IPv6 地址及前缀和记录状态 |
+| `lan6 router-policy <channel>` | One read of the configured IPv6 router address source flags, not active routes / 单次读取 IPv6 路由地址来源策略，不验证当前路由 |
+| `lan6 router-slots <channel>` | One read of the dynamic router info set capacity without listing or contacting routers / 单次读取动态路由信息槽位容量，不遍历或访问路由器 |
 | `lan stats get` | First LAN in 1..13, two selected-channel rechecks, then `0c/04 [channel, 00]` / 发现 1..13 中首个 LAN，复查两次，再不清零读取 |
 | `lan stats get <channel>` | Explicit 1..14, including 12/13/14; two rechecks and the same read / 显式 1..14（含 12/13/14），复查两次后读取 |
 | `lan alert print` | First LAN in 1..13, one recheck, parameter 17, then parameters 18/19 for selectors 0..maximum (at most 16 entries) / 发现 1..13 中首个 LAN，复查一次，读取参数 17，再按 0..最大编号读取 18/19，最多 16 项 |
@@ -429,6 +431,19 @@ and `active`.
 `lan6 print <channel> dynamic_addr <index>` 读取一条动态记录，修订字节后同样有 20 个数据字节。
 `Source/Type` 显示记录中的地址来源。索引 2 的合成示例显示 `SLAAC`、
 `2001:db8:0:1::32/64` 和 `active`。
+
+`lan6 router-policy <channel>` and `lan6 router-slots <channel>` read only
+parameter 64 or 73 of IPMI Table 23-4, respectively, on an explicit channel
+1–14. Policy shows independent static/dynamic flags and raw reserved bits.
+The specified static-first preference is not evidence of a selected route.
+The second command reports capacity, where raw zero means info sets are
+unsupported and one is below the specified minimum. A missing parameter,
+reported zero and a malformed reply are separate outcomes. No router,
+address, or info set is contacted or enumerated. The synthetic CLI check is
+`python3 tools/lan6_router_check.py`.
+
+这两个命令分别只读指定通道的一个参数，显示已配置来源或动态信息槽位容量，不报告当前路由选择。
+零容量、返回不支持和错误长度分别处理；不探测、枚举或访问任何路由器。
 
 ## Chassis power control / 机箱电源控制
 

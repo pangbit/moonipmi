@@ -71,6 +71,8 @@ priv enum SelSelection {
 enum ReadCommand {
   LanPrint
   Lan6Print(Lan6Field, Int32)
+  Lan6RouterPolicy(Int32)
+  Lan6RouterSlots(Int32)
   Statistics
   Alerts(Int32?)
   Enables
@@ -760,6 +762,11 @@ fn invocation(args : Array[String]) -> Invocation raise {
     command[0] == "lan" &&
     (command[1] == "print" || command[1] == "printconf") {
     LanPrint
+  } else if command.length() == 3 && command[0] == "lan6" &&
+    (command[1] == "router-policy" || command[1] == "router-slots") {
+    guard !csv else { raise CliError("LAN6 router diagnostics do not support CSV") }
+    let channel = number(command[2], 1, 14)
+    if command[1] == "router-policy" { Lan6RouterPolicy(channel) } else { Lan6RouterSlots(channel) }
   } else if (command.length() == 4 || command.length() == 5) &&
     command[0] == "lan6" &&
     command[1].to_lower() == "print" {
@@ -812,6 +819,8 @@ fn invocation(args : Array[String]) -> Invocation raise {
     // Reference MC/chassis dispatchers ignore trailing arguments to these reads.
     DeviceInfo
     | Lan6Print(_, _)
+    | Lan6RouterPolicy(_)
+    | Lan6RouterSlots(_)
     | DeviceGuid(_)
     | ControllerGuid
     | SystemInfo(_)

@@ -1513,6 +1513,31 @@ test "CLI parses LAN print and printconf with explicit or automatic channels" {
 }
 
 ///|
+test "CLI parses only explicit LAN6 router channels and does not allow mutations" {
+  let prefix = ["-E", "-Hfixture.invalid", "-Utester"]
+  guard invocation(prefix + ["lan6", "router-policy", "0x0e"])
+    is Read(_, Lan6RouterPolicy(14)) else {
+    fail("expected one explicit channel policy read")
+  }
+  guard invocation(prefix + ["lan6", "router-slots", "1"])
+    is Read(_, Lan6RouterSlots(1)) else {
+    fail("expected one explicit channel slot read")
+  }
+  for args in [
+    ["lan6", "router-policy", "0"],
+    ["lan6", "router-policy", "15"],
+    ["lan6", "router-policy", "1", "extra"],
+    ["lan6", "router-slots"],
+    ["lan6", "router-slots", "auto"],
+    ["-c", "lan6", "router-slots", "1"],
+    ["lan6", "set", "1", "router-policy", "both"],
+  ] {
+    let result = Ok(invocation(prefix + args)) catch { error => Err(error) }
+    assert_true(result is Err(_))
+  }
+}
+
+///|
 test "CLI parses only explicit LAN6 print selectors" {
   let prefix = ["-E", "-H127.0.0.1", "-Utester"]
   guard invocation(prefix + ["lan6", "PRINT", "0x0e", "SUPPORT"])
