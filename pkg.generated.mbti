@@ -1417,6 +1417,7 @@ pub fn SelEvent::discrete_description(Self) -> String?
 pub fn SelEvent::equal(Self, Self) -> Bool
 pub fn SelEvent::firmware_detail(Self) -> String?
 pub fn SelEvent::generic_context(Self) -> SelGenericEventContext?
+pub fn SelEvent::logged_sel_fill_percent(Self) -> Byte?
 pub fn SelEvent::not_equal(Self, Self) -> Bool
 pub fn SelEvent::psu_configuration_issue(Self) -> SelPsuConfigurationIssue?
 pub fn SelEvent::threshold_description(Self) -> String?

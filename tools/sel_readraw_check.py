@@ -181,6 +181,20 @@ def main():
               firmware_result.stdout.count("Description      : Firmware progress") == 4 and
               all(report.hex() in firmware_result.stdout for report in reports),
               firmware_result)
+        log_sensor = raw[:10] + b"\x10\x36\x6f"
+        log_records = [log_sensor + fields for fields in (
+            b"\x02\x12\x34", b"\x34\x12\x64", b"\x35\x12\x4b",
+            b"\x35\x12\x00", b"\x35\x12\x64", b"\x25\x12\x5f",
+            b"\x05\x12\x64", b"\x35\x12\x65",
+        )]
+        logging = run(make("logged-fill-status.bin", b"".join(log_records)))
+        check((logging.returncode, logging.stderr) == (0, "") and
+              [line for line in logging.stdout.splitlines() if line.startswith("Logged SEL fill")] ==
+              ["Logged SEL fill  : 75%", "Logged SEL fill  : 0%", "Logged SEL fill  : 100%"] and
+              "Description      : Event log reset or cleared" in logging.stdout and
+              "Description      : Event log full" in logging.stdout and
+              logging.stdout.count("Description      : Event log almost full") == 6 and
+              all(row.hex() in logging.stdout for row in log_records), logging)
         empty = run(make("empty.bin", b""))
         check((empty.returncode, empty.stdout, empty.stderr) == (0, "", "SEL capture is empty\n"), empty)
         limit = run(make("maximum.bin", raw * 4096), "-c")
@@ -202,7 +216,7 @@ def main():
             result = run(path, *options)
             check(result.returncode == 1 and not result.stdout and expected in result.stderr, result)
         assert capture.read_bytes() == raw + opaque
-    print("Passed 26 native SEL file cases; no credentials, BMC connection, or file modification.")
+    print("Passed 27 native SEL file cases; no credentials, BMC connection, or file modification.")
 
 
 if __name__ == "__main__":

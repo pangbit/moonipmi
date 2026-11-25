@@ -284,6 +284,16 @@ historical evidence, not a current check of firmware or hardware.
 系统固件进度事件区分 POST 错误、卡住和进度。SEL 详情只解释明确标记为标准扩展的 Event Data 2；
 保留未标记、保留和厂商字段原值，不当成对当前固件或硬件的确认。
 
+Event Logging Disabled (`0x10/0x6F`) describes recorded log conditions,
+including a reset/clear or a full log. The “almost full” detail can show
+an explicitly tagged Event Data 3 value in the range 0–100. An absent or
+invalid value is not substituted by a guessed percentage. It is historical
+and does not say the current log is full or establish why two saved captures
+differ. This decoder never modifies the log.
+
+日志状态历史事件可区分记录的重置/清除、已满等。近满的百分比只来自明确标记且位于 0–100 的
+Event Data 3，不补猜数值、不表示当前容量或两个快照差异的原因，也不修改日志。
+
 默认最多 256 条、整体 10 秒；范围为 1..4096 条（每条 16 字节）与 1..60000 毫秒。
 读取前先检查记录数。完整记录使用零预留 ID，不执行预留、清除、删除、添加、修复或改时间。
 空仓库返回空数组。检查记录身份、重复 ID、长度、数量，以及结束时的信息计数/添加/删除时间。

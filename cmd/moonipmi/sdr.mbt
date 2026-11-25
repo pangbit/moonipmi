@@ -91,7 +91,8 @@ fn sensor_event_labels(
               sensor.sensor_type == 0x09 ||
               sensor.sensor_type == 0x0c ||
               sensor.sensor_type == 0x0d ||
-              sensor.sensor_type == 0x0f
+              sensor.sensor_type == 0x0f ||
+              sensor.sensor_type == 0x10
             )
           ) => return ["0x" + sensor_hex(mask, 1)]
         None => ()
