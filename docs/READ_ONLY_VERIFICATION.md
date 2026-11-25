@@ -64,6 +64,27 @@ data, and a local pass does not establish hosted CI or hardware behavior.
 指定正式代码快照应同时传完整 `--expect-commit`；错提交或非
 洁净时不会构建，也没有成功凭证。凭证不包含二进制、路径或夹具内容，不代表托管 CI 或实机通过。
 
+To keep the exact checked files, add `--keep-evidence NEW_DIR` with
+`--expect-commit`. Use a new directory with an existing parent, outside
+the checkout or under its ignored `_build`:
+
+```sh
+mkdir -p _build
+commit="$(git rev-parse HEAD)"
+python3 examples/power_supply_replacement/check_offline.py \
+  --expect-commit "$commit" --capture-regressions \
+  --keep-evidence "_build/offline-$commit"
+```
+
+The directory contains only the SDK ZIP, native executable and `receipt.json`.
+The script rechecks both retained hashes before writing the file receipt
+and never replaces a result directory or uploads it. The native executable
+is bound to the platform in the receipt. This option is not a publication step.
+
+同时指定 `--expect-commit` 与 `--keep-evidence NEW_DIR`，可在仓库外或忽略的
+`_build` 下留存本次核对的 SDK ZIP、原生程序及 `receipt.json`。
+写凭证前复核两份保留文件的哈希；不覆盖已有目录、不上传，原生程序仅对应凭证所列平台。
+
 ## Targeted checks / 单项复现
 
 Build once when a check takes a CLI path:

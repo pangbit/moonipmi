@@ -11,7 +11,7 @@ import unittest
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples/power_supply_replacement"
 sys.path.insert(0, str(EXAMPLE))
-from check_offline import inventory_results
+from check_offline import ROOT, evidence_destination, file_sha256, inventory_results, keep_evidence
 
 
 class SavedInventoryReceiptTests(unittest.TestCase):
@@ -78,6 +78,50 @@ class SavedInventoryReceiptTests(unittest.TestCase):
             rejected = invoke("--write-fixtures", conflicting, "--json-result")
             self.assertNotEqual(rejected.returncode, 0)
             self.assertFalse(conflicting.exists())
+
+    def test_retains_exact_checked_artifacts_and_refuses_overwrite(self):
+        with tempfile.TemporaryDirectory(prefix="moonipmi-checked-artifacts-") as temp:
+            root = Path(temp)
+            sdk = root / "dependency.zip"
+            sdk.write_bytes(b"synthetic SDK contents")
+            cli = root / "moonipmi.exe"
+            cli.write_bytes(b"synthetic native contents")
+            cli.chmod(0o700)
+            receipt = {"sdk_archive": {"filename": sdk.name, "sha256": file_sha256(sdk)},
+                       "native_cli": {"filename": cli.name, "sha256": file_sha256(cli)}}
+            kept = evidence_destination(root / "new result")
+            keep_evidence(kept, sdk, cli, receipt)
+            self.assertEqual({p.name for p in kept.iterdir()}, {"dependency.zip", "moonipmi.exe", "receipt.json"})
+            self.assertEqual(file_sha256(kept / sdk.name), receipt["sdk_archive"]["sha256"])
+            self.assertEqual(file_sha256(kept / cli.name), receipt["native_cli"]["sha256"])
+            self.assertEqual((kept / cli.name).stat().st_mode & 0o700, 0o700)
+            self.assertEqual(json.loads((kept / "receipt.json").read_text()), receipt)
+            with self.assertRaisesRegex(SystemExit, "will be overwritten"):
+                evidence_destination(kept)
+            with self.assertRaises(FileExistsError):
+                keep_evidence(kept, sdk, cli, receipt)
+            self.assertEqual(json.loads((kept / "receipt.json").read_text()), receipt)
+            link = root / "dangling link"
+            link.symlink_to(root / "missing")
+            with self.assertRaisesRegex(SystemExit, "will be overwritten"):
+                evidence_destination(link)
+            with self.assertRaisesRegex(SystemExit, "ignored _build"):
+                evidence_destination(ROOT / "not-an-evidence-directory")
+
+    def test_mismatched_retained_bytes_do_not_get_receipt(self):
+        with tempfile.TemporaryDirectory(prefix="moonipmi-stale-artifacts-") as temp:
+            root = Path(temp)
+            sdk = root / "dependency.zip"
+            sdk.write_bytes(b"initial bytes")
+            cli = root / "moonipmi.exe"
+            cli.write_bytes(b"native bytes")
+            receipt = {"sdk_archive": {"filename": sdk.name, "sha256": file_sha256(sdk)},
+                       "native_cli": {"filename": cli.name, "sha256": file_sha256(cli)}}
+            sdk.write_bytes(b"unexpected bytes")
+            kept = evidence_destination(root / "new result")
+            with self.assertRaisesRegex(SystemExit, "no receipt was written"):
+                keep_evidence(kept, sdk, cli, receipt)
+            self.assertFalse((kept / "receipt.json").exists())
 
 
 if __name__ == "__main__":

@@ -54,6 +54,35 @@ def file_sha256(path):
     return digest.hexdigest()
 
 
+def evidence_destination(path):
+    """Validate before building; the final mkdir also prevents overwrites."""
+    if not path.name or path.name == "..":
+        raise SystemExit("Choose a new evidence directory with an existing parent.")
+    dest = path.parent.resolve(strict=True) / path.name
+    if dest.exists() or dest.is_symlink():
+        raise SystemExit("Choose a new evidence directory; no existing files will be overwritten.")
+    if ROOT in dest.parents and ROOT / "_build" not in dest.parents:
+        raise SystemExit("Keep evidence outside the source checkout or below its ignored _build directory.")
+    return dest
+
+
+def keep_evidence(destination, sdk, cli, receipt):
+    destination.mkdir(mode=0o700)
+    for original, key in ((sdk, "sdk_archive"), (cli, "native_cli")):
+        saved = destination / original.name
+        with original.open("rb") as source, saved.open("xb") as output:
+            shutil.copyfileobj(source, output)
+        shutil.copymode(original, saved)
+        if file_sha256(saved) != receipt[key]["sha256"]:
+            raise SystemExit("The retained artifact differs from the checked artifact; no receipt was written.")
+    with (destination / "receipt.json").open("x", encoding="utf-8") as output:
+        output.write(receipt_json_text(receipt))
+
+
+def receipt_json_text(receipt):
+    return json.dumps(receipt, indent=2, sort_keys=True) + "\n"
+
+
 def moon_version_fields(output):
     """Permit only an ordinary version and commit abbreviation, not paths."""
     first_line = output.lstrip().partition("\n")[0]
@@ -91,7 +120,7 @@ def inventory_results(output):
     return result["scenarios"]
 
 
-def json_receipt(before, expected, sdk_name, sdk_digest, cli_digest, checks, toolchain, scenarios):
+def json_receipt(before, expected, sdk_name, sdk_digest, cli_name, cli_digest, checks, toolchain, scenarios):
     head, clean = (None, False) if before is None else (before[0], not before[1])
     return {
         "schema": "moonipmi.offline-verification/v1",
@@ -100,7 +129,7 @@ def json_receipt(before, expected, sdk_name, sdk_digest, cli_digest, checks, too
         "platform": {"system": platform.system(), "machine": platform.machine()},
         "toolchain": toolchain,
         "sdk_archive": {"filename": sdk_name, "sha256": sdk_digest},
-        "native_cli": {"sha256": cli_digest},
+        "native_cli": {"filename": cli_name, "sha256": cli_digest},
         "checks": [{"id": step, "status": "passed"} for step in checks],
         "inventory_scenarios": scenarios,
         "scope": "offline_synthetic_only",
@@ -115,10 +144,15 @@ def main():
                         help="also run the offline file regressions on the same native binary")
     parser.add_argument("--json-receipt", action="store_true",
                         help="write one success receipt as JSON to stdout, with progress on stderr")
+    parser.add_argument("--keep-evidence", type=Path, metavar="NEW_DIR",
+                        help="retain the verified ZIP, CLI and JSON receipt in a new local directory")
     args = parser.parse_args()
     expected = args.expect_commit
-    if expected and not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", expected):
+    if expected is not None and not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", expected):
         parser.error("--expect-commit requires a full lowercase Git object ID")
+    if args.keep_evidence is not None and expected is None:
+        parser.error("--keep-evidence requires --expect-commit FULL_SHA")
+    need_receipt = args.json_receipt or args.keep_evidence is not None
     progress = sys.stderr if args.json_receipt else sys.stdout
     checks = []
 
@@ -126,6 +160,7 @@ def main():
         print(message, file=progress, flush=True)
 
     try:
+        destination = evidence_destination(args.keep_evidence) if args.keep_evidence is not None else None
         before = source_state()
         if expected is not None and before != (expected, b""):
             raise SystemExit("Expected the requested clean source commit; no builds were started.")
@@ -163,11 +198,11 @@ def main():
             sdk = archives[0]
             sdk_digest = file_sha256(sdk)
             report("Local SDK ZIP SHA256: " + sdk_digest)
-            scenario_args = ("--json-result",) if args.json_receipt else ()
+            scenario_args = ("--json-result",) if need_receipt else ()
             observed = run("independent_sdk", "Exercise three saved inventory workflows in an independent SDK consumer.",
                            sys.executable, str(EXAMPLE / "replay_saved_inventory.py"), str(sdk),
-                           *scenario_args, capture=args.json_receipt)
-            scenarios = inventory_results(observed) if args.json_receipt else None
+                           *scenario_args, capture=need_receipt)
+            scenarios = inventory_results(observed) if need_receipt else None
             run("native_cli_build", "Build the normal native CLI.", "moon", "build", "cmd/moonipmi",
                 "--target", "native", "--deny-warn", "--frozen", "--target-dir", str(target))
             binary = target / "native/debug/build/cmd/moonipmi/moonipmi.exe"
@@ -176,21 +211,23 @@ def main():
             if args.capture_regressions:
                 for step, label, script in CAPTURE_CHECKS:
                     run(step, label, sys.executable, str(ROOT / script), str(binary))
-            if args.json_receipt:
+            if need_receipt:
                 receipt = json_receipt(
-                    before, expected, sdk.name, sdk_digest, file_sha256(binary), checks,
+                    before, expected, sdk.name, sdk_digest, binary.name, file_sha256(binary), checks,
                     toolchain_metadata(env), scenarios,
                 )
-
-        if source_state() != before:
-            raise SystemExit("The source checkout changed during verification; do not use this receipt.")
+            if source_state() != before:
+                raise SystemExit("The source checkout changed during verification; do not use this receipt.")
+            if destination is not None:
+                keep_evidence(destination, sdk, binary, receipt)
+                report("Retained and rechecked SDK ZIP, native CLI and receipt in the requested local directory.")
     except (OSError, subprocess.SubprocessError) as error:
         raise SystemExit(f"Offline verification failed: {error}") from error
     report("PASS: independent SDK consumer and native capture CLI; no device connection.")
     if args.capture_regressions:
         report("PASS: six additional local capture suites used the same native binary.")
     if args.json_receipt:
-        print(json.dumps(receipt, indent=2, sort_keys=True))
+        sys.stdout.write(receipt_json_text(receipt))
 
 
 if __name__ == "__main__":
