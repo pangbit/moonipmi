@@ -2,8 +2,10 @@
 
 import argparse
 import hashlib
+import json
 import os
 from pathlib import Path
+import platform
 import re
 import shutil
 import subprocess
@@ -13,12 +15,12 @@ import tempfile
 EXAMPLE = Path(__file__).resolve().parent
 ROOT = EXAMPLE.parents[1]
 CAPTURE_CHECKS = (
-    ("Verify saved FRU inventories and declarations.", "tools/fru_file_check.py"),
-    ("Verify saved power supply input ratings.", "tools/fru_power_input_check.py"),
-    ("Verify saved DC rail voltage fields.", "tools/fru_rail_voltage_check.py"),
-    ("Verify saved SDR records.", "tools/sdr_file_check.py"),
-    ("Verify saved SEL records.", "tools/sel_readraw_check.py"),
-    ("Verify saved host replies.", "tools/host_capabilities_file_check.py"),
+    ("fru_files", "Verify saved FRU inventories and declarations.", "tools/fru_file_check.py"),
+    ("fru_power_input", "Verify saved power supply input ratings.", "tools/fru_power_input_check.py"),
+    ("fru_rail_voltage", "Verify saved DC rail voltage fields.", "tools/fru_rail_voltage_check.py"),
+    ("sdr_files", "Verify saved SDR records.", "tools/sdr_file_check.py"),
+    ("sel_files", "Verify saved SEL records.", "tools/sel_readraw_check.py"),
+    ("host_files", "Verify saved host replies.", "tools/host_capabilities_file_check.py"),
 )
 
 
@@ -42,30 +44,60 @@ def source_state():
             git("status", "--porcelain=v1", "--untracked-files=all"))
 
 
+def file_sha256(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def json_receipt(before, expected, sdk_name, sdk_digest, cli_digest, checks):
+    head, clean = (None, False) if before is None else (before[0], not before[1])
+    return {
+        "schema": "moonipmi.offline-verification/v1",
+        "source": {"kind": ("exported" if before is None else "clean_commit" if clean else "working_files"),
+                   "head": head, "exact_commit": head if clean else None, "required_commit": expected},
+        "platform": {"system": platform.system(), "machine": platform.machine()},
+        "sdk_archive": {"filename": sdk_name, "sha256": sdk_digest},
+        "native_cli": {"sha256": cli_digest},
+        "checks": [{"id": step, "status": "passed"} for step in checks],
+        "scope": "offline_synthetic_only",
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--expect-commit", metavar="FULL_SHA",
                         help="require the exact clean source commit before and after running")
     parser.add_argument("--capture-regressions", action="store_true",
                         help="also run the offline file regressions on the same native binary")
+    parser.add_argument("--json-receipt", action="store_true",
+                        help="write one success receipt as JSON to stdout, with progress on stderr")
     args = parser.parse_args()
     expected = args.expect_commit
     if expected and not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", expected):
         parser.error("--expect-commit requires a full lowercase Git object ID")
+    progress = sys.stderr if args.json_receipt else sys.stdout
+    checks = []
+
+    def report(message):
+        print(message, file=progress, flush=True)
+
     try:
         before = source_state()
         if expected is not None and before != (expected, b""):
             raise SystemExit("Expected the requested clean source commit; no builds were started.")
         if before is None:
-            print("Source: exported checkout (no Git commit asserted).", flush=True)
+            report("Source: exported checkout (no Git commit asserted).")
         elif before[1]:
-            print(f"Source: working files (HEAD {before[0]}; no exact commit asserted).", flush=True)
+            report(f"Source: working files (HEAD {before[0]}; no exact commit asserted).")
         else:
-            print(f"Source: clean commit {before[0]}", flush=True)
+            report(f"Source: clean commit {before[0]}")
         if not (ROOT / ".mooncakes/moonbitlang/async").is_dir() or not shutil.which("moon"):
             raise SystemExit("Install the native MoonBit toolchain and cache the checkout's dependencies first.")
         if args.capture_regressions:
-            missing = [script for _, script in CAPTURE_CHECKS if not (ROOT / script).is_file()]
+            missing = [script for _, _, script in CAPTURE_CHECKS if not (ROOT / script).is_file()]
             if missing:
                 raise SystemExit("Capture regressions require these source-checkout files: " + ", ".join(missing))
 
@@ -73,37 +105,44 @@ def main():
         for key in ("IPMI_PASSWORD", "IPMITOOL_PASSWORD", "IPMI_PASSWORD_FILE", "IPMITOOL_PASSWORD_FILE"):
             env.pop(key, None)
 
-        def run(label, *command):
-            print(label, flush=True)
-            subprocess.run(command, cwd=ROOT, env=env, timeout=210, check=True)
+        def run(step, label, *command):
+            report(label)
+            subprocess.run(command, cwd=ROOT, env=env, timeout=210, check=True,
+                           stdout=sys.stderr if args.json_receipt else None)
+            checks.append(step)
 
         with tempfile.TemporaryDirectory(prefix="moonipmi-offline-check-") as work:
             target = Path(work) / "target"
             target.mkdir()
-            run("Build the local SDK archive.", "moon", "package", "--frozen", "--target-dir", str(target))
+            run("sdk_package", "Build the local SDK archive.", "moon", "package", "--frozen", "--target-dir", str(target))
             archives = list((target / "publish").glob("pangbit-moonipmi-*.zip"))
             if len(archives) != 1:
                 raise SystemExit("Expected one MoonIPMI SDK archive in the temporary target.")
             sdk = archives[0]
-            print("Local SDK ZIP SHA256: " + hashlib.sha256(sdk.read_bytes()).hexdigest(), flush=True)
-            run("Exercise three saved inventory workflows in an independent SDK consumer.",
+            sdk_digest = file_sha256(sdk)
+            report("Local SDK ZIP SHA256: " + sdk_digest)
+            run("independent_sdk", "Exercise three saved inventory workflows in an independent SDK consumer.",
                 sys.executable, str(EXAMPLE / "replay_saved_inventory.py"), str(sdk))
-            run("Build the normal native CLI.", "moon", "build", "cmd/moonipmi",
+            run("native_cli_build", "Build the normal native CLI.", "moon", "build", "cmd/moonipmi",
                 "--target", "native", "--deny-warn", "--frozen", "--target-dir", str(target))
             binary = target / "native/debug/build/cmd/moonipmi/moonipmi.exe"
-            run("Exercise the CLI on local synthetic captures.",
+            run("inventory_cli_capture", "Exercise the CLI on local synthetic captures.",
                 sys.executable, str(EXAMPLE / "replay_capture_cli.py"), str(binary))
             if args.capture_regressions:
-                for label, script in CAPTURE_CHECKS:
-                    run(label, sys.executable, str(ROOT / script), str(binary))
+                for step, label, script in CAPTURE_CHECKS:
+                    run(step, label, sys.executable, str(ROOT / script), str(binary))
+            if args.json_receipt:
+                receipt = json_receipt(before, expected, sdk.name, sdk_digest, file_sha256(binary), checks)
 
         if source_state() != before:
             raise SystemExit("The source checkout changed during verification; do not use this receipt.")
     except (OSError, subprocess.SubprocessError) as error:
         raise SystemExit(f"Offline verification failed: {error}") from error
-    print("PASS: independent SDK consumer and native capture CLI; no device connection.")
+    report("PASS: independent SDK consumer and native capture CLI; no device connection.")
     if args.capture_regressions:
-        print("PASS: six additional local capture suites used the same native binary.")
+        report("PASS: six additional local capture suites used the same native binary.")
+    if args.json_receipt:
+        print(json.dumps(receipt, indent=2, sort_keys=True))
 
 
 if __name__ == "__main__":

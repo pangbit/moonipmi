@@ -37,6 +37,19 @@ new required inventory workflows or tests of a live host.
 加 `--capture-regressions` 可共用同一原生二进制多跑六个保存文件检查，包括 FRU 输入/电压、SDR、SEL
 和主机响应。不增加三项清单验收范围，不开设备或主机接口。
 
+For a machine-readable receipt, add `--json-receipt`. Build and check
+progress goes to stderr. A successful run writes one JSON object to stdout
+with the exact clean commit (or an explicit working-files/exported label),
+platform, temporary SDK/native CLI SHA-256 hashes and passed step IDs.
+Failures write no success receipt. For a specific snapshot, use the full
+commit with `--expect-commit`; a wrong or dirty checkout is rejected
+before building. The receipt contains no package binary, path or fixture
+data, and a local pass does not establish hosted CI or hardware behavior.
+
+加 `--json-receipt` 可把进度放在 stderr，成功时只在 stdout 输出一份 JSON，记录检出状态、平台、
+SDK 与原生 CLI 哈希和成功步骤。指定正式代码快照应同时传完整 `--expect-commit`；错提交或非
+洁净时不会构建，也没有成功凭证。凭证不包含二进制、路径或夹具内容，不代表托管 CI 或实机通过。
+
 ## Targeted checks / 单项复现
 
 Build once when a check takes a CLI path:
