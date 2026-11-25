@@ -75,11 +75,16 @@ discovers OpenSSL 3 and supplies the native link settings.
 ## Run from a local source ZIP / 从本地源码 ZIP 运行
 
 The published 0.1.0 archive and the local 0.2.0 candidate both contain the SDK and its offline example.
+If you are updating an existing application instead of starting the example,
+check the [SDK migration notes](../CHANGELOG.md#sdk-020-migration) for exhaustive
+`ReadCommand` matches and complete `DeviceId` patterns.
 From the directory containing your ZIP, set `archive` to its filename and unpack
 it into a new directory. Moon fetches `moonbitlang/async` if it is missing from
 the cache.
 
 已发布的 0.1.0 包和从当前源码打出的本地 0.2.0 候选包都包含 SDK 和离线示例。
+已有应用升级时，请看 [SDK 迁移说明](../CHANGELOG.md#sdk-020-migration)，核对
+`ReadCommand` 穷尽匹配和 `DeviceId` 完整解构。
 在 ZIP 所在目录将 `archive` 设为实际文件名，再解包到新目录。缓存中缺少 `moonbitlang/async` 时，Moon 会下载它。
 
 ```sh

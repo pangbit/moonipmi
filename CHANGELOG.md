@@ -2,6 +2,18 @@
 
 ## 0.2.0 (unreleased / 未发布)
 
+<a id="sdk-020-migration"></a>
+
+- SDK migration from 0.1.0: update exhaustive `ReadCommand` matches for
+  `GetSensorThresholds(_)`. `DeviceId` adds `provides_device_sdrs` and
+  `additional_device_support`; update complete record patterns or use
+  `..` when only selected fields are needed. These old patterns raise
+  warnings in 0.2.0 and fail builds that use `--deny-warn`.
+- 从 0.1.0 升级 SDK：对 `ReadCommand` 的穷尽匹配补 `GetSensorThresholds(_)`；
+  `DeviceId` 新增 `provides_device_sdrs` 和 `additional_device_support`，
+  完整解构应补字段，只取部分字段时可用 `..`。旧写法在 0.2.0 会触发警告，
+  使用 `--deny-warn` 时会导致构建失败。
+
 - Add strict DCMI capability decoding and read-only `dcmi discover` /
   `dcmi get_temp_reading` CLIs with reference selectors, output, signed
   temperatures, entity completion diagnostics and pagination. Retain bounded
