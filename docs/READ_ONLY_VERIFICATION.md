@@ -44,14 +44,17 @@ new required inventory workflows or tests of a live host.
 For a machine-readable receipt, add `--json-receipt`. Build and check
 progress goes to stderr. A successful run writes one JSON object to stdout
 with the exact clean commit (or an explicit working-files/exported label),
-platform, temporary SDK/native CLI SHA-256 hashes and passed step IDs.
+OS/architecture, the invoked Moon executable's reported version and revision
+when recognized, Python and the declared async dependency, temporary
+SDK/native CLI SHA-256 hashes and passed step IDs.
 Failures write no success receipt. For a specific snapshot, use the full
 commit with `--expect-commit`; a wrong or dirty checkout is rejected
 before building. The receipt contains no package binary, path or fixture
 data, and a local pass does not establish hosted CI or hardware behavior.
 
 加 `--json-receipt` 可把进度放在 stderr，成功时只在 stdout 输出一份 JSON，记录检出状态、平台、
-SDK 与原生 CLI 哈希和成功步骤。指定正式代码快照应同时传完整 `--expect-commit`；错提交或非
+独立运行使用的 Moon/Python 版本、声明的 async 版本、SDK 与原生 CLI 哈希和成功步骤。
+指定正式代码快照应同时传完整 `--expect-commit`；错提交或非
 洁净时不会构建，也没有成功凭证。凭证不包含二进制、路径或夹具内容，不代表托管 CI 或实机通过。
 
 ## Targeted checks / 单项复现

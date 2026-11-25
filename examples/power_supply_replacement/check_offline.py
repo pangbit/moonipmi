@@ -52,13 +52,40 @@ def file_sha256(path):
     return digest.hexdigest()
 
 
-def json_receipt(before, expected, sdk_name, sdk_digest, cli_digest, checks):
+def moon_version_fields(output):
+    """Permit only an ordinary version and commit abbreviation, not paths."""
+    first_line = output.lstrip().partition("\n")[0]
+    match = re.fullmatch(
+        r"moon ([0-9][0-9A-Za-z.+-]*)(?: \(([0-9a-f]{7,64})(?: [0-9]{4}-[0-9]{2}-[0-9]{2})?\))?",
+        first_line.strip(),
+    )
+    if match is None:
+        return {"version": None, "revision": None}
+    return {"version": match[1], "revision": match[2]}
+
+
+def toolchain_metadata(env):
+    try:
+        moon = subprocess.check_output(["moon", "version"], cwd=ROOT, env=env, timeout=10,
+                                       text=True, errors="replace", stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        moon = ""
+    declared = re.search(r'"moonbitlang/async@([0-9][0-9A-Za-z.+-]*)"', (ROOT / "moon.mod").read_text())
+    return {
+        "moon": moon_version_fields(moon),
+        "python": platform.python_version(),
+        "moonbitlang_async_declared": declared[1] if declared else None,
+    }
+
+
+def json_receipt(before, expected, sdk_name, sdk_digest, cli_digest, checks, toolchain):
     head, clean = (None, False) if before is None else (before[0], not before[1])
     return {
         "schema": "moonipmi.offline-verification/v1",
         "source": {"kind": ("exported" if before is None else "clean_commit" if clean else "working_files"),
                    "head": head, "exact_commit": head if clean else None, "required_commit": expected},
         "platform": {"system": platform.system(), "machine": platform.machine()},
+        "toolchain": toolchain,
         "sdk_archive": {"filename": sdk_name, "sha256": sdk_digest},
         "native_cli": {"sha256": cli_digest},
         "checks": [{"id": step, "status": "passed"} for step in checks],
@@ -132,7 +159,9 @@ def main():
                 for step, label, script in CAPTURE_CHECKS:
                     run(step, label, sys.executable, str(ROOT / script), str(binary))
             if args.json_receipt:
-                receipt = json_receipt(before, expected, sdk.name, sdk_digest, file_sha256(binary), checks)
+                receipt = json_receipt(
+                    before, expected, sdk.name, sdk_digest, file_sha256(binary), checks, toolchain_metadata(env)
+                )
 
         if source_state() != before:
             raise SystemExit("The source checkout changed during verification; do not use this receipt.")
