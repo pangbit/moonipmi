@@ -114,7 +114,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `sdr decode-event-status <record-file> <request-file> <reply-file>` | Inspect saved flags and optional raw masks, distinguishing latched from present-status format / 离线查看标志及实际掩码字节，区分闩锁与当前状态格式 |
 | `sdr reassemble-device-record <file>` | Reconstruct one saved Device SDR from consistent request/reply fragments / 从一致的已保存请求和回复分段重组一条 Device SDR |
 | `sdr reassemble-repository-record <file> [raw]` | Reconstruct one saved central repository record without a new reservation or traversal; `raw` writes only the record bytes / 离线重组一条已保存的中心仓库记录，不预留或遍历；`raw` 仅输出记录字节 |
-| `sdr compare-captures <before-file> <after-file>` | Compare exact saved binary records and duplicate counts, not sensor or FRU identities / 离线逐字节核对快照与重复项，不关联传感器或 FRU 身份 |
+| `sdr compare-captures [--json] <before-file> <after-file>` | Compare exact saved binary records and duplicate counts, not sensor or FRU identities / 离线逐字节核对快照与重复项，不关联传感器或 FRU 身份 |
 | `sdr decode-legacy-channel <file>` | Decode one saved version-01h/type-14h channel record, not present configuration or a route / 离线解码一条旧通道声明，不确认当前配置或选路 |
 | `host decode-capabilities <kind> <file>` | [Offline host-interface reply decoder](HOST_INTERFACE.md) for SSIF, KCS, SMIC or BT; no driver or network / 离线解码主机接口响应，不打开驱动或网络 |
 | `host decode-interface-status <kcs\\|smic\\|bt> <file>` | Decode one previously saved register byte, without register or device access / 离线查看一个已保存的状态字节，不访问寄存器或设备 |
@@ -136,7 +136,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `fru power <id>` | Advertised PSU capacity, optional peak ratings and hot-swap flag from the local FRU, not live measurement / 从指定本地 FRU 读取标称功率、可选峰值和热插拔标志，不是实时测量 |
 | `fru rails <id>` | Nominal voltages, current and ripple ratings for standard/extended DC output and load records, not sensor readings / 指定 FRU 中普通与扩展 DC 输出/负载的标称电压、电流和纹波，不读取实时传感器值 |
 | `fru decode <file> [inventory\|power\|input\|power-signals\|rails\|rail-voltage\|system-guid\|management-names\|compatibility]` | Decode saved FRU inventory, ratings and declarations without a session or inferred asset identity / 离线解析清单、标称参数和声明，不建立会话或推断资产身份 |
-| `fru compare-identity <before-file> <after-file>` | Compare readable Product Area serial and asset tag in two saved images; unavailable fields are not comparable / 离线对照两份镜像中可读的产品序列号与资产标签，缺失或不可读不算未变 |
+| `fru compare-identity [--json] <before-file> <after-file>` | Compare readable Product Area serial and asset tag in two saved images; unavailable fields are not comparable / 离线对照两份镜像中可读的产品序列号与资产标签，缺失或不可读不算未变 |
 | `fru inspect-slot [--json] <sdr-file> <sensor-request> <sensor-reply> <fru-request> <fru-reply> [<fru-image>]` | [Inspect one saved slot](../examples/power_supply_replacement/README.md#inspect-one-slot) as text or JSON, with separate presence and FRU observations; no event or asset attribution / 用文本或 JSON 查看一个槽位的独立在位与清单证据，不关联事件与资产 |
 | `fru reassemble <file> [raw]` | Inspect one complete FRU reconstructed from saved read pairs; `raw` writes only the complete image / 离线核对保存的读取分段；`raw` 仅输出完整镜像 |
 | `sel` / `sel info` | Complete base information and optional read-only `0a/41` allocation metadata / 完整基础信息及可选只读 `0a/41` 分配信息 |
@@ -144,7 +144,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `sel get <id>` | One `0a/43` read at the exact nonreserved ID, with raw bytes and decoded fields where available; no asset lookup / 按已知 ID 单条读取原始记录；识别的字段可解释，不关联资产 |
 | `sel readraw [--json] <file>` | Offline binary capture reader; credential-free text, raw CSV or JSON, with no BMC or asset lookups / 本地二进制日志的文本、原始 CSV 或 JSON，不需要凭据，也不查询 BMC 或资产 |
 | `sel decode-entry <request-file> <reply-file> [raw]` | Validate one saved whole entry exchange; `raw` writes exactly one 16-byte record / 核对一对已保存整条读取报文；`raw` 仅输出一条 16 字节记录 |
-| `sel compare-captures <before-file> <after-file>` | Compare exact 16-byte rows one-for-one; duplicate counts are kept and IDs alone are not matched / 离线逐条核对完全相同的 16 字节记录，保留重复次数，不仅凭 ID 关联 |
+| `sel compare-captures [--json] <before-file> <after-file>` | Compare exact 16-byte rows one-for-one; duplicate counts are kept and IDs alone are not matched / 离线逐条核对完全相同的 16 字节记录，保留重复次数，不仅凭 ID 关联 |
 | `sel time get` | One `0a/48` read of the SEL clock with reference timestamp formatting / 单次 `0a/48` 读取事件日志时钟并按参考格式显示 |
 | `sel time utc-offset` | One `0A/5C` read of the current configured UTC offset; does not convert SEL history / 单次读取当前 SEL 时钟配置的 UTC 偏移，不转换历史记录 |
 | `sel aux-info mca\|oem1\|oem2` | One `0A/5A` auxiliary metadata read; no SEL enumeration, consuming reads or writes / 单次读取辅助日志元数据，不枚举 SEL、不消费日志条目或写入 |

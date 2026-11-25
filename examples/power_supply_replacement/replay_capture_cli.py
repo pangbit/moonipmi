@@ -398,9 +398,22 @@ def main():
                 "controller confirmation view altered raw CSV")
 
         sdr_compare = ("sdr", "compare-captures")
+        def compare_records(kind, before, after, matches, old, current):
+            def record(row):
+                return {"record_id": int.from_bytes(row[:2], "little"),
+                        "record_type": row[3] if kind == "sdr" else row[2], "raw_hex": row.hex()}
+
+            result = run(kind, "compare-captures", "--json", before, after)
+            require(result.count("\n") == 1 and json.loads(result) == {
+                "schema": "moonipmi.saved-record-diff/v1", "scope": "exact_record_bytes_only",
+                "capture_kind": kind, "exact_matches": matches,
+                "only_before": [record(row) for row in old], "only_after": [record(row) for row in current],
+            }, f"{kind} JSON diff lost rows, duplicates, or scope")
+
         require(run(*sdr_compare, base / "original/sdr.bin", base / "replacement/sdr.bin") ==
                 f"Exact matching rows: {len(sdr_records)}\nOnly in before capture: 0\nOnly in after capture: 0\n",
                 "recorded SDR aliases should remain unchanged, irrespective of separate FRU identity")
+        compare_records("sdr", base / "original/sdr.bin", base / "replacement/sdr.bin", len(sdr_records), [], [])
         before_sdr = base / "before inventory.bin"
         after_sdr = base / "after inventory.bin"
         locator, alias = [row for row in sdr_records if row[3] == 0x11]
@@ -418,6 +431,7 @@ def main():
                 raw_sdr_line(alias) + raw_sdr_line(locator) +
                 "Only in after capture: 2\n" + raw_sdr_line(changed) * 2,
                 "SDR comparison lost a duplicate, framing, or treated record ID as identity")
+        compare_records("sdr", before_sdr, after_sdr, 2, [alias, locator], [changed, changed])
         require(before_sdr.read_bytes() == locator + alias + opaque + locator and
                 after_sdr.read_bytes() == changed + locator + opaque + changed,
                 "comparison changed an input file")
@@ -439,6 +453,9 @@ def main():
         b = bytes.fromhex(sel_snapshots["empty-slot"][-1])
         # Same ID as b, other raw data. The CLI must not pair them by ID.
         c = b[:-1] + bytes([b[-1] ^ 1])
+        later = bytes.fromhex(sel_snapshots["replacement"][-1])
+        compare_records("sel", base / "original-fru-unreadable/sel.bin", base / "replacement/sel.bin",
+                        1, [], [b, later])
         before_log.write_bytes(a + b + a)
         after_log.write_bytes(c + a + c)
         select = ("sel", "compare-captures", before_log, after_log)
@@ -450,6 +467,7 @@ def main():
                 "Exact matching rows: 1\nOnly in before capture: 2\n" + raw_log_line(b) + raw_log_line(a) +
                 "Only in after capture: 2\n" + raw_log_line(c) * 2,
                 "capture difference collapsed duplicates or paired by record ID")
+        compare_records("sel", before_log, after_log, 1, [b, a], [c, c])
         after_log.write_bytes(a + a + b)
         require(run(*select) == "Exact matching rows: 3\nOnly in before capture: 0\nOnly in after capture: 0\n",
                 "capture difference is sensitive to reordering identical rows")
@@ -457,6 +475,7 @@ def main():
         after_log.write_bytes(b"")
         require(run(*select) == "Exact matching rows: 0\nOnly in before capture: 0\nOnly in after capture: 0\n",
                 "two empty captures did not compare")
+        compare_records("sel", before_log, after_log, 0, [], [])
         after_log.write_bytes(c[:-1])
         result = invoke(*select)
         require(result.returncode == 1 and not result.stdout and "incomplete 16-byte record" in result.stderr,
@@ -493,6 +512,19 @@ def main():
              'Product Asset Tag: unavailable -> "AT-NEW" (not comparable)\n'),
         ):
             require(run(*compare, before, after) == expected, f"wrong FRU comparison: {before}, {after}")
+        def field(status, before, after):
+            return {"status": status, "before": before, "after": after}
+
+        for earlier, current, serial, asset in (
+            (original, replacement, field("changed", "SN-010", "SN-020"), field("changed", "AT-ORIGINAL", "AT-NEW")),
+            (absent_area, replacement, field("not_comparable", None, "SN-020"), field("not_comparable", None, "AT-NEW")),
+            (escaped, replacement, field("changed", identity.decode(), "SN-020"), field("not_comparable", None, "AT-NEW")),
+        ):
+            result = run(*compare, "--json", earlier, current)
+            require(result.count("\n") == 1 and json.loads(result) == {
+                "schema": "moonipmi.saved-fru-identity-diff/v1", "scope": "saved_product_fields_only",
+                "product_serial": serial, "product_asset_tag": asset,
+            }, "FRU JSON differences were merged or filled in")
         broken = base / "invalid.bin"
         broken.write_bytes(b"\x01\0")
         for args, message in (
@@ -502,6 +534,14 @@ def main():
             result = invoke(*args)
             require(result.returncode == 1 and not result.stdout and message in result.stderr,
                     "invalid comparison produced output or accepted BMC options")
+        for args, diagnostic in (
+            ((*sdr_compare, "--json", before_sdr, after_sdr), "incomplete record body"),
+            (("sel", "compare-captures", "--json", before_log, after_log), "incomplete 16-byte record"),
+            ((*compare, "--json", original, broken), "FRU"),
+        ):
+            failed = invoke(*args)
+            require(failed.returncode == 1 and not failed.stdout and diagnostic in failed.stderr,
+                    "a malformed input produced JSON comparison evidence")
 
     for text in verdicts:
         print(text)
@@ -511,6 +551,7 @@ def main():
     print("PASS: nine machine-readable slot cases; missing fields stay null and failed inputs emit no JSON.")
     print("PASS: reassembled FRU/SDR/SEL bytes feed the normal local readers; incomplete inputs emit no bytes.")
     print("PASS: seven saved FRU identity comparison cases; no inferred location or replacement.")
+    print("PASS: eleven structured comparisons preserve exact records and independent product fields.")
     print("PASS: five saved FRU locator cases; raw CSV and conservative local ID labels.")
     print("PASS: five saved SEL capture comparison cases; no inferred event or asset identity.")
     print("PASS: five saved SDR capture comparison cases; no record ID joined across captures.")

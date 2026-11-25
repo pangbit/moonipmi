@@ -299,10 +299,19 @@ async fn run_sdr_readraw(path : String, csv : Bool) -> Unit {
 }
 
 ///|
-async fn run_sdr_compare_captures(before : String, after : String) -> Unit {
+async fn run_sdr_compare_captures(before : String, after : String, as_json~ : Bool) -> Unit {
   let old = read_local_capture(before, 1064960L, "before SDR capture")
   let current = read_local_capture(after, 1064960L, "after SDR capture")
   let diff = @ipmi.compare_sdr_captures(old, current)
+  if as_json {
+    let row = fn(value : @ipmi.SdrRecord) {
+      capture_diff_json_row(value.record_id, value.record_type, value.captured_bytes())
+    }
+    @stdio.stdout.write(capture_diff_json(
+      "sdr", diff.exact_matches, diff.only_before.map(row), diff.only_after.map(row),
+    ))
+    return
+  }
   let output = ["Exact matching rows: \{diff.exact_matches}\n"]
   for
     (side, records) in [

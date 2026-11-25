@@ -223,6 +223,37 @@ slot observation.
 资产身份键、事件关联或来源证明。
 后面的 SEL 命令只产生独立、有序的记录列表，不添加到槽位字段，也不要用后期槽位结果补旧件身份。
 
+### Compare separate captures without joining them / 分开核对捕获，不做跨源关联
+
+Run each comparison separately. The same synthetic dataset shows that
+unchanged SDR rows, changed FRU fields and additional recorded events have
+different meanings:
+
+按类型分别比较。同一批夹具可以同时看到 SDR 记录不变、FRU 字段变化及新增日志，
+这三件事含义不同：
+
+```sh
+"$CLI" sdr compare-captures --json "$sample/original/sdr.bin" "$sample/replacement/sdr.bin"
+"$CLI" fru compare-identity --json "$sample/original/fru.bin" "$sample/replacement/fru.bin"
+"$CLI" sel compare-captures --json \
+  "$sample/original-fru-unreadable/sel.bin" "$sample/replacement/sel.bin"
+```
+
+SDR and SEL emit `moonipmi.saved-record-diff/v1`. Each exact byte
+match pairs one occurrence. The `only_before` and `only_after` arrays
+retain the unmatched full bytes and source order, including repeats.
+Two readable FRU images produce `moonipmi.saved-fru-identity-diff/v1`
+with independent serial and asset-tag statuses `unchanged`, `changed`,
+or `not_comparable`. A missing or unreadable product field is null;
+omit that comparison if no complete image exists. A malformed input
+does not produce a partial JSON object. None of these comparisons asserts
+that the files share a controller, one timestamp, an asset or an event.
+
+SDR 和 SEL 结果按完整字节一对一匹配，未匹配数组保留各自原顺序、完整字节和重复项。
+两份可读 FRU 镜像才比较序列号与资产标签，且分别判断相同、变化或不可比。
+缺失或不可读字段为 `null`；没有完整镜像时跳过这一比较。
+格式无效不输出部分 JSON，不据此断言控制器、时间、资产或事件相同。
+
 ### Reuse bytes from saved exchanges / 复用保存的交换字节
 
 If the input exists as checked exchange files instead of complete records,

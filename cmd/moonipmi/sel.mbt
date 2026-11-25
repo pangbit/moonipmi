@@ -635,10 +635,19 @@ async fn run_sel_readraw(path : String, csv : Bool, as_json~ : Bool) -> Unit {
 }
 
 ///|
-async fn run_sel_compare_captures(before : String, after : String) -> Unit {
+async fn run_sel_compare_captures(before : String, after : String, as_json~ : Bool) -> Unit {
   let old = read_local_capture(before, 65536L, "before SEL capture")
   let current = read_local_capture(after, 65536L, "after SEL capture")
   let diff = @ipmi.compare_sel_captures(old, current)
+  if as_json {
+    let row = fn(value : @ipmi.SelRecord) {
+      capture_diff_json_row(value.record_id, value.record_type, value.raw)
+    }
+    @stdio.stdout.write(capture_diff_json(
+      "sel", diff.exact_matches, diff.only_before.map(row), diff.only_after.map(row),
+    ))
+    return
+  }
   let output : Array[String] = ["Exact matching rows: \{diff.exact_matches}\n"]
   for
     (side, records) in [

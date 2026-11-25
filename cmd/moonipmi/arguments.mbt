@@ -19,7 +19,7 @@ enum Invocation {
   Version
   ReadSelCapture(String, csv~ : Bool, as_json~ : Bool)
   ReadSavedSelEntry(String, String, raw~ : Bool)
-  CompareSelCaptures(String, String)
+  CompareSelCaptures(String, String, as_json~ : Bool)
   ReadSdrCapture(String, csv~ : Bool)
   ReadSdrCalibration(String)
   ReadSdrThresholdMetadata(String)
@@ -30,10 +30,10 @@ enum Invocation {
   ReadDeviceSdrFragments(String)
   ReadRepositorySdrFragments(String, raw~ : Bool)
   ReadLegacySdrChannel(String)
-  CompareSdrCaptures(String, String)
+  CompareSdrCaptures(String, String, as_json~ : Bool)
   ReadFruImage(String, FruImageView)
   ReadSavedFruCapture(String, raw~ : Bool)
-  CompareFruIdentity(String, String)
+  CompareFruIdentity(String, String, as_json~ : Bool)
   InspectSavedFruSlot(String, String, String, String, String, String?, as_json~ : Bool)
   ReadHostCapabilities(@ipmi.HostInterfaceKind, String)
   ReadHostInterfaceStatus(@ipmi.HostInterfaceKind, String)
@@ -217,6 +217,20 @@ fn sdr_diagnostic_command(command : ArrayView[String]) -> ReadCommand? raise {
       Some(SdrFactors(name, number(raw, 0, 255).to_byte()))
     _ => None
   }
+}
+
+///|
+fn two_capture_paths(
+  command : ArrayView[String],
+  name : String,
+) -> (String, String, Bool) raise CliError {
+  let as_json = command.length() > 2 && command[2] == "--json"
+  let start = if as_json { 3 } else { 2 }
+  guard command.length() == start + 2 &&
+    !command[start].is_empty() && !command[start + 1].is_empty() else {
+    raise CliError("expected \{name} [--json] <before-file> <after-file>")
+  }
+  (command[start], command[start + 1], as_json)
 }
 
 ///|
@@ -523,18 +537,14 @@ fn invocation(args : Array[String]) -> Invocation raise {
     (command[0] == "sel" || command[0] == "sdr") &&
     command[1] == "compare-captures" {
     let group = command[0]
-    guard command.length() == 4 &&
-      !command[2].is_empty() &&
-      !command[3].is_empty() else {
-      raise CliError("expected \{group} compare-captures <before-file> <after-file>")
-    }
+    let (before, after, as_json) = two_capture_paths(command, group + " compare-captures")
     guard !remote_options && !csv else {
       raise CliError("\{group} compare-captures accepts no BMC or CSV options")
     }
     if group == "sel" {
-      return CompareSelCaptures(command[2], command[3])
+      return CompareSelCaptures(before, after, as_json~)
     }
-    return CompareSdrCaptures(command[2], command[3])
+    return CompareSdrCaptures(before, after, as_json~)
   }
   if command.length() >= 2 && command[0] == "fru" && command[1] == "decode" {
     let usage = "expected fru decode <file> [inventory|power|input|power-signals|rails|rail-voltage|system-guid|management-names|compatibility]"
@@ -572,15 +582,11 @@ fn invocation(args : Array[String]) -> Invocation raise {
   if command.length() >= 2 &&
     command[0] == "fru" &&
     command[1] == "compare-identity" {
-    guard command.length() == 4 &&
-      !command[2].is_empty() &&
-      !command[3].is_empty() else {
-      raise CliError("expected fru compare-identity <before-file> <after-file>")
-    }
+    let (before, after, as_json) = two_capture_paths(command, "fru compare-identity")
     guard !remote_options && !csv else {
       raise CliError("fru compare-identity accepts no BMC or CSV options")
     }
-    return CompareFruIdentity(command[2], command[3])
+    return CompareFruIdentity(before, after, as_json~)
   }
   if command.length() >= 2 && command[0] == "fru" &&
     command[1] == "inspect-slot" {

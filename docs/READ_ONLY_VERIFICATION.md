@@ -30,6 +30,8 @@ also reads the saved files, checks byte-level comparisons, and runs
 on all four snapshots in text and JSON, plus missing and mismatched inputs.
 The corresponding SEL JSON replays are separate and preserve each row's
 original bytes and order.
+The three JSON comparisons check SDR and SEL byte differences and FRU
+product fields separately, without deriving a combined identity.
 There is no hardware endpoint; a successful run is not a registry
 publication or a real replacement test.
 
@@ -38,6 +40,7 @@ publication or a real replacement test.
 三项分别覆盖空位与不可读、同本地 ID/别名而资产变更，以及旧新快照不倒填身份。
 正常 CLI 用 `fru inspect-slot` 的文本和 JSON 两种格式复查四期保存数据，并检查缺失或不匹配输入。
 SEL 单独复放 JSON，保留每条原始字节和顺序。
+三个 JSON 对照分别检查 SDR、SEL 的字节差异和 FRU 产品字段，不推导共同身份。
 
 To also replay the six standalone saved FRU (including input and voltage),
 SDR, SEL and host-reply suites, add `--capture-regressions`. They use the same

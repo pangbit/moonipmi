@@ -389,7 +389,7 @@ fn fru_identity_comparison(
 }
 
 ///|
-async fn run_fru_compare_identity(before : String, after : String) -> Unit {
+async fn run_fru_compare_identity(before : String, after : String, as_json~ : Bool) -> Unit {
   let original = @ipmi.decode_fru_inventory(
     read_local_capture(before, 65535L, "before FRU image"),
   ).product_identity()
@@ -397,6 +397,10 @@ async fn run_fru_compare_identity(before : String, after : String) -> Unit {
     read_local_capture(after, 65535L, "after FRU image"),
   ).product_identity()
   let compared = original.compare(current)
+  if as_json {
+    @stdio.stdout.write(fru_identity_diff_json(compared))
+    return
+  }
   @stdio.stdout.write(
     fru_identity_comparison("Product Serial", compared.serial_number) +
     fru_identity_comparison("Product Asset Tag", compared.asset_tag),

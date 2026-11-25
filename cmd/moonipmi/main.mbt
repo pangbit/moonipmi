@@ -52,7 +52,7 @@ let usage : String =
   #|       moonipmi sdr decode-event-status <record-file> <request-file> <reply-file>
   #|       moonipmi sdr reassemble-device-record <file>
   #|       moonipmi sdr reassemble-repository-record <file> [raw]
-  #|       moonipmi sdr compare-captures <before-file> <after-file>
+  #|       moonipmi sdr compare-captures [--json] <before-file> <after-file>
   #|       moonipmi sdr decode-legacy-channel <file>
   #|       moonipmi host decode-capabilities <ssif|kcs|smic|bt> <file>
   #|       moonipmi host decode-interface-status <kcs|smic|bt> <file>
@@ -72,7 +72,7 @@ let usage : String =
   #|       moonipmi [options] fru power <id> | fru rails <id>
   #|       moonipmi fru decode <file> [inventory|power|input|power-signals|rails|rail-voltage|system-guid|management-names|compatibility]
   #|       moonipmi fru reassemble <file> [raw]
-  #|       moonipmi fru compare-identity <before-file> <after-file>
+  #|       moonipmi fru compare-identity [--json] <before-file> <after-file>
   #|       moonipmi fru inspect-slot [--json] <sdr-file> <sensor-request> <sensor-reply> <fru-request> <fru-reply> [<fru-image>]
   #|       moonipmi [options] fru retry-busy <0..254>
   #|       moonipmi [options] sel [info]
@@ -84,7 +84,7 @@ let usage : String =
   #|       moonipmi [options] sel receiver get
   #|       moonipmi [-c] sel readraw <file>
   #|       moonipmi sel readraw --json <file>
-  #|       moonipmi sel compare-captures <before-file> <after-file>
+  #|       moonipmi sel compare-captures [--json] <before-file> <after-file>
   #|       moonipmi sel decode-entry <request-file> <reply-file> [raw]
   #|       moonipmi [options] user summary [channel]
   #|       moonipmi [options] user list [channel]
@@ -162,8 +162,8 @@ async fn run_cli() -> Int32 {
       run_saved_sel_entry(request, reply, raw~)
       0
     }
-    CompareSelCaptures(before, after) => {
-      run_sel_compare_captures(before, after)
+    CompareSelCaptures(before, after, as_json~) => {
+      run_sel_compare_captures(before, after, as_json~)
       0
     }
     ReadSdrCapture(path, csv~) => {
@@ -206,8 +206,8 @@ async fn run_cli() -> Int32 {
       run_sdr_legacy_channel_decode(path)
       0
     }
-    CompareSdrCaptures(before, after) => {
-      run_sdr_compare_captures(before, after)
+    CompareSdrCaptures(before, after, as_json~) => {
+      run_sdr_compare_captures(before, after, as_json~)
       0
     }
     ReadFruImage(path, view) => {
@@ -218,8 +218,8 @@ async fn run_cli() -> Int32 {
       run_fru_read_capture(path, raw~)
       0
     }
-    CompareFruIdentity(before, after) => {
-      run_fru_compare_identity(before, after)
+    CompareFruIdentity(before, after, as_json~) => {
+      run_fru_compare_identity(before, after, as_json~)
       0
     }
     InspectSavedFruSlot(sdr, sensor_request, sensor_reply, fru_request, fru_reply, image, as_json~) => {

@@ -1018,11 +1018,15 @@ test "CLI parses local FRU images without BMC options" {
 test "CLI compares two saved FRU identities without BMC options" {
   let command = ["fru", "compare-identity"]
   guard invocation(command + ["before .bin", "after.bin"])
-    is CompareFruIdentity(before, after) else {
+    is CompareFruIdentity(before, after, as_json=false) else {
     fail("expected two local FRU images")
   }
   assert_eq(before, "before .bin")
   assert_eq(after, "after.bin")
+  guard invocation(command + ["--json", "before .bin", "after.bin"])
+    is CompareFruIdentity("before .bin", "after.bin", as_json=true) else {
+    fail("expected JSON comparison for two saved FRU images")
+  }
   for
     args in [
       command,
@@ -1032,6 +1036,8 @@ test "CLI compares two saved FRU identities without BMC options" {
       ["-c"] + command + ["x", "y"],
       ["-Hfixture.invalid"] + command + ["x", "y"],
       ["-E"] + command + ["x", "y"],
+      ["-E"] + command + ["--json", "x", "y"],
+      command + ["--json", "x", ""],
     ] {
     let result = Ok(invocation(args)) catch { error => Err(error) }
     guard result is Err(_) else { fail("unexpected FRU comparison arguments") }
@@ -1071,11 +1077,15 @@ test "CLI inspects one saved FRU slot without BMC options" {
 test "CLI compares two SEL captures without BMC options" {
   let command = ["sel", "compare-captures"]
   guard invocation(command + ["before log.bin", "after.bin"])
-    is CompareSelCaptures(before, after) else {
+    is CompareSelCaptures(before, after, as_json=false) else {
     fail("expected exactly two SEL files")
   }
   assert_eq(before, "before log.bin")
   assert_eq(after, "after.bin")
+  guard invocation(command + ["--json", "before log.bin", "after.bin"])
+    is CompareSelCaptures("before log.bin", "after.bin", as_json=true) else {
+    fail("expected JSON comparison for two saved SEL files")
+  }
   for
     args in [
       command,
@@ -1084,6 +1094,7 @@ test "CLI compares two SEL captures without BMC options" {
       ["-c"] + command + ["x", "y"],
       ["-Hfixture.invalid"] + command + ["x", "y"],
       ["-E"] + command + ["x", "y"],
+      ["-c"] + command + ["--json", "x", "y"],
     ] {
     let result = Ok(invocation(args)) catch { error => Err(error) }
     guard result is Err(_) else { fail("unexpected SEL comparison arguments") }
@@ -1094,15 +1105,19 @@ test "CLI compares two SEL captures without BMC options" {
 test "CLI compares two SDR captures without BMC options" {
   let command = ["sdr", "compare-captures"]
   guard invocation(command + ["before inventory.bin", "after.bin"])
-    is CompareSdrCaptures(before, after) else {
+    is CompareSdrCaptures(before, after, as_json=false) else {
     fail("expected two local SDR files")
   }
   assert_eq(before, "before inventory.bin")
   assert_eq(after, "after.bin")
+  guard invocation(command + ["--json", "before inventory.bin", "after.bin"])
+    is CompareSdrCaptures("before inventory.bin", "after.bin", as_json=true) else {
+    fail("expected JSON comparison for two saved SDR files")
+  }
   for args in [
     command, command + ["x", ""], command + ["x", "y", "z"],
     ["-c"] + command + ["x", "y"], ["-Hfixture.invalid"] + command + ["x", "y"],
-    ["-E"] + command + ["x", "y"],
+    ["-E"] + command + ["x", "y"], ["-Hfixture.invalid"] + command + ["--json", "x", "y"],
   ] {
     let result = Ok(invocation(args)) catch { e => Err(e) }
     guard result is Err(_) else { fail("unexpected SDR comparison arguments") }
