@@ -1,4 +1,19 @@
 ///|
+fn legacy_watchdog_event_description(offset : Int32) -> String? {
+  // The deprecated 11h table is not an alias for the Watchdog 2 table.
+  [
+    "Legacy BIOS watchdog reset reported",
+    "Legacy OS watchdog reset reported",
+    "Legacy OS watchdog shutdown reported",
+    "Legacy OS watchdog power-down reported",
+    "Legacy OS watchdog power cycle reported",
+    "Legacy OS watchdog diagnostic NMI reported",
+    "Legacy OS watchdog expiry reported (status only)",
+    "Legacy OS watchdog pre-timeout interrupt reported (non-NMI)",
+  ].get(offset)
+}
+
+///|
 fn watchdog2_event_description(offset : Int32) -> String? {
   // IPMI v2.0 rev. 1.1, Watchdog 2 sensor type 0x23.
   match offset {

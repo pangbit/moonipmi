@@ -487,6 +487,16 @@ SDK: `SelEvent::session_audit_kind()`.
 线缆/互连事件区分连接声明与配置错误，不验证可达性；会话审计只分类历史启动、停止、凭据被拒绝或访问禁用，
 不从原始事件字节提取账号、口令或活跃会话。保留单独的事件方向和保留数据。
 
+Historical Platform Security Violation Attempt (`0x06/0x6F`) is a
+separate table. Its front-panel, pre-boot and out-of-band categories are
+not Session Audit events, and do not expose or test a credential. Deprecated
+Watchdog 1 (`0x11/0x6F`) retains its own BIOS/OS categories, including an
+expiry-only status report. Optional bytes in these historical layouts
+are not interpreted as Watchdog 2 data or used to select an operation.
+
+历史平台安全尝试分开前面板、预启动和带外类别，不等同会话审计，也不提取或验证口令。旧 Watchdog 1
+保留 BIOS/OS 全部已定义类别和仅到期记录，附加字节不套用 Watchdog 2 格式，均不改变当前配置。
+
 Platform Alert (`0x24/0x6F`) distinguishes a generated page, LAN alert,
 standard PET trap or OEM SNMP trap. Generation is not delivery to a receiver.
 LAN (`0x27/0x6F`) distinguishes a heartbeat report from a heartbeat loss

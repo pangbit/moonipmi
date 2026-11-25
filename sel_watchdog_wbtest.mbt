@@ -26,6 +26,29 @@ test "watchdog history retains each timer and interrupt nibble independently" {
 }
 
 ///|
+test "watchdog history does not apply modern context to deprecated Watchdog 1" {
+  let labels = [
+    "Legacy BIOS watchdog reset reported",
+    "Legacy OS watchdog reset reported",
+    "Legacy OS watchdog shutdown reported",
+    "Legacy OS watchdog power-down reported",
+    "Legacy OS watchdog power cycle reported",
+    "Legacy OS watchdog diagnostic NMI reported",
+    "Legacy OS watchdog expiry reported (status only)",
+    "Legacy OS watchdog pre-timeout interrupt reported (non-NMI)",
+  ]
+  for n in 0..<16 {
+    let tag = (0xc0 | n).to_byte()
+    let event = watchdog_report(0x11, 4, 0xef, tag, 0x23)
+    assert_eq(event.discrete_description(), labels.get(n))
+    assert_true(event.deassertion)
+    assert_eq(event.watchdog2_context(), None)
+    assert_eq(event.event_data, Bytes::from_array([tag, 0x23, 0x99]))
+    assert_eq(presence_sensor(0x11, 0x6f).discrete_state_name(n), None)
+  }
+}
+
+///|
 test "watchdog history ignores untagged, OEM, foreign and reserved offsets" {
   for data1 in [0x08, 0x48, 0x88, 0xc4, 0xc7, 0xc9] {
     assert_eq(watchdog_report(0x23, 4, 0x6f, data1.to_byte(), 0x23).watchdog2_context(), None)

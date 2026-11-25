@@ -23,3 +23,16 @@ fn platform_state_description(sensor : Int32, offset : Int32) -> String? {
     _ => None
   }
 }
+
+///|
+fn recorded_platform_security_description(offset : Int32) -> String? {
+  // Only an already recorded category; no credential or policy is decoded.
+  [
+    "Front-panel lockout violation attempt reported",
+    "Pre-boot user password violation reported",
+    "Pre-boot setup password violation reported",
+    "Network-boot password violation reported",
+    "Other pre-boot password violation reported",
+    "Out-of-band access password violation reported",
+  ].get(offset)
+}

@@ -376,14 +376,34 @@ def main():
             b"\x6f\x00\x31\xad", b"\x6f\xf1\x89\xaa", b"\x6f\xa2\xc3\xf0",
             b"\xef\xc3\x44\xcc", b"\x6f\xf4\x22\x44",
         )]
+        audit_records += [raw[:10] + bytes([sensor, 0x36, 0x6f, tag, 0x24, 0x95])
+                          for sensor, tag in (
+                              (0x06, 0x00), (0x06, 0x01), (0x06, 0xb2), (0x06, 0x03),
+                              (0x06, 0x04), (0x06, 0xf5), (0x06, 0x06),
+                              (0x11, 0xc0), (0x11, 0xc1), (0x11, 0xc2), (0x11, 0xc5),
+                              (0x11, 0xc6), (0x11, 0xc7), (0x11, 0xc8),
+                          )]
         audit_path = make("session-audit-history.bin", b"".join(audit_records))
         audit_result = run(audit_path)
         check((audit_result.returncode, audit_result.stderr) == (0, "") and
               [line for line in audit_result.stdout.splitlines() if line.startswith("Description")] ==
               ["Description      : Session activation reported", "Description      : Session deactivation reported",
                "Description      : Invalid username or password reported",
-               "Description      : Access disabled after invalid passwords (reported)"] and
+               "Description      : Access disabled after invalid passwords (reported)",
+               "Description      : Front-panel lockout violation attempt reported",
+               "Description      : Pre-boot user password violation reported",
+               "Description      : Pre-boot setup password violation reported",
+               "Description      : Network-boot password violation reported",
+               "Description      : Other pre-boot password violation reported",
+               "Description      : Out-of-band access password violation reported",
+               "Description      : Legacy BIOS watchdog reset reported",
+               "Description      : Legacy OS watchdog reset reported",
+               "Description      : Legacy OS watchdog shutdown reported",
+               "Description      : Legacy OS watchdog diagnostic NMI reported",
+               "Description      : Legacy OS watchdog expiry reported (status only)",
+               "Description      : Legacy OS watchdog pre-timeout interrupt reported (non-NMI)"] and
               audit_result.stdout.count("Event Direction  : Deasserted") == 1 and
+              "Watchdog Interrupt:" not in audit_result.stdout and
               all(row.hex() in audit_result.stdout for row in audit_records) and
               audit_path.read_bytes() == b"".join(audit_records), audit_result)
         chipset = raw[:10] + b"\x19\x36"

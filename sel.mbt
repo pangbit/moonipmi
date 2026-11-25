@@ -559,10 +559,12 @@ pub fn SelEvent::discrete_description(self : SelEvent) -> String? {
   if self.event_type != 0x6f {
     return generic_discrete_description(self.event_type, offset)
   }
-  if self.sensor_type == 0x2a {
-    return self.session_audit_kind().map(kind => kind.label())
+  match self.sensor_type {
+    0x06 => recorded_platform_security_description(offset)
+    0x11 => legacy_watchdog_event_description(offset)
+    0x2a => self.session_audit_kind().map(kind => kind.label())
+    _ => sensor_specific_description(self.sensor_type, offset)
   }
-  sensor_specific_description(self.sensor_type, offset)
 }
 
 ///|
