@@ -711,6 +711,16 @@ record formats as `sel get`. The SDK entry is `decode_sel_capture`.
 Pass the native CLI executable to `python3 tools/sel_readraw_check.py` to
 replay synthetic local files without a session.
 
+`sel decode-entry <request-file> <reply-file>` checks one previously saved
+direct LUN-0, whole Get SEL Entry exchange (IPMI §31.5). Use logical
+NetFn/LUN and command bytes followed by request data, or by completion
+and response data, respectively. Do not include transport framing.
+The displayed first/last selector and reported next ID are distinct from the
+returned record's ID. Wrong headers, nonzero completions, partial reads or
+inconsistent IDs fail without a record or retry. No device or other capture
+is consulted, and matching fields do not prove an entry's origin.
+SDK: `decode_saved_sel_entry(request, reply)`.
+
 The CLI does not implement cross-device FRU discovery or bridging or arbitrary SEL filters,
 full vendor event tables, time changes, clear/delete/
 add, file export or any mutation. Acquisition differences are explicit: FRU uses
@@ -765,6 +775,9 @@ byte/word 访问沿用有界整仓读取；不支持的编码和畸形区域在 
 `moonipmi [-c] sel readraw <file>` 不建立会话、不要凭据，只接受本地普通文件。最多读取 4096 条
 连续的 16 字节记录，按文件顺序保留重复 ID 和无法识别的原始字节；末尾短记录导致整个操作失败。
 文本和 CSV 复用 `sel get` 格式，不查询当前 SDR/FRU，也不推断历史归属。
+`sel decode-entry` 另可核对两份已保存的直连 LUN 0 Get SEL Entry 整条请求和响应。
+分别显示首/末选择器、响应声称的下一项和实际返回记录的 ID。错头、错误完成码、分片或 ID
+不一致均不输出，不重试或联查其他捕获；报文字段匹配不证明来源。
 
 本 CLI 不支持跨设备 FRU 发现或桥接、SEL 任意筛选、完整厂商事件表、
 时间修改、clear/delete/add、文件导出或任何修改。采集差异明确保留：FRU 使用整仓读取而非参考按区域读取，

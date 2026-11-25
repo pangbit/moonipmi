@@ -39,6 +39,8 @@ pub fn decode_rakp4(Bytes, Int32, UInt32) -> Bytes raise ProtocolError
 
 pub fn decode_response(Bytes, Int32, Int32, Int32) -> Response raise ProtocolError
 
+pub fn decode_saved_sel_entry(Bytes, Bytes) -> SavedSelEntry raise ProtocolError
+
 pub fn decode_saved_sensor_reading(Bytes, Bytes, Bytes) -> SavedSensorReading raise ProtocolError
 
 pub fn decode_sdr_capture(Bytes, max_records? : Int32) -> Array[SdrRecord] raise ProtocolError
@@ -1542,6 +1544,16 @@ pub struct SavedSdrRepositoryRecord {
 pub fn SavedSdrRepositoryRecord::equal(Self, Self) -> Bool
 pub fn SavedSdrRepositoryRecord::not_equal(Self, Self) -> Bool
 pub fn SavedSdrRepositoryRecord::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct SavedSelEntry {
+  requested_selector : Int32
+  record : SelRecord
+  next_record_id : Int32?
+}
+pub fn SavedSelEntry::equal(Self, Self) -> Bool
+pub fn SavedSelEntry::not_equal(Self, Self) -> Bool
+pub fn SavedSelEntry::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct SavedSensorDynamicValue {

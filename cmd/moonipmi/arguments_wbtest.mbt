@@ -1175,6 +1175,10 @@ test "CLI parses local SEL captures without BMC options" {
     fail("expected a local SEL capture")
   }
   assert_eq(path, "some log.bin")
+  guard invocation(["sel", "decode-entry", "saved request.bin", "saved reply.bin"])
+    is ReadSavedSelEntry("saved request.bin", "saved reply.bin") else {
+    fail("expected one saved SEL logical exchange")
+  }
   for
     args in [
       ["sel", "readraw"],
@@ -1182,6 +1186,10 @@ test "CLI parses local SEL captures without BMC options" {
       ["-Hfixture.invalid", "sel", "readraw", "a"],
       ["-E", "sel", "readraw", "a"],
       ["-N1", "sel", "readraw", "a"],
+      ["sel", "decode-entry", "req"],
+      ["sel", "decode-entry", "req", "", "reply"],
+      ["-E", "sel", "decode-entry", "req", "reply"],
+      ["-c", "sel", "decode-entry", "req", "reply"],
     ] {
     let result = Ok(invocation(args)) catch { error => Err(error) }
     guard result is Err(_) else {

@@ -76,6 +76,7 @@ let usage : String =
   #|       moonipmi [options] sel receiver get
   #|       moonipmi [-c] sel readraw <file>
   #|       moonipmi sel compare-captures <before-file> <after-file>
+  #|       moonipmi sel decode-entry <request-file> <reply-file>
   #|       moonipmi [options] user summary [channel]
   #|       moonipmi [options] user list [channel]
   #|       moonipmi [options] channel getaccess <channel> [id]
@@ -146,6 +147,10 @@ async fn run_cli() -> Int32 {
     }
     ReadSelCapture(path, csv~) => {
       run_sel_readraw(path, csv)
+      0
+    }
+    ReadSavedSelEntry(request, reply) => {
+      run_saved_sel_entry(request, reply)
       0
     }
     CompareSelCaptures(before, after) => {

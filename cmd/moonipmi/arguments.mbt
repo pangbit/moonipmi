@@ -18,6 +18,7 @@ enum Invocation {
   Help
   Version
   ReadSelCapture(String, csv~ : Bool)
+  ReadSavedSelEntry(String, String)
   CompareSelCaptures(String, String)
   ReadSdrCapture(String, csv~ : Bool)
   ReadSdrCalibration(String)
@@ -431,6 +432,15 @@ fn invocation(args : Array[String]) -> Invocation raise {
       return ReadSelCapture(command[2], csv~)
     }
     return ReadSdrCapture(command[2], csv~)
+  }
+  if command.length() >= 2 && command[0] == "sel" && command[1] == "decode-entry" {
+    guard command.length() == 4 && !command[2].is_empty() && !command[3].is_empty() else {
+      raise CliError("expected sel decode-entry <request-file> <reply-file>")
+    }
+    guard !remote_options && !csv else {
+      raise CliError("sel decode-entry accepts no BMC or CSV options")
+    }
+    return ReadSavedSelEntry(command[2], command[3])
   }
   if command.length() >= 2 &&
     (command[0] == "sel" || command[0] == "sdr") &&

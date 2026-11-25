@@ -52,6 +52,44 @@ def main():
               "Description      : Present" in text.stdout and opaque.hex() in text.stdout, text)
         csv = run(capture, "-c")
         check((csv.returncode, csv.stderr, csv.stdout) == (0, "", raw_rows), csv)
+        def saved_entry(query, reply, *options):
+            query_path = make("selected Get SEL Entry request.bin", query)
+            reply_path = make("selected Get SEL Entry reply.bin", reply)
+            result = subprocess.run([str(executable), *options, "sel", "decode-entry", str(query_path), str(reply_path)],
+                                    env={"PATH": os.environ["PATH"], "LC_ALL": "C", "TZ": "UTC"},
+                                    capture_output=True, text=True, timeout=10)
+            assert query_path.read_bytes() == query and reply_path.read_bytes() == reply
+            return result
+
+        first_request = bytes.fromhex("28430000000000ff")
+        concrete_request = bytes.fromhex("28430000210000ff")
+        last_request = bytes.fromhex("28430000ffff00ff")
+        ready = bytes.fromhex("2c4300")
+        for query, record, next_id, selector, printed_next in (
+            (first_request, raw, b"\x17\x00", "first (0x0000)", "0x0017"),
+            (concrete_request, raw, b"\xff\xff", "0x0021", "end marker (0xffff)"),
+            (last_request, opaque, b"\xff\xff", "last (0xffff)", "end marker (0xffff)"),
+        ):
+            entry = saved_entry(query, ready + next_id + record)
+            check((entry.returncode, entry.stderr) == (0, "") and entry.stdout.startswith(
+                "Saved Get SEL Entry (matching fields, not verified origin)\n" +
+                f"Request Selector : {selector}\nReported Next ID : {printed_next}\n") and
+                record.hex() in entry.stdout and "Asset" not in entry.stdout and
+                ("Description      : Present" in entry.stdout if record == raw else "Timestamp      : not stored" in entry.stdout),
+                entry)
+        actual_reply = ready + b"\xff\xff" + raw
+        for query, answer, options, expected in (
+            (bytes.fromhex("28430100210000ff"), actual_reply, (), "expected a saved direct LUN-0 whole Get SEL Entry request"),
+            (bytes.fromhex("28430000220000ff"), actual_reply, (), "record selector does not match"),
+            (concrete_request, ready + b"\x21\x00" + raw, (), "invalid next record ID"),
+            (concrete_request, b"\x2d\x43\x00", (), "reply header does not match"),
+            (concrete_request, b"\x2c\x43\x81", (), "Get SEL Entry failed (completion code 129)"),
+            (concrete_request, actual_reply[:-1], (), "one complete 16-byte record"),
+            (concrete_request, actual_reply, ("-c",), "accepts no BMC or CSV options"),
+            (concrete_request, actual_reply, ("-H", "fixture.invalid"), "accepts no BMC or CSV options"),
+        ):
+            result = saved_entry(query, answer, *options)
+            check(result.returncode == 1 and not result.stdout and expected in result.stderr, result)
         repeated = run(make("repeats.bin", raw + opaque + raw), "-c")
         check((repeated.returncode, repeated.stderr, repeated.stdout) ==
               (0, "", raw_rows + raw_rows.splitlines()[0] + "\n"), repeated)
@@ -457,7 +495,7 @@ def main():
             result = run(path, *options)
             check(result.returncode == 1 and not result.stdout and expected in result.stderr, result)
         assert capture.read_bytes() == raw + opaque
-    print("Passed 38 native SEL file cases; no credentials, BMC connection, or file modification.")
+    print("Passed 49 native SEL file cases; no credentials, BMC connection, or file modification.")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,95 @@
+///|
+test "saved SEL entry separates selectors, request identity and reported next ID" {
+  let raw = b"\x21\x00\x02\x00\x00\x00\x20\x20\x00\x04\x25\x31\x6f\x00\xff\xff"
+  let oem_row = b"\x17\x00\xf0" + Bytes::make(13, 0xa5)
+  let first = decode_saved_sel_entry(
+    b"\x28\x43\x00\x00\x00\x00\x00\xff",
+    b"\x2c\x43\x00\x17\x00" + raw,
+  )
+  assert_eq(first.requested_selector, 0)
+  assert_eq(first.record, decode_sel_record(raw))
+  assert_eq(first.next_record_id, Some(0x17))
+  let last = decode_saved_sel_entry(
+    b"\x28\x43\x00\x00\xff\xff\x00\xff",
+    b"\x2c\x43\x00\xff\xff" + oem_row,
+  )
+  assert_eq(last.requested_selector, 0xffff)
+  assert_eq(last.record, decode_sel_record(oem_row))
+  assert_eq(last.next_record_id, None)
+  let exact = decode_saved_sel_entry(
+    b"\x28\x43\x00\x00\x21\x00\x00\xff",
+    b"\x2c\x43\x00\xff\xff" + raw,
+  )
+  assert_eq(exact.requested_selector, 0x21)
+  assert_eq(exact.record.raw, raw)
+}
+
+///|
+test "saved SEL entry rejects partial, mismatched and unsuccessful whole reads" {
+  let raw = b"\x21\x00\x02\x00\x00\x00\x20\x20\x00\x04\x25\x31\x6f\x00\xff\xff"
+  let request = b"\x28\x43\x00\x00\x21\x00\x00\xff"
+  let end = b"\x2c\x43\x00\xff\xff"
+  let reply = end + raw
+  for
+    item in [
+      (
+        request + b"\x00",
+        reply,
+        "expected a saved direct LUN-0 whole Get SEL Entry request",
+      ),
+      (
+        b"\x28\x43\x00\x00\x21\x00\x00\x10", reply, "expected a saved direct LUN-0 whole Get SEL Entry request",
+      ),
+      (
+        b"\x28\x43\x01\x00\x21\x00\x01\x0f", reply, "expected a saved direct LUN-0 whole Get SEL Entry request",
+      ),
+      (
+        b"\x28\x43\x01\x00\x21\x00\x00\xff", reply, "expected a saved direct LUN-0 whole Get SEL Entry request",
+      ),
+      (
+        b"\x28\x43\x00\x00\x22\x00\x00\xff", reply, "saved SEL record selector does not match the returned record",
+      ),
+      (
+        b"\x28\x43\x00\x00\xff\xff\x00\xff",
+        b"\x2c\x43\x00\x17\x00" + raw,
+        "saved SEL record selector does not match the returned record",
+      ),
+      (
+        b"\x28\x43\x00\x00\x00\x00\x00\xff",
+        end + b"\x00\x00" + slice(raw, 2, 16),
+        "saved SEL record selector does not match the returned record",
+      ),
+      (
+        b"\x28\x43\x00\x00\x00\x00\x00\xff",
+        end + b"\xff\xff" + slice(raw, 2, 16),
+        "saved SEL record selector does not match the returned record",
+      ),
+      (
+        request,
+        b"\x2c\x43\x00\x21\x00" + raw,
+        "saved SEL reply reports an invalid next record ID",
+      ),
+      (
+        request,
+        b"\x2c\x43\x00\x00\x00" + raw,
+        "saved SEL reply reports an invalid next record ID",
+      ),
+      (
+        request, b"\x2d\x43\x00", "saved Get SEL Entry reply header does not match",
+      ),
+      (request, b"\x2c\x43\x81", "Get SEL Entry failed (completion code 129)"),
+      (
+        request,
+        end + slice(raw, 0, 15),
+        "saved Get SEL Entry requires next ID and one complete 16-byte record",
+      ),
+      (request, reply + b"\x00", "saved Get SEL Entry reply exceeds 21 bytes"),
+    ] {
+    let (query, answer, expected) = item
+    try decode_saved_sel_entry(query, answer) catch {
+      ProtocolError(message) => assert_eq(message, expected)
+    } noraise {
+      _ => fail("inconsistent saved SEL entry was accepted")
+    }
+  }
+}
