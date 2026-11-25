@@ -361,6 +361,15 @@ there is no routing, query, asset inference or present availability check.
 传感器编号不等于记录来源。合法的逻辑 FRU 编号和 LUN 只属于该事件控制器；物理、厂商或畸形
 字段保留原始字节，不选路、不查询、不识别资产，也不确认当前是否可用。
 
+Version Change (`0x2B/0x6F`) separates detection, incompatibility and
+invalid-version events from results. Only the two result offsets interpret
+assertion/deassertion as success/unsuccessful. A standard tagged type can
+identify a reported firmware or FRU change category, not the actual firmware
+version or an inventory replacement. Untagged and OEM details remain raw.
+
+版本变化事件区分检测、不兼容、无效版本和执行结果。只有结果类按断言方向显示成功或不成功；标准
+变化类型不代表实际版本或库存更换，未标记与厂商载荷仍保留原值。
+
 FRU State (`0x2C/0x6F`) distinguishes activation/deactivation stages from
 communication loss and a reported uninstalled state. A tagged Event Data 2
 byte keeps separate cause and previous state codes. The same previous and

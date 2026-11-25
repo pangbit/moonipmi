@@ -300,6 +300,19 @@ def main():
                "FRU Change Cause  : communication lost (0x5)", "FRU Change Cause  : unrecognized (0xb)"] and
               "Description      : FRU communication lost" in fru.stdout and
               all(row.hex() in fru.stdout for row in fru_reports) and "Asset" not in fru.stdout, fru)
+        version_reports = [raw[:10] + b"\x2b\x36" + payload for payload in (
+            b"\xef\xc1\x09\xff", b"\xef\xc6\x15\xff", b"\x6f\x87\x09\xff",
+            b"\xef\xc5\x00\xff", b"\x6f\xc2\x80\xff", b"\x6f\xc8\x01\xff",
+        )]
+        versions = run(make("version-change-history.bin", b"".join(version_reports)))
+        check((versions.returncode, versions.stderr) == (0, "") and
+              [line for line in versions.stdout.splitlines() if line.startswith("Change Result")] ==
+              ["Change Result     : unsuccessful (reported)", "Change Result     : successful (reported)"] and
+              [line for line in versions.stdout.splitlines() if line.startswith("Change Type")] ==
+              ["Change Type       : system firmware (EFI or BIOS) (0x09)",
+               "Change Type       : controller reports newer-version FRU replacement (0x15)",
+               "Change Type       : unspecified (0x00)", "Change Type       : unrecognized (0x80)"] and
+              all(row.hex() in versions.stdout for row in version_reports) and "Asset" not in versions.stdout, versions)
         empty = run(make("empty.bin", b""))
         check((empty.returncode, empty.stdout, empty.stderr) == (0, "", "SEL capture is empty\n"), empty)
         limit = run(make("maximum.bin", raw * 4096), "-c")
@@ -321,7 +334,7 @@ def main():
             result = run(path, *options)
             check(result.returncode == 1 and not result.stdout and expected in result.stderr, result)
         assert capture.read_bytes() == raw + opaque
-    print("Passed 34 native SEL file cases; no credentials, BMC connection, or file modification.")
+    print("Passed 35 native SEL file cases; no credentials, BMC connection, or file modification.")
 
 
 if __name__ == "__main__":

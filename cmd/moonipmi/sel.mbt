@@ -500,6 +500,16 @@ fn sel_get_text(record : @ipmi.SelRecord, csv : Bool) -> Bytes raise {
         "Reported FRU ID   : 0x\{id} (LUN \{lun}, event controller only)\n",
       )
     }
+    if event.version_change_context() is Some(context) {
+      if context.change_type_code is Some(code) {
+        let label = context.change_type_label().unwrap_or("unrecognized")
+        sel_text(output, "Change Type       : \{label} (0x\{code.to_hex()})\n")
+      }
+      if context.successful is Some(success) {
+        let result = if success { "successful" } else { "unsuccessful" }
+        sel_text(output, "Change Result     : \{result} (reported)\n")
+      }
+    }
     if event.fru_state_context() is Some(context) {
       let previous = context.previous_state_label().unwrap_or("not established")
       let prev_raw = sensor_hex(context.previous_state_code.to_int(), 1)

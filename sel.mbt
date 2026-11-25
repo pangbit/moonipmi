@@ -560,6 +560,7 @@ fn sensor_specific_description(sensor_type : Int32, offset : Int32) -> String? {
     0x23 => watchdog2_event_description(offset)
     0x25 => entity_presence_description(offset)
     0x28 => management_health_description(offset)
+    0x2b => version_change_description(offset)
     0x2c => fru_state_description(offset)
     _ => None
   }
