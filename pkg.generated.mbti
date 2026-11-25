@@ -1420,6 +1420,8 @@ pub fn SelEvent::generic_context(Self) -> SelGenericEventContext?
 pub fn SelEvent::logged_sel_fill_percent(Self) -> Byte?
 pub fn SelEvent::not_equal(Self, Self) -> Bool
 pub fn SelEvent::psu_configuration_issue(Self) -> SelPsuConfigurationIssue?
+pub fn SelEvent::reported_affected_sensor_number(Self) -> Byte?
+pub fn SelEvent::reported_logical_fru_failure(Self) -> SelLogicalFruFailure?
 pub fn SelEvent::slot_context(Self) -> SelSlotContext?
 pub fn SelEvent::threshold_description(Self) -> String?
 pub fn SelEvent::threshold_samples(Self) -> SelThresholdSamples?
@@ -1447,6 +1449,15 @@ pub struct SelInfo {
 pub fn SelInfo::equal(Self, Self) -> Bool
 pub fn SelInfo::not_equal(Self, Self) -> Bool
 pub fn SelInfo::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct SelLogicalFruFailure {
+  device_id : Byte
+  lun : Byte
+}
+pub fn SelLogicalFruFailure::equal(Self, Self) -> Bool
+pub fn SelLogicalFruFailure::not_equal(Self, Self) -> Bool
+pub fn SelLogicalFruFailure::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub(all) enum SelOemBody {

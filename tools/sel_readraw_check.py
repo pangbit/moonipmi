@@ -252,6 +252,21 @@ def main():
               watchdog.stdout.count("Description      : Watchdog timer interrupt reported") == 2 and
               "Description      : Watchdog hard reset reported" in watchdog.stdout and
               all(row.hex() in watchdog.stdout for row in reports), watchdog)
+        health_prefix = raw[:10] + b"\x28\x36\x6f"
+        health_reports = [health_prefix + payload for payload in (
+            b"\x02\xff\xff", b"\x03\xff\xff", b"\xc0\x45\xff", b"\xc4\x46\xff",
+            b"\x84\x47\xff", b"\xf5\x98\xfe", b"\xf5\x18\x64",
+            b"\xf5\x99\x65", b"\xf5\x98\xff", b"\xc6\x41\xff",
+        )]
+        health = run(make("management-health-history.bin", b"".join(health_reports)))
+        check((health.returncode, health.stderr) == (0, "") and
+              [line for line in health.stdout.splitlines() if line.startswith(("Affected Sensor", "Reported FRU"))] ==
+              ["Affected Sensor   : 0x45 (reported)", "Affected Sensor   : 0x46 (reported)",
+               "Reported FRU ID   : 0xfe (LUN 3, event controller only)"] and
+              "Description      : Management controller intentionally offline" in health.stdout and
+              "Description      : Management controller unavailable due to an error" in health.stdout and
+              health.stdout.count("Description      : FRU failure reported") == 4 and
+              all(row.hex() in health.stdout for row in health_reports), health)
         empty = run(make("empty.bin", b""))
         check((empty.returncode, empty.stdout, empty.stderr) == (0, "", "SEL capture is empty\n"), empty)
         limit = run(make("maximum.bin", raw * 4096), "-c")
@@ -273,7 +288,7 @@ def main():
             result = run(path, *options)
             check(result.returncode == 1 and not result.stdout and expected in result.stderr, result)
         assert capture.read_bytes() == raw + opaque
-    print("Passed 31 native SEL file cases; no credentials, BMC connection, or file modification.")
+    print("Passed 32 native SEL file cases; no credentials, BMC connection, or file modification.")
 
 
 if __name__ == "__main__":

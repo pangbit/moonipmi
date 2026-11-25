@@ -477,6 +477,17 @@ fn sel_get_text(record : @ipmi.SelRecord, csv : Bool) -> Bytes raise {
       )
       sel_text(output, "Watchdog Timer Use: \{timer_use} (0x\{use_raw})\n")
     }
+    if event.reported_affected_sensor_number() is Some(number) {
+      sel_text(output, "Affected Sensor   : 0x\{number.to_hex()} (reported)\n")
+    }
+    if event.reported_logical_fru_failure() is Some(target) {
+      let id = target.device_id.to_hex()
+      let lun = target.lun.to_int()
+      sel_text(
+        output,
+        "Reported FRU ID   : 0x\{id} (LUN \{lun}, event controller only)\n",
+      )
+    }
   }
   Bytes::from_array(output)
 }

@@ -52,6 +52,8 @@ def main():
     acpi_record = named_compact(7, 0x22, acpi_name)
     watchdog_name = b"Watchdog Status"
     watchdog_record = named_compact(7, 0x23, watchdog_name)
+    health_name = b"Mgmt Health"
+    health_record = named_compact(0x2e, 0x28, health_name)
     leading_metadata = [bytes.fromhex(row) for row in fixtures["named-metadata-first"]["sdr_records"]]
 
     def declared(access, *, owner=0x20, record_id=None, number=0x42):
@@ -109,6 +111,8 @@ def main():
         "compact-system-acpi": ([acpi_record], (0, b"\x00\xc0\x20\x40"), None, acpi_name.decode()),
         "compact-system-acpi-reserved": ([acpi_record], (0, b"\x00\xc0\x20\x20"), None, acpi_name.decode()),
         "compact-watchdog": ([watchdog_record], (0, b"\x00\xc0\x02\x01"), None, watchdog_name.decode()),
+        "compact-management-health": ([health_record], (0, b"\x00\xc0\x0c"), None, health_name.decode()),
+        "compact-management-reserved": ([health_record], (0, b"\x00\xc0\x44"), None, health_name.decode()),
     }
 
     def exchanges(_fixture, snapshot, _command):
@@ -215,12 +219,14 @@ def main():
             ("compact-system-acpi", ("[System ACPI S5/G2 soft-off]", "[System ACPI state reported as unknown]")),
             ("compact-system-acpi-reserved", ("[0x2020]",)),
             ("compact-watchdog", ("[Watchdog hard reset reported]", "[Watchdog timer interrupt reported]")),
+            ("compact-management-health", ("[Management controller intentionally offline]", "[Management controller unavailable due to an error]")),
+            ("compact-management-reserved", ("[0x44]",)),
         ):
             result = run(state)
             labels = tuple(line.strip() for line in result.stdout.splitlines() if line.strip().startswith("["))
             if (result.returncode, result.stderr, labels) != (0, "", expected) or "Entity Presence:" in result.stdout:
                 raise SystemExit(str(result))
-    print("Passed 42 in-memory native sensor get cases; no new route or writes.")
+    print("Passed 44 in-memory native sensor get cases; no new route or writes.")
 
 
 if __name__ == "__main__":

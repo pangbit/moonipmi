@@ -340,6 +340,17 @@ reset or describe the current watchdog configuration.
 Watchdog 2 历史事件可显示到期、动作和中断类别。只解释明确标记的标准 Event Data 2 的
 中断和计时器用途，未知半字节保留原值；不解释厂商载荷、不查询或改变当前看门狗。
 
+Management Subsystem Health (`0x28/0x6F`) distinguishes a deliberately
+offline controller from error-related unavailability and separates sensor
+and FRU failures. A tagged affected sensor number is not the event source.
+The CLI shows a tagged, valid logical FRU number and LUN only in the context
+of the event's controller. Physical, OEM and malformed data remain raw;
+there is no routing, query, asset inference or present availability check.
+
+管理子系统历史健康状态区分主动离线和故障不可用，以及传感器和 FRU 故障。有标准标签的受影响
+传感器编号不等于记录来源。合法的逻辑 FRU 编号和 LUN 只属于该事件控制器；物理、厂商或畸形
+字段保留原始字节，不选路、不查询、不识别资产，也不确认当前是否可用。
+
 默认最多 256 条、整体 10 秒；范围为 1..4096 条（每条 16 字节）与 1..60000 毫秒。
 读取前先检查记录数。完整记录使用零预留 ID，不执行预留、清除、删除、添加、修复或改时间。
 空仓库返回空数组。检查记录身份、重复 ID、长度、数量，以及结束时的信息计数/添加/删除时间。
