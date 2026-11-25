@@ -166,12 +166,16 @@ async test "FRU inventory keeps both local assets when a language-dependent fiel
 }
 
 ///|
-test "FRU inventory reports nonempty unsupported language-dependent text" {
-  let inventory = @ipmi.decode_fru_inventory(
+test "FRU inventory renders supported localized text and rejects a malformed field" {
+  let localized = @ipmi.decode_fru_inventory(
     b"\x01\x00\x00\x00\x01\x00\x00\xfe\x01\x02\x01\xc4A\x00B\x00\xc0\xc0\xc0\xc0\xc0\xc0\xc1\x74",
   )
+  assert_eq(@utf8.decode(fru_print_text(localized)), " Product Manufacturer  : AB\n")
+  let malformed = @ipmi.decode_fru_inventory(
+    b"\x01\x00\x00\x00\x01\x00\x00\xfe\x01\x02\x01\xc4\x3d\xd8B\x00\xc0\xc0\xc0\xc0\xc0\xc0\xc1\xa0",
+  )
   let error = try {
-    ignore(fru_print_text(inventory))
+    ignore(fru_print_text(malformed))
     None
   } catch {
     CliError(message) => Some(message)

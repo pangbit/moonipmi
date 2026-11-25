@@ -466,12 +466,11 @@ test "CLI parses SDR info and sensor list reads" {
       ["sdr", "list", "event", "all"],
       ["sdr", "list", "compact", "all"],
       ["sdr", "fill", "sensors"],
-      ["sensor", "get", "Temp"],
       ["sensor", "thresh", "Temp", "upper", "80"],
     ] {
     let result = Ok(invocation(prefix + args)) catch { error => Err(error) }
     guard result is Err(_) else {
-      fail("unsupported SDR/sensor command was accepted")
+      fail("unsupported SDR/sensor command was accepted: \{args.join(" ")}")
     }
   }
 }
