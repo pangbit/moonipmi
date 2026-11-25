@@ -534,6 +534,38 @@ fn processor_state_description(offset : Int32) -> String? {
 }
 
 ///|
+/// Shared base names for standard sensor-specific states. Each reader checks
+/// its own source eligibility first. Historical and sampled PSU wording differ.
+fn sensor_specific_description(sensor_type : Int32, offset : Int32) -> String? {
+  match sensor_type {
+    0x05 => {
+      let names = [
+        "General Chassis intrusion", "Drive Bay intrusion", "I/O Card area intrusion",
+        "Processor area intrusion", "System unplugged from LAN", "Unauthorized dock",
+        "FAN area intrusion",
+      ]
+      names.get(offset)
+    }
+    0x07 => processor_state_description(offset)
+    0x08 => sel_power_supply_description(offset)
+    0x09 => power_unit_state_description(offset)
+    0x0c => memory_state_description(offset)
+    0x0d => drive_slot_state_description(offset)
+    0x0f => firmware_state_description(offset)
+    0x10 => log_status_description(offset)
+    0x12 => system_event_description(offset)
+    0x1d | 0x1e | 0x1f | 0x20 => boot_event_description(sensor_type, offset)
+    0x21 => slot_event_description(offset)
+    0x22 => system_acpi_state_description(offset)
+    0x23 => watchdog2_event_description(offset)
+    0x25 => entity_presence_description(offset)
+    0x28 => management_health_description(offset)
+    0x2c => fru_state_description(offset)
+    _ => None
+  }
+}
+
+///|
 /// Describe standard generic discrete states and selected sensor-specific events.
 /// Direction and any optional Event Data 2/3 are separate from the base state.
 pub fn SelEvent::discrete_description(self : SelEvent) -> String? {
@@ -544,62 +576,7 @@ pub fn SelEvent::discrete_description(self : SelEvent) -> String? {
   if self.event_type != 0x6f {
     return generic_discrete_description(self.event_type, offset)
   }
-  if self.sensor_type == 0x25 {
-    return entity_presence_description(offset)
-  }
-  if self.sensor_type == 0x07 {
-    return processor_state_description(offset)
-  }
-  if self.sensor_type == 0x08 {
-    return sel_power_supply_description(offset)
-  }
-  if self.sensor_type == 0x09 {
-    return power_unit_state_description(offset)
-  }
-  if self.sensor_type == 0x0c {
-    return memory_state_description(offset)
-  }
-  if self.sensor_type == 0x0d {
-    return drive_slot_state_description(offset)
-  }
-  if self.sensor_type == 0x0f {
-    return firmware_state_description(offset)
-  }
-  if self.sensor_type == 0x10 {
-    return log_status_description(offset)
-  }
-  if self.sensor_type == 0x12 {
-    return system_event_description(offset)
-  }
-  if self.sensor_type >= 0x1d && self.sensor_type <= 0x20 {
-    return boot_event_description(self.sensor_type, offset)
-  }
-  if self.sensor_type == 0x21 {
-    return slot_event_description(offset)
-  }
-  if self.sensor_type == 0x22 {
-    return system_acpi_state_description(offset)
-  }
-  if self.sensor_type == 0x23 {
-    return watchdog2_event_description(offset)
-  }
-  if self.sensor_type == 0x28 {
-    return management_health_description(offset)
-  }
-  if self.sensor_type == 0x2c {
-    return fru_state_description(offset)
-  }
-  guard self.sensor_type == 5 else { return None }
-  let names = [
-    "General Chassis intrusion", "Drive Bay intrusion", "I/O Card area intrusion",
-    "Processor area intrusion", "System unplugged from LAN", "Unauthorized dock",
-    "FAN area intrusion",
-  ]
-  if offset < names.length() {
-    Some(names[offset])
-  } else {
-    None
-  }
+  sensor_specific_description(self.sensor_type, offset)
 }
 
 ///|

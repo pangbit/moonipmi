@@ -493,63 +493,23 @@ pub fn SdrSensor::discrete_state_name(
     threshold_event_description(offset)
   } else if self.event_type >= 2 && self.event_type <= 0x0c {
     generic_discrete_description(self.event_type, offset)
-  } else if self.event_type == 0x6f && self.sensor_type == 0x05 {
-    let names = [
-      "General Chassis intrusion", "Drive Bay intrusion", "I/O Card area intrusion",
-      "Processor area intrusion", "System unplugged from LAN", "Unauthorized dock",
-      "FAN area intrusion",
-    ]
-    if offset >= 0 && offset < names.length() {
-      Some(names[offset])
-    } else {
-      None
-    }
-  } else if self.record_type == 2 &&
-    self.event_type == 0x6f &&
-    self.sensor_type == 0x07 {
-    processor_state_description(offset)
-  } else if self.event_type == 0x6f && self.sensor_type == 0x08 {
+  } else if self.event_type != 0x6f {
+    None
+  } else if self.sensor_type == 0x08 {
+    // Keep the sampled SDR names used by the compatibility formatter.
     let names = [
       "Presence detected", "Failure detected", "Predictive failure", "Power Supply AC lost",
       "AC lost or out-of-range", "AC out-of-range, but present", "Config Error",
       "Power Supply Inactive",
     ]
-    if offset >= 0 && offset < names.length() {
-      Some(names[offset])
-    } else {
-      None
-    }
-  } else if self.event_type == 0x6f && self.sensor_type == 0x09 {
-    power_unit_state_description(offset)
-  } else if self.event_type == 0x6f && self.sensor_type == 0x0c {
-    memory_state_description(offset)
-  } else if self.event_type == 0x6f && self.sensor_type == 0x0f {
-    firmware_state_description(offset)
-  } else if self.event_type == 0x6f && self.sensor_type == 0x10 {
-    log_status_description(offset)
-  } else if self.event_type == 0x6f && self.sensor_type == 0x12 {
-    system_event_description(offset)
-  } else if self.event_type == 0x6f &&
-    self.sensor_type >= 0x1d &&
-    self.sensor_type <= 0x20 {
-    boot_event_description(self.sensor_type, offset)
-  } else if self.event_type == 0x6f && self.sensor_type == 0x21 {
-    slot_event_description(offset)
-  } else if self.event_type == 0x6f && self.sensor_type == 0x22 {
-    system_acpi_state_description(offset)
-  } else if self.event_type == 0x6f && self.sensor_type == 0x23 {
-    watchdog2_event_description(offset)
-  } else if self.event_type == 0x6f && self.sensor_type == 0x28 {
-    management_health_description(offset)
-  } else if self.event_type == 0x6f && self.sensor_type == 0x2c {
-    fru_state_description(offset)
-  } else if self.record_type == 2 && self.event_type == 0x6f {
-    match self.sensor_type {
-      0x0d => drive_slot_state_description(offset)
-      0x25 => entity_presence_description(offset)
-      _ => None
-    }
-  } else {
+    names.get(offset)
+  } else if self.record_type != 2 &&
+    (self.sensor_type == 0x07 ||
+      self.sensor_type == 0x0d ||
+      self.sensor_type == 0x25) {
+    // These sampled families remain compact-only, unlike historical SEL.
     None
+  } else {
+    sensor_specific_description(self.sensor_type, offset)
   }
 }
