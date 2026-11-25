@@ -372,8 +372,7 @@ async fn run_fru_decode(path : String, view : FruImageView) -> Unit {
 ///|
 fn fru_identity_comparison(
   label : String,
-  before : String?,
-  after : String?,
+  field : @ipmi.FruIdentityFieldComparison,
 ) -> String {
   let show = fn(value : String?) {
     match value {
@@ -381,10 +380,10 @@ fn fru_identity_comparison(
       None => "unavailable"
     }
   }
-  let status = match (before, after) {
-    (Some(old), Some(current)) if old == current => "unchanged"
-    (Some(_), Some(_)) => "changed"
-    _ => "not comparable"
+  let (before, after, status) = match field {
+    SameReadable(value) => (Some(value), Some(value), "unchanged")
+    DifferentReadable(before~, after~) => (Some(before), Some(after), "changed")
+    NotComparable(before~, after~) => (before, after, "not comparable")
   }
   "\{label}: \{show(before)} -> \{show(after)} (\{status})\n"
 }
@@ -397,17 +396,10 @@ async fn run_fru_compare_identity(before : String, after : String) -> Unit {
   let current = @ipmi.decode_fru_inventory(
     read_local_capture(after, 65535L, "after FRU image"),
   ).product_identity()
+  let compared = original.compare(current)
   @stdio.stdout.write(
-    fru_identity_comparison(
-      "Product Serial",
-      original.serial_number,
-      current.serial_number,
-    ) +
-    fru_identity_comparison(
-      "Product Asset Tag",
-      original.asset_tag,
-      current.asset_tag,
-    ),
+    fru_identity_comparison("Product Serial", compared.serial_number) +
+    fru_identity_comparison("Product Asset Tag", compared.asset_tag),
   )
 }
 

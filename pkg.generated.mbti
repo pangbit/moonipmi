@@ -656,6 +656,16 @@ pub fn FruField::not_equal(Self, Self) -> Bool
 pub fn FruField::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
+pub(all) enum FruIdentityFieldComparison {
+  SameReadable(String)
+  DifferentReadable(before~ : String, after~ : String)
+  NotComparable(before~ : String?, after~ : String?)
+}
+pub fn FruIdentityFieldComparison::equal(Self, Self) -> Bool
+pub fn FruIdentityFieldComparison::not_equal(Self, Self) -> Bool
+pub fn FruIdentityFieldComparison::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
 pub struct FruInfo {
   size_bytes : Int32
   word_access : Bool
@@ -800,9 +810,19 @@ pub struct FruProductIdentity {
   serial_number : String?
   asset_tag : String?
 }
+pub fn FruProductIdentity::compare(Self, Self) -> FruProductIdentityComparison
 pub fn FruProductIdentity::equal(Self, Self) -> Bool
 pub fn FruProductIdentity::not_equal(Self, Self) -> Bool
 pub fn FruProductIdentity::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct FruProductIdentityComparison {
+  serial_number : FruIdentityFieldComparison
+  asset_tag : FruIdentityFieldComparison
+}
+pub fn FruProductIdentityComparison::equal(Self, Self) -> Bool
+pub fn FruProductIdentityComparison::not_equal(Self, Self) -> Bool
+pub fn FruProductIdentityComparison::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct FruRailVoltageSpec {

@@ -137,11 +137,16 @@ them, or treat them as operating or measured limits. SDK:
 number and asset-tag text without substituting a Board or Chassis serial.
 `fru compare-identity <before-file> <after-file>` validates both local FRU
 images before printing their fields and whether each changed. If either
-field is unavailable, that field is not comparable. The CLI does not infer
+field is unavailable, that field is not comparable. The SDK exposes the
+same typed comparison through `FruProductIdentity::compare(other)`.
+Comparisons use exact decoded text without case folding, trimming, Unicode
+normalization or substituting an unavailable side. Neither interface infers
 device location, physical presence, or a part replacement from these fields.
 
 `fru compare-identity` 校验两份本地镜像后逐项对照产品序列号和资产标签，不用主板或机箱
 序列号替代；任一侧不可读时该字段不可比较。它不据此推断槽位、实体在位或实物更换。
+SDK `FruProductIdentity::compare(other)` 返回同样的类型化结论，比较原样解码文本，
+不折叠大小写、空白或 Unicode，不补造任一侧。
 
 设备 ID 必须明确指定，不自动发现或桥接。默认最多 8192 字节、整体 10 秒；允许范围为
 8..65535 字节与 1..60000 毫秒。整体时限覆盖信息、全部分块和解析，逐次超时仍生效。
