@@ -173,6 +173,23 @@ Synthetic CLI check: `python3 tools/sol_payload_status_check.py`.
 `sol status` 沿用现有会话只读取一次 SOL 状态，分别显示同时容量与全部 16 个实例位。容量不是
 最大实例编号，原始零是保留值。数量矛盾时保留原报告，不激活、停止或查询任何活跃实例拥有者。
 
+## SOL configuration reads / SOL 配置读取
+
+`sol config <channel> <enabled|buffering|retries>` reads one selected
+setting via Get SOL Configuration Parameters (`0C/22`, IPMI §26.3,
+Table 26-5 selectors 1, 3 and 4). Specify channel 1–11, or 14 for the
+current channel. The command preserves the revision byte and raw values
+while decoding enablement, buffering units and retry settings. A reserved
+zero buffering value stays unrecognized, and a retry count of zero means
+no retries regardless of the interval. This is configuration, not
+activation status, observed serial timing or authentication policy. The
+command does not set parameters, activate a payload or open a serial
+stream. Synthetic CLI check: `python3 tools/sol_config_check.py`.
+
+`sol config` 单次读取指定通道的启用、缓冲或重试配置，保留修订与原始值，并按标准换算。
+保留的缓冲零值不作有效设置；重试次数为零时不重试，不受间隔影响。配置不等于激活或实际串口
+行为；不读取认证配置，不写入、不激活，也不开流。
+
 ## Validation / 验证
 
 After building the [pinned unpatched reference](IPMITOOL_REFERENCE.md):

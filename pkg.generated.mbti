@@ -392,7 +392,10 @@ pub async fn Client::sel_records(Self, max_records? : Int32, timeout_ms? : Int32
 pub async fn Client::self_test(Self) -> SelfTestResult
 pub async fn Client::session_info(Self, selector? : SessionSelector) -> SessionInfo
 pub async fn Client::sessions(Self, max_slots? : Int32, timeout_ms? : Int32) -> Array[SessionEntry]
+pub async fn Client::sol_buffering_config(Self, Int32) -> SolBufferingConfig
+pub async fn Client::sol_enable_config(Self, Int32) -> SolEnableConfig
 pub async fn Client::sol_payload_status(Self) -> SolPayloadStatus
+pub async fn Client::sol_retry_config(Self, Int32) -> SolRetryConfig
 pub async fn Client::system_guid(Self) -> DeviceGuid
 pub async fn Client::system_guid_response(Self) -> Response
 pub async fn Client::system_info(Self, SystemInfoParameter, max_bytes? : Int32, timeout_ms? : Int32) -> SystemInfoString
@@ -1502,7 +1505,10 @@ pub fn Response::sensor_reading_factors(Self) -> SensorReadingFactors raise Prot
 pub fn Response::sensor_thresholds(Self) -> SensorThresholds raise ProtocolError
 pub fn Response::sensor_type_info(Self) -> SensorTypeInfo raise ProtocolError
 pub fn Response::session_info(Self) -> SessionInfo raise ProtocolError
+pub fn Response::sol_buffering_config(Self) -> SolBufferingConfig raise ProtocolError
+pub fn Response::sol_enable_config(Self) -> SolEnableConfig raise ProtocolError
 pub fn Response::sol_payload_status(Self) -> SolPayloadStatus raise ProtocolError
+pub fn Response::sol_retry_config(Self) -> SolRetryConfig raise ProtocolError
 pub fn Response::system_guid(Self) -> DeviceGuid raise ProtocolError
 pub fn Response::system_info_block(Self) -> SystemInfoBlock raise ProtocolError
 pub fn Response::to_repr(Self) -> @debug.Repr
@@ -2394,6 +2400,28 @@ pub fn SessionSelector::not_equal(Self, Self) -> Bool
 pub fn SessionSelector::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
+pub struct SolBufferingConfig {
+  revision : Byte
+  accumulation_raw : Byte
+  threshold_raw : Byte
+}
+pub fn SolBufferingConfig::accumulation_ms(Self) -> Int32?
+pub fn SolBufferingConfig::character_threshold(Self) -> Int32?
+pub fn SolBufferingConfig::equal(Self, Self) -> Bool
+pub fn SolBufferingConfig::not_equal(Self, Self) -> Bool
+pub fn SolBufferingConfig::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct SolEnableConfig {
+  revision : Byte
+  flags_raw : Byte
+}
+pub fn SolEnableConfig::configured_enabled(Self) -> Bool
+pub fn SolEnableConfig::equal(Self, Self) -> Bool
+pub fn SolEnableConfig::not_equal(Self, Self) -> Bool
+pub fn SolEnableConfig::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
 pub struct SolPayloadStatus {
   capacity_raw : Byte
   active_mask : Int32
@@ -2403,6 +2431,18 @@ pub fn SolPayloadStatus::equal(Self, Self) -> Bool
 pub fn SolPayloadStatus::not_equal(Self, Self) -> Bool
 pub fn SolPayloadStatus::simultaneous_capacity(Self) -> Int32?
 pub fn SolPayloadStatus::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct SolRetryConfig {
+  revision : Byte
+  count_raw : Byte
+  interval_raw : Byte
+}
+pub fn SolRetryConfig::configured_interval_ms(Self) -> Int32
+pub fn SolRetryConfig::equal(Self, Self) -> Bool
+pub fn SolRetryConfig::not_equal(Self, Self) -> Bool
+pub fn SolRetryConfig::retry_count(Self) -> Int32
+pub fn SolRetryConfig::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct SsifCapabilities {

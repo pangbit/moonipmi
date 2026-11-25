@@ -258,6 +258,33 @@ test "CLI supports a SOL status read without instance or mutation options" {
 }
 
 ///|
+test "CLI supports only explicit read-only SOL configuration fields" {
+  let prefix = ["-E", "-Hfixture.invalid", "-Ufixture"]
+  guard invocation(prefix + ["sol", "config", "0x0e", "enabled"]) is Read(_, SolConfiguration(14, SolEnabled)) else {
+    fail("expected one SOL enable setting query")
+  }
+  guard invocation(prefix + ["sol", "config", "11", "buffering"]) is Read(_, SolConfiguration(11, SolBuffering)) else {
+    fail("expected one SOL buffering query")
+  }
+  guard invocation(prefix + ["sol", "config", "1", "retries"]) is Read(_, SolConfiguration(1, SolRetries)) else {
+    fail("expected one SOL retry setting query")
+  }
+  for args in [
+    ["sol", "config", "1"],
+    ["sol", "config", "0", "enabled"],
+    ["sol", "config", "12", "enabled"],
+    ["sol", "config", "13", "enabled"],
+    ["sol", "config", "15", "enabled"],
+    ["sol", "config", "1", "authentication"],
+    ["sol", "config", "1", "enabled", "yes"],
+    ["-c", "sol", "config", "1", "buffering"],
+  ] {
+    let result = Ok(invocation(prefix + args)) catch { error => Err(error) }
+    assert_true(result is Err(_))
+  }
+}
+
+///|
 test "CLI channel payload support accepts an explicit nonreserved selector" {
   let opts = ["-E", "-Hfixture.invalid", "-Ufixture"]
   for (label, expected) in [("0", 0), ("11", 11), ("0x0e", 14), ("15", 15)] {
