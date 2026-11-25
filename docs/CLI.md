@@ -103,6 +103,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `sdr thresholds <name>` | Show six raw threshold fields from fixed SDR or one read, with absent fields explicit / 按声明来源查看六个原始阈值字段，保留缺失，不设置阈值 |
 | `sdr readraw <file>` | Offline 0x51 record framing and stored sensor/FRU locator metadata, text or raw CSV / 离线查看 0x51 记录原始数据及本地传感器/FRU 定位元数据 |
 | `sdr compare-captures <before-file> <after-file>` | Compare exact saved binary records and duplicate counts, not sensor or FRU identities / 离线逐字节核对快照与重复项，不关联传感器或 FRU 身份 |
+| `sdr decode-legacy-channel <file>` | Decode one saved version-01h/type-14h channel record, not present configuration or a route / 离线解码一条旧通道声明，不确认当前配置或选路 |
 | `host decode-capabilities <kind> <file>` | [Offline host-interface reply decoder](HOST_INTERFACE.md) for SSIF, KCS, SMIC or BT; no driver or network / 离线解码主机接口响应，不打开驱动或网络 |
 | `host decode-message-flags <file>` | Offline standard message flag metadata; does not read or clear queues / 离线解码消息标志，不读取或清除队列 |
 | `host decode-event-buffer <file>` | Decode one saved event without inferring an SEL entry from reserved IDs or accessing a queue / 离线解码已存事件，保留占位记录号，不关联仓库或访问队列 |

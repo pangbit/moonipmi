@@ -927,6 +927,21 @@ test "CLI compares two SDR captures without BMC options" {
 }
 
 ///|
+test "CLI legacy SDR channel record is an offline single-file read" {
+  let command = ["sdr", "decode-legacy-channel"]
+  guard invocation(command + ["old channel.bin"]) is ReadLegacySdrChannel("old channel.bin") else {
+    fail("expected one legacy record file")
+  }
+  for args in [
+    command, command + [""], command + ["x", "y"], ["-c"] + command + ["x"],
+    ["-Hfixture.invalid"] + command + ["x"],
+  ] {
+    let result = Ok(invocation(args)) catch { e => Err(e) }
+    guard result is Err(_) else { fail("unexpected legacy-record CLI arguments") }
+  }
+}
+
+///|
 test "CLI decodes saved host interface capability files without a connection" {
   let command = ["host", "decode-capabilities"]
   guard invocation(command + ["ssif", "saved response.bin"])

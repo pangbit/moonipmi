@@ -55,6 +55,17 @@ identity. Either invalid file prevents all output. The SDK entry is
 允许相同记录重新排序，未匹配的重复项按各自顺序保留完整头和记录体；不以 ID 或名称推断设备或资产身份，
 任何一个文件不合法则不输出局部结果。
 
+`sdr decode-legacy-channel <file>` inspects one explicitly selected 16-byte
+IPMI 1.0 BMC Message Channel Info record (version `0x01`, type `0x14`,
+Table 43-10). This deprecated layout is not accepted by the normal `0x51`
+capture reader. The view separates known protocol/LUN fields from reserved
+encodings and retains the recorded interrupt bytes. It does not infer present
+configuration, verify a channel or use a route. SDK:
+`decode_sdr_legacy_channel_info(bytes)`.
+
+`sdr decode-legacy-channel <file>` 独立解码一条版本 `0x01`、类型 `0x14` 的旧消息通道记录。
+只显示历史协议/LUN 声明和原始中断字段，不改变 `0x51` 读取规则、不验证现有通道或选路。
+
 ## API and supported data / API 与支持范围
 
 - `Client.sdr_repository_info()` reads version, count, free space, timestamps and

@@ -35,6 +35,8 @@ pub fn decode_sdr_capture(Bytes, max_records? : Int32) -> Array[SdrRecord] raise
 
 pub fn decode_sdr_latin1_name(Byte, Bytes) -> String?
 
+pub fn decode_sdr_legacy_channel_info(Bytes) -> LegacySdrChannelInfo raise ProtocolError
+
 pub fn decode_sdr_record(Bytes) -> SdrRecord raise ProtocolError
 
 pub fn decode_sel_capture(Bytes, max_records? : Int32) -> Array[SelRecord] raise ProtocolError
@@ -1157,6 +1159,31 @@ pub struct LanVlan {
 pub fn LanVlan::equal(Self, Self) -> Bool
 pub fn LanVlan::not_equal(Self, Self) -> Bool
 pub fn LanVlan::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct LegacySdrChannel {
+  index : Int32
+  raw : Byte
+}
+pub fn LegacySdrChannel::equal(Self, Self) -> Bool
+pub fn LegacySdrChannel::not_equal(Self, Self) -> Bool
+pub fn LegacySdrChannel::protocol_label(Self) -> String?
+pub fn LegacySdrChannel::receive_lun(Self) -> Byte?
+pub fn LegacySdrChannel::to_repr(Self) -> @debug.Repr
+pub fn LegacySdrChannel::transmit_advertised(Self) -> Bool?
+
+#derive(Eq, @debug.Debug)
+pub struct LegacySdrChannelInfo {
+  record_id : Int32
+  channels : Array[LegacySdrChannel]
+  messaging_interrupt_raw : Byte
+  event_buffer_interrupt_raw : Byte
+  reserved_raw : Byte
+  raw : Bytes
+}
+pub fn LegacySdrChannelInfo::equal(Self, Self) -> Bool
+pub fn LegacySdrChannelInfo::not_equal(Self, Self) -> Bool
+pub fn LegacySdrChannelInfo::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct OpenSession {

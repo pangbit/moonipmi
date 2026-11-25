@@ -30,8 +30,8 @@ def main():
             path.write_bytes(data)
             return path
 
-        def run(path, *options):
-            return subprocess.run([str(cli), *options, "sdr", "readraw", str(path)],
+        def run(path, *options, view="readraw"):
+            return subprocess.run([str(cli), *options, "sdr", view, str(path)],
                                   env={"PATH": os.environ["PATH"], "LC_ALL": "C", "TZ": "UTC"},
                                   capture_output=True, text=True, encoding="utf-8", timeout=10)
 
@@ -96,6 +96,38 @@ def main():
                 oem_csv.stdout.splitlines() ==
                 [f"0x{int.from_bytes(r[:2], 'little'):04x},0x{r[3]:02x},{r[5:].hex()}" for r in oems],
                 oem_csv)
+        legacy = b"\x34\x12\x01\x14\x0b\xa1\xb4\x75\x46\x1c\x00\xf0\x5f\x60\xff\xaa"
+        legacy_file = make("legacy channel.bin", legacy)
+        legacy_text = run(legacy_file, view="decode-legacy-channel")
+        require((legacy_text.returncode, legacy_text.stderr) == (0, "") and
+                legacy_text.stdout.splitlines() == [
+                    "Saved legacy SDR channel declarations (not current routes)",
+                    "  Record ID : 0x1234",
+                    "  Channel 0: IPMB; receive LUN: 2; transmit: advertised (raw 0xa1)",
+                    "  Channel 1: SMBus 1.0 Host; receive LUN: 3; transmit: advertised (raw 0xb4)",
+                    "  Channel 2: System Format; receive LUN: not associated; transmit: not advertised (raw 0x75)",
+                    "  Channel 3: unrecognized (raw 0x46)",
+                    "  Channel 4: OEM protocol (opaque); receive LUN: 1; transmit: not advertised (raw 0x1c)",
+                    "  Channel 5: not present (raw 0x00)",
+                    "  Channel 6: not present (raw 0xf0)",
+                    "  Channel 7: OEM protocol (opaque); receive LUN: unrecognized; transmit: not advertised (raw 0x5f)",
+                    "  Messaging Interrupt (raw)   : 0x60",
+                    "  Event Buffer Interrupt (raw): 0xff",
+                    "  Reserved Tail (raw)          : 0xaa",
+                ], legacy_text)
+        bad_zero = make("legacy reserved channel zero.bin", legacy[:5] + b"\x81" + legacy[6:])
+        bad_zero_text = run(bad_zero, view="decode-legacy-channel")
+        require((bad_zero_text.returncode, bad_zero_text.stderr) == (0, "") and
+                "  Channel 0: unrecognized (raw 0x81)" in bad_zero_text.stdout, bad_zero_text)
+        for path, view, args, message in (
+            (legacy_file, "readraw", (), "unsupported SDR record version"),
+            (make("legacy wrong version.bin", legacy[:2] + b"\x51" + legacy[3:]),
+             "decode-legacy-channel", (), "requires version 01h, type 14h and length 11"),
+            (make("legacy short.bin", legacy[:-1]), "decode-legacy-channel", (), "must contain 16 bytes"),
+            (legacy_file, "decode-legacy-channel", ("-E",), "accepts no BMC or CSV options"),
+        ):
+            result = run(path, *args, view=view)
+            require(result.returncode == 1 and not result.stdout and message in result.stderr, result)
         duplicate = run(make("duplicate.bin", total + opaque), "-c")
         require((duplicate.returncode, duplicate.stderr, duplicate.stdout.splitlines()) ==
                 (0, "", [*raw_rows, raw_rows[-2]]), duplicate)
@@ -114,8 +146,8 @@ def main():
             result = run(path, *options)
             require(result.returncode == 1 and not result.stdout and expected in result.stderr, result)
         assert dump.read_bytes() == total and names_file.read_bytes() == b"".join(named_rows)
-        assert oem_file.read_bytes() == b"".join(oems)
-    print("Passed 15 native SDR file cases; no credentials, live sensor reads, or input changes.")
+        assert oem_file.read_bytes() == b"".join(oems) and legacy_file.read_bytes() == legacy
+    print("Passed 21 native SDR file cases; no credentials, live sensor reads, or input changes.")
 
 
 if __name__ == "__main__":
