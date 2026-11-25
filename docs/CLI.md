@@ -90,6 +90,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `sdr event-enables <name>` | Read event-message/scanning flags and raw optional masks for the selected local sensor; no setter / 只读所选本地传感器的事件发送、测量扫描标志和原始可选掩码，不修改状态 |
 | `sdr event-status <name>` | Read present or latched event-status bytes for the selected local sensor; masks are not interpreted when state is unavailable / 只读所选本地传感器的当前或闩锁事件状态，状态不可用时不解释掩码 |
 | `sdr sensor-type <name>` | Read controller-reported type codes and compare them against the SDR without replacing either / 读取控制器报告的类型并与 SDR 核对，不覆盖任何一方 |
+| `sdr factors <name> <0..255>` | Read device-reported calibration factors for one explicit raw byte, with no actual measurement or table scan / 只读指定原始字节对应的校准系数，不测量传感器或扫描系数表 |
 | `sdr readraw <file>` | Offline 0x51 record framing and stored sensor/FRU locator metadata, text or raw CSV / 离线查看 0x51 记录原始数据及本地传感器/FRU 定位元数据 |
 | `sensor list` | Three-decimal analog values plus six threshold-setting columns from read-only `04/27`; unavailable settings remain `na`, `get`/`thresh` unsupported / 模拟量固定三位小数，通过只读 `04/27` 输出六项阈值设置值；不可用设置为 `na`，不支持 `get`/`thresh` |
 | `sensor reading <id>...` | Case-sensitive named analog readings, one repository traversal and only selected reads; first matching metadata or unsupported route does not redirect to a duplicate / 大小写敏感且仅读取所选项，若首个同名项仅是元数据或路由不支持，不会转读后续同名项 |

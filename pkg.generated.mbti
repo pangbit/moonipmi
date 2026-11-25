@@ -297,6 +297,7 @@ pub async fn Client::read_sensor(Self, SdrSensor) -> SensorReading
 pub async fn Client::read_sensor_event_enables(Self, SdrRecord) -> SensorEventEnables
 pub async fn Client::read_sensor_event_status(Self, SdrRecord) -> SensorEventStatus
 pub async fn Client::read_sensor_hysteresis(Self, SdrRecord) -> SensorHysteresisSource
+pub async fn Client::read_sensor_reading_factors(Self, SdrRecord, Byte) -> SensorReadingFactors
 pub async fn Client::read_sensor_thresholds(Self, SdrSensor) -> SensorThresholds
 pub async fn Client::read_sensor_type(Self, SdrRecord) -> SensorTypeInfo
 pub async fn Client::restart_cause(Self) -> RestartCause
@@ -943,6 +944,7 @@ pub fn Response::sensor_event_enables(Self) -> SensorEventEnables raise Protocol
 pub fn Response::sensor_event_status(Self) -> SensorEventStatus raise ProtocolError
 pub fn Response::sensor_hysteresis(Self) -> SensorHysteresis raise ProtocolError
 pub fn Response::sensor_reading(Self) -> SensorReading raise ProtocolError
+pub fn Response::sensor_reading_factors(Self) -> SensorReadingFactors raise ProtocolError
 pub fn Response::sensor_thresholds(Self) -> SensorThresholds raise ProtocolError
 pub fn Response::sensor_type_info(Self) -> SensorTypeInfo raise ProtocolError
 pub fn Response::session_info(Self) -> SessionInfo raise ProtocolError
@@ -1206,6 +1208,22 @@ pub fn SensorReading::equal(Self, Self) -> Bool
 pub fn SensorReading::not_equal(Self, Self) -> Bool
 pub fn SensorReading::to_repr(Self) -> @debug.Repr
 pub fn SensorReading::usable_raw_reading(Self) -> Int32?
+
+#derive(Eq, @debug.Debug)
+pub struct SensorReadingFactors {
+  next_reading : Byte
+  m : Int32
+  b : Int32
+  tolerance_half_counts : Int32
+  accuracy_base_hundredths_percent : Int32
+  accuracy_exponent : Int32
+  b_exponent : Int32
+  result_exponent : Int32
+  raw : Bytes
+}
+pub fn SensorReadingFactors::equal(Self, Self) -> Bool
+pub fn SensorReadingFactors::not_equal(Self, Self) -> Bool
+pub fn SensorReadingFactors::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub(all) enum SensorState {

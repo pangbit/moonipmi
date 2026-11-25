@@ -336,3 +336,27 @@ async fn run_sdr_reported_type(client : @ipmi.Client, name : String) -> Unit {
     "  Matches SDR      : \{if same { "yes" } else { "no" }}\n",
   )
 }
+
+///|
+async fn run_sdr_factors(
+  client : @ipmi.Client,
+  name : String,
+  sample : Byte,
+) -> Unit {
+  let factors = @async.with_timeout(10000, async fn() {
+    client.read_sensor_reading_factors(
+      named_sdr_read_record(client, name),
+      sample,
+    )
+  })
+  let raw = [ for value in factors.raw => value.to_hex() ].join("")
+  @stdio.stdout.write(
+    "Sensor \{name}: reading factors for 0x\{sample.to_hex()}\n" +
+    "  Next reading        : 0x\{factors.next_reading.to_hex()}\n" +
+    "  M / B               : \{factors.m} / \{factors.b}\n" +
+    "  B / result exponent : \{factors.b_exponent} / \{factors.result_exponent}\n" +
+    "  Tolerance half-counts : \{factors.tolerance_half_counts}\n" +
+    "  Accuracy base / exponent : \{factors.accuracy_base_hundredths_percent} / \{factors.accuracy_exponent}\n" +
+    "  Raw payload         : \{raw}\n",
+  )
+}

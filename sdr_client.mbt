@@ -284,13 +284,13 @@ pub fn Response::sensor_event_enables(
 }
 
 ///|
-fn local_sensor_number(record : SdrRecord, layout_error : String) -> Byte raise ProtocolError {
+fn local_sensor_for_read(record : SdrRecord, layout_error : String) -> SdrSensor raise ProtocolError {
   guard record.sensor() is Some(sensor) else { raise invalid(layout_error) }
   if sensor.read_support() is Some(reason) {
     raise invalid(reason)
   }
   guard sensor.number != 0xff else { raise invalid("reserved sensor number") }
-  sensor.number
+  sensor
 }
 
 ///|
@@ -299,8 +299,8 @@ pub async fn Client::read_sensor_event_enables(
   self : Client,
   record : SdrRecord,
 ) -> SensorEventEnables {
-  let number = local_sensor_number(record, "event enables require a Full or Compact sensor")
-  self.exchange(4, 0x29, Bytes::from_array([number])).sensor_event_enables()
+  let sensor = local_sensor_for_read(record, "event enables require a Full or Compact sensor")
+  self.exchange(4, 0x29, Bytes::from_array([sensor.number])).sensor_event_enables()
 }
 
 ///|
@@ -346,8 +346,8 @@ pub async fn Client::read_sensor_event_status(
   self : Client,
   record : SdrRecord,
 ) -> SensorEventStatus {
-  let number = local_sensor_number(record, "event status requires a Full or Compact sensor")
-  self.exchange(4, 0x2b, Bytes::from_array([number])).sensor_event_status()
+  let sensor = local_sensor_for_read(record, "event status requires a Full or Compact sensor")
+  self.exchange(4, 0x2b, Bytes::from_array([sensor.number])).sensor_event_status()
 }
 
 ///|
@@ -381,8 +381,74 @@ pub async fn Client::read_sensor_type(
   self : Client,
   record : SdrRecord,
 ) -> SensorTypeInfo {
-  let number = local_sensor_number(record, "sensor type requires a Full or Compact sensor")
-  self.exchange(4, 0x2f, Bytes::from_array([number])).sensor_type_info()
+  let sensor = local_sensor_for_read(record, "sensor type requires a Full or Compact sensor")
+  self.exchange(4, 0x2f, Bytes::from_array([sensor.number])).sensor_type_info()
+}
+
+///|
+/// Device-reported factors for one requested raw sample. The next-reading byte
+/// is table information only; it is not a new measurement or an instruction.
+#derive(Eq, @debug.Debug)
+pub struct SensorReadingFactors {
+  next_reading : Byte
+  m : Int32
+  b : Int32
+  tolerance_half_counts : Int32
+  accuracy_base_hundredths_percent : Int32
+  accuracy_exponent : Int32
+  b_exponent : Int32
+  result_exponent : Int32
+  raw : Bytes
+}
+
+///|
+pub extend SensorReadingFactors with Eq::{equal, not_equal}
+
+///|
+pub extend SensorReadingFactors with @debug.Debug::{to_repr}
+
+///|
+pub fn Response::sensor_reading_factors(
+  self : Response,
+) -> SensorReadingFactors raise ProtocolError {
+  let data = command_data(self, "Get Sensor Reading Factors")
+  guard data.length() == 7 else {
+    raise invalid("Get Sensor Reading Factors payload must contain 7 bytes")
+  }
+  let mtol = data[2].to_int()
+  let bacc = data[4].to_int()
+  let accuracy = data[5].to_int()
+  let exps = data[6].to_int()
+  {
+    next_reading: data[0],
+    m: signed_bits(data[1].to_int() | ((mtol & 0xc0) << 2), 10),
+    b: signed_bits(data[3].to_int() | ((bacc & 0xc0) << 2), 10),
+    tolerance_half_counts: mtol & 63,
+    accuracy_base_hundredths_percent: (bacc & 63) | ((accuracy & 0xf0) << 2),
+    accuracy_exponent: (accuracy >> 2) & 3,
+    b_exponent: signed_bits(exps & 15, 4),
+    result_exponent: signed_bits(exps >> 4, 4),
+    raw: data,
+  }
+}
+
+///|
+/// Explicitly query one raw byte for a standard local Full analog sensor.
+/// This does not measure the sensor, follow the table or change its factors.
+pub async fn Client::read_sensor_reading_factors(
+  self : Client,
+  record : SdrRecord,
+  raw : Byte,
+) -> SensorReadingFactors {
+  let error = "reading factors require a standard Full analog sensor"
+  let sensor = local_sensor_for_read(record, error)
+  guard sensor.record_type == 1 &&
+    sensor.analog_format != 3 &&
+    sensor.conversion is Some(conversion) &&
+    (conversion.linearization <= 11 || conversion.linearization == 0x70) else {
+    raise invalid(error)
+  }
+  self.exchange(4, 0x23, Bytes::from_array([sensor.number, raw])).sensor_reading_factors()
 }
 
 ///|

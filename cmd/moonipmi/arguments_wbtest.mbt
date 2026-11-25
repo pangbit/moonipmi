@@ -443,6 +443,24 @@ test "CLI parses read-only SDR sensor type without changing it" {
 }
 
 ///|
+test "CLI parses read-only SDR factors with a single raw sample" {
+  let prefix = ["-E", "-Hfixture.invalid", "-Ufixture"]
+  guard invocation(prefix + ["sdr", "factors", "Outlet Temp", "0xff"])
+    is Read(_, SdrFactors("Outlet Temp", b'\xff')) else {
+    fail("expected one name and one raw byte")
+  }
+  for args in [
+    ["sdr", "factors", "sensor"],
+    ["sdr", "factors", "sensor", "-1"],
+    ["sdr", "factors", "sensor", "256"],
+    ["sdr", "factors", "sensor", "0", "255"],
+  ] {
+    let rejected = Ok(invocation(prefix + args)) catch { e => Err(e) }
+    guard rejected is Err(_) else { fail("invalid factors invocation accepted") }
+  }
+}
+
+///|
 test "CLI parses local SDR captures without BMC options" {
   guard invocation(["-c", "sdr", "readraw", "some sdr.bin"])
     is ReadSdrCapture(path, csv=true) else {

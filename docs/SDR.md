@@ -58,8 +58,8 @@ The pure SDK entry is `decode_sdr_capture`. Pass the native CLI to
   `sensor.engineering_value(raw)` provides the fixed conversion without an
   availability state; `sensor.linear_value(raw)` remains linear-only. Invalid
   domains, overflow and exponential underflow do not become readings. Compact,
-  discrete and unavailable data do not invent values. Dynamic/OEM factors and
-  Get Sensor Reading Factors remain unsupported.
+  discrete and unavailable data do not invent values. Normal readings still
+  do not apply dynamic or OEM factors automatically.
 - `sensor.state(reading)` returns the six threshold bits or the 15-bit discrete
   event mask. A missing status byte is not a healthy state; the optional high
   discrete byte defaults to zero. Unavailable and scanning-disabled results remain
@@ -86,7 +86,7 @@ The pure SDK entry is `decode_sdr_capture`. Pass the native CLI to
   复用线性换算。不提供阈值设置命令。
 - Full 模拟阈值记录支持在 M/B 和指数换算后应用 0x00–0x0B 固定函数，并按无符号/反码/补码处理原始值。
   `engineering_value` 可单独换算；`linear_value` 仍只处理线性。无效定义域、溢出和指数下溢
-  不会产生读数；Compact、离散及不可用内容不伪造模拟量，动态/OEM 换算因子未实现。
+  不会产生读数；Compact、离散及不可用内容不伪造模拟量，正常读数不会自动应用动态/OEM 换算因子。
 - 状态保留六位阈值或十五位离散掩码；缺少状态不等于正常，可选离散高字节缺失按零处理。
   不可用与停扫分开，只有事件消息关闭仍可读。阈值严重度保留完整掩码；通用离散偏移以及常见入侵、电源事件
   可查询名称，未知返回 `None`。离散状态不能直接等同整体健康。
@@ -196,6 +196,17 @@ Synthetic CLI: `python3 tools/sensor_type_check.py`.
 
 `sdr sensor-type <name>` 可分别查看控制器报告和 SDR 保存的类型，报告差异，
 不覆盖任何一方，也不把未支持的读取当成现场类型。
+
+`sdr factors <name> <0..255>` reads one explicit raw byte's factors from a
+local, standard Full analog sensor with Get Sensor Reading Factors
+(`04/23`). It reports signed M/B and exponents, raw tolerance/accuracy fields
+and the device's next-reading byte separately. The latter is not followed.
+No actual reading is taken, and the command does not infer that the returned
+row applies beyond the requested sample. SDK: `Client::read_sensor_reading_factors()`.
+Synthetic CLI: `python3 tools/sensor_factors_check.py`.
+
+`sdr factors <name> <0..255>` 仅查看明确指定原始字节对应的控制器系数；
+报告 M/B、指数、容差和精度的原始字段，不读取实时测量值、不遍历系数表或自动换算。
 
 ## Restricted SDR and sensor CLI / 受限 SDR 与传感器 CLI
 
