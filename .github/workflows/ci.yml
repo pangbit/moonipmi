@@ -36,6 +36,8 @@ jobs:
         run: |
           moon check --target native --deny-warn
           moon build --target native --deny-warn --frozen
+      - name: Check saved captures with the normal native CLI
+        run: python3 examples/power_supply_replacement/replay_capture_cli.py _build/native/debug/build/cmd/moonipmi/moonipmi.exe
       - name: Decode a synthetic FRU and replay inventory reads in memory
         run: |
           moon test . --target native --deny-warn --frozen --filter 'FRU chassis board product retain fields and raw image'
