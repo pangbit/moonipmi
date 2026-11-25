@@ -308,6 +308,7 @@ pub async fn Client::restart_cause(Self) -> RestartCause
 pub async fn Client::sdr_clock_time(Self) -> UInt32
 pub async fn Client::sdr_records(Self, max_records? : Int32) -> Array[SdrRecord]
 pub async fn Client::sdr_repository_allocation(Self) -> SdrAllocationInfo?
+pub async fn Client::sdr_repository_header(Self, Int32) -> SdrRepositoryHeader?
 pub async fn Client::sdr_repository_info(Self) -> SdrRepositoryInfo
 pub async fn Client::sel_allocation_info(Self) -> SelAllocationInfo
 pub async fn Client::sel_clock_time(Self) -> UInt32
@@ -985,6 +986,7 @@ pub fn Response::power_restore_policies(Self) -> PowerRestorePolicies raise Prot
 pub fn Response::restart_cause(Self) -> RestartCause raise ProtocolError
 pub fn Response::sdr_allocation_info(Self) -> SdrAllocationInfo raise ProtocolError
 pub fn Response::sdr_clock_time(Self) -> UInt32 raise ProtocolError
+pub fn Response::sdr_repository_header(Self, Int32) -> SdrRepositoryHeader raise ProtocolError
 pub fn Response::sdr_repository_info(Self) -> SdrRepositoryInfo raise ProtocolError
 pub fn Response::sel_allocation_info(Self) -> SelAllocationInfo raise ProtocolError
 pub fn Response::sel_clock_time(Self) -> UInt32 raise ProtocolError
@@ -1038,6 +1040,18 @@ pub fn SdrRecord::not_equal(Self, Self) -> Bool
 pub fn SdrRecord::sensor(Self) -> SdrSensor? raise ProtocolError
 pub fn SdrRecord::sensor_type(Self) -> Int32? raise ProtocolError
 pub fn SdrRecord::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct SdrRepositoryHeader {
+  record_id : Int32
+  next_record_id : Int32?
+  version : Byte
+  record_type : Byte
+  body_bytes : Byte
+}
+pub fn SdrRepositoryHeader::equal(Self, Self) -> Bool
+pub fn SdrRepositoryHeader::not_equal(Self, Self) -> Bool
+pub fn SdrRepositoryHeader::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct SdrRepositoryInfo {

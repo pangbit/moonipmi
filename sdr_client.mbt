@@ -241,6 +241,81 @@ fn sdr_request(
 }
 
 ///|
+/// A five-byte repository header. Body size is advertised; no body was read.
+#derive(Eq, @debug.Debug)
+pub struct SdrRepositoryHeader {
+  record_id : Int32
+  next_record_id : Int32?
+  version : Byte
+  record_type : Byte
+  body_bytes : Byte
+}
+
+///|
+pub extend SdrRepositoryHeader with Eq::{equal, not_equal}
+
+///|
+pub extend SdrRepositoryHeader with @debug.Debug::{to_repr}
+
+///|
+fn check_sdr_repository_header_selector(id : Int32) -> Unit raise ProtocolError {
+  guard id >= 0 && id <= 0xffff else {
+    raise invalid("expected SDR record selector in 0..65535")
+  }
+}
+
+///|
+pub fn Response::sdr_repository_header(
+  self : Response,
+  requested_id : Int32,
+) -> SdrRepositoryHeader raise ProtocolError {
+  check_sdr_repository_header_selector(requested_id)
+  let data = command_data(self, "Get SDR")
+  guard data.length() == 7 else {
+    raise invalid("Get SDR header reply must contain next ID and 5 header bytes")
+  }
+  let next = u16(data, 0)
+  let id = u16(data, 2)
+  let selector_matches = match requested_id {
+    0 => true
+    0xffff => next == 0xffff
+    expected => id == expected
+  }
+  guard id != 0xffff && selector_matches else {
+    raise invalid("SDR repository header identity mismatch")
+  }
+  guard data[4] == 0x51 else { raise invalid("unsupported SDR record version") }
+  {
+    record_id: id,
+    next_record_id: if next == 0xffff { None } else { Some(next) },
+    version: data[4],
+    record_type: data[5],
+    body_bytes: data[6],
+  }
+}
+
+///|
+/// Check the central repository version, then read just one record header
+/// (§33.12). Zero selects first; 0xffff selects last. None denotes an empty
+/// repository. No reservation, record body, traversal or Device SDR fallback.
+pub async fn Client::sdr_repository_header(
+  self : Client,
+  id : Int32,
+) -> SdrRepositoryHeader? {
+  check_sdr_repository_header_selector(id)
+  let info = self.sdr_repository_info()
+  if info.record_count == 0 {
+    None
+  } else {
+    Some(
+      self.exchange(0x0a, 0x23, sdr_request(0, id, 0, 5)).sdr_repository_header(
+        id,
+      ),
+    )
+  }
+}
+
+///|
 /// Get exactly one complete Device SDR (§35.3) from the addressed device.
 /// No reservation, partial reads, measurement, discovery, or fallback.
 pub async fn Client::device_sdr_record(self : Client, id : Int32) -> DeviceSdrRecord {

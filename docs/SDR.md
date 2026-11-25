@@ -281,6 +281,19 @@ synthetic CLI: `python3 tools/device_sdr_record_check.py`.
 不支持整条读取、记录变化或回包无效时不输出半条记录，不重试、不遍历、不分片、
 不预留、不读传感器，也不改用其他路径。
 
+`sdr repository-header <first|last|1..65534>` instead inspects the **central
+SDR repository**. It checks repository info first and, if nonempty, uses Get
+SDR (`0A/23`, §33.12) at offset zero for exactly five header bytes. The
+returned record ID, next-ID marker, record version/type and advertised body
+length are displayed. The body is not fetched; no reservation, traversal,
+fallback or snapshot consistency is implied. SDK:
+`Client::sdr_repository_header(id)` (0 for first, 65535 for last); synthetic CLI:
+`python3 tools/sdr_repository_header_check.py`.
+
+`sdr repository-header` 查询的是中央仓库而非 Device SDR。先读取仓库信息，
+非空时只读指定记录的五字节头，输出记录 ID、下一条标记、版本/类型和声明的记录体长度。
+不预留、遍历、回退或读取记录体，也不把此结果视为仓库快照。
+
 ## Restricted SDR and sensor CLI / 受限 SDR 与传感器 CLI
 
 `cmd/moonipmi` supports `sdr info`, `sdr list [all|full|compact|event]`,

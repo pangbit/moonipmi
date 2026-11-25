@@ -81,6 +81,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `sdr time get` | One `0A/28` read of the SDR clock; raw value and time class, no SEL fallback / 单次读取 SDR 仓库时钟，保留原值与时间类别，不回退到 SEL |
 | `sdr device-info [sensors\|records]` | One `04/20` read of the addressed device. LUN 0 sensor count by default, or explicit device SDR record count / 单次读取当前设备，默认 LUN 0 传感器数，也可明确选择设备 SDR 记录数 |
 | `sdr device-record <first\|1..65534>` | One `04/21` whole-record read. Displays ID, next-ID marker, type, and raw body without following or interpreting it / 从当前设备读取指定的单条完整记录，显示 ID、下一条标记、类型和原始记录体，不跟读、不解释 |
+| `sdr repository-header <first\|last\|1..65534>` | Check central repository version and read one five-byte header; no reservation or record body / 检查中央 SDR 仓库版本，仅取一条五字节记录头，不预留、不读取记录体 |
 | `sdr list [all]` | Complete validated traversal, then CSV for local unshared Full/Compact sensors with supported fixed formulas; no partial output or empty-repository rebuild / 完整验证遍历后输出本地非共享 Full/Compact 传感器的 CSV，支持固定换算，不输出部分结果或重建空仓库 |
 | `sdr list full` / `sdr list compact` | Read only the selected sensor type in repository order and display the reference short table or `-c` CSV / 按仓库顺序仅读取选定类型的传感器并输出参考简表或 `-c` CSV |
 | `sdr elist [full\|compact]` | Extended Full/Compact table with sensor number, status, entity and readings or events, or `-c` CSV / 显示编号、状态、实体和读数或事件的 Full/Compact 扩展表，支持 `-c` CSV |

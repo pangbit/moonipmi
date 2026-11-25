@@ -23,6 +23,7 @@ let usage : String =
   #|       moonipmi [options] sdr time get
   #|       moonipmi [options] sdr device-info [sensors|records]
   #|       moonipmi [options] sdr device-record <first|1..65534>
+  #|       moonipmi [options] sdr repository-header <first|last|1..65534>
   #|       moonipmi [options] sdr list [all|full|compact|event]
   #|       moonipmi [options] sdr elist [all|full|compact|event|fru]
   #|       moonipmi [options] sdr type [list|<sensor type name>]
@@ -176,6 +177,7 @@ async fn run_cli() -> Int32 {
         (SdrTimeGet, _) => run_sdr_time_get(client)
         (SdrDeviceInfo(scope), _) => run_device_sdr_info(client, scope)
         (SdrDeviceRecord(id), _) => run_device_sdr_record(client, id)
+        (SdrRepositoryHeader(id), _) => run_sdr_repository_header(client, id)
         (SdrType(name), _) =>
           exit_code = run_sdr_type(client, name, csv=options.csv)
         (SdrEntity(selector), _) =>

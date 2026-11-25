@@ -440,6 +440,26 @@ async fn run_device_sdr_record(client : @ipmi.Client, id : Int32) -> Unit {
 }
 
 ///|
+async fn run_sdr_repository_header(client : @ipmi.Client, id : Int32) -> Unit {
+  match client.sdr_repository_header(id) {
+    None => @stdio.stdout.write("SDR repository has no records\n")
+    Some(header) => {
+      let next = match header.next_record_id {
+        Some(next) => "0x" + sensor_hex(next, 4)
+        None => "none"
+      }
+      @stdio.stdout.write(
+        "SDR repository record ID: 0x\{sensor_hex(header.record_id, 4)}\n" +
+        "Next record ID: \{next}\n" +
+        "Record version: 0x\{header.version.to_hex()}\n" +
+        "Record type: 0x\{header.record_type.to_hex()}\n" +
+        "Advertised body bytes: \{header.body_bytes.to_int()}\n",
+      )
+    }
+  }
+}
+
+///|
 async fn run_sdr_list(
   client : @ipmi.Client,
   filter : SdrFilter,

@@ -559,6 +559,26 @@ test "CLI parses a single Device SDR record selector without routing" {
 }
 
 ///|
+test "CLI parses explicit central SDR header selectors" {
+  let prefix = [
+    "-E", "-Hfixture.invalid", "-Ufixture", "sdr", "repository-header",
+  ]
+  guard invocation(prefix + ["first"]) is Read(_, SdrRepositoryHeader(0)) else {
+    fail("expected first header")
+  }
+  guard invocation(prefix + ["last"]) is Read(_, SdrRepositoryHeader(65535)) else {
+    fail("expected last header")
+  }
+  guard invocation(prefix + ["0x0123"]) is Read(_, SdrRepositoryHeader(291)) else {
+    fail("expected a concrete header ID")
+  }
+  for args in [[], ["0"], ["0xffff"], ["all"], ["last", "first"]] {
+    let result = Ok(invocation(prefix + args)) catch { error => Err(error) }
+    guard result is Err(_) else { fail("unsupported SDR header selector accepted") }
+  }
+}
+
+///|
 test "CLI parses local SDR captures without BMC options" {
   guard invocation(["-c", "sdr", "readraw", "some sdr.bin"])
     is ReadSdrCapture(path, csv=true) else {

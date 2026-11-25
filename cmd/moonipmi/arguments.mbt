@@ -72,6 +72,7 @@ enum ReadCommand {
   SdrTimeGet
   SdrDeviceInfo(@ipmi.DeviceSdrCount)
   SdrDeviceRecord(Int32)
+  SdrRepositoryHeader(Int32)
   SdrType(String?)
   SdrEntity(SdrEntitySelector)
   SdrGet(String)
@@ -466,6 +467,16 @@ fn invocation(args : Array[String]) -> Invocation raise {
     SdrDeviceRecord(
       if command[2] == "first" { 0 } else { number(command[2], 1, 65534) },
     )
+  } else if command.length() == 3 &&
+    command[0] == "sdr" &&
+    command[1] == "repository-header" {
+    SdrRepositoryHeader(
+      match command[2] {
+        "first" => 0
+        "last" => 65535
+        argument => number(argument, 1, 65534)
+      },
+    )
   } else if command.length() >= 2 &&
     command[0] == "sensor" &&
     command[1] == "reading" {
@@ -614,6 +625,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | SdrTimeGet
     | SdrDeviceInfo(_)
     | SdrDeviceRecord(_)
+    | SdrRepositoryHeader(_)
     | SdrType(_)
     | SdrEntity(_)
     | SdrGet(_)
