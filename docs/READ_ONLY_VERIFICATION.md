@@ -106,6 +106,32 @@ replay tests, verify the receipt author's identity or authenticate the bundle.
 Use the original exact-build command for new verification.
 此操作只核对哈希和预期提交，不重跑测试，也不认证提供方或凭证来源。
 
+To rebuild the source ZIP from a plain Git export, use the same toolchain
+and cached dependency version. Preserve the exported file modes so the ZIP
+can match the one built from an ordinary checkout:
+
+从无 Git 元数据的源码导出重新打包时，使用相同工具链及缓存依赖，并保留导出的文件权限：
+
+```sh
+commit="$(git rev-parse HEAD)"
+scratch="$(mktemp -d)"
+git -c tar.umask=0022 archive "$commit" | tar -xpf - -C "$scratch"
+mkdir -p "$scratch/.mooncakes/moonbitlang"
+cp -R .mooncakes/moonbitlang/async "$scratch/.mooncakes/moonbitlang/"
+(cd "$scratch" && moon package --frozen)
+shasum -a 256 "$scratch"/_build/publish/pangbit-moonipmi-*.zip
+```
+
+The inline Git setting affects that export only. At the tested Mac setup,
+Git's default tar mode made files group-writable; Moon copied those mode
+bits into the ZIP even though all file bytes were unchanged. The export
+above reproduced the original ZIP byte for byte. Other environments
+still require their own verification.
+
+这里的 Git 参数只影响本次导出。实测 Mac 中，默认 tar 导出给文件增加组写权限，
+Moon 将其保留到 ZIP，导致文件内容相同但 ZIP 哈希不同。上面的方式可复现实测 ZIP 的完整字节；
+其他环境仍需独立核对。
+
 ## Targeted checks / 单项复现
 
 Build once when a check takes a CLI path:
