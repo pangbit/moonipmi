@@ -74,9 +74,13 @@ fields, terminators and padding are validated. Field ordering:
 `FruField.raw` and `.encoding` always remain available. `.text` decodes type-1 BCD Plus high nibble first using
 `0123456789 -.:,_` and expands type-2
 packed 6-bit ASCII independently of the area language. As in ipmitool 1.8.19,
-a short final group is zero-filled to four characters. Type-3 fields provide text
-for printable ASCII in chassis or language-code-zero areas. Other encodings and
-languages return `None`. Board manufacturing time is
+a short final group is zero-filled to four characters. Type-3 text uses
+printable ASCII/Latin-1 for English codes 0 and 25 and little-endian UTF-16
+for other defined languages (FRU §§10–15). Chassis fields, Board Serial and
+Board FRU File ID, and Product Serial always use the English interpretation.
+The CLI emits decoded strings as UTF-8. Unknown language codes, malformed text,
+controls and direction overrides remain raw rather than becoming a fabricated
+name or identity. Board manufacturing time is
 raw minutes since 1996-01-01, zero meaning unspecified. Internal-use and
 MultiRecord areas are preserved raw; MultiRecord framing and both checksums
 are validated. `FruInventory::power_supplies()` separately decodes selected
@@ -87,6 +91,10 @@ output identity from DC Output/DC Load records, including the extended variants
 defined in sections 18.2–18.3. Other record types stay opaque. No FRU editing
 or writing. A mutable FRU is not an atomic snapshot;
 checksums detect some inconsistent reads, not all concurrent changes.
+
+FRU 类型 3 文本按规范区分英语 0/25 的 ASCII/Latin‑1 与其他已定义语言的 UTF‑16LE；机箱、板卡
+序列号/FRU 文件 ID 和产品序列号始终按英语编码。CLI 以 UTF‑8 显示合法文本；未知语言、错误码元、
+控制符和方向覆盖保留原始字节，不为历史快照补造名称或资产身份。
 
 `fru decode <file> input` displays the stored Power Supply Information input
 ratings (Table 18-1). It shows signed voltage endpoints as recorded, an optional

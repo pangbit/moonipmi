@@ -12,6 +12,18 @@ from fru_power_check import image, payload, rail, record
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples/power_supply_replacement"
 
 
+def localized_product(language, manufacturer, serial, asset):
+    def text(data):
+        return bytes([0xc0 | len(data)]) + data
+
+    area = bytearray(bytes([1, 0, language]) + text(manufacturer) + b"\xc0\xc0\xc0" +
+                     text(serial) + text(asset) + b"\xc0\xc1")
+    area.extend(bytes((-len(area) - 1) % 8))
+    area[1] = (len(area) + 1) // 8
+    area.append(-sum(area) % 256)
+    return b"\x01\x00\x00\x00\x01\x00\x00\xfe" + area
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: python3 tools/fru_file_check.py <native-moonipmi-executable>")
@@ -33,7 +45,7 @@ def main():
         def run(path, *views, options=()):
             return subprocess.run([str(cli), *options, "fru", "decode", str(path), *views],
                                   env={"PATH": os.environ["PATH"], "LC_ALL": "C", "TZ": "UTC"},
-                                  capture_output=True, text=True, timeout=10)
+                                  capture_output=True, text=True, encoding="utf-8", timeout=10)
 
         def require(test, result):
             if not test:
@@ -97,6 +109,33 @@ def main():
         no_compat = run(guid_path, "compatibility")
         require((no_compat.returncode, no_compat.stderr, no_compat.stdout) ==
                 (0, "", "FRU image: no Base or Extended compatibility declarations\n"), no_compat)
+        localized_old = make("localized old.bin", localized_product(
+            135, "电🔋".encode("utf-16-le"), b"SN-\xe9A", "旧资产".encode("utf-16-le")))
+        localized_new = make("localized new.bin", localized_product(
+            135, "电🔋".encode("utf-16-le"), b"SN-\xe9B", "新资产".encode("utf-16-le")))
+        invalid_text = make("incomplete Unicode.bin", localized_product(
+            135, "电".encode("utf-16-le"), b"SN-\xe9B", b"\x3d\xd8"))
+        locale_english = make("english code 25.bin", localized_product(25, b"Caf\xe9", b"SN-25", b"Tag25"))
+        for path, expected in (
+            (localized_old, ("电🔋", "SN-éA", "旧资产")),
+            (locale_english, ("Café", "SN-25", "Tag25")),
+        ):
+            got = run(path, "inventory")
+            values = tuple(line.split(":", 1)[1].strip() for line in got.stdout.splitlines())
+            require((got.returncode, got.stderr, values) == (0, "", expected), got)
+        for path, expected in (
+            (localized_new, (("SN-éA", "SN-éB", "changed"), ("旧资产", "新资产", "changed"))),
+            (invalid_text, (("SN-éA", "SN-éB", "changed"), ("旧资产", None, "not comparable"))),
+        ):
+            got = subprocess.run([str(cli), "fru", "compare-identity", str(localized_old), str(path)],
+                                 env={"PATH": os.environ["PATH"], "LC_ALL": "C", "TZ": "UTC"},
+                                 capture_output=True, text=True, encoding="utf-8", timeout=10)
+            actual = []
+            for line in got.stdout.splitlines():
+                fields, _, status = line.split(": ", 1)[1].rpartition(" (")
+                left, right = fields.split(" -> ", 1)
+                actual.append((json.loads(left), None if right == "unavailable" else json.loads(right), status[:-1]))
+            require((got.returncode, got.stderr, tuple(actual)) == (0, "", expected), got)
         for path, views, options, error in (
             (make("short.bin", original[:7]), (), (), "truncated FRU common header"),
             (make("checksum.bin", original[:7] + bytes([original[7] ^ 1]) + original[8:]),
@@ -113,12 +152,13 @@ def main():
              ("system-guid",), (), "missing FRU Management Access subrecord type"),
             (make("truncated-compatibility.bin", image(declared, record(5, b"\x00" * 6, True))),
              ("compatibility",), (), "FRU compatibility record must contain at least 7 bytes"),
+            (invalid_text, ("inventory",), (), "unsupported FRU field encoding"),
         ):
             got = run(path, *views, options=options)
             require(got.returncode == 1 and not got.stdout and error in got.stderr, got)
         assert old_path.read_bytes() == original and new_path.read_bytes() == replacement and data.read_bytes() == ratings
         assert guid_path.read_bytes() == guid_image and compatibility_path.read_bytes() == compatibility
-    print("Passed 20 native FRU file cases; no credentials, device, or input file modifications.")
+    print("Passed 25 native FRU file cases; no credentials, device, or input file modifications.")
 
 
 if __name__ == "__main__":

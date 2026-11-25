@@ -154,12 +154,8 @@ fn fru_area(
       Some(fru_bcd_plus(raw))
     } else if encoding == 2 {
       Some(fru_packed_ascii(raw))
-    } else if encoding == 3 &&
-      (language == None || language == Some(0)) &&
-      raw.to_array().all(b => b >= 0x20 && b <= 0x7e) {
-      Some(
-        String::from_array(raw.to_array().map(b => b.to_int().unsafe_to_char())),
-      )
+    } else if encoding == 3 {
+      fru_language_field(raw, kind, fields.length(), language)
     } else {
       None
     }

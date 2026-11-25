@@ -69,7 +69,7 @@ test "FRU chassis board product retain fields and raw image" {
 ///|
 test "FRU unsupported field encodings and language remain raw" {
   for encoding in [0, 3] {
-    let d = fru_test_image(4, language=1)
+    let d = fru_test_image(4, language=0xff)
     d[11] = byte((encoding << 6) | 2)
     fru_test_checksum(d, 8, 32)
     guard decode_fru_inventory(Bytes::from_array(d)).product is Some(area) else {
@@ -79,7 +79,7 @@ test "FRU unsupported field encodings and language remain raw" {
     assert_eq(area.fields[0].raw, b"AB")
   }
   let d = fru_test_image(4)
-  d[12] = 0xff
+  d[12] = 0x1b
   fru_test_checksum(d, 8, 32)
   guard decode_fru_inventory(Bytes::from_array(d)).product is Some(area) else {
     fail("missing product")
