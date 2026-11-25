@@ -99,6 +99,30 @@ fn sdr_mc_locator_lines(locator : @ipmi.SdrMcLocator) -> Array[String] {
 }
 
 ///|
+fn sdr_generic_locator_lines(
+  locator : @ipmi.SdrGenericLocator,
+) -> Array[String] {
+  let entity = match locator.entity_id {
+    Some(id) => sdr_stored_entity(id, locator.entity_instance)
+    None => "unspecified"
+  }
+  let lines = [
+    "Generic Access Address Byte: 0x\{locator.access_address_byte.to_hex()}\n",
+    "Generic Device 7-bit Address: 0x\{locator.slave_address_7bit().to_hex()} (raw 0x\{locator.device_address_byte.to_hex()})\n",
+    "Generic Channel          : \{locator.channel()}\n",
+    "Generic Access LUN       : \{locator.access_lun()}\n",
+    "Generic Private Bus Field: \{locator.private_bus_field()}\n",
+    "Generic Extra Addresses  : \{locator.additional_addresses()}\n",
+    "Generic Entity           : \{entity}\n",
+    "Generic Type/Modifier    : 0x\{locator.device_type.to_hex()}/0x\{locator.device_modifier.to_hex()}\n",
+  ]
+  if locator.name is Some(name) {
+    lines.push("Stored Name      : \{name}\n")
+  }
+  lines
+}
+
+///|
 fn sdr_capture_bytes(records : Array[@ipmi.SdrRecord], csv : Bool) -> Bytes {
   let output : Array[String] = []
   for i, record in records {
@@ -140,6 +164,10 @@ fn sdr_capture_bytes(records : Array[@ipmi.SdrRecord], csv : Bool) -> Bytes {
       let mc_locator = record.mc_locator() catch { _ => None }
       if mc_locator is Some(locator) {
         output.append(sdr_mc_locator_lines(locator))
+      }
+      let generic_locator = record.generic_locator() catch { _ => None }
+      if generic_locator is Some(locator) {
+        output.append(sdr_generic_locator_lines(locator))
       }
     }
   }

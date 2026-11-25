@@ -1128,6 +1128,30 @@ pub fn SdrFruLocator::not_equal(Self, Self) -> Bool
 pub fn SdrFruLocator::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
+pub struct SdrGenericLocator {
+  access_address_byte : Byte
+  device_address_byte : Byte
+  channel_lun_bus_byte : Byte
+  span_byte : Byte
+  device_type : Byte
+  device_modifier : Byte
+  entity_id : Byte?
+  entity_instance : Byte
+  oem : Byte
+  id_type_length : Byte
+  raw_name : Bytes
+  name : String?
+}
+pub fn SdrGenericLocator::access_lun(Self) -> Int32
+pub fn SdrGenericLocator::additional_addresses(Self) -> Int32
+pub fn SdrGenericLocator::channel(Self) -> Int32
+pub fn SdrGenericLocator::equal(Self, Self) -> Bool
+pub fn SdrGenericLocator::not_equal(Self, Self) -> Bool
+pub fn SdrGenericLocator::private_bus_field(Self) -> Int32
+pub fn SdrGenericLocator::slave_address_7bit(Self) -> Byte
+pub fn SdrGenericLocator::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
 pub struct SdrMcLocator {
   address_byte : Byte
   channel_byte : Byte
@@ -1154,6 +1178,7 @@ pub struct SdrRecord {
 pub fn SdrRecord::addressed_entity_association(Self) -> SdrAddressedEntityAssociation? raise ProtocolError
 pub fn SdrRecord::equal(Self, Self) -> Bool
 pub fn SdrRecord::fru_locator(Self) -> SdrFruLocator? raise ProtocolError
+pub fn SdrRecord::generic_locator(Self) -> SdrGenericLocator? raise ProtocolError
 pub fn SdrRecord::mc_locator(Self) -> SdrMcLocator? raise ProtocolError
 pub fn SdrRecord::not_equal(Self, Self) -> Bool
 pub fn SdrRecord::sensor(Self) -> SdrSensor? raise ProtocolError

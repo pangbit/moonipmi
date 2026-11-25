@@ -171,6 +171,28 @@ def main():
                 [f"0x{int.from_bytes(r[:2], 'little'):04x},0x12,{r[5:].hex()}" for r in controllers],
                 "controller locator view altered raw CSV")
 
+        generic_devices = (
+            framed_sdr(40, 0x10, bytes.fromhex("24a3b983770902088355c4") + b"CTRL"),
+            framed_sdr(41, 0x10, bytes.fromhex("00a20000000a00000000c280ff")),
+            framed_sdr(42, 0x10, bytes.fromhex("24a3b983770902088355c4") + b"CTR"),
+        )
+        generic_file = base / "other locators.bin"
+        generic_file.write_bytes(b"".join(generic_devices))
+        view = run("sdr", "readraw", generic_file)
+        require(required_rows(view, "Generic Access Address Byte") == ["0x24", "0x00"] and
+                required_rows(view, "Generic Device 7-bit Address") == ["0x51 (raw 0xa3)", "0x51 (raw 0xa2)"] and
+                required_rows(view, "Generic Channel") == ["13", "0"] and
+                required_rows(view, "Generic Access LUN") == ["3", "0"] and
+                required_rows(view, "Generic Private Bus Field") == ["1", "0"] and
+                required_rows(view, "Generic Extra Addresses") == ["3", "0"] and
+                required_rows(view, "Generic Entity") == ["8.3 (logical)", "unspecified"] and
+                required_rows(view, "Generic Type/Modifier") == ["0x09/0x02", "0x0a/0x00"] and
+                required_rows(view, "Stored Name") == ["CTRL"],
+                "generic locator mixed channel/address, expanded span or inferred invalid data")
+        require(run("-c", "sdr", "readraw", generic_file).splitlines() ==
+                [f"0x{int.from_bytes(r[:2], 'little'):04x},0x10,{r[5:].hex()}" for r in generic_devices],
+                "generic locator view altered raw CSV")
+
         before_log = base / "before log.bin"
         after_log = base / "after log.bin"
         a = bytes.fromhex(sel_snapshots["original"][0])
@@ -249,6 +271,7 @@ def main():
     print("PASS: five saved SEL capture comparison cases; no inferred event or asset identity.")
     print("PASS: six saved SDR association records; no endpoints were resolved or used for routing.")
     print("PASS: three saved management controller locators; capabilities are declarations only.")
+    print("PASS: three saved generic device locators; no addresses were expanded or contacted.")
 
 
 if __name__ == "__main__":

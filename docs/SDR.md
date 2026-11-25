@@ -339,6 +339,15 @@ device's presence, privileges, or behavior and does not follow the address.
 记录中的地址、通道、实体、原始初始化标志及声明能力。不据此判定设备在位、权限或真实行为，
 也不访问该地址或初始化设备。
 
+`SdrRecord::generic_locator()` decodes saved Generic Device Locators
+(`0x10`, §43.7). The offline view distinguishes a seven-bit device address
+from its original byte (whose low bit belongs to the channel), and reports
+the extra-address count, not a list of addresses. The LUN, bus and entity
+are descriptive metadata. No I²C or IPMB access is performed.
+
+保存的 `0x10` 通用设备定位记录会区分七位地址和带通道高位的原字节，并显示额外地址个数，
+不展开地址；LUN、总线和实体仅作说明，不访问 I²C 或 IPMB。
+
 `cmd/moonipmi` supports `sdr info`, `sdr list [all|full|compact|event]`,
 `sdr elist [all|full|compact|event|fru]`, `sdr type [name]`, `sdr entity <id>[.<instance>]`, `sdr get <name>`, `sensor list` and `sensor reading <id>...`. `sdr info` uses one repository-info request and
 prints all reference fields, including free-space sentinels, operation flags and
