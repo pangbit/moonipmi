@@ -70,11 +70,16 @@ threshold byte is only an initialization value when both the initialization
 flag and matching settable bit apply. Other bytes remain raw; they are not
 zero or inferred active settings. This view does not read or set a sensor,
 convert units, or take a declared comparison field as a current threshold
-state. SDK: `SdrRecord::stored_threshold_declarations()`.
+state. It reports the stored event control mode separately from the four
+raw event mask bits (assert or deassert, going high or low) for each
+threshold. Even when the flag bits coexist with a no-event mode, they
+are not evidence of a current enablement, transition or notification.
+SDK: `SdrRecord::stored_threshold_declarations()`.
 
 `sdr threshold-metadata` 离线区分每条 Full 阈值 SDR 的比较状态字段声明、可读/可设掩码和存储值。
 固定不可读阈值按对应位判断是否支持；可设阈值只有初始化标志和对应位均满足才是初始值。其余仅显示
-原字节，不当成当前阈值或读数。该入口不转换单位，也不读写传感器。
+原字节，不当成当前阈值或读数。事件控制模式与每个阈值的高/低方向、激活/解除掩码分别报告，
+不当成现有启用、触发或消息送达。该入口不转换单位，也不读写传感器。
 
 `sdr decode-reading <record-file> <request-file> <reply-file>` checks one
 explicit saved Full or unshared Compact SDR against a saved logical LUN-0

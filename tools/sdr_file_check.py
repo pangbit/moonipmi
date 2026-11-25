@@ -179,12 +179,13 @@ def main():
             require(result.returncode == 1 and not result.stdout and message in result.stderr, result)
         assert calibration_path.read_bytes() == calibration
 
-        def threshold_record(number, access, initialized, access_mask, event_type=1):
+        def threshold_record(number, access, initialized, access_mask, event_type=1,
+                             event_control=3, assertion=0xdfff, deassertion=0xafff):
             body = bytearray(full[5:])
             body[5] = 0x10 if initialized else 0x20
-            body[6] = 0xf3 | access << 2
+            body[6] = 0xf0 | access << 2 | event_control
             body[8] = event_type
-            body[9:15] = struct.pack("<HHH", 0xdfff, 0xafff, access_mask)
+            body[9:15] = struct.pack("<HHH", assertion, deassertion, access_mask)
             body[31:37] = bytes.fromhex("ef5044258000")
             return framed(number, 1, body)
 
@@ -197,7 +198,8 @@ def main():
                           do_not_initialize + read_only)
         threshold_file = make("recorded thresholds.bin", threshold_data)
         thresholds = run(threshold_file, view="threshold-metadata")
-        rows = thresholds.stdout.splitlines()
+        all_rows = thresholds.stdout.splitlines()
+        rows = [line.split("; event flags:", 1)[0] for line in all_rows if "Event control:" not in line]
         require((thresholds.returncode, thresholds.stderr, len(rows)) == (0, "", 40) and rows[:10] == [
             "SDR record #2 (ID 0x0200) threshold declarations (stored, not live)",
             "  Access: fixed, not readable by command (capabilities 0xff)",
@@ -216,6 +218,15 @@ def main():
             ] and rows[19].endswith("initialization only (raw 0xef)") and
             rows[24].endswith("settable yes; no applicable stored value (raw 0x00)") and
             rows[34].endswith("readable yes, settable no; no applicable stored value (raw 0x00)"), thresholds)
+        require([row.strip() for row in all_rows if "Event control:" in row] ==
+                ["Event control: no event messages (declared)"] * 4 and
+                sum(row.endswith("event flags: assert low, assert high, deassert low, deassert high") for row in all_rows) == 24,
+                thresholds)
+        event_bytes = threshold_record(0x206, 2, False, 0, event_control=0, assertion=0xc081, deassertion=0xa014)
+        events = run(make("separate declared event directions.bin", event_bytes), view="threshold-metadata")
+        require((events.returncode, events.stderr) == (0, "") and "Event control: per event (declared)" in events.stdout and
+                [row.split("; event flags: ", 1)[1] for row in events.stdout.splitlines() if "; event flags: " in row] ==
+                ["assert low", "deassert low", "deassert low", "assert high", "none", "none"], events)
         no_threshold_data = run(make("no Full threshold.bin", compact + discrete_threshold_data), view="threshold-metadata")
         require((no_threshold_data.returncode, no_threshold_data.stderr, no_threshold_data.stdout) ==
                 (0, "", "SDR capture: no Full threshold sensor records\n"), no_threshold_data)
@@ -477,7 +488,7 @@ def main():
         assert dump.read_bytes() == total and names_file.read_bytes() == b"".join(named_rows)
         assert oem_file.read_bytes() == b"".join(oems) and legacy_file.read_bytes() == legacy
         assert fixed_file.read_bytes() == b"".join(fixed_names)
-    print("Passed 82 native SDR file cases; no credentials, live sensor reads, or input changes.")
+    print("Passed 83 native SDR file cases; no credentials, live sensor reads, or input changes.")
 
 
 if __name__ == "__main__":

@@ -101,3 +101,39 @@ test "saved threshold declarations ignore other record types and reject malforme
     _ => fail("malformed Full Sensor SDR accepted")
   }
 }
+
+///|
+test "saved threshold declarations keep event directions separate from control and comparison" {
+  let cases : Array[SdrThresholdLevel] = [
+    LowerNoncritical, LowerCritical, LowerNonrecoverable,
+    UpperNoncritical, UpperCritical, UpperNonrecoverable,
+  ]
+  let controls : Array[StoredThresholdEventControl] = [
+    PerThresholdEvent, EntireSensorOnly, GlobalDisableOnly, NoEventMessages,
+  ]
+  let base = threshold_declaration_record(2, 0, 0)
+  for mode, control in controls {
+    for selected in 0..<12 {
+      let data = base.data.to_array()
+      data[6] = ((data[6].to_int() & 0xfc) | mode).to_byte()
+      let assert_mask = 0xd000 | (1 << selected)
+      let deassert_mask = 0xb000 | (1 << (selected ^ 1))
+      data[9] = assert_mask.to_byte()
+      data[10] = (assert_mask >> 8).to_byte()
+      data[11] = deassert_mask.to_byte()
+      data[12] = (deassert_mask >> 8).to_byte()
+      let record = SdrRecord::{ record_id: base.record_id, record_type: base.record_type, data: Bytes::from_array(data), }
+      guard record.stored_threshold_declarations() is Some(values) else {
+        fail("expected threshold metadata")
+      }
+      assert_eq(values.event_control(), control)
+      for index, level in cases {
+        let projected = values.event_mask(level)
+        assert_eq(projected.assert_going_low, index * 2 == selected)
+        assert_eq(projected.assert_going_high, index * 2 + 1 == selected)
+        assert_eq(projected.deassert_going_low, index * 2 + 1 == selected)
+        assert_eq(projected.deassert_going_high, index * 2 == selected)
+      }
+    }
+  }
+}

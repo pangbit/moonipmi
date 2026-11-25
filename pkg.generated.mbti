@@ -2056,6 +2056,8 @@ pub struct SdrThresholdDeclarations {
   thresholds_raw : Bytes
 }
 pub fn SdrThresholdDeclarations::equal(Self, Self) -> Bool
+pub fn SdrThresholdDeclarations::event_control(Self) -> StoredThresholdEventControl
+pub fn SdrThresholdDeclarations::event_mask(Self, SdrThresholdLevel) -> StoredThresholdEventMask
 pub fn SdrThresholdDeclarations::not_equal(Self, Self) -> Bool
 pub fn SdrThresholdDeclarations::threshold(Self, SdrThresholdLevel) -> SdrThresholdDeclaration
 pub fn SdrThresholdDeclarations::to_repr(Self) -> @debug.Repr
@@ -2698,6 +2700,28 @@ pub(all) enum StandardPayload {
 pub fn StandardPayload::equal(Self, Self) -> Bool
 pub fn StandardPayload::not_equal(Self, Self) -> Bool
 pub fn StandardPayload::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum StoredThresholdEventControl {
+  PerThresholdEvent
+  EntireSensorOnly
+  GlobalDisableOnly
+  NoEventMessages
+}
+pub fn StoredThresholdEventControl::equal(Self, Self) -> Bool
+pub fn StoredThresholdEventControl::not_equal(Self, Self) -> Bool
+pub fn StoredThresholdEventControl::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct StoredThresholdEventMask {
+  assert_going_low : Bool
+  assert_going_high : Bool
+  deassert_going_low : Bool
+  deassert_going_high : Bool
+}
+pub fn StoredThresholdEventMask::equal(Self, Self) -> Bool
+pub fn StoredThresholdEventMask::not_equal(Self, Self) -> Bool
+pub fn StoredThresholdEventMask::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct SystemInfoBlock {

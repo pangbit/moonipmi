@@ -95,6 +95,68 @@ pub extend SdrThresholdDeclarations with Eq::{equal, not_equal}
 pub extend SdrThresholdDeclarations with @debug.Debug::{to_repr}
 
 ///|
+/// Recorded event message control mode, not current enablement.
+#derive(Eq, @debug.Debug)
+pub(all) enum StoredThresholdEventControl {
+  PerThresholdEvent
+  EntireSensorOnly
+  GlobalDisableOnly
+  NoEventMessages
+}
+
+///|
+pub extend StoredThresholdEventControl with Eq::{equal, not_equal}
+
+///|
+pub extend StoredThresholdEventControl with @debug.Debug::{to_repr}
+
+///|
+/// Separate mask bits for an offset's comparison direction. These are
+/// declarations, not a current mask, event or delivered notification.
+#derive(Eq, @debug.Debug)
+pub struct StoredThresholdEventMask {
+  assert_going_low : Bool
+  assert_going_high : Bool
+  deassert_going_low : Bool
+  deassert_going_high : Bool
+}
+
+///|
+pub extend StoredThresholdEventMask with Eq::{equal, not_equal}
+
+///|
+pub extend StoredThresholdEventMask with @debug.Debug::{to_repr}
+
+///|
+pub fn SdrThresholdDeclarations::event_control(
+  self : SdrThresholdDeclarations,
+) -> StoredThresholdEventControl {
+  match self.capabilities_raw & 3 {
+    0 => PerThresholdEvent
+    1 => EntireSensorOnly
+    2 => GlobalDisableOnly
+    _ => NoEventMessages
+  }
+}
+
+///|
+/// Report the given threshold's four bits from the saved masks independently
+/// of control mode. Upper bits for comparison reporting are not event bits.
+pub fn SdrThresholdDeclarations::event_mask(
+  self : SdrThresholdDeclarations,
+  level : SdrThresholdLevel,
+) -> StoredThresholdEventMask {
+  let low = 1 << (2 * level.mask_index())
+  let high = low << 1
+  {
+    assert_going_low: (self.assertion_mask_raw & low) != 0,
+    assert_going_high: (self.assertion_mask_raw & high) != 0,
+    deassert_going_low: (self.deassertion_mask_raw & low) != 0,
+    deassert_going_high: (self.deassertion_mask_raw & high) != 0,
+  }
+}
+
+///|
 pub fn SdrThresholdDeclarations::threshold(
   self : SdrThresholdDeclarations,
   level : SdrThresholdLevel,

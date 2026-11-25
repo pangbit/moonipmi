@@ -19,11 +19,18 @@ async fn run_sdr_threshold_metadata(path : String) -> Unit {
       ReadableSettable => "readable and settable"
       FixedUnreadable => "fixed, not readable by command"
     }
+    let control = match data.event_control() {
+      PerThresholdEvent => "per event"
+      EntireSensorOnly => "entire sensor only"
+      GlobalDisableOnly => "global disable only"
+      NoEventMessages => "no event messages"
+    }
     lines.append([
       "SDR record #\{index + 1} (ID 0x\{record_id}) threshold declarations (stored, not live)",
       "  Access: \{access} (capabilities 0x\{data.capabilities_raw.to_hex()})",
       "  Initialization flags (raw): 0x\{data.initialization_raw.to_hex()}",
       "  Masks (raw): assertion 0x\{sensor_hex(data.assertion_mask_raw, 4)}, deassertion 0x\{sensor_hex(data.deassertion_mask_raw, 4)}, access 0x\{sensor_hex(data.access_mask_raw, 4)}",
+      "  Event control: \{control} (declared)",
     ])
     for entry in levels {
       let (level, label) = entry
@@ -37,8 +44,27 @@ async fn run_sdr_threshold_metadata(path : String) -> Unit {
         Some(StoredInitial(_)) => "initialization only"
         None => "no applicable stored value"
       }
+      let event = data.event_mask(level)
+      let fields : Array[String] = []
+      for
+        flag in [
+          (event.assert_going_low, "assert low"),
+          (event.assert_going_high, "assert high"),
+          (event.deassert_going_low, "deassert low"),
+          (event.deassert_going_high, "deassert high"),
+        ] {
+        let (present, name) = flag
+        if present {
+          fields.push(name)
+        }
+      }
+      let bit_labels = if fields.is_empty() {
+        "none"
+      } else {
+        fields.join(", ")
+      }
       lines.push(
-        "  \{label}: compare-status field \{compared}, readable \{read}, settable \{set}; \{origin} (raw 0x\{raw})",
+        "  \{label}: compare-status field \{compared}, readable \{read}, settable \{set}; \{origin} (raw 0x\{raw}); event flags: \{bit_labels}",
       )
     }
   }
