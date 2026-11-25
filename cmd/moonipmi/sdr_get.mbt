@@ -227,3 +227,24 @@ async fn run_sdr_get(client : @ipmi.Client, name : String, csv~ : Bool) -> Unit 
     @stdio.stdout.write(sdr_get_text(record, sensor, reading, csv~))
   })
 }
+
+///|
+async fn run_sdr_hysteresis(client : @ipmi.Client, name : String) -> Unit {
+  let result = @async.with_timeout(10000, async fn() {
+    let records = client.sdr_records(max_records=64)
+    guard named_sdr_record(records, name) is Some(record) else {
+      raise CliError("Unable to find sensor id '\{name}'")
+    }
+    client.read_sensor_hysteresis(record)
+  })
+  let output = match result {
+    NotAdvertised => "Sensor \{name}: hysteresis not advertised\n"
+    Fixed(counts) | Queried(counts) => {
+      let source = if result is Fixed(_) { "fixed SDR" } else { "sensor read" }
+      "Sensor \{name}: hysteresis (raw counts from \{source})\n" +
+      "  Positive-going : 0x\{counts.positive_raw.to_hex()}\n" +
+      "  Negative-going : 0x\{counts.negative_raw.to_hex()}\n"
+    }
+  }
+  @stdio.stdout.write(output)
+}

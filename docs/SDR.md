@@ -151,6 +151,20 @@ CSV, and a missing comparison byte does not imply `ok`.
 
 同一命令也支持本地 Full 模拟阈值传感器；详细文本只显示线性容差。CSV 的范围与阈值从 SDR 换算，只发一次读数，不另查询当前阈值。缺失比较字节或无法换算读数均不记为正常。
 
+`sdr hysteresis <name>` explicitly reads only one local unshared Full or
+Compact threshold sensor's advertised hysteresis. The first exact name wins.
+Fixed values come from the SDR; an unadvertised value is not guessed. A
+readable capability uses one Get Sensor Hysteresis request (`04/25`), without
+a sensor reading or any setter. The result retains positive and negative raw
+counts; zero is the protocol's none/not-applicable value. See
+[IPMI v2.0 rev. 1.1 E7 §35.7](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf).
+SDK entry: `Client::read_sensor_hysteresis(record)`. Synthetic CLI:
+`python3 tools/sensor_hysteresis_check.py`.
+
+`sdr hysteresis <name>` 只处理首个同名且为本地非共享的 Full/Compact 阈值传感器。
+固定值来自 SDR；未声明不猜测；声明可读才发一次 Get，不读取测量值或改变设置。
+结果为正向和负向原始计数，零按协议表示无或不适用。
+
 ## Restricted SDR and sensor CLI / 受限 SDR 与传感器 CLI
 
 `cmd/moonipmi` supports `sdr info`, `sdr list [all|full|compact|event]`,

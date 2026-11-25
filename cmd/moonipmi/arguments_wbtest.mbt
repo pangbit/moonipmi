@@ -375,6 +375,23 @@ test "CLI parses SEL reads and rejects mutations" {
 }
 
 ///|
+test "CLI parses read-only SDR hysteresis with one exact name" {
+  let prefix = ["-E", "-Hfixture.invalid", "-Ufixture"]
+  guard invocation(prefix + ["sdr", "hysteresis", "Outlet Temp"])
+    is Read(_, SdrHysteresis("Outlet Temp")) else {
+    fail("expected one explicit sensor")
+  }
+  for args in [
+    ["sdr", "hysteresis"],
+    ["sdr", "hysteresis", "a", "b"],
+    ["sdr", "sethysteresis", "a"],
+  ] {
+    let rejected = Ok(invocation(prefix + args)) catch { e => Err(e) }
+    guard rejected is Err(_) else { fail("invalid hysteresis invocation accepted") }
+  }
+}
+
+///|
 test "CLI parses local SDR captures without BMC options" {
   guard invocation(["-c", "sdr", "readraw", "some sdr.bin"])
     is ReadSdrCapture(path, csv=true) else {

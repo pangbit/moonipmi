@@ -174,6 +174,73 @@ pub async fn Client::read_sensor(
 }
 
 ///|
+/// Positive/negative going hysteresis in raw counts; zero means none or n/a.
+#derive(Eq, @debug.Debug)
+pub struct SensorHysteresis {
+  positive_raw : Byte
+  negative_raw : Byte
+}
+
+///|
+pub extend SensorHysteresis with Eq::{equal, not_equal}
+
+///|
+pub extend SensorHysteresis with @debug.Debug::{to_repr}
+
+///|
+/// Report the source rather than treating an unadvertised value as zero.
+#derive(Eq, @debug.Debug)
+pub(all) enum SensorHysteresisSource {
+  NotAdvertised
+  Fixed(SensorHysteresis)
+  Queried(SensorHysteresis)
+}
+
+///|
+pub extend SensorHysteresisSource with Eq::{equal, not_equal}
+
+///|
+pub extend SensorHysteresisSource with @debug.Debug::{to_repr}
+
+///|
+pub fn Response::sensor_hysteresis(
+  self : Response,
+) -> SensorHysteresis raise ProtocolError {
+  let data = command_data(self, "Get Sensor Hysteresis")
+  guard data.length() == 2 else {
+    raise invalid("Get Sensor Hysteresis payload must contain 2 bytes")
+  }
+  { positive_raw: data[0], negative_raw: data[1] }
+}
+
+///|
+/// Read advertised hysteresis for one local, unshared Full/Compact threshold
+/// sensor. Fixed values are returned from the record without a sensor request.
+pub async fn Client::read_sensor_hysteresis(
+  self : Client,
+  record : SdrRecord,
+) -> SensorHysteresisSource {
+  guard record.sensor() is Some(sensor) && sensor.event_type == 1 else {
+    raise invalid("hysteresis requires a Full or Compact threshold sensor")
+  }
+  if sensor.read_support() is Some(reason) {
+    raise invalid(reason)
+  }
+  guard sensor.number != 0xff else { raise invalid("reserved sensor number") }
+  // IPMI v2.0 rev. 1.1 table 35-7 and Full/Compact SDR Sensor Capabilities.
+  match (record.data[6].to_int() >> 4) & 3 {
+    0 => NotAdvertised
+    3 => {
+      let at = if record.record_type == 1 { 37 } else { 20 }
+      Fixed({ positive_raw: record.data[at], negative_raw: record.data[at + 1] })
+    }
+    _ => Queried(
+      self.exchange(4, 0x25, Bytes::from_array([sensor.number, 0xff])).sensor_hysteresis(),
+    )
+  }
+}
+
+///|
 pub fn Response::sensor_thresholds(
   self : Response,
 ) -> SensorThresholds raise ProtocolError {
