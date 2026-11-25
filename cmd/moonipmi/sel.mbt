@@ -457,6 +457,18 @@ fn sel_get_text(record : @ipmi.SelRecord, csv : Bool) -> Bytes raise {
     if event.logged_sel_fill_percent() is Some(percent) {
       sel_text(output, "Logged SEL fill  : \{percent.to_int()}%\n")
     }
+    if event.reported_clock_sync_marker() is Some(marker) {
+      let clock = match marker.clock {
+        SelLogClock => "SEL"
+        SdrRepositoryClock => "SDR repository"
+      }
+      let position = if marker.second_of_pair {
+        "second of pair"
+      } else {
+        "first of pair"
+      }
+      sel_text(output, "Clock Marker      : \{clock}, \{position} (reported)\n")
+    }
     if event.slot_context() is Some(context) {
       if context.slot_type_code is Some(code) {
         let label = context.slot_type_label().unwrap_or("unrecognized")

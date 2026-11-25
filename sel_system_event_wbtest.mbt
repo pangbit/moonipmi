@@ -1,0 +1,44 @@
+///|
+fn system_report(sensor : Byte, rev : Byte, typ : Byte, tag : Byte, value : Byte) -> SelEvent raise {
+  let head = b"\x10\x00\x02\x01\x00\x00\x00\x20\x00"
+  let body = Bytes::from_array([rev, sensor, 0x31, typ, tag, value, 0xaa])
+  guard decode_sel_record(head + body).event() is Some(event) else {
+    fail("expected synthetic System Event")
+  }
+  event
+}
+
+///|
+test "system history clock marks only tagged known clock and pair position" {
+  for byte_ in 0..<256 {
+    let value = byte_.to_byte()
+    let event = system_report(0x12, 4, 0x6f, 0xc5, value)
+    let mark = event.reported_clock_sync_marker()
+    let valid = (byte_ & 0x7f) <= 1
+    assert_eq(mark is Some(_), valid)
+    if mark is Some(mark) {
+      assert_eq(mark.clock, if (byte_ & 1) == 0 { SelLogClock } else { SdrRepositoryClock })
+      assert_eq(mark.second_of_pair, byte_ >= 0x80)
+    }
+    assert_eq(event.timestamp, 1)
+    assert_eq(event.event_data, Bytes::from_array([0xc5, value, 0xaa]))
+  }
+  for tag in [0x05, 0x45, 0x85, 0xc4, 0xc6] {
+    assert_eq(system_report(0x12, 4, 0x6f, tag.to_byte(), 0).reported_clock_sync_marker(), None)
+  }
+  assert_eq(system_report(0x11, 4, 0x6f, 0xc5, 0).reported_clock_sync_marker(), None)
+  assert_eq(system_report(0x12, 3, 0x6f, 0xc5, 0).reported_clock_sync_marker(), None)
+  assert_eq(system_report(0x12, 4, 0x08, 0xc5, 0).reported_clock_sync_marker(), None)
+}
+
+///|
+test "system history distinguishes known categories without claiming action results" {
+  let sdr = presence_sensor(0x12, 0x6f)
+  for offset in 0..<16 {
+    let event = system_report(0x12, 4, 0xef, offset.to_byte(), 0)
+    assert_eq(event.discrete_description(), sdr.discrete_state_name(offset))
+    assert_eq(event.discrete_description() is Some(_), offset < 6)
+    assert_true(event.deassertion)
+  }
+  assert_eq(sdr.discrete_state_name(4), Some("Platform event filtering prepared an action; outcome unknown"))
+}

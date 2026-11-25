@@ -301,6 +301,16 @@ differ. This decoder never modifies the log.
 日志状态历史事件可区分记录的重置/清除、已满等。近满的百分比只来自明确标记且位于 0–100 的
 Event Data 3，不补猜数值、不表示当前容量或两个快照差异的原因，也不修改日志。
 
+System Event (`0x12/0x6F`) separates an undetermined failure, an auxiliary log
+event, a pending platform event filtering action (not its completion) and a
+clock marker. An explicitly tagged standard clock extension reports SEL or
+SDR repository clock and first or second marker. The CLI does not pair marks,
+prove that clocks share a timebase, reorder entries or adjust timestamps.
+Other extension data remain raw.
+
+系统事件会区分未知硬件故障、辅助日志、尚未执行的 PEF 动作记录和时钟标记。时钟标记仅在标准
+扩展有效时显示 SEL 或 SDR 时钟及前后标记，不配对、不假定共用时钟、不重排或校正时间。
+
 Boot/restart initiation, boot errors and base OS or hypervisor installation
 status (`0x1D–0x1F/0x6F`) and OS stop or shutdown (`0x20/0x6F`) use separate
 standard offset tables. Only the reported category is decoded. Auxiliary

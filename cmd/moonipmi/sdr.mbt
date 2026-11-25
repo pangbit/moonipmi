@@ -93,6 +93,7 @@ fn sensor_event_labels(
               sensor.sensor_type == 0x0d ||
               sensor.sensor_type == 0x0f ||
               sensor.sensor_type == 0x10 ||
+              sensor.sensor_type == 0x12 ||
               (sensor.sensor_type >= 0x1d && sensor.sensor_type <= 0x23) ||
               sensor.sensor_type == 0x28
             )
