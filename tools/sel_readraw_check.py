@@ -19,6 +19,7 @@ def main():
     opaque = b"\x17\x00\xf0" + event[3:]
     generic = raw[:10] + b"\x08\x31\x8b\x86\x25\x09"
     reserved = generic[:13] + b"\x88" + generic[14:]
+    supply = raw[:10] + b"\x08\x31\xef\xc6\x1b\xa5"
     raw_rows = "0x0021,0x02," + raw.hex() + "\n0x0017,0xf0," + opaque.hex() + "\n"
 
     with tempfile.TemporaryDirectory(prefix="moonipmi-sel-readraw-") as tmp:
@@ -53,6 +54,12 @@ def main():
               generic_read.stdout.count("Description      : Redundancy: degraded from fully redundant") == 1 and
               generic_read.stdout.count("Event Direction  : Deasserted") == 2 and
               generic.hex() in generic_read.stdout and reserved.hex() in generic_read.stdout, generic_read)
+        supply_details = run(make("power-supply.bin", supply))
+        check((supply_details.returncode, supply_details.stderr) == (0, "") and
+              "Description      : PSU configuration error" in supply_details.stdout and
+              "Event Data       : c61ba5" in supply_details.stdout and
+              "Event Direction  : Deasserted" in supply_details.stdout and
+              "Asset" not in supply_details.stdout, supply_details)
         empty = run(make("empty.bin", b""))
         check((empty.returncode, empty.stdout, empty.stderr) == (0, "", "SEL capture is empty\n"), empty)
         limit = run(make("maximum.bin", raw * 4096), "-c")
@@ -74,7 +81,7 @@ def main():
             result = run(path, *options)
             check(result.returncode == 1 and not result.stdout and expected in result.stderr, result)
         assert capture.read_bytes() == raw + opaque
-    print("Passed 13 native SEL file cases; no credentials, BMC connection, or file modification.")
+    print("Passed 14 native SEL file cases; no credentials, BMC connection, or file modification.")
 
 
 if __name__ == "__main__":

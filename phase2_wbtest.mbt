@@ -187,7 +187,10 @@ test "SEL sensor-specific descriptions stay within defined Physical Security off
     assert_eq(current.discrete_description(), Some(name))
   }
   assert_eq(SelEvent::{ ..event, revision: 3, }.discrete_description(), None)
-  assert_eq(SelEvent::{ ..event, sensor_type: 8, }.discrete_description(), None)
+  assert_eq(
+    SelEvent::{ ..event, sensor_type: 0xff, }.discrete_description(),
+    None,
+  )
   assert_eq(SelEvent::{ ..event, event_type: 1, }.discrete_description(), None)
   assert_eq(
     SelEvent::{ ..event, event_data: b"\x07\x00\x00", }.discrete_description(),
@@ -251,4 +254,48 @@ test "SEL and SDR decode only defined generic discrete offsets" {
   for event_type in [0, 1, 13, 0x70, 0x7f] {
     assert_eq(SelEvent::{ ..event, event_type, }.discrete_description(), None)
   }
+}
+
+///|
+test "SEL PSU events separate state from opaque configuration detail" {
+  let event : SelEvent = {
+    timestamp: 0,
+    generator_id: 0x20,
+    revision: 4,
+    sensor_type: 8,
+    sensor_number: 0x31,
+    event_type: 0x6f,
+    deassertion: false,
+    event_data: b"\x00\x00\x00",
+  }
+  for
+    offset, expected in [
+      "PSU presence detected", "PSU failure detected", "PSU failure predicted", "PSU input lost",
+      "PSU input lost or out of range", "PSU input present but out of range", "PSU configuration error",
+      "PSU standby (inactive)",
+    ] {
+    let plain = SelEvent::{
+      ..event,
+      event_data: Bytes::from_array([byte(offset), 0, 0]),
+    }
+    let mixed = SelEvent::{
+      ..event,
+      event_data: Bytes::from_array([byte(0xc0 | offset), 0x1b, 0xa5]),
+      deassertion: true,
+    }
+    assert_eq(plain.discrete_description(), Some(expected))
+    assert_eq(mixed.discrete_description(), Some(expected))
+    assert_eq(mixed.event_data[2], 0xa5)
+  }
+  for offset in 8..<16 {
+    assert_eq(
+      SelEvent::{
+        ..event,
+        event_data: Bytes::from_array([byte(offset), 0, 0]),
+      }.discrete_description(),
+      None,
+    )
+  }
+  assert_eq(SelEvent::{ ..event, revision: 3, }.discrete_description(), None)
+  assert_eq(SelEvent::{ ..event, sensor_type: 9, }.discrete_description(), None)
 }

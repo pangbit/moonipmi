@@ -42,6 +42,8 @@ def main():
     sources = {
         "normal": (event, sdrs),
         "generic": (event[:10] + b"\x08\x31\x8b\x86\x25\x09", []),
+        "psu-input-loss": (event[:10] + b"\x08\x31\x6f\x03\x00\x00", []),
+        "psu-config": (event[:10] + b"\x08\x31\xef\xc6\x1b\xa5", []),
         "duplicate": (event, [*sdrs, duplicate]),
         "opaque": (event, [*sdrs, opaque]),
         "shared": (event, [bytes(shared), *sdrs]),
@@ -95,7 +97,13 @@ def main():
         generic = run("sel list first 1", "generic")
         require("Power Supply #0x31 | Redundancy: degraded from fully redundant | Deasserted" in generic,
                 "generic SEL direction and base label")
-    print("Passed 10 in-memory native SEL-label cases; no live sensor or FRU requests.")
+        lost = run("sel list first 1", "psu-input-loss")
+        require("Power Supply #0x31 | PSU input lost | Asserted" in lost and "AC lost" not in lost,
+                "PSU input can be AC or DC")
+        config, = csv.reader(run("sel list first 1", "psu-config", csv_mode=True).splitlines())
+        require(config[-2:] == ["PSU configuration error", "Deasserted"],
+                "PSU configuration does not assume vendor information")
+    print("Passed 12 in-memory native SEL-label cases; no live sensor or FRU requests.")
 
 
 if __name__ == "__main__":

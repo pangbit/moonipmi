@@ -268,6 +268,22 @@ fn entity_presence_description(offset : Int32) -> String? {
 }
 
 ///|
+fn sel_power_supply_description(offset : Int32) -> String? {
+  // IPMI v2.0 rev. 1.1 Table 42-3, type 0x08. The input can be AC or DC.
+  match offset {
+    0 => Some("PSU presence detected")
+    1 => Some("PSU failure detected")
+    2 => Some("PSU failure predicted")
+    3 => Some("PSU input lost")
+    4 => Some("PSU input lost or out of range")
+    5 => Some("PSU input present but out of range")
+    6 => Some("PSU configuration error")
+    7 => Some("PSU standby (inactive)")
+    _ => None
+  }
+}
+
+///|
 /// Describe standard generic discrete states and selected sensor-specific events.
 /// Direction and any optional Event Data 2/3 are separate from the base state.
 pub fn SelEvent::discrete_description(self : SelEvent) -> String? {
@@ -280,6 +296,9 @@ pub fn SelEvent::discrete_description(self : SelEvent) -> String? {
   }
   if self.sensor_type == 0x25 {
     return entity_presence_description(offset)
+  }
+  if self.sensor_type == 0x08 {
+    return sel_power_supply_description(offset)
   }
   guard self.sensor_type == 5 else { return None }
   let names = [
