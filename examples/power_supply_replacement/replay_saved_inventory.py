@@ -6,6 +6,7 @@ import os
 from pathlib import Path, PurePosixPath
 import re
 import shutil
+import stat
 import subprocess
 import tempfile
 from zipfile import ZipFile
@@ -20,6 +21,7 @@ def unpack_matching_sdk(archive, sdk):
     """Accept only ZIP members matching files in the same checkout."""
     required = {
         "moon.mod", "moon.pkg", "build.py", "native_crypto/moon.pkg",
+        "LICENSE", "NOTICE", "licenses/ipmitool-BSD.txt",
         "examples/power_supply_replacement/snapshots.json",
         "examples/power_supply_replacement/saved_inventory_sel.json",
         "examples/power_supply_replacement/saved_inventory_reader.mbt.in",
@@ -29,16 +31,28 @@ def unpack_matching_sdk(archive, sdk):
         entries = [item for item in package.infolist() if not item.is_dir()]
         names = {item.filename for item in entries}
         if len(entries) != len(names) or not required <= names:
-            raise SystemExit("Build the SDK ZIP from this checkout before running the saved inventory replay.")
+            missing = ", ".join(sorted(required - names))
+            reason = f"missing required SDK members: {missing}" if missing else "duplicate SDK members"
+            raise SystemExit("Build the SDK ZIP from this checkout before replay: " + reason)
         for item in entries:
             name = item.filename
             rel = PurePosixPath(name)
+            mode = stat.S_IFMT(item.external_attr >> 16) if item.create_system == 3 else 0
             if (rel.is_absolute() or ".." in rel.parts or str(rel) != name
-                    or "\\" in name or set(rel.parts) & {".git", ".mooncakes", "_build"}):
+                    or "\\" in name or set(rel.parts) & {".git", ".mooncakes", "_build", ".local-evidence"}
+                    or any(part == ".env" or part.startswith(".env.") for part in rel.parts)
+                    or rel.suffix.lower() in {".pem", ".key", ".pcap", ".pcapng"}
+                    or mode not in {0, stat.S_IFREG}
+                    or name in {"examples/power_supply_replacement/reference.c",
+                                "examples/power_supply_replacement/reference.py"}
+                    or rel.name in {"ipmitool", "ipmievd", "libipmitool.a"}):
                 raise SystemExit(f"Unexpected SDK member: {name}")
-            payload = package.read(item)
             checkout = ROOT / name
-            if not checkout.is_file() or checkout.read_bytes() != payload:
+            if (not checkout.is_file() or checkout.resolve() != checkout
+                    or checkout.stat().st_size != item.file_size):
+                raise SystemExit(f"SDK member differs from this checkout: {name}")
+            payload = package.read(item)
+            if checkout.read_bytes() != payload:
                 raise SystemExit(f"SDK member differs from this checkout: {name}")
             dest = sdk / name
             dest.parent.mkdir(parents=True, exist_ok=True)
