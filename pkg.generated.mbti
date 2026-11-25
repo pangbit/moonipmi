@@ -659,6 +659,7 @@ pub fn FruInventory::power_signals(Self) -> Array[FruPowerSignal] raise Protocol
 pub fn FruInventory::power_supplies(Self) -> Array[FruPowerSupply] raise ProtocolError
 pub fn FruInventory::product_identity(Self) -> FruProductIdentity
 pub fn FruInventory::rail_voltage_specs(Self) -> Array[FruRailVoltageSpec] raise ProtocolError
+pub fn FruInventory::recorded_management_names(Self) -> Array[FruManagementName] raise ProtocolError
 pub fn FruInventory::recorded_system_guids(Self) -> Array[FruSystemGuid] raise ProtocolError
 pub fn FruInventory::to_repr(Self) -> @debug.Repr
 
@@ -670,6 +671,25 @@ pub(all) enum FruLocatorDevice {
 pub fn FruLocatorDevice::equal(Self, Self) -> Bool
 pub fn FruLocatorDevice::not_equal(Self, Self) -> Bool
 pub fn FruLocatorDevice::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct FruManagementName {
+  kind : FruManagementNameKind
+  raw : Bytes
+  text : String?
+}
+pub fn FruManagementName::equal(Self, Self) -> Bool
+pub fn FruManagementName::not_equal(Self, Self) -> Bool
+pub fn FruManagementName::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum FruManagementNameKind {
+  StoredSystemName
+  StoredComponentName
+}
+pub fn FruManagementNameKind::equal(Self, Self) -> Bool
+pub fn FruManagementNameKind::not_equal(Self, Self) -> Bool
+pub fn FruManagementNameKind::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct FruPowerInput {

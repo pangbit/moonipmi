@@ -862,6 +862,10 @@ test "CLI parses local FRU images without BMC options" {
     is ReadFruImage(_, SystemGuid) else {
     fail("expected stored FRU System Unique ID metadata")
   }
+  guard invocation(["fru", "decode", "image.bin", "management-names"])
+    is ReadFruImage(_, ManagementNames) else {
+    fail("expected stored FRU Management Access names")
+  }
   guard invocation(["fru", "decode", "image.bin", "compatibility"])
     is ReadFruImage(_, Compatibility) else {
     fail("expected stored FRU compatibility declarations")
@@ -873,6 +877,7 @@ test "CLI parses local FRU images without BMC options" {
       ["-c", "fru", "decode", "x"],
       ["-Hfixture.invalid", "fru", "decode", "x"],
       ["-Hfixture.invalid", "fru", "decode", "x", "system-guid"],
+      ["-Hfixture.invalid", "fru", "decode", "x", "management-names"],
       ["-Hfixture.invalid", "fru", "decode", "x", "power-signals"],
     ] {
     let result = Ok(invocation(args)) catch { error => Err(error) }

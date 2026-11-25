@@ -116,6 +116,26 @@ def main():
         no_guid = run(old_path, "system-guid")
         require((no_guid.returncode, no_guid.stderr, no_guid.stdout) ==
                 (0, "", "FRU image: no SMBIOS System Unique ID records\n"), no_guid)
+        system_name = record(3, b"\x02Caf\xe9 System", False)
+        component_name = record(3, b'\x05Board "A"', False)
+        undisplayable = b"line\nbreak"
+        management_names = image(system_name, record(3, b"\x03ignored.example.invalid", False),
+                                 component_name, record(3, b"\x04https://ignored.invalid/", False),
+                                 record(3, b"\x05" + undisplayable, False),
+                                 system_name, record(3, b"\x02", True))
+        name_path = make("management names.bin", management_names)
+        name_out = run(name_path, "management-names")
+        require((name_out.returncode, name_out.stderr, name_out.stdout.splitlines()) == (0, "", [
+            "FRU image: Management Access names (recorded, not asset identity)",
+            '  1: System name: "Café System"',
+            r'  2: Component name: "Board \"A\""',
+            f"  3: Component name: undisplayable (raw {undisplayable.hex()})",
+            '  4: System name: "Café System"',
+            "  5: System name: undisplayable (raw empty)",
+        ]), name_out)
+        no_names = run(data, "management-names")
+        require((no_names.returncode, no_names.stderr, no_names.stdout) ==
+                (0, "", "FRU image: no Management Access name records\n"), no_names)
         declared = record(4, b"\x34\x12\x90\x0a\x55\x06\x81\x00\x80", False)
         extended = record(5, b"\x57\x01\x00\x0a\x55\x86\x82", True)
         compatibility = image(declared, declared, extended)
@@ -177,6 +197,9 @@ def main():
              ("system-guid",), (), "FRU System Unique ID must contain exactly 16 bytes"),
             (make("missing-subtype.bin", image(record(3, b"", True))),
              ("system-guid",), (), "missing FRU Management Access subrecord type"),
+            (make("name-missing-subtype.bin", image(system_name, record(3, b"", True))),
+             ("management-names",), (), "missing FRU Management Access subrecord type"),
+            (name_path, ("management-names",), ("-Hfixture.invalid",), "fru decode accepts no BMC or CSV options"),
             (make("truncated-compatibility.bin", image(declared, record(5, b"\x00" * 6, True))),
              ("compatibility",), (), "FRU compatibility record must contain at least 7 bytes"),
             (make("truncated-signal.bin", image(signal_record(0x11, 1), record(0, bytes(23), True))),
@@ -189,7 +212,8 @@ def main():
         assert old_path.read_bytes() == original and new_path.read_bytes() == replacement and data.read_bytes() == ratings
         assert guid_path.read_bytes() == guid_image and compatibility_path.read_bytes() == compatibility
         assert signal_path.read_bytes() == signals
-    print("Passed 29 native FRU file cases; no credentials, device, or input file modifications.")
+        assert name_path.read_bytes() == management_names
+    print("Passed 33 native FRU file cases; no credentials, device, or input file modifications.")
 
 
 if __name__ == "__main__":

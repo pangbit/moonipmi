@@ -200,6 +200,17 @@ management controller GUID. SDK: `FruInventory::recorded_system_guids()`.
 区分全零未提供和全 FF 未设置，保留重复记录与顺序。不会解释或访问地址，也不替换产品序列号、资产标签，
 或将系统 GUID 当成管理控制器的标识。
 
+`fru decode <file> management-names` shows System Name and Component Name
+subrecords only (FRU §18.4, `03/02` and `03/05`). It retains order and duplicate
+records. Printable ASCII/Latin-1 text is taken at its recorded length with no
+NUL terminator assumption. Non-display bytes or out-of-range lengths stay raw.
+This view never interprets URL or address subrecords, follows a name, or uses
+name text as a product identity. SDK: `FruInventory::recorded_management_names()`.
+
+`fru decode <file> management-names` 只读已保存的系统名和组件名，按记录长度解码可显示的
+ASCII/Latin-1，不假定 NUL 终止，保留顺序、重复记录和不可显示的原值；不解析或访问 URL、地址，
+不以名称替代产品序列号或资产标签。
+
 ### FRU compatibility declarations / FRU 兼容性声明
 
 `fru decode <file> compatibility` shows saved Base (`0x04`) and Extended

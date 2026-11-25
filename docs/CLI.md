@@ -117,7 +117,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `fru retry-busy <id>` | Explicit single-ID read with one complete restart after Read FRU Data `81h`; no stale prefix, discovery or writes / 显式单 ID 只读，数据读取返回 `81h` 时最多完整重读一次，不拼接旧前缀、不发现或写入 |
 | `fru power <id>` | Advertised PSU capacity, optional peak ratings and hot-swap flag from the local FRU, not live measurement / 从指定本地 FRU 读取标称功率、可选峰值和热插拔标志，不是实时测量 |
 | `fru rails <id>` | Nominal voltages, current and ripple ratings for standard/extended DC output and load records, not sensor readings / 指定 FRU 中普通与扩展 DC 输出/负载的标称电压、电流和纹波，不读取实时传感器值 |
-| `fru decode <file> [inventory\|power\|input\|power-signals\|rails\|rail-voltage\|system-guid\|compatibility]` | Decode saved FRU inventory, ratings and declarations without a session or inferred asset identity / 离线解析清单、标称参数和声明，不建立会话或推断资产身份 |
+| `fru decode <file> [inventory\|power\|input\|power-signals\|rails\|rail-voltage\|system-guid\|management-names\|compatibility]` | Decode saved FRU inventory, ratings and declarations without a session or inferred asset identity / 离线解析清单、标称参数和声明，不建立会话或推断资产身份 |
 | `fru compare-identity <before-file> <after-file>` | Compare readable Product Area serial and asset tag in two saved images; unavailable fields are not comparable / 离线对照两份镜像中可读的产品序列号与资产标签，缺失或不可读不算未变 |
 | `sel` / `sel info` | Complete base information and optional read-only `0a/41` allocation metadata / 完整基础信息及可选只读 `0a/41` 分配信息 |
 | `sel list|elist [first|last <count>]` | Bounded repository-order output in text or CSV; first stops after the selected prefix, last validates the full traversal / 按仓库顺序输出文本或 CSV，first 在所选前缀后停止，last 校验完整遍历 |

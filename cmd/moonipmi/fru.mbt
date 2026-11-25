@@ -315,6 +315,34 @@ fn fru_power_signal_text(signals : Array[@ipmi.FruPowerSignal]) -> Bytes {
 }
 
 ///|
+fn fru_management_names_text(names : Array[@ipmi.FruManagementName]) -> Bytes {
+  guard !names.is_empty() else {
+    return b"FRU image: no Management Access name records\n"
+  }
+  let lines = [
+    "FRU image: Management Access names (recorded, not asset identity)",
+  ]
+  for i, name in names {
+    let kind = match name.kind {
+      StoredSystemName => "System name"
+      StoredComponentName => "Component name"
+    }
+    let label = match name.text {
+      Some(text) => Json::string(text).stringify()
+      None =>
+        if name.raw.is_empty() {
+          "undisplayable (raw empty)"
+        } else {
+          let raw = [ for byte_ in name.raw => byte_.to_hex() ].join("")
+          "undisplayable (raw \{raw})"
+        }
+    }
+    lines.push("  \{i + 1}: \{kind}: \{label}")
+  }
+  @utf8.encode(lines.join("\n") + "\n")
+}
+
+///|
 async fn run_fru_decode(path : String, view : FruImageView) -> Unit {
   let raw = read_local_capture(path, 65535L, "FRU image")
   let inventory = @ipmi.decode_fru_inventory(raw)
@@ -333,6 +361,8 @@ async fn run_fru_decode(path : String, view : FruImageView) -> Unit {
     DcRails => fru_rail_text("FRU image", inventory.power_rails())
     RailVoltage => fru_rail_voltage_text(inventory.rail_voltage_specs())
     SystemGuid => fru_system_guid_text(inventory.recorded_system_guids())
+    ManagementNames =>
+      fru_management_names_text(inventory.recorded_management_names())
     Compatibility =>
       fru_compatibility_text(inventory.compatibility_declarations())
   }

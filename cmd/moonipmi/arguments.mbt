@@ -39,6 +39,7 @@ priv enum FruImageView {
   DcRails
   RailVoltage
   SystemGuid
+  ManagementNames
   Compatibility
 }
 
@@ -345,7 +346,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     return CompareSdrCaptures(command[2], command[3])
   }
   if command.length() >= 2 && command[0] == "fru" && command[1] == "decode" {
-    let usage = "expected fru decode <file> [inventory|power|input|power-signals|rails|rail-voltage|system-guid|compatibility]"
+    let usage = "expected fru decode <file> [inventory|power|input|power-signals|rails|rail-voltage|system-guid|management-names|compatibility]"
     guard (command.length() == 3 || command.length() == 4) &&
       !command[2].is_empty() else {
       raise CliError(usage)
@@ -361,6 +362,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
       Some("rails") => DcRails
       Some("rail-voltage") => RailVoltage
       Some("system-guid") => SystemGuid
+      Some("management-names") => ManagementNames
       Some("compatibility") => Compatibility
       Some(_) => raise CliError(usage)
     }
