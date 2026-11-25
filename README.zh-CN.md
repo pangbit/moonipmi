@@ -121,8 +121,9 @@ Full/Compact 传感器提供参考 CSV 格式及可读阈值设置值。`sdr lis
 其中包含通用设备、FRU 和管理控制器定位记录。用 `-c sdr elist all > inventory.csv` 保存参考格式的 CSV。
 只有 Full 和 Compact 传感器需要读数。`sdr type Fan` 按仓库顺序汇总三类风扇记录，
 `-c sdr type Fan` 输出 CSV，只轮询匹配的 Full 和 Compact 传感器。`sensor reading <id>...`
-按名称输出参考文本或 CSV 模拟读数。其他记录类型、`sensor get`/阈值写入及更完整的
-SDR/sensor 命令仍不支持。`fru print` 汇总设备声明支持的内建 FRU 和 SDR 中的本地逻辑 FRU，
+按名称输出参考文本或 CSV 模拟读数。`sensor get <name>` 读取一个支持的本地非共享 Full 模拟阈值或
+Compact 离散传感器，适用时区分阈值来源。不支持阈值写入。
+`fru print` 汇总设备声明支持的内建 FRU 和 SDR 中的本地逻辑 FRU，
 可查看产品序列号和资产标签。`fru print/list <id>` 显示 BCD Plus、可打印和压缩 6 位 ASCII 清单字段，并以十六进制显示二进制字段；`sel info` 与 `sel list`
 提供分配信息及受限阈值/离散/OEM 输出。`sel time get` 读取 BMC 的 SEL 时钟。
 跨设备发现、完整编码/事件表和所有 FRU/SEL 写入仍不支持。
@@ -179,7 +180,9 @@ Device SDR 与 SDR 仓库是不同能力，这些只是设备自报信息，不�
 
 ## 设计、证据与对照
 
-参见[三个使用场景](docs/SCENARIOS.md)、[可复现演示](docs/DEMO.md)、[客户端对照](docs/COMPARISON.md)、[范围/证据](docs/STATUS.md)、[安全说明](SECURITY.md)、[贡献指南](CONTRIBUTING.md)。
+参见[三个使用场景](docs/SCENARIOS.md)、[可复现演示](docs/DEMO.md)、[客户端对照](docs/COMPARISON.md)、
+[只读功能复现索引](docs/READ_ONLY_VERIFICATION.md)、[范围/证据](docs/STATUS.md)、[安全说明](SECURITY.md)、
+[贡献指南](CONTRIBUTING.md)。
 `moon info` / `moon doc` 可生成 API 描述与文档。
 
 协议依据是 **IPMI v2.0 规范**，重点包括第 13 节 RMCP+、20.1 Get Device ID、

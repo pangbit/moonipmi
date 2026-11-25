@@ -162,9 +162,10 @@ to save the reference CSV format. Only Full and Compact sensors are polled.
 Use `sdr type Fan` to group Full, Compact and Event-Only fan records in repository order.
 `-c sdr type Fan` produces CSV and polls only matching Full and Compact sensors.
 `sensor reading <id>...`
-provides named analog readings in reference text or CSV form. Other record
-types, `sensor get`/threshold writes and wider SDR/sensor commands remain
-unsupported. `fru print` lists the built-in FRU when supported and local logical FRUs
+provides named analog readings in reference text or CSV form. `sensor get <name>`
+shows one supported local, unshared Full analog threshold or Compact discrete
+sensor, with named threshold sources where applicable. Threshold writes
+are not supported. `fru print` lists the built-in FRU when supported and local logical FRUs
 named in the SDR repository, including their product serial numbers and asset tags.
 `fru print/list <id>` renders BCD Plus, printable and packed 6-bit ASCII fields,
 and shows binary fields in hexadecimal. `sel info` and `sel list` provide allocation metadata and
@@ -238,6 +239,7 @@ Run the [read-only loopback CLI demo](docs/DEMO.md) from a Git source checkout.
 
 See the [three use scenarios](docs/SCENARIOS.md), [reproducible demo](docs/DEMO.md),
 [client comparison](docs/COMPARISON.md),
+[read-only verification map](docs/READ_ONLY_VERIFICATION.md),
 [scope/evidence](docs/STATUS.md),
 [security](SECURITY.md), and
 [contributing](CONTRIBUTING.md). Run `moon info` / `moon doc` for API documentation.
