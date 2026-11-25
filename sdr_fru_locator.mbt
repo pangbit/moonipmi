@@ -115,3 +115,58 @@ pub fn SdrFruLocator::local_standard_id(self : SdrFruLocator) -> Byte? {
     _ => None
   }
 }
+
+///|
+/// One contributing record, including its source ID and original locator fields.
+#derive(Eq, @debug.Debug)
+pub struct SdrLocalFruLocatorSource {
+  record_id : Int32
+  locator : SdrFruLocator
+}
+
+///|
+pub extend SdrLocalFruLocatorSource with Eq::{equal, not_equal}
+
+///|
+pub extend SdrLocalFruLocatorSource with @debug.Debug::{to_repr}
+
+///|
+/// Locator aliases for one advertised local FRU ID in one capture.
+#derive(Eq, @debug.Debug)
+pub struct SdrLocalFruLocatorGroup {
+  id : Byte
+  sources : Array[SdrLocalFruLocatorSource]
+}
+
+///|
+pub extend SdrLocalFruLocatorGroup with Eq::{equal, not_equal}
+
+///|
+pub extend SdrLocalFruLocatorGroup with @debug.Debug::{to_repr}
+
+///|
+/// Group strict direct logical locators from a single controller snapshot.
+/// Keep first-seen ID order and all contributing records, including repeats.
+/// Callers must not combine captures or controllers. Grouping is not an
+/// assertion of physical identity, presence or equivalence of entity fields.
+pub fn group_local_fru_locators(
+  records : ArrayView[SdrRecord],
+) -> Array[SdrLocalFruLocatorGroup] raise ProtocolError {
+  let groups : Array[SdrLocalFruLocatorGroup] = []
+  let positions : Map[Byte, Int32] = Map([])
+  for record in records {
+    guard record.fru_locator() is Some(locator) &&
+      locator.local_standard_id() is Some(id) else {
+      continue
+    }
+    let source : SdrLocalFruLocatorSource = { record_id: record.record_id, locator, }
+    match positions.get(id) {
+      Some(index) => groups[index].sources.push(source)
+      None => {
+        positions[id] = groups.length()
+        groups.push({ id, sources: [source] })
+      }
+    }
+  }
+  groups
+}

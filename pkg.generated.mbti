@@ -35,6 +35,8 @@ pub fn encode_handshake(Int32, Bytes) -> Bytes raise ProtocolError
 
 pub fn encode_request(Int32, Int32, Int32, Bytes) -> Bytes raise ProtocolError
 
+pub fn group_local_fru_locators(ArrayView[SdrRecord]) -> Array[SdrLocalFruLocatorGroup] raise ProtocolError
+
 pub fn open_session_request(Int32, UInt32) -> Bytes raise ProtocolError
 
 pub fn rakp1_request(Int32, UInt32, Bytes, Bytes) -> Bytes raise ProtocolError
@@ -1246,6 +1248,24 @@ pub fn SdrGenericLocator::not_equal(Self, Self) -> Bool
 pub fn SdrGenericLocator::private_bus_field(Self) -> Int32
 pub fn SdrGenericLocator::slave_address_7bit(Self) -> Byte
 pub fn SdrGenericLocator::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct SdrLocalFruLocatorGroup {
+  id : Byte
+  sources : Array[SdrLocalFruLocatorSource]
+}
+pub fn SdrLocalFruLocatorGroup::equal(Self, Self) -> Bool
+pub fn SdrLocalFruLocatorGroup::not_equal(Self, Self) -> Bool
+pub fn SdrLocalFruLocatorGroup::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct SdrLocalFruLocatorSource {
+  record_id : Int32
+  locator : SdrFruLocator
+}
+pub fn SdrLocalFruLocatorSource::equal(Self, Self) -> Bool
+pub fn SdrLocalFruLocatorSource::not_equal(Self, Self) -> Bool
+pub fn SdrLocalFruLocatorSource::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct SdrMcConfirmation {

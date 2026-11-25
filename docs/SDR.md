@@ -323,6 +323,16 @@ unchanged.
 范围时标注本地 FRU ID；物理地址、带路由或旧式设备类型、结构异常的记录仍保留原始内容，
 不据此推断本地设备。原始 CSV 和实时清单行为不变。
 
+`group_local_fru_locators(records[:])` groups strict standard direct/local
+locators by the advertised logical FRU ID within **one controller's one
+capture**. Group order is first-seen. Each group retains every source record
+ID and locator, including repeats and different entity declarations. Filter
+by the intended entity when appropriate. This groups addresses only; it
+never merges captures, proves physical identity, or contacts the controller.
+
+`group_local_fru_locators` 只在由调用者分好的同一控制器、同一期快照内按声明的本地逻辑 FRU ID
+分组，保留每条来源、重复及不同实体声明。这不表示物理部件相同，也不访问设备。
+
 For a saved system-relative Entity Association SDR (type `0x08`, §43.4),
 `sdr readraw` can also show its container, member list or ranges, and
 the recorded link/presence policy flags. It does not resolve linked records,

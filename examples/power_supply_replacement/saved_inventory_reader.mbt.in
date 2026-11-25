@@ -30,21 +30,12 @@ async fn read_capture(path : String) -> InventoryRow {
     @fs.read_file(path + "/controller.txt").binary(),
   )
   let raw_sdr = @fs.read_file(path + "/sdr.bin").binary()
+  let records = @ipmi.decode_sdr_capture(raw_sdr)
   let sensors = []
-  let locators = []
-  let mut i = 0
-  while i < raw_sdr.length() {
-    guard i + 5 <= raw_sdr.length() else { fail("incomplete saved SDR") }
-    let end = i + 5 + raw_sdr[i + 4].to_int()
-    guard end <= raw_sdr.length() else { fail("incomplete saved SDR body") }
-    let record = @ipmi.decode_sdr_record(raw_sdr[i:end].to_owned())
+  for record in records {
     if record.sensor() is Some(sensor) && sensor.sensor_type == 0x25 {
       sensors.push(sensor)
     }
-    if record.record_type == 0x11 {
-      locators.push(record)
-    }
-    i = end
   }
   guard sensors.length() == 1 else {
     fail("expected one local presence sensor")
@@ -69,21 +60,22 @@ async fn read_capture(path : String) -> InventoryRow {
   let fru_id = fru_status[0].to_int()
   let completion = fru_status[1].to_int()
   let aliases_by_id : Map[(String, Int32), Array[String]] = Map([])
-  for record in locators {
-    guard record.fru_locator() is Some(locator) &&
-      !locator.logical_entity &&
-      locator.entity_id == sensor.entity_id &&
-      locator.entity_instance == sensor.entity_instance &&
-      locator.local_standard_id() is Some(id) else {
-      continue
+  for locators in @ipmi.group_local_fru_locators(records[:]) {
+    let names = []
+    for source in locators.sources {
+      let locator = source.locator
+      if !locator.logical_entity &&
+        locator.entity_id == sensor.entity_id &&
+        locator.entity_instance == sensor.entity_instance {
+        guard locator.name is Some(name) else {
+          fail("expected saved ASCII locator")
+        }
+        names.push(name)
+      }
     }
-    guard locator.name is Some(name) else {
-      fail("expected saved ASCII locator")
+    if !names.is_empty() {
+      aliases_by_id[(controller, locators.id.to_int())] = names
     }
-    let key = (controller, id.to_int())
-    let names = aliases_by_id.get(key).unwrap_or([])
-    names.push(name)
-    aliases_by_id[key] = names
   }
   guard aliases_by_id.get((controller, fru_id)) is Some(aliases) else {
     fail("saved FRU has no matching locator")

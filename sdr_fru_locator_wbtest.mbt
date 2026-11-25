@@ -1,7 +1,17 @@
 ///|
-fn synthetic_fru_locator(body : Bytes) -> SdrRecord raise ProtocolError {
+fn synthetic_fru_locator(
+  body : Bytes,
+  id~ : Int32 = 1,
+) -> SdrRecord raise ProtocolError {
   decode_sdr_record(
-    Bytes::from_array([1, 0, 0x51, 0x11, body.length().to_byte()]) + body,
+    Bytes::from_array([
+      id.to_byte(),
+      (id >> 8).to_byte(),
+      0x51,
+      0x11,
+      body.length().to_byte(),
+    ]) +
+    body,
   )
 }
 
@@ -96,4 +106,53 @@ test "malformed locator lengths and unrelated SDR types are distinct" {
     guard result is Err(_) else { fail("accepted invalid locator length") }
   }
   assert_eq(decode_sdr_record(b"\x01\x00\x51\xc0\x00").fru_locator(), None)
+}
+
+///|
+test "FRU locator grouping retains aliases, repeat rows and first-seen order" {
+  let first = synthetic_fru_locator(
+    b"\x20\x0a\x80\x00\x00\x10\x00\x0a\x01\x00\xc4PSU1",
+    id=0x0140,
+  )
+  let other = synthetic_fru_locator(
+    b"\x20\x07\x80\x00\x00\x10\x00\x0a\x02\x00\xc4PSU2",
+    id=2,
+  )
+  let physical = synthetic_fru_locator(
+    b"\x20\x0a\x00\x00\x00\x10\x00\x0a\x01\x00\xc4Phys",
+    id=3,
+  )
+  let foreign = synthetic_fru_locator(
+    b"\x20\x0a\x80\x10\x00\x10\x00\x0a\x01\x00\xc4Rout",
+    id=4,
+  )
+  let alternate = synthetic_fru_locator(
+    b"\x20\x0a\x80\x00\x00\x10\x00\x0a\x03\x00\xc5Alias",
+    id=5,
+  )
+  let records = [first, physical, other, foreign, alternate, first]
+  let groups = group_local_fru_locators(records[:])
+  assert_eq(groups.map(g => g.id), [0x0a, 7])
+  assert_eq(groups[0].sources.map(s => s.record_id), [0x0140, 5, 0x0140])
+  assert_eq(groups[0].sources.map(s => s.locator.name), [
+    Some("PSU1"),
+    Some("Alias"),
+    Some("PSU1"),
+  ])
+  assert_eq(groups[0].sources.map(s => s.locator.entity_instance), [1, 3, 1])
+  assert_eq(groups[1].sources.map(s => s.record_id), [2])
+}
+
+///|
+test "FRU locator grouping never discards invalid typed input and returns no partial group" {
+  let good = synthetic_fru_locator(
+    b"\x20\x0a\x80\x00\x00\x10\x00\x0a\x01\x00\x00",
+  )
+  let bad = synthetic_fru_locator(b"\x20\x0a")
+  let records = [good, bad]
+  let result = Ok(group_local_fru_locators(records[:])) catch { e => Err(e) }
+  guard result is Err(_) else {
+    fail("expected malformed locator to fail grouping")
+  }
+  assert_true(group_local_fru_locators([]).is_empty())
 }
