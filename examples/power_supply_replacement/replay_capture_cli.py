@@ -215,6 +215,34 @@ def main():
                 [f"0x{int.from_bytes(r[:2], 'little'):04x},0x03,{r[5:].hex()}" for r in event_sensors],
                 "Event-Only labels altered raw CSV")
 
+        confirmations = (
+            framed_sdr(60, 0x13, bytes.fromhex("2317349f09023412a59a78") + bytes(range(16))),
+            framed_sdr(61, 0x13, bytes.fromhex("20000080fa00ffffffffff") + bytes(16)),
+            framed_sdr(62, 0x13, bytes.fromhex("2000008001510000000000") + bytes(16)),
+            framed_sdr(63, 0x13, bytes(26)),
+        )
+        confirmations_file = base / "recorded controllers.bin"
+        confirmations_file.write_bytes(b"".join(confirmations))
+        view = run("sdr", "readraw", confirmations_file)
+        require(required_rows(view, "MC Confirmation Address Byte") == ["0x23", "0x20", "0x20"] and
+                required_rows(view, "MC Confirmation Channel") == ["3", "0", "0"] and
+                required_rows(view, "MC Confirmation Device ID") == ["0x17", "unspecified", "unspecified"] and
+                required_rows(view, "MC Confirmation Revision") == ["4", "0", "0"] and
+                required_rows(view, "MC Confirmation Firmware") ==
+                ["31.09", "0 / minor BCD unrecognized (raw 0xfa)", "0.01"] and
+                required_rows(view, "MC Confirmation IPMI Version") ==
+                ["2.0", "unrecognized (raw 0x00)", "1.5"] and
+                required_rows(view, "MC Confirmation Manufacturer") ==
+                ["0x51234", "ignore for comparison", "0x00000"] and
+                required_rows(view, "MC Confirmation Product") ==
+                ["0x789a", "ignore for comparison", "unspecified"] and
+                required_rows(view, "MC Confirmation GUID (raw)") ==
+                [bytes(range(16)).hex(), "unspecified", "unspecified"],
+                "stored confirmation lost sentinel differences, GUID bytes or BCD fields")
+        require(run("-c", "sdr", "readraw", confirmations_file).splitlines() ==
+                [f"0x{int.from_bytes(r[:2], 'little'):04x},0x13,{r[5:].hex()}" for r in confirmations],
+                "controller confirmation view altered raw CSV")
+
         before_log = base / "before log.bin"
         after_log = base / "after log.bin"
         a = bytes.fromhex(sel_snapshots["original"][0])
@@ -295,6 +323,7 @@ def main():
     print("PASS: three saved management controller locators; capabilities are declarations only.")
     print("PASS: three saved generic device locators; no addresses were expanded or contacted.")
     print("PASS: three saved Event-Only records; no measurements or associations were inferred.")
+    print("PASS: four saved controller confirmation records; no controller was contacted or verified.")
 
 
 if __name__ == "__main__":

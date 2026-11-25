@@ -143,6 +143,53 @@ fn sdr_event_only_lines(sensor : @ipmi.SdrEventOnlySensor) -> Array[String] {
 }
 
 ///|
+fn sdr_mc_confirmation_lines(
+  identity : @ipmi.SdrMcConfirmation,
+) -> Array[String] {
+  let device = match identity.device_id {
+    Some(id) => "0x" + id.to_hex()
+    None => "unspecified"
+  }
+  let manufacturer = match identity.manufacturer_id {
+    Some(id) => "0x" + sensor_hex(id, 5)
+    None => "ignore for comparison"
+  }
+  let product = match identity.product_id {
+    ProductId(id) => "0x" + sensor_hex(id, 4)
+    Unspecified => "unspecified"
+    IgnoreForComparison => "ignore for comparison"
+  }
+  let major = (identity.ipmi_version_bcd & 15).to_int()
+  let minor = (identity.ipmi_version_bcd >> 4).to_int()
+  let version = if identity.ipmi_version_bcd == 0 || major > 9 || minor > 9 {
+    "unrecognized (raw 0x" + identity.ipmi_version_bcd.to_hex() + ")"
+  } else {
+    "\{major}.\{minor}"
+  }
+  let m = identity.firmware_minor_bcd
+  let firmware = if m >> 4 > 9 || (m & 15) > 9 {
+    "\{identity.firmware_major} / minor BCD unrecognized (raw 0x\{m.to_hex()})"
+  } else {
+    "\{identity.firmware_major}.\{m.to_hex()}"
+  }
+  let guid = match identity.raw_guid {
+    Some(raw) => [ for byte in raw => byte.to_hex() ].join("")
+    None => "unspecified"
+  }
+  [
+    "MC Confirmation Address Byte: 0x\{identity.address_byte.to_hex()}\n",
+    "MC Confirmation Channel     : \{identity.channel}\n",
+    "MC Confirmation Device ID    : \{device}\n",
+    "MC Confirmation Revision     : \{identity.device_revision}\n",
+    "MC Confirmation Firmware     : \{firmware}\n",
+    "MC Confirmation IPMI Version : \{version}\n",
+    "MC Confirmation Manufacturer : \{manufacturer}\n",
+    "MC Confirmation Product      : \{product}\n",
+    "MC Confirmation GUID (raw)    : \{guid}\n",
+  ]
+}
+
+///|
 fn sdr_capture_bytes(records : Array[@ipmi.SdrRecord], csv : Bool) -> Bytes {
   let output : Array[String] = []
   for i, record in records {
@@ -192,6 +239,10 @@ fn sdr_capture_bytes(records : Array[@ipmi.SdrRecord], csv : Bool) -> Bytes {
       let event_only = record.event_only_sensor() catch { _ => None }
       if event_only is Some(sensor) {
         output.append(sdr_event_only_lines(sensor))
+      }
+      let confirmation = record.mc_confirmation() catch { _ => None }
+      if confirmation is Some(identity) {
+        output.append(sdr_mc_confirmation_lines(identity))
       }
     }
   }

@@ -1083,6 +1083,16 @@ pub fn SdrAllocationInfo::not_equal(Self, Self) -> Bool
 pub fn SdrAllocationInfo::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
+pub(all) enum SdrConfirmationProductId {
+  Unspecified
+  IgnoreForComparison
+  ProductId(Int32)
+}
+pub fn SdrConfirmationProductId::equal(Self, Self) -> Bool
+pub fn SdrConfirmationProductId::not_equal(Self, Self) -> Bool
+pub fn SdrConfirmationProductId::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
 pub struct SdrEntityAssociation {
   container_id : Byte
   container_instance : Byte
@@ -1186,6 +1196,23 @@ pub fn SdrGenericLocator::slave_address_7bit(Self) -> Byte
 pub fn SdrGenericLocator::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
+pub struct SdrMcConfirmation {
+  address_byte : Byte
+  channel : Int32
+  device_id : Byte?
+  device_revision : Int32
+  firmware_major : Int32
+  firmware_minor_bcd : Byte
+  ipmi_version_bcd : Byte
+  manufacturer_id : Int32?
+  product_id : SdrConfirmationProductId
+  raw_guid : Bytes?
+}
+pub fn SdrMcConfirmation::equal(Self, Self) -> Bool
+pub fn SdrMcConfirmation::not_equal(Self, Self) -> Bool
+pub fn SdrMcConfirmation::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
 pub struct SdrMcLocator {
   address_byte : Byte
   channel_byte : Byte
@@ -1214,6 +1241,7 @@ pub fn SdrRecord::equal(Self, Self) -> Bool
 pub fn SdrRecord::event_only_sensor(Self) -> SdrEventOnlySensor? raise ProtocolError
 pub fn SdrRecord::fru_locator(Self) -> SdrFruLocator? raise ProtocolError
 pub fn SdrRecord::generic_locator(Self) -> SdrGenericLocator? raise ProtocolError
+pub fn SdrRecord::mc_confirmation(Self) -> SdrMcConfirmation? raise ProtocolError
 pub fn SdrRecord::mc_locator(Self) -> SdrMcLocator? raise ProtocolError
 pub fn SdrRecord::not_equal(Self, Self) -> Bool
 pub fn SdrRecord::sensor(Self) -> SdrSensor? raise ProtocolError

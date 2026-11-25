@@ -358,6 +358,17 @@ events. Malformed records still appear as raw bytes.
 保存的 `0x03` 事件专用记录可显示记录中的 IPMB 或系统软件所有者、类型、实体及共享字段。
 不扩展共享名称、不读传感器或查询所有者，也不据此自动关联历史 SEL。异常内容仍显示原字节。
 
+`SdrRecord::mc_confirmation()` decodes the stored identity fields in
+Management Controller Confirmation records (`0x13`, §43.10). The offline
+view distinguishes unspecified values from “ignore for comparison” sentinels.
+The GUID is shown only as stored raw bytes (all zero means unspecified),
+and reserved or invalid version codes are not presented as real versions.
+It does not verify a current controller, perform discovery, or follow the
+stored address.
+
+保存的 `0x13` 管理控制器确认记录仅显示当时记录的身份字段。区分未指定与比较时忽略，
+GUID 仅保留原始字节；异常版本码不解释成有效版本。不据此确认当前设备、发现或访问地址。
+
 `cmd/moonipmi` supports `sdr info`, `sdr list [all|full|compact|event]`,
 `sdr elist [all|full|compact|event|fru]`, `sdr type [name]`, `sdr entity <id>[.<instance>]`, `sdr get <name>`, `sensor list` and `sensor reading <id>...`. `sdr info` uses one repository-info request and
 prints all reference fields, including free-space sentinels, operation flags and
