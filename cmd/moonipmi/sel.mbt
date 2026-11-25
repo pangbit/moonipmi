@@ -269,6 +269,7 @@ fn sel_record_text(
   record : @ipmi.SelRecord,
   csv : Bool,
   sdrs~ : Array[@ipmi.SdrRecord] = [],
+  show_zero_sensor~ : Bool = false,
 ) -> Bytes raise {
   let output : Array[Byte] = []
   let separator = if csv { "," } else { " | " }
@@ -336,7 +337,7 @@ fn sel_record_text(
     description
   }
   let sensor = sel_sensor_type(event.sensor_type) +
-    (if event.sensor_number == 0 {
+    (if event.sensor_number == 0 && !show_zero_sensor {
       ""
     } else {
       " #0x" + sensor_hex(event.sensor_number, 2)
@@ -455,10 +456,11 @@ fn sel_list_text(
   records : ArrayView[@ipmi.SelRecord],
   csv : Bool,
   sdrs~ : Array[@ipmi.SdrRecord] = [],
+  show_zero_sensor~ : Bool = false,
 ) -> Bytes raise {
   let output : Array[Byte] = []
   for record in records {
-    sel_append(output, sel_record_text(record, csv, sdrs~))
+    sel_append(output, sel_record_text(record, csv, sdrs~, show_zero_sensor~))
   }
   Bytes::from_array(output)
 }
@@ -495,7 +497,7 @@ async fn run_sel_list(
         }
       }
     }
-    Some(sel_list_text(selected, csv, sdrs~))
+    Some(sel_list_text(selected, csv, sdrs~, show_zero_sensor=extended))
   })
   match output {
     Some(rows) => @stdio.stdout.write(rows)

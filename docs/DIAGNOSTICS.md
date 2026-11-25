@@ -263,7 +263,9 @@ advertised size and final consistency check still apply. The SDK prefix API is
 
 `sel elist` can add a `current SDR` label to a selected event, only when its
 local generator, sensor number, sensor and event types match one unshared
-current SDR. With no unambiguous match the numeric identity remains. This is
+current SDR. With no unambiguous match the numeric identity remains.
+The extended view also shows valid sensor number `0x00`; basic list keeps
+its existing formatting. This is
 current metadata, not a historical part identity; there are no live sensor
 values or FRU reads. Incomplete SDR acquisition (including more than 64 SDRs)
 is an error, not a partial selection. Basic `sel list` does not query SDR. Standard Entity
@@ -341,7 +343,7 @@ byte/word 访问沿用有界整仓读取；不支持的编码和畸形区域在 
 均按仓库顺序输出，零表示全部。继续检查仓库一致性，仓库声明的记录数上限仍为 256。
 无需连接设备，`python3 tools/sel_selection_check.py` 可用进程内合成响应复验。
 
-`sel elist` 仅为生成器、传感器编号和类型均可唯一匹配的本地事件追加当前 SDR 名称，保留原数字编号。
+`sel elist` 仅为生成器、传感器编号和类型均可唯一匹配的本地事件追加当前 SDR 名称，保留原数字编号（包括 0x00）。
 不读取当前传感器值或 FRU，也不据此判断历史部件身份。SDR 读取失败（包括超过 64 条）不输出部分结果。
 普通 `sel list` 不查询 SDR；两者都解释标准实体在位事件。
 

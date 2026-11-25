@@ -39,8 +39,14 @@ def main():
     wrong_type = sensor[:13] + b"\x01" + sensor[14:]
     quoted = replace_name(sensor, b'Bay, "A"')
     foreign = event[:7] + b"\x22" + event[8:]
+    zero = event[:11] + b"\0" + event[12:]
+    zero_sdr = sensor[:7] + b"\0" + sensor[8:]
+    zero_foreign = zero[:7] + b"\x22" + zero[8:]
     sources = {
         "normal": (event, sdrs),
+        "zero": (zero, [zero_sdr]),
+        "zero-unmatched": (zero, [sensor]),
+        "zero-foreign": (zero_foreign, []),
         "generic": (event[:10] + b"\x08\x31\x8b\x86\x25\x09", []),
         "psu-input-loss": (event[:10] + b"\x08\x31\x6f\x03\x00\x00", []),
         "psu-config": (event[:10] + b"\x08\x31\xef\xc6\x1b\xa5", []),
@@ -116,7 +122,15 @@ def main():
             require(run("sel list first 1", state) == base, state)
         for state in ("threshold-oem", "threshold-untagged", "threshold-missing-reading"):
             run("sel list first 1", state, error="unsupported SEL threshold event data")
-    print("Passed 18 in-memory native SEL-label cases; no live sensor or FRU requests.")
+        unnumbered = run("sel list first 1", "zero")
+        require("Entity Presence | Present | Asserted" in unnumbered and "#0x00" not in unnumbered,
+                "basic zero-number output remains compatible")
+        numbered, = csv.reader(run("sel elist first 1", "zero", csv_mode=True).splitlines())
+        require(numbered[3] == "Entity Presence #0x00 (current SDR: PSU 1 presence)", "zero-number label")
+        for state in ("zero-unmatched", "zero-foreign"):
+            text = run("sel elist first 1", state)
+            require("Entity Presence #0x00 | Present | Asserted" in text and "current SDR:" not in text, state)
+    print("Passed 22 in-memory native SEL-label cases; no live sensor or FRU requests.")
 
 
 if __name__ == "__main__":
