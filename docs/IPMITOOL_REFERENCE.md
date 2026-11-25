@@ -22,9 +22,9 @@ On macOS the build uses `-Wl,-no_fixup_chains`: the unmodified upstream packed D
 
 macOS 显式使用该链接选项：测试中的 Apple 链接器无法直接处理上游 Dell 紧凑结构表内未对齐的指针。该选项有记录，不是源码补丁，也不证明 Dell 功能通过。Linux 不使用该选项。
 
-`profile.json` records source-archive, binary, daemon, config and data SHA-256; OS/architecture, compiler/autotools, OpenSSL version, configure/environment, enabled features and readable linked-library hashes. `reference_profile.py` checks these files before execution. An explicit `--ipmitool` or PATH fallback is labelled `UNFROZEN_VERSION_ONLY`, never silently promoted. Implementation reports include the binary hash, Git commit, tree ID, committed source archive SHA-256 and dirty-tree flag. The archive hash identifies committed files, not uncommitted edits; dirty local runs are not exact-commit evidence. CI artifacts bind clean checkout runs to their workflow commit.
+`profile.json` records source-archive, binary, daemon, config and data SHA-256; OS/architecture, compiler/autotools, OpenSSL version, configure/environment, enabled features and readable linked-library hashes. New profiles also record the five static archives used by the in-process adapter. `reference_profile.py` checks these files before execution. An explicit `--ipmitool` or PATH fallback is labelled `UNFROZEN_VERSION_ONLY`, never silently promoted. Implementation reports include the binary hash, Git commit, tree ID, committed source archive SHA-256 and dirty-tree flag. The archive hash identifies committed files, not uncommitted edits; dirty local runs are not exact-commit evidence. CI artifacts bind clean checkout runs to their workflow commit.
 
-profile 记录源码归档、两个程序、配置、数据的哈希，以及系统/架构、工具链、OpenSSL、编译参数、特性和可读取动态库哈希；运行前逐项核对。未提供 profile 的对照明确标记为仅版本号证据。实现端也记录二进制哈希、提交、树 ID、已提交源码归档 SHA-256 与工作区状态；归档哈希不标识未提交修改，本地未提交运行不能冒充精确提交证据，CI 产物绑定干净检出提交。
+profile 记录源码归档、两个程序、配置、数据的哈希，以及系统/架构、工具链、OpenSSL、编译参数、特性和可读取动态库哈希；新 profile 还记录进程内适配器会链接的五份静态归档。运行前逐项核对。未提供 profile 的对照明确标记为仅版本号证据。实现端也记录二进制哈希、提交、树 ID、已提交源码归档 SHA-256 与工作区状态；归档哈希不标识未提交修改，本地未提交运行不能冒充精确提交证据，CI 产物绑定干净检出提交。
 
 Toolchain packages and OS libraries are fingerprinted, not provided as a hermetic lock or guaranteed bit-for-bit rebuild. Build paths affect the binary/config hashes. Each CI platform produces its own profile; preserve artifacts instead of comparing its binary hash to a different machine's. Other interfaces, readline builds, restricted options, file-security, crypto variants and full data snapshots remain P1 work.
 
@@ -47,6 +47,46 @@ python3 tools/diagnostics_check.py --reference-profile _build/ipmitool-reference
 The same `--reference-profile` argument is supported by `compare_clients.py`, `sdr_check.py`, `address_check.py` and the reference modes of `go_interop.py`. Reports/build logs stay under ignored `_build`; do not commit local paths, generated binaries or execution reports. The historical workflow retained reference artifacts. The [offline review workflow](QUICKSTART.md#offline-review) uses recorded outputs and has no artifact upload step.
 
 原三读、SDR、地址校验及 `go_interop.py` 的参考模式也接受同一参数。报告及日志留在忽略目录，不提交本机路径、二进制或执行报告。历史工作流保存参考产物。本分支的[离线审阅工作流](QUICKSTART.md#offline-review)使用已记录的输出，无产物上传步骤。
+
+<a id="saved-sel-reference"></a>
+
+### Standard saved SEL rows without an interface / 无接口的标准 SEL 文件对照
+
+The full upstream CLI can open and probe an interface before command dispatch,
+even for a file command. This check does **not** run that entry point. It
+links a local adapter from the pinned static archives and calls only the
+`ipmi_sel_main` `readraw` branch, in no-controller mode. Interface open
+and request callbacks fail the run if ever called; `ereadraw`, which can
+consult an SDR, is not used. It runs the normal native MoonIPMI CLI from an
+[exact retained receipt](READ_ONLY_VERIFICATION.md).
+
+上游完整 CLI 即使处理文件，也可能在分派前打开接口并探测。本对照不运行该入口，仅从固定归档
+链接适配器，调用无控制器模式下的 `ipmi_sel_main/readraw`。若调用接口打开或请求回调立即失败，
+也不运行可能查 SDR 的 `ereadraw`。MoonIPMI 侧运行由精确提交凭证保留的正常原生程序。
+
+```sh
+commit="$(git rev-parse HEAD)"
+python3 examples/power_supply_replacement/check_offline.py \
+  --expect-commit "$commit" --keep-evidence "_build/offline-$commit"
+python3 tools/saved_sel_reference_check.py \
+  --expect-commit "$commit" --evidence-dir "_build/offline-$commit" \
+  --reference-profile _build/ipmitool-reference/profile.json \
+  --output "_build/saved-sel-reference-$commit.json"
+```
+
+Build the reference profile with the current recipe first. The report binds
+the used adapter and MoonIPMI executable hashes and stores the separate
+outputs. Six nonempty synthetic files compare record ID, UTC timestamp,
+sensor number, presence label and assertion direction for 12 rows, including
+a repeated row and a deassertion. On an empty file both exit zero without
+stdout; only MoonIPMI writes `SEL capture is empty` to stderr. These are
+semantic projections, not identical formatting, upstream CLI startup
+validation, malformed-file or OEM coverage, or device interoperability.
+
+先用当前配方构建固定 profile。报告记录两边实际程序的哈希，保留各自输出。六份非空合成文件
+逐条核对 12 行的记录号、UTC 时间、传感器编号、在位标签和断言方向，包含重复与解除断言。
+空文件两边均零退出且 stdout 为空，只有 MoonIPMI 向 stderr 提示 `SEL capture is empty`。
+这是字段映射对照，不代表格式字节一致、上游完整 CLI 启动、坏文件/OEM 或设备互操作已经验证。
 
 ## Leaf inventory and actual evidence / 叶项及实际证据
 

@@ -6,7 +6,7 @@ from pathlib import Path
 import shutil
 import subprocess
 
-from reference_build import COMMIT, PROFILE, sha256
+from reference_build import COMMIT, PROFILE, STATIC_ARCHIVES, sha256
 
 
 def environment():
@@ -33,14 +33,21 @@ def resolve(args):
                   (root / "source/config.h", manifest["config_sha256"]),
                   (root / manifest["data_file"], manifest["data_sha256"])]
         checks += [(row["path"], row["sha256"]) for row in manifest["linked_libraries"].values()]
+        archives = manifest.get("static_archives")
+        if archives is not None:
+            assert set(archives) == set(STATIC_ARCHIVES), "unexpected static reference archive list"
+            checks += [(root / name, archives[name]) for name in STATIC_ARCHIVES]
         for target, expected in checks:
             assert sha256(target) == expected, f"reference changed: {target}"
         # The embedded IANA directory is absolute; moving a build requires rebuilding.
         assert manifest["build_environment"]["IANADIR"] == str(root / "data")
         evidence = {"status": "PROFILE_VERIFIED", "profile": PROFILE, "source_commit": COMMIT,
                     "manifest_sha256": sha256(path), "binary_sha256": manifest["binary_sha256"],
+                    "source_archive_sha256": manifest["source_archive_sha256"],
                     "config_sha256": manifest["config_sha256"], "data_sha256": manifest["data_sha256"],
                     "platform": manifest["platform"], "openssl": manifest["openssl"]}
+        if archives is not None:
+            evidence["static_archives"] = archives
     else:
         executable = args.ipmitool or shutil.which("ipmitool")
         assert executable, "ipmitool is required"

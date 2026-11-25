@@ -15,6 +15,13 @@ import tarfile
 
 COMMIT = "19d78782d795d0cf4ceefe655f616210c9143e62"
 PROFILE = "lanplus-readonly-v1"
+STATIC_ARCHIVES = (
+    "source/lib/.libs/libipmitool.a",
+    "source/src/plugins/.libs/libintf.a",
+    "source/src/plugins/lan/.libs/libintf_lan.a",
+    "source/src/plugins/lanplus/.libs/libintf_lanplus.a",
+    "source/src/plugins/serial/.libs/libintf_serial.a",
+)
 
 
 def sha256(path):
@@ -168,6 +175,7 @@ def main():
         "default_interface": "lan", "enabled_interfaces": ["lan", "lanplus", "serial-basic", "serial-terminal"],
         "version": version, "binary": "source/src/ipmitool", "binary_sha256": sha256(binary),
         "daemon_sha256": sha256(daemon), "config_sha256": sha256(source / "config.h"),
+        "static_archives": {name: sha256(output / name) for name in STATIC_ARCHIVES},
         "data_file": "data/enterprise-numbers", "data_sha256": sha256(data / "enterprise-numbers"),
         "linked_libraries": dependencies,
         "scope": "Recorded local build; dependencies are fingerprinted, not a hermetic toolchain lock. No hardware validation.",

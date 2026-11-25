@@ -1,4 +1,4 @@
-/* In-process adapter for the pinned ipmitool FRU and SDR command handlers. */
+/* In-process adapter for selected handlers from the pinned ipmitool reference. */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -6,6 +6,7 @@
 #include <ipmitool/ipmi_fru.h>
 #include <ipmitool/ipmi_intf.h>
 #include <ipmitool/ipmi_sdr.h>
+#include <ipmitool/ipmi_sel.h>
 
 struct blob { const uint8_t *data; size_t size; };
 struct snapshot { struct blob reading, fru; uint8_t fru_completion; };
@@ -20,6 +21,19 @@ static void require(int condition) {
         fputs("unexpected request for the replacement fixture\n", stderr);
         exit(2);
     }
+}
+
+static int deny_interface_open(struct ipmi_intf *intf) {
+    (void)intf;
+    fputs("offline SEL adapter attempted to open an interface\n", stderr);
+    exit(2);
+}
+
+static struct ipmi_rs *deny_interface_exchange(struct ipmi_intf *intf, struct ipmi_rq *request) {
+    (void)intf;
+    (void)request;
+    fputs("offline SEL adapter attempted a request\n", stderr);
+    exit(2);
 }
 
 static struct ipmi_rs *respond(struct ipmi_intf *intf, struct ipmi_rq *request) {
@@ -94,6 +108,15 @@ static struct ipmi_rs *respond(struct ipmi_intf *intf, struct ipmi_rq *request) 
 }
 
 int main(int argc, char **argv) {
+    if (argc == 4 && strcmp(argv[1], "sel") == 0 && strcmp(argv[2], "readraw") == 0) {
+        /* The zero fd is the handler's no-controller mode. Do not dispatch
+           through ipmitool's main, which opens and probes interfaces first. */
+        struct ipmi_intf offline = {
+            .name = "offline-sel", .fd = 0,
+            .open = deny_interface_open, .sendrecv = deny_interface_exchange,
+        };
+        return ipmi_sel_main(&offline, 2, argv + 2) < 0 ? 1 : 0;
+    }
     require(argc >= 4);
     unsigned index = (unsigned)strtoul(argv[1], NULL, 10);
     require(index < sizeof(snapshots) / sizeof(snapshots[0]));

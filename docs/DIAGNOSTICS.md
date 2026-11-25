@@ -730,6 +730,10 @@ password, SDR or FRU data is used. Text and CSV use the same detail and raw
 record formats as `sel get`. The SDK entry is `decode_sel_capture`.
 Pass the native CLI executable to `python3 tools/sel_readraw_check.py` to
 replay synthetic local files without a session.
+For the standard entity-presence fixture, the
+[pinned offline handler comparison](IPMITOOL_REFERENCE.md#saved-sel-reference)
+checks six nonempty files and records the difference in stderr for an empty
+file. It does not start the upstream full CLI or open an interface.
 
 `sel decode-entry <request-file> <reply-file> [raw]` checks one previously saved
 direct LUN-0, whole Get SEL Entry exchange (IPMI §31.5). Use logical
