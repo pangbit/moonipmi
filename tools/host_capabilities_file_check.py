@@ -138,6 +138,41 @@ def main():
             if result.returncode != 1 or result.stdout or message not in result.stderr:
                 raise SystemExit(str(result))
 
+        def run_saved_selftest(request, reply, *options):
+            query_path.write_bytes(request)
+            fixture.write_bytes(reply)
+            result = subprocess.run([str(cli), *options, "host", "decode-selftest", str(query_path), str(fixture)],
+                                    env={"PATH": os.environ["PATH"], "LC_ALL": "C", "TZ": "UTC"},
+                                    capture_output=True, text=True, timeout=8)
+            assert query_path.read_bytes() == request and fixture.read_bytes() == reply
+            return result
+
+        self_test_request = bytes.fromhex("1804")
+        for code, detail, name, flags in (
+            (0x55, 0x00, "passed", ()),
+            (0x56, 0xff, "not implemented", ()),
+            (0x57, 0x81, "device error", ("Controller firmware corruption", "SEL device inaccessible")),
+            (0x58, 0xff, "fatal error", ()),
+            (0xff, 0xaa, "reserved", ()),
+            (0x62, 0x81, "device specific", ()),
+        ):
+            result = run_saved_selftest(self_test_request, bytes([0x1c, 4, 0, code, detail]))
+            expected = ["Saved Get Self Test Results (not a test or verified current health)",
+                        f"  Reported Result: {name}", f"  Code (raw)  : 0x{code:02x}",
+                        f"  Detail (raw): 0x{detail:02x}"]
+            expected.extend(f"  Reported: {label}" for label in flags)
+            if (result.returncode, result.stderr, result.stdout.splitlines()) != (0, "", expected):
+                raise SystemExit(str(result))
+        for request, reply, options, message in (
+            (bytes.fromhex("1904"), bytes.fromhex("1c04005500"), (), "expected a saved direct LUN-0"),
+            (self_test_request, bytes.fromhex("1c04c1"), (), "Get Self Test Results failed (completion code 193)"),
+            (self_test_request, bytes.fromhex("1c040055"), (), "Self Test Results must contain 2 bytes"),
+            (self_test_request, bytes.fromhex("1c04005500"), ("-E",), "host decode-selftest accepts no BMC or CSV options"),
+        ):
+            result = run_saved_selftest(request, reply, *options)
+            if result.returncode != 1 or result.stdout or message not in result.stderr:
+                raise SystemExit(str(result))
+
         for kind, raw, details in (
             ("ssif", b"\x00\x88\x41\x3f",
              ("Interface Version: 1 (code 0)", "Transactions     : multipart start, middle and end",
@@ -364,6 +399,7 @@ def main():
     print("Passed 13 native saved SMBIOS IPMI cases; no firmware or address was accessed.")
     print("Passed 13 native saved register-status file cases; no interface opened or state changed.")
     print("Passed 10 native saved SSIF repository block cases; no SMBus transaction or retry was issued.")
+    print("Passed 10 native saved self-test file cases; no test, device or transport was started.")
 
 
 if __name__ == "__main__":

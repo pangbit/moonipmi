@@ -73,6 +73,22 @@ interrupt settings for SSIF or unknown interfaces. SDK:
 该命令只查看一条明确保存的 Type 38 格式区，可有空的双 NUL 字符串尾。区分省略的可选字段与
 实际零字节，保留原始基址和扩展字节；不读固件，不重建或访问地址，也不将声明当成当前资源。
 
+## Saved self-test report / 已保存的自检报告
+
+`host decode-selftest <request-file> <reply-file>` accepts one saved
+direct LUN-0 Get Self Test Results pair (IPMI §20.4). Provide logical
+NetFn/LUN, command, and for the reply the completion and both result bytes.
+Headers, completion and complete length are checked before any output.
+A well-formed fatal or unimplemented result still decodes successfully:
+the exit status reports parse success, not healthy hardware. Only the
+defined corruption result interprets the detail byte as flags. Nothing
+runs a test, opens an interface, or confirms the device's current health.
+SDK: `decode_saved_self_test(request, reply)`.
+
+只接受保存的直连 LUN 0 Get Self Test Results 请求和完整响应。错误完成码不当作自检结果；
+合法的严重故障或不实现仍会成功解码，退出码不代表健康。只在标准损坏类型解读详情位，
+不运行自检或访问设备。
+
 ## Saved multipart SSIF repository read / 已保存的 SSIF 多段仓库读取
 
 `host decode-ssif-sdr <request-file> <read-blocks-file>` inspects one

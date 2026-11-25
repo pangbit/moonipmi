@@ -1201,6 +1201,22 @@ test "CLI parses saved SSIF repository read blocks without a BMC" {
 }
 
 ///|
+test "CLI decodes only a saved whole host self-test exchange" {
+  let command = ["host", "decode-selftest"]
+  guard invocation(command + ["saved request", "saved result"])
+    is ReadSavedSelfTest("saved request", "saved result") else {
+    fail("expected the two saved files")
+  }
+  for args in [
+    command, command + ["x"], command + ["req", "reply", "extra"],
+    ["-c"] + command + ["req", "reply"], ["-E"] + command + ["req", "reply"],
+  ] {
+    let result = Ok(invocation(args)) catch { e => Err(e) }
+    guard result is Err(_) else { fail("unexpected saved self-test invocation") }
+  }
+}
+
+///|
 test "CLI only decodes a saved host event buffer record" {
   let command = ["host", "decode-event-buffer"]
   guard invocation(command + ["some buffered event.bin"])

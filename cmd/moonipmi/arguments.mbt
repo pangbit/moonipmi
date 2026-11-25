@@ -34,6 +34,7 @@ enum Invocation {
   CompareFruIdentity(String, String)
   ReadHostCapabilities(@ipmi.HostInterfaceKind, String)
   ReadHostInterfaceStatus(@ipmi.HostInterfaceKind, String)
+  ReadSavedSelfTest(String, String)
   ReadSavedSsifSdr(String, String)
   ReadHostSpmi(String)
   ReadHostSmbiosIpmi(String)
@@ -312,6 +313,15 @@ fn invocation(args : Array[String]) -> Invocation raise {
       raise CliError("host decode-ssif-sdr accepts no BMC or CSV options")
     }
     return ReadSavedSsifSdr(command[2], command[3])
+  }
+  if command.length() >= 2 && command[0] == "host" && command[1] == "decode-selftest" {
+    guard command.length() == 4 && !command[2].is_empty() && !command[3].is_empty() else {
+      raise CliError("expected host decode-selftest <request-file> <reply-file>")
+    }
+    guard !remote_options && !csv else {
+      raise CliError("host decode-selftest accepts no BMC or CSV options")
+    }
+    return ReadSavedSelfTest(command[2], command[3])
   }
   if command.length() >= 2 && command[0] == "sdr" && command[1] == "decode-legacy-channel" {
     guard command.length() == 3 && !command[2].is_empty() else {

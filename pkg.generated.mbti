@@ -45,6 +45,8 @@ pub fn decode_saved_host_interface_status(HostInterfaceKind, Bytes) -> SavedHost
 
 pub fn decode_saved_sel_entry(Bytes, Bytes) -> SavedSelEntry raise ProtocolError
 
+pub fn decode_saved_self_test(Bytes, Bytes) -> SelfTestResult raise ProtocolError
+
 pub fn decode_saved_sensor_reading(Bytes, Bytes, Bytes) -> SavedSensorReading raise ProtocolError
 
 pub fn decode_saved_ssif_sdr_record(Bytes, Bytes) -> SavedSdrRepositoryRecord raise ProtocolError
