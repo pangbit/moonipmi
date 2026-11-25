@@ -29,6 +29,12 @@ priv enum SdrFilter {
 }
 
 ///|
+priv enum SdrMetadataFilter {
+  EventOnly(extended~ : Bool)
+  FruLocators
+}
+
+///|
 enum ReadCommand {
   LanPrint
   Lan6Print(Lan6Field, Int32)
@@ -46,7 +52,7 @@ enum ReadCommand {
   Identify(String)
   SdrInfo
   SdrType(String?)
-  SdrEventList(extended~ : Bool)
+  SdrMetadataList(SdrMetadataFilter)
   SdrList(SdrFilter)
   SdrExtendedList(SdrFilter)
   SensorList
@@ -341,7 +347,8 @@ fn invocation(args : Array[String]) -> Invocation raise {
       ["all"] => SdrExtendedList(All)
       ["full"] => SdrExtendedList(Full)
       ["compact"] => SdrExtendedList(Compact)
-      ["event"] => SdrEventList(extended=true)
+      ["event"] => SdrMetadataList(EventOnly(extended=true))
+      ["fru"] => SdrMetadataList(FruLocators)
       _ => raise CliError("unsupported read command; see -h")
     }
   } else if (command.length() == 2 || command.length() == 3) &&
@@ -351,7 +358,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
       [] | ["all"] => SdrList(All)
       ["full"] => SdrList(Full)
       ["compact"] => SdrList(Compact)
-      ["event"] => SdrEventList(extended=false)
+      ["event"] => SdrMetadataList(EventOnly(extended=false))
       _ => raise CliError("unsupported read command; see -h")
     }
   } else if command.length() >= 2 &&
@@ -460,7 +467,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | Identify(_)
     | SdrInfo
     | SdrType(_)
-    | SdrEventList(_)
+    | SdrMetadataList(_)
     | SdrList(_)
     | SdrExtendedList(_)
     | SensorList

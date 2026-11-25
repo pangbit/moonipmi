@@ -7,7 +7,7 @@ for `lan print`/`printconf`, `lan stats get [channel]` and
 `chassis power status`, `power status`, `chassis policy list`, `chassis restart_cause`
 and `chassis bootparam get <0..7> [set-selector]` plus explicit hex
 `chassis bootmbox get block n` (parameter 7 with the selected IANA data),
-`sdr info`, `sdr list [all|full|compact|event]`, `sdr elist [all|full|compact|event]`, `sdr type [name]`, `sensor list` and `sensor reading <id>...`,
+`sdr info`, `sdr list [all|full|compact|event]`, `sdr elist [all|full|compact|event|fru]`, `sdr type [name]`, `sensor list` and `sensor reading <id>...`,
 `fru print [id]`, `fru list <id>`, `sel [info]`, `sel list`, `sel time get`, `user summary`, `user list`,
 `channel authcap`, `channel getaccess`, `channel info`,
 `channel getciphers <ipmi|sol> [channel]`, `session info active/all/id/handle`,
@@ -22,7 +22,7 @@ C04/C05/C06/C08/C09/C10/C11/C12/C14/C19/C20/C21/C22 acceptance.
 `mc selftest`、`mc guid`、`mc getsysinfo`、[`mc info`](MC_INFO_CLI.md)（也接受 `bmc`）、`chassis selftest`、`chassis status`、`chassis power status` 和
 `power status`、`chassis policy list`、`chassis restart_cause` 和启动参数读取
 `chassis bootparam get <0..7> [set-selector]` 及显式十六进制 `chassis bootmbox get block n`
-（参数 7 名称取决于指定 IANA 数据），并接入 `sdr info`、`sdr list [all|full|compact|event]`、`sdr elist [all|full|compact|event]`、`sdr type [name]`、`sensor list`、
+（参数 7 名称取决于指定 IANA 数据），并接入 `sdr info`、`sdr list [all|full|compact|event]`、`sdr elist [all|full|compact|event|fru]`、`sdr type [name]`、`sensor list`、
 `sensor reading <id>...`、`fru print [id]`、`fru list <id>`、`sel [info]`、`sel list`、`sel time get`、
 `user summary`、`user list`、`channel authcap`、`channel getaccess`、`channel info`、
 `channel getciphers <ipmi|sol> [channel]`、`session info active/all/id/handle`、
@@ -80,6 +80,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `sdr list [all]` | Complete validated traversal, then reference CSV for local unshared linear Full/Compact sensors; no partial output or empty-repository rebuild / 完整验证遍历后输出本地非共享线性 Full/Compact 传感器的参考 CSV，不输出部分结果或重建空仓库 |
 | `sdr list full` / `sdr list compact` | Read only the selected sensor type in repository order and display the reference short table or `-c` CSV / 按仓库顺序仅读取选定类型的传感器并输出参考简表或 `-c` CSV |
 | `sdr elist [full\|compact]` | Extended Full/Compact table with sensor number, status, entity and readings or events, or `-c` CSV / 显示编号、状态、实体和读数或事件的 Full/Compact 扩展表，支持 `-c` CSV |
+| `sdr elist fru` | Only FRU locator metadata, including duplicate aliases, in repository order / 仅读取 FRU 定位元数据，按仓库顺序保留别名 |
 | `sdr elist all` | Repository-order text or `-c` CSV for Full, Compact, Event-Only and generic device, FRU and management controller locators. Only Full/Compact sensors are polled. / 按仓库顺序导出三类传感器及通用设备、FRU、管理控制器定位记录的文本或 CSV，仅 Full/Compact 需要读数 |
 | `sdr list event` / `sdr elist event` | Event-Only record metadata in short text, extended text or CSV. No reading or threshold queries / 以短表、扩展表或 CSV 显示 Event-Only 元数据，读数和阈值查询均为零 |
 | `sdr type [name]` | Lists type names when omitted. A name such as `Fan` selects matching Full, Compact and Event-Only records in repository order, with extended text or `-c` CSV. / 省略名称时显示类型目录。按名称筛选三类记录，按仓库顺序输出扩展文本或 CSV。 |

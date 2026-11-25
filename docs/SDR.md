@@ -101,7 +101,7 @@ Do not silently rerun an inconsistent snapshot.
 ## Restricted SDR and sensor CLI / 受限 SDR 与传感器 CLI
 
 `cmd/moonipmi` supports `sdr info`, `sdr list [all|full|compact|event]`,
-`sdr elist [all|full|compact|event]`, `sdr type [name]`, `sensor list` and `sensor reading <id>...`. `sdr info` uses one repository-info request and
+`sdr elist [all|full|compact|event|fru]`, `sdr type [name]`, `sensor list` and `sensor reading <id>...`. `sdr info` uses one repository-info request and
 prints all reference fields, including free-space sentinels, operation flags and
 capability-dependent timestamps. List commands validate up to 64 repository records
 and acquire the selected readings before writing output, within a 10-second overall
@@ -131,6 +131,10 @@ status and entity ID/instance. The locator has status `ok` for a management
 controller and `ns` for a generic device or FRU. These fields come from the SDR;
 the command never reads the located device. Entity associations produce no row.
 An empty repository produces no rows and exits successfully.
+
+`sdr elist fru` selects only FRU locator records in repository order, including
+aliases. Text includes the logical FRU ID; CSV ends with entity ID and instance.
+The command reads SDR metadata only, never sensors or FRU images.
 
 This command saves the listing using the CLI's usual host, user and environment password.
 
@@ -171,7 +175,7 @@ transport errors remain fail-closed and extra reading bytes are a strict local
 boundary. Empty repositories return no rows and are never rebuilt, deliberately
 avoiding ipmitool 1.8.19's rebuild attempt.
 
-`cmd/moonipmi` 支持 `sdr info`、`sdr list [all|full|compact|event]`、`sdr elist [all|full|compact|event]`、`sdr type [name]`、`sensor list` 与
+`cmd/moonipmi` 支持 `sdr info`、`sdr list [all|full|compact|event]`、`sdr elist [all|full|compact|event|fru]`、`sdr type [name]`、`sensor list` 与
 `sensor reading <id>...`。`sdr info` 单次读取并输出全部参考字段，包括空间特殊值、操作位和
 依赖能力的时间戳。清单命令在 10 秒内验证完整仓库（最多 64 条记录）并读取所选传感器，再输出结果。
 仓库、路由或换算失败时不输出半份清单。读取 Full/Compact 传感器要求 owner=`0x20`、channel=0、
@@ -191,6 +195,9 @@ Full 和 Compact 传感器需要读数。文本列出通用设备地址、逻辑
 加 `-c` 时，每条定位记录输出名称、`00h`、状态和实体 ID/实例。管理控制器的状态为 `ok`，
 通用设备和 FRU 为 `ns`。这些字段均来自 SDR，无需访问被定位的设备。实体关联记录没有输出行，
 空仓库输出为空且退出成功。
+
+`sdr elist fru` 仅读取 SDR 元数据，按仓库顺序列出 FRU 定位记录及别名，不读取传感器或 FRU 镜像。
+文本包含逻辑 FRU ID，CSV 末列为实体 ID 和实例。
 
 `sdr list event` 和 `sdr elist event` 选择类型 `0x03`，按仓库顺序仅读取 Event-Only 记录元数据。
 短表显示名称、`Event-Only` 和 `ns`。扩展文本和 `-c` CSV 还显示传感器编号、实体 ID 和实例。

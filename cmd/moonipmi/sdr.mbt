@@ -300,19 +300,31 @@ fn sdr_event_row(data : Bytes, extended~ : Bool, csv~ : Bool) -> String raise {
 }
 
 ///|
-async fn run_sdr_event_list(
+fn sdr_metadata_rows(
+  records : Array[@ipmi.SdrRecord],
+  filter : SdrMetadataFilter,
+  csv~ : Bool,
+) -> String raise {
+  let rows = []
+  for record in records {
+    match (filter, record.record_type) {
+      (EventOnly(extended~), 3) =>
+        rows.push(sdr_event_row(record.data, extended~, csv~))
+      (FruLocators, 0x11) => rows.push(sdr_locator_row(record, csv~))
+      _ => continue
+    }
+  }
+  rows.join("")
+}
+
+///|
+async fn run_sdr_metadata_list(
   client : @ipmi.Client,
-  extended~ : Bool,
+  filter : SdrMetadataFilter,
   csv~ : Bool,
 ) -> Unit {
   let output = @async.with_timeout(10000, async fn() {
-    let rows = []
-    for record in client.sdr_records(max_records=64) {
-      if record.record_type == 3 {
-        rows.push(sdr_event_row(record.data, extended~, csv~))
-      }
-    }
-    rows.join("")
+    sdr_metadata_rows(client.sdr_records(max_records=64), filter, csv~)
   })
   @stdio.stdout.write(output)
 }

@@ -214,7 +214,7 @@ test "CLI parses SDR info and sensor list reads" {
     assert_eq(options.csv, csv)
     for (action, expected) in [("list", false), ("elist", true)] {
       guard invocation(prefix + extra + ["sdr", action, "event"])
-        is Read(options, SdrEventList(extended~)) else {
+        is Read(options, SdrMetadataList(EventOnly(extended~))) else {
         fail("expected Event-Only listing")
       }
       assert_eq(extended, expected)

@@ -20,7 +20,7 @@ let usage : String =
   #|       moonipmi [options] chassis identify [interval|force]
   #|       moonipmi [options] sdr info
   #|       moonipmi [options] sdr list [all|full|compact|event]
-  #|       moonipmi [options] sdr elist [all|full|compact|event]
+  #|       moonipmi [options] sdr elist [all|full|compact|event|fru]
   #|       moonipmi [options] sdr type [list|<sensor type name>]
   #|       moonipmi [options] sensor list
   #|       moonipmi [options] sensor reading <id>...
@@ -143,8 +143,8 @@ async fn run_cli() -> Int32 {
           @stdio.stdout.write(sdr_info_text(client.sdr_repository_info()))
         (SdrType(name), _) =>
           exit_code = run_sdr_type(client, name, csv=options.csv)
-        (SdrEventList(extended~), _) =>
-          run_sdr_event_list(client, extended~, csv=options.csv)
+        (SdrMetadataList(filter), _) =>
+          run_sdr_metadata_list(client, filter, csv=options.csv)
         (SdrList(filter), _) =>
           run_sdr_list(client, filter, csv=filter is All || options.csv)
         (SdrExtendedList(All), _) =>

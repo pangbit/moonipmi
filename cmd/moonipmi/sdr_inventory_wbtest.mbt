@@ -63,3 +63,48 @@ async test "SDR elist all exports mixed records in wire order and reads only liv
   }
   assert_true(reads.is_empty())
 }
+
+///|
+test "SDR elist fru preserves locator aliases and emits only FRU metadata" {
+  let first = @ipmi.decode_sdr_record(
+    b"\x01\x00\x51\x11\x15\x20\x0a\x80\x00\x00\x10\x00\x0a\x01\x00\xcaBay module",
+  )
+  let second = @ipmi.decode_sdr_record(
+    b"\x04\x00\x51\x11\x15\x20\x0b\x80\x00\x00\x10\x00\x0a\x02\x00\xcaBay module",
+  )
+  let left_alias = @ipmi.decode_sdr_record(
+    b"\x06\x00\x51\x11\x15\x20\x0a\x80\x00\x00\x10\x00\x0a\x01\x00\xcaShelf left",
+  )
+  let sensor = type_test_record(2, 4, 0x36, b"Rear fan")
+  let other = @ipmi.decode_sdr_record(
+    b"\x03\x00\x51\x10\x15\x20\xa4\x00\x00\x00\x0a\x00\x07\x01\x00\xcaSPD EEPROM",
+  )
+  let prefix = ["-E", "-Hfixture.invalid", "-Ufixture"]
+  for
+    (flags, expected) in [
+      (
+        [],
+        "Bay module       | 00h | ns  | 10.1 | Logical FRU @0Ah\n" +
+        "Bay module       | 00h | ns  | 10.2 | Logical FRU @0Bh\n" +
+        "Shelf left       | 00h | ns  | 10.1 | Logical FRU @0Ah\n",
+      ),
+      (
+        ["-c"],
+        "Bay module,00h,ns,10.1\nBay module,00h,ns,10.2\nShelf left,00h,ns,10.1\n",
+      ),
+    ] {
+    guard invocation(prefix + flags + ["sdr", "elist", "fru"])
+      is Read(options, SdrMetadataList(filter)) else {
+      fail("expected FRU locator metadata")
+    }
+    assert_eq(
+      sdr_metadata_rows(
+        [first, sensor, other, second, left_alias],
+        filter,
+        csv=options.csv,
+      ),
+      expected,
+    )
+    assert_eq(sdr_metadata_rows([sensor, other], filter, csv=options.csv), "")
+  }
+}
