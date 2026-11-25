@@ -55,3 +55,23 @@ is required.
 它用 SDR 在位状态区分空槽和 FRU 不可读，按同一控制器及 FRU ID 合并别名，用序列号和
 资产标签核对换件。SEL 事件和同期身份信息供人工对照；旧快照缺 FRU 时身份保持未知，
 不会以更换后身份倒推旧事件，也不会自动关联事件与部件。
+
+## Inspect the saved binary files with the CLI / 用 CLI 查看已保存的二进制文件
+
+Build the native CLI and point the synthetic replay at that executable:
+
+```sh
+moon build cmd/moonipmi --target native --frozen
+python3 examples/power_supply_replacement/replay_capture_cli.py \
+  _build/native/debug/build/cmd/moonipmi/moonipmi.exe
+```
+
+The example prepares separate local files and runs `sdr readraw`, `sel readraw`
+and `fru decode` without any BMC session. It checks capture order and bytes,
+shows the recorded transitions independently, and reports a missing FRU image
+as unknown, not as a previous or replacement part. The saved SDK replay above
+also checks snapshot-level presence and alias deduplication.
+
+这条路径用同一批合成数据生成独立的 SDR、SEL、FRU 文件，再用正常 CLI 离线查看。
+保留原始数据和记录顺序；缺少 FRU 镜像时身份仍未知，不自动把事件关联到旧件或新件。
+上面的 SDK 回放另行验证每期的在位状态和别名去重。
