@@ -63,6 +63,7 @@ let usage : String =
   #|       moonipmi [options] user list [channel]
   #|       moonipmi [options] channel getaccess <channel> [id]
   #|       moonipmi [options] channel info [channel]
+  #|       moonipmi [options] channel payload-support <0..11|14|15>
   #|       moonipmi [options] channel getciphers <ipmi|sol> [channel]
   #|       moonipmi [options] channel authcap <channel> <privilege>
   #|       moonipmi [options] dcmi discover
@@ -266,6 +267,8 @@ async fn run_cli() -> Int32 {
         (ChannelGetAccess(channel, user_id), _) =>
           run_channel_getaccess(client, channel, user_id)
         (ChannelInfo(channel), _) => run_channel_info(client, channel)
+        (ChannelPayloadSupport(channel), _) =>
+          @stdio.stdout.write(channel_payload_support_text(channel, client.channel_payload_support(channel)))
         (ChannelGetCiphers(payload, channel), _) =>
           run_channel_getciphers(client, payload, channel, options.csv)
         (ChannelAuthCapabilities(channel, privilege), _) =>

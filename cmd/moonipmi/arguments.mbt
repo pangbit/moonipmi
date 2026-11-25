@@ -114,6 +114,7 @@ enum ReadCommand {
   UserList(Int32)
   ChannelGetAccess(Int32, Int32?)
   ChannelInfo(Int32)
+  ChannelPayloadSupport(Int32)
   ChannelGetCiphers(@ipmi.CipherPayload, Int32)
   ChannelAuthCapabilities(Int32, Int32)
   DcmiDiscover
@@ -390,6 +391,12 @@ fn invocation(args : Array[String]) -> Invocation raise {
     command[1] == "info" &&
     command[2] == "handle" {
     SessionHandle(session_number(command[3]))
+  } else if command.length() == 3 && command[0] == "channel" && command[1] == "payload-support" {
+    let channel = number(command[2], 0, 15)
+    guard channel != 12 && channel != 13 else {
+      raise CliError("payload channel must be 0..11, 14 or 15")
+    }
+    ChannelPayloadSupport(channel)
   } else if command.length() == 4 &&
     command[0] == "channel" &&
     command[1] == "authcap" {
@@ -740,6 +747,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | UserList(_)
     | ChannelGetAccess(_, _)
     | ChannelInfo(_)
+    | ChannelPayloadSupport(_)
     | ChannelGetCiphers(_, _)
     | ChannelAuthCapabilities(_, _)
     | DcmiDiscover

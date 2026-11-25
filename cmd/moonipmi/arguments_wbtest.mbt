@@ -224,6 +224,26 @@ test "CLI FRU area metadata accepts one local nonreserved ID only" {
 }
 
 ///|
+test "CLI channel payload support accepts an explicit nonreserved selector" {
+  let opts = ["-E", "-Hfixture.invalid", "-Ufixture"]
+  for (label, expected) in [("0", 0), ("11", 11), ("0x0e", 14), ("15", 15)] {
+    guard invocation(opts + ["channel", "payload-support", label])
+      is Read(_, ChannelPayloadSupport(channel)) else {
+      fail("expected one reported payload-support read")
+    }
+    assert_eq(channel, expected)
+  }
+  for args in [
+    ["channel", "payload-support"], ["channel", "payload-support", "12"],
+    ["channel", "payload-support", "13"], ["channel", "payload-support", "16"],
+    ["channel", "payload-support", "1", "activate"],
+  ] {
+    let result = Ok(invocation(opts + args)) catch { e => Err(e) }
+    guard result is Err(_) else { fail("invalid payload support invocation accepted") }
+  }
+}
+
+///|
 test "CLI distinguishes MC and chassis stored self-test reads" {
   let prefix = ["-E", "-H127.0.0.1", "-Utester"]
   for name in ["mc", "bmc", "chassis"] {

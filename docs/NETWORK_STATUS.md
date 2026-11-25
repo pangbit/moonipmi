@@ -22,6 +22,21 @@ let statistics = client.lan_statistics(1, timeout_ms=10000)
 | `channel_auth_capabilities(privilege, channel~, version2~)` | `06/38 [channel OR extended-data-bit, privilege]` |
 | `lan_statistics(channel, timeout_ms~)` | Two `06/42 [channel]` LAN-medium checks, then `0c/04 [channel, 00]` / 两次通道类型检查后读取不清零统计 |
 
+## Reported channel payload support / 通道报告的负载支持
+
+`channel payload-support <channel>` reads one `06/4E` Get Channel Payload
+Support response (IPMI §24.8). It accepts selectors 0–11, 14 (current) and
+15 (System Interface); 12 and 13 are reserved. This is one metadata read
+on the addressed controller, not channel discovery or routing. The standard,
+session-setup, OEM and reserved masks are separate. The IPMI messaging and
+SOL flags do not establish user permissions, active payloads or availability
+on another channel. Unsupported results stay errors. SDK:
+`Client::channel_payload_support(channel)`; in-memory CLI:
+`python3 tools/channel_payload_support_check.py`.
+
+`channel payload-support <channel>` 仅查询一个明确的通道选择值，不发现通道、不改路由或权限。
+分别展示标准、会话设置、OEM 和保留位；IPMI/SOL 声明不代表用户可用或已经激活，不支持保持报错。
+
 ## Capability query / 认证能力查询
 
 Channels default to 14 and accept 0..11, 14 and 15. The queried privilege accepts

@@ -191,6 +191,20 @@ pub fn ChannelInfo::not_equal(Self, Self) -> Bool
 pub fn ChannelInfo::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
+pub struct ChannelPayloadSupport {
+  standard_mask : Int32
+  session_setup_mask : Int32
+  oem_mask : Int32
+  reserved_raw_mask : Int32
+  raw : Bytes
+}
+pub fn ChannelPayloadSupport::equal(Self, Self) -> Bool
+pub fn ChannelPayloadSupport::ipmi_messaging_advertised(Self) -> Bool
+pub fn ChannelPayloadSupport::not_equal(Self, Self) -> Bool
+pub fn ChannelPayloadSupport::serial_over_lan_advertised(Self) -> Bool
+pub fn ChannelPayloadSupport::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
 pub(all) enum ChannelSettings {
   Volatile
   NonVolatile
@@ -252,6 +266,7 @@ pub async fn Client::channel_auth_capabilities(Self, Int32, channel? : Int32, ve
 pub async fn Client::channel_auth_capabilities_response(Self, Int32, channel? : Int32, version2? : Bool) -> Response
 pub async fn Client::channel_cipher_suites(Self, CipherPayload, channel? : Int32, max_bytes? : Int32, timeout_ms? : Int32) -> ChannelCipherSuites
 pub async fn Client::channel_info(Self, channel? : Int32) -> ChannelInfo
+pub async fn Client::channel_payload_support(Self, Int32) -> ChannelPayloadSupport
 pub async fn Client::chassis_capabilities(Self) -> ChassisCapabilities
 pub async fn Client::close(Self) -> Unit
 pub async fn Client::close_response(Self) -> Response
@@ -1100,6 +1115,7 @@ pub fn Response::channel_access(Self) -> ChannelAccess raise ProtocolError
 pub fn Response::channel_auth_capabilities(Self) -> ChannelAuthCapabilities raise ProtocolError
 pub fn Response::channel_cipher_page(Self) -> ChannelCipherPage raise ProtocolError
 pub fn Response::channel_info(Self) -> ChannelInfo raise ProtocolError
+pub fn Response::channel_payload_support(Self) -> ChannelPayloadSupport raise ProtocolError
 pub fn Response::chassis_capabilities(Self) -> ChassisCapabilities raise ProtocolError
 pub fn Response::chassis_status(Self) -> ChassisStatus raise ProtocolError
 pub fn Response::dcmi_capabilities(Self, Int32) -> DcmiCapabilities raise ProtocolError
