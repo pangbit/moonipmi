@@ -2,6 +2,23 @@
 async fn run_sdr_repository_fragment_decode(path : String) -> Unit {
   let data = read_local_capture(path, 3124L, "saved SDR repository capture")
   let result = @ipmi.decode_sdr_repository_fragment_capture(data)
+  write_saved_repository_record(result, "Saved SDR repository record")
+}
+
+///|
+async fn run_saved_ssif_sdr_record(request : String, reply : String) -> Unit {
+  let result = @ipmi.decode_saved_ssif_sdr_record(
+    read_local_capture(request, 10L, "saved SSIF Get SDR request block"),
+    read_local_capture(reply, 300L, "saved SSIF read blocks"),
+  )
+  write_saved_repository_record(result, "Saved SSIF Get SDR record")
+}
+
+///|
+async fn write_saved_repository_record(
+  result : @ipmi.SavedSdrRepositoryRecord,
+  title : String,
+) -> Unit {
   let selector = match result.initial_selector {
     0 => "first (0x0000)"
     0xffff => "last (0xffff)"
@@ -14,7 +31,7 @@ async fn run_sdr_repository_fragment_decode(path : String) -> Unit {
     .unwrap_or("end marker (0xffff)")
   let raw = [ for byte_ in result.record.data => byte_.to_hex() ].join("")
   let lines = [
-    "Saved SDR repository record (locally reassembled, source not verified)",
+    "\{title} (locally reassembled, source not verified)",
     "  Request Selector: \{selector}",
     "  Record ID       : 0x\{id}",
     "  Next Record ID  : \{next}",

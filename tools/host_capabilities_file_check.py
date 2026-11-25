@@ -88,6 +88,56 @@ def main():
             if seen.returncode != 1 or seen.stdout or message not in seen.stderr:
                 raise SystemExit(str(seen))
 
+        def saved_ssif_blocks(message):
+            start = b"\x03\x20\x00\x01" + message[:30]
+            tail = message[30:]
+            index = 0
+            while len(tail) > 31:
+                start += bytes([0x09, 32, index]) + tail[:31]
+                tail = tail[31:]
+                index += 1
+            return start + bytes([0x09, len(tail) + 1, 0xff]) + tail
+
+        def run_ssif_sdr(request, reply, *options):
+            query_path.write_bytes(request)
+            fixture.write_bytes(reply)
+            result = subprocess.run([str(cli), *options, "host", "decode-ssif-sdr", str(query_path), str(fixture)],
+                                    env={"PATH": os.environ["PATH"], "LC_ALL": "C", "TZ": "UTC"},
+                                    capture_output=True, text=True, timeout=8)
+            assert query_path.read_bytes() == request and fixture.read_bytes() == reply
+            return result
+
+        request = bytes.fromhex("020828230000000000ff")
+        last_record_request = bytes.fromhex("020828230000ffff00ff")
+        for size, selected, selector, next_bytes, next_label in (
+            (23, request, "first (0x0000)", b"\x86\x12", "0x1286"),
+            (51, last_record_request, "last (0xffff)", b"\xff\xff", "end marker (0xffff)"),
+            (52, request, "first (0x0000)", b"\x86\x12", "0x1286"),
+            (245, request, "first (0x0000)", b"\x86\x12", "0x1286"),
+        ):
+            body = bytes([0x52]) * size
+            logical = b"\x2c\x23\x00" + next_bytes + b"\x34\x12\x51\xc1" + bytes([size]) + body
+            result = run_ssif_sdr(selected, saved_ssif_blocks(logical))
+            expected = [
+                "Saved SSIF Get SDR record (locally reassembled, source not verified)",
+                f"  Request Selector: {selector}", "  Record ID       : 0x1234",
+                f"  Next Record ID  : {next_label}", "  Record Type     : 0xc1", f"  Raw Payload     : {body.hex()}",
+            ]
+            if (result.returncode, result.stderr, result.stdout.splitlines()) != (0, "", expected):
+                raise SystemExit(str(result))
+        complete = saved_ssif_blocks(bytes.fromhex("2c23008612341251c134") + b"\x52" * 52)
+        for query, blocks, options, message in (
+            (request, b"\x03\x20\x01\x00" + complete[4:], (), "invalid saved SSIF multipart read start"),
+            (request, complete[:36] + b"\x01" + complete[37:], (), "middle block has wrong size or sequence"),
+            (request, complete[:68], (), "saved SSIF multipart read is incomplete"),
+            (request, complete[:-1], (), "invalid saved SSIF read block length"),
+            (last_record_request, complete, (), "record selector does not match"),
+            (request, complete, ("-Hfixture.invalid",), "host decode-ssif-sdr accepts no BMC or CSV options"),
+        ):
+            result = run_ssif_sdr(query, blocks, *options)
+            if result.returncode != 1 or result.stdout or message not in result.stderr:
+                raise SystemExit(str(result))
+
         for kind, raw, details in (
             ("ssif", b"\x00\x88\x41\x3f",
              ("Interface Version: 1 (code 0)", "Transactions     : multipart start, middle and end",
@@ -313,6 +363,7 @@ def main():
     print("Passed 16 native saved host Device ID frame and block cases; no driver, queue, or device was opened.")
     print("Passed 13 native saved SMBIOS IPMI cases; no firmware or address was accessed.")
     print("Passed 13 native saved register-status file cases; no interface opened or state changed.")
+    print("Passed 10 native saved SSIF repository block cases; no SMBus transaction or retry was issued.")
 
 
 if __name__ == "__main__":

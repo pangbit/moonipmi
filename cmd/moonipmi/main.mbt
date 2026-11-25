@@ -54,6 +54,7 @@ let usage : String =
   #|       moonipmi sdr decode-legacy-channel <file>
   #|       moonipmi host decode-capabilities <ssif|kcs|smic|bt> <file>
   #|       moonipmi host decode-interface-status <kcs|smic|bt> <file>
+  #|       moonipmi host decode-ssif-sdr <request-file> <read-blocks-file>
   #|       moonipmi host decode-spmi <file>
   #|       moonipmi host decode-smbios-ipmi <file>
   #|       moonipmi host decode-device-id <kcs|smic|bt|ssif> <request-file> <reply-file>
@@ -229,6 +230,10 @@ async fn run_cli() -> Int32 {
     }
     ReadHostInterfaceStatus(kind, path) => {
       run_saved_host_interface_status(kind, path)
+      0
+    }
+    ReadSavedSsifSdr(request, reply) => {
+      run_saved_ssif_sdr_record(request, reply)
       0
     }
     ReadHostEventBuffer(path) => {

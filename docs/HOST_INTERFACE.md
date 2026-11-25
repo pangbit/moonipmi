@@ -73,6 +73,25 @@ interrupt settings for SSIF or unknown interfaces. SDK:
 该命令只查看一条明确保存的 Type 38 格式区，可有空的双 NUL 字符串尾。区分省略的可选字段与
 实际零字节，保留原始基址和扩展字节；不读固件，不重建或访问地址，也不将声明当成当前资源。
 
+## Saved multipart SSIF repository read / 已保存的 SSIF 多段仓库读取
+
+`host decode-ssif-sdr <request-file> <read-blocks-file>` inspects one
+saved LUN-0 whole Get SDR exchange (IPMI §§12.2, 12.5, 33.12). Each file
+contains SMBus command, count and data only, without bus addresses, PEC
+or transaction markers. The reply file concatenates one start, zero or
+more numbered middle blocks, and one end from the same attempt. It
+does not interpret captures with retries or alternative markers.
+The parser follows the detailed IPMI Tables 12-6/7/9 and the
+[Linux v6.12 SSIF receiver](https://github.com/torvalds/linux/blob/v6.12/drivers/char/ipmi/ipmi_ssif.c#L600-L679)
+for markers and full middle-block size, not the conflicting marker
+summary in IPMI Table 12-10. One complete logical reply of 33–255
+bytes is supported. Record version, ID, completion and declared lengths
+must match. Nothing is sent and a match does not verify the source.
+SDK: `decode_saved_ssif_sdr_record(request, read_blocks)`.
+
+只拼接同一次已保存的 SSIF 整条仓库读取。文件只包含命令、字节计数和数据，不含总线地址/PEC，
+也不解释跨重试的资料。使用标准详细表和 Linux 固定版本一致的标记；不发送操作、不证明来源。
+
 ## Saved host Device ID frames / 已保存的主机设备标识帧
 
 `moonipmi host decode-device-id <kcs|smic|bt|ssif> <request-file> <reply-file>`

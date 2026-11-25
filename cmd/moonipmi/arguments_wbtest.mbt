@@ -1185,6 +1185,22 @@ test "CLI parses only saved KCS SMIC and BT interface status files" {
 }
 
 ///|
+test "CLI parses saved SSIF repository read blocks without a BMC" {
+  let command = ["host", "decode-ssif-sdr"]
+  guard invocation(command + ["request block", "response blocks"])
+    is ReadSavedSsifSdr("request block", "response blocks") else {
+    fail("expected both offline SSIF files")
+  }
+  for args in [
+    command, command + ["request block"], command + ["", "reply"],
+    ["-E"] + command + ["request", "reply"], ["-c"] + command + ["request", "reply"],
+  ] {
+    let result = Ok(invocation(args)) catch { e => Err(e) }
+    guard result is Err(_) else { fail("unexpected saved SSIF repository invocation") }
+  }
+}
+
+///|
 test "CLI only decodes a saved host event buffer record" {
   let command = ["host", "decode-event-buffer"]
   guard invocation(command + ["some buffered event.bin"])
