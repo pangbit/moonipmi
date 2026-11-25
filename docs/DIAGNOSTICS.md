@@ -245,11 +245,14 @@ advertised, the CLI also issues read-only `0a/41` and prints all five allocation
 fields before writing stdout. Allocation completion failures therefore produce
 no base-info output, unlike the reference's already-printed prefix. `sel list`
 buffers the bounded traversal and its final repository consistency check. It
-supports revision-4 threshold transitions without auxiliary threshold data,
+supports revision-4 threshold transitions with absent or standard-tagged
+trigger data. Use `sel get` or `sel readraw` to see the raw samples.
+List rows show only the basic transition, not an inferred historical value.
+List also supports
 standard generic discrete codes `0x02..0x0C`, defined Physical Security,
 Entity Presence and Power Supply base offsets, and raw timestamped/non-timestamped
-OEM layouts and both text and `-c` CSV. Unsupported revisions, event meanings,
-auxiliary data and Linux panic records fail without partial output. An empty
+OEM layouts and both text and `-c` CSV. Unsupported revisions, event meanings, threshold extensions and Linux panic
+records fail without partial output. An empty
 repository prints `SEL has no entries` to stderr and exits successfully.
 
 `sel list first N` stops after the selected prefix, and `sel list last N`
@@ -326,7 +329,8 @@ byte/word 访问沿用有界整仓读取；不支持的编码和畸形区域在 
 `sel` 与 `sel info` 输出全部基础字段，包括计算的百分比、能力时间和支持命令文本。
 声明分配能力时，还通过只读 `0a/41` 获取全部五个分配字段，然后才写 stdout；分配完成码失败时
 不输出基本信息，与参考已输出的前缀不同。`sel list` 缓存有界遍历及最终仓库一致性检查，
-支持无附加阈值数据的 revision-4 阈值转换、通用离散 0x02..0x0C、全部已定义 Physical Security
+支持 revision-4 阈值转换（无附加数据或存在标准标记的触发数据；原始数据用 `sel get/readraw` 查看）、
+通用离散 0x02..0x0C、全部已定义 Physical Security
 偏移、实体在位和电源基础事件、带/不带时间戳的原始 OEM 布局及文本/`-c` CSV。不支持的版本、事件语义、附加数据和 Linux panic 记录均不输出部分清单。
 空仓库在 stderr 输出 `SEL has no entries`，成功退出。
 

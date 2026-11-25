@@ -251,6 +251,20 @@ fn sel_csv_sensor_cell(value : String) -> String {
 }
 
 ///|
+fn sel_list_threshold_data_supported(event : @ipmi.SelEvent) -> Bool {
+  let flags = event.event_data[0].to_int()
+  let reading_kind = flags >> 6
+  let threshold_kind = (flags >> 4) & 3
+  let absent = fn(raw : Byte) { raw == 0 || raw == 0xff }
+  match (reading_kind, threshold_kind) {
+    (0, 0) => absent(event.event_data[1]) && absent(event.event_data[2])
+    (1, 0) => absent(event.event_data[2])
+    (1, 1) => true
+    _ => false
+  }
+}
+
+///|
 fn sel_record_text(
   record : @ipmi.SelRecord,
   csv : Bool,
@@ -305,9 +319,8 @@ fn sel_record_text(
   guard record.event() is Some(event) else {
     raise CliError("unsupported SEL record type")
   }
-  if event.event_type == 1 &&
-    (event.event_data[1].to_int() != 0 || event.event_data[2].to_int() != 0) {
-    raise CliError("threshold event data is not implemented")
+  if event.event_type == 1 && !sel_list_threshold_data_supported(event) {
+    raise CliError("unsupported SEL threshold event data")
   }
   let description = match event.threshold_description() {
     Some(text) => text

@@ -44,6 +44,12 @@ def main():
         "generic": (event[:10] + b"\x08\x31\x8b\x86\x25\x09", []),
         "psu-input-loss": (event[:10] + b"\x08\x31\x6f\x03\x00\x00", []),
         "psu-config": (event[:10] + b"\x08\x31\xef\xc6\x1b\xa5", []),
+        "threshold-none": (event[:10] + b"\x01\x31\x01\x09\xff\xff", []),
+        "threshold-reading": (event[:10] + b"\x01\x31\x01\x49\x42\xff", []),
+        "threshold-both": (event[:10] + b"\x01\x31\x01\x59\x80\x00", []),
+        "threshold-oem": (event[:10] + b"\x01\x31\x01\x89\x00\x00", []),
+        "threshold-untagged": (event[:10] + b"\x01\x31\x01\x09\x15\xff", []),
+        "threshold-missing-reading": (event[:10] + b"\x01\x31\x01\x19\x00\x00", []),
         "duplicate": (event, [*sdrs, duplicate]),
         "opaque": (event, [*sdrs, opaque]),
         "shared": (event, [bytes(shared), *sdrs]),
@@ -103,7 +109,14 @@ def main():
         config, = csv.reader(run("sel list first 1", "psu-config", csv_mode=True).splitlines())
         require(config[-2:] == ["PSU configuration error", "Deasserted"],
                 "PSU configuration does not assume vendor information")
-    print("Passed 12 in-memory native SEL-label cases; no live sensor or FRU requests.")
+        base = run("sel list first 1", "threshold-none")
+        require("Temperature #0x31 | Upper Critical going high | Asserted" in base and
+                "Trigger" not in base, "base threshold transition")
+        for state in ("threshold-reading", "threshold-both"):
+            require(run("sel list first 1", state) == base, state)
+        for state in ("threshold-oem", "threshold-untagged", "threshold-missing-reading"):
+            run("sel list first 1", state, error="unsupported SEL threshold event data")
+    print("Passed 18 in-memory native SEL-label cases; no live sensor or FRU requests.")
 
 
 if __name__ == "__main__":
