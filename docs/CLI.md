@@ -117,6 +117,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `sel compare-captures <before-file> <after-file>` | Compare exact 16-byte rows one-for-one; duplicate counts are kept and IDs alone are not matched / 离线逐条核对完全相同的 16 字节记录，保留重复次数，不仅凭 ID 关联 |
 | `sel time get` | One `0a/48` read of the SEL clock with reference timestamp formatting / 单次 `0a/48` 读取事件日志时钟并按参考格式显示 |
 | `sel time utc-offset` | One `0A/5C` read of the current configured UTC offset; does not convert SEL history / 单次读取当前 SEL 时钟配置的 UTC 偏移，不转换历史记录 |
+| `sel aux-info mca\|oem1\|oem2` | One `0A/5A` auxiliary metadata read; no SEL enumeration, consuming reads or writes / 单次读取辅助日志元数据，不枚举 SEL、不消费日志条目或写入 |
 | `user summary [channel]` | One `06/44` read; maximum/enabled/fixed counts in reference text or CSV / 单次 `06/44` 读取，输出最大/启用/固定名字计数的参考文本或 CSV |
 | `user list [channel]` | Bounded `FollowMaximum` enumeration with reference table, access flags, privileges and CSV / 有界 `FollowMaximum` 枚举，输出参考表格、访问标志、权限和 CSV |
 | `channel authcap <channel> <privilege>` | Complete reference capability text and one completion-only `8e02` to `0e02` fallback / 完整参考认证能力文本和完成码触发的一次 `8e02` 到 `0e02` 回退 |

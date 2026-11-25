@@ -190,6 +190,18 @@ It is never applied to captured or listed SEL entries. SDK:
 `client.sel_clock_utc_offset_minutes()`; synthetic CLI:
 `python3 tools/sel_record_check.py`.
 
+`sel aux-info mca|oem1|oem2` reads the selected auxiliary log's optional
+metadata (`0A/5A`, §31.12), not its entries or the SEL repository. The MCA
+count is unsigned and `0xFFFFFFFF` means unspecified, not zero. The OEM
+layouts retain an enterprise ID and eight opaque status bytes. The raw
+last-addition timestamp is classified without calendar inference for relative
+time. Unsupported selectors/replies are not treated as empty logs. SDK:
+`Client::sel_auxiliary_status(log)`; in-memory CLI:
+`python3 tools/sel_auxiliary_check.py`.
+
+`sel aux-info mca|oem1|oem2` 只读所选辅助日志元数据，不读取或消费日志条目、不回退到 SEL。
+MCA 计数保留无符号值并区分零与未指定；OEM 的企业 ID 与八字节状态原样展示，不解释厂商语义。
+
 Defaults are 256 records and a 10-second overall deadline; allowed limits are
 1..4096 records (16 bytes each) and 1..60000 ms. Repository count is checked before
 entries are read. Whole-record reads use reservation zero and do not reserve,

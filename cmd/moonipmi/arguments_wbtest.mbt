@@ -141,6 +141,28 @@ test "CLI permits only an explicit reported ACPI read" {
 }
 
 ///|
+test "CLI auxiliary status requires one explicit standard selector" {
+  let prefix = ["-E", "-Hfixture.invalid", "-Ufixture"]
+  let choices : Array[(String, @ipmi.SelAuxiliaryLog)] = [
+    ("mca", MachineCheckLog), ("oem1", OemLogOne), ("oem2", OemLogTwo),
+  ]
+  for (name, selected) in choices {
+    guard invocation(prefix + ["sel", "aux-info", name])
+      is Read(_, SelAuxiliaryInfo(kind)) else {
+      fail("expected auxiliary metadata read")
+    }
+    assert_eq(kind, selected)
+  }
+  for args in [
+    ["sel", "aux-info"], ["sel", "aux-info", "0"], ["sel", "aux-info", "oem3"],
+    ["sel", "aux-info", "mca", "clear"], ["sel", "aux-set", "mca"],
+  ] {
+    let result = Ok(invocation(prefix + args)) catch { e => Err(e) }
+    guard result is Err(_) else { fail("unsupported auxiliary log invocation accepted") }
+  }
+}
+
+///|
 test "CLI distinguishes MC and chassis stored self-test reads" {
   let prefix = ["-E", "-H127.0.0.1", "-Utester"]
   for name in ["mc", "bmc", "chassis"] {

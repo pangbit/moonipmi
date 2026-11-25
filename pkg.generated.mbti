@@ -317,6 +317,7 @@ pub async fn Client::sdr_repository_allocation(Self) -> SdrAllocationInfo?
 pub async fn Client::sdr_repository_header(Self, Int32) -> SdrRepositoryHeader?
 pub async fn Client::sdr_repository_info(Self) -> SdrRepositoryInfo
 pub async fn Client::sel_allocation_info(Self) -> SelAllocationInfo
+pub async fn Client::sel_auxiliary_status(Self, SelAuxiliaryLog) -> SelAuxiliaryStatus
 pub async fn Client::sel_clock_time(Self) -> UInt32
 pub async fn Client::sel_clock_utc_offset_minutes(Self) -> Int32?
 pub async fn Client::sel_first_records(Self, Int32, max_records? : Int32, timeout_ms? : Int32) -> Array[SelRecord]
@@ -1102,6 +1103,7 @@ pub fn Response::sdr_clock_time(Self) -> UInt32 raise ProtocolError
 pub fn Response::sdr_repository_header(Self, Int32) -> SdrRepositoryHeader raise ProtocolError
 pub fn Response::sdr_repository_info(Self) -> SdrRepositoryInfo raise ProtocolError
 pub fn Response::sel_allocation_info(Self) -> SelAllocationInfo raise ProtocolError
+pub fn Response::sel_auxiliary_status(Self, SelAuxiliaryLog) -> SelAuxiliaryStatus raise ProtocolError
 pub fn Response::sel_clock_time(Self) -> UInt32 raise ProtocolError
 pub fn Response::sel_clock_utc_offset_minutes(Self) -> Int32? raise ProtocolError
 pub fn Response::sel_info(Self) -> SelInfo raise ProtocolError
@@ -1429,6 +1431,36 @@ pub struct SelAllocationInfo {
 pub fn SelAllocationInfo::equal(Self, Self) -> Bool
 pub fn SelAllocationInfo::not_equal(Self, Self) -> Bool
 pub fn SelAllocationInfo::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SelAuxiliaryDetail {
+  MachineCheckCount(UInt32?)
+  OemAuxiliaryStatus(UInt32, Bytes)
+}
+pub fn SelAuxiliaryDetail::equal(Self, Self) -> Bool
+pub fn SelAuxiliaryDetail::not_equal(Self, Self) -> Bool
+pub fn SelAuxiliaryDetail::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SelAuxiliaryLog {
+  MachineCheckLog
+  OemLogOne
+  OemLogTwo
+}
+pub fn SelAuxiliaryLog::equal(Self, Self) -> Bool
+pub fn SelAuxiliaryLog::not_equal(Self, Self) -> Bool
+pub fn SelAuxiliaryLog::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct SelAuxiliaryStatus {
+  log : SelAuxiliaryLog
+  last_addition : UInt32
+  detail : SelAuxiliaryDetail
+  raw : Bytes
+}
+pub fn SelAuxiliaryStatus::equal(Self, Self) -> Bool
+pub fn SelAuxiliaryStatus::not_equal(Self, Self) -> Bool
+pub fn SelAuxiliaryStatus::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct SelCaptureDiff {

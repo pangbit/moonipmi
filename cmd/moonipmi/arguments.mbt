@@ -104,6 +104,7 @@ enum ReadCommand {
   SelGet(Int32)
   SelTimeGet
   SelTimeUtcOffset
+  SelAuxiliaryInfo(@ipmi.SelAuxiliaryLog)
   UserSummary(Int32)
   UserList(Int32)
   ChannelGetAccess(Int32, Int32?)
@@ -457,6 +458,13 @@ fn invocation(args : Array[String]) -> Invocation raise {
       "utc-offset" => SelTimeUtcOffset
       _ => raise CliError("expected sel time get or sel time utc-offset")
     }
+  } else if command.length() >= 2 && command[0] == "sel" && command[1] == "aux-info" {
+    match command[2:] {
+      ["mca"] => SelAuxiliaryInfo(MachineCheckLog)
+      ["oem1"] => SelAuxiliaryInfo(OemLogOne)
+      ["oem2"] => SelAuxiliaryInfo(OemLogTwo)
+      _ => raise CliError("expected sel aux-info mca|oem1|oem2")
+    }
   } else if command.length() >= 1 &&
     command[0] == "sel" &&
     (command.length() == 1 || command[1] == "info") {
@@ -701,6 +709,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | SelGet(_)
     | SelTimeGet
     | SelTimeUtcOffset
+    | SelAuxiliaryInfo(_)
     | UserSummary(_)
     | UserList(_)
     | ChannelGetAccess(_, _)
