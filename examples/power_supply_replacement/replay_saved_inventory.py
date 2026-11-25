@@ -110,27 +110,36 @@ def write_saved_inputs(root, *, create_root=False):
                 output.write(data)
 
 
-def build_reader(workspace, sdk, cache, env, *, build_output=None):
+def sdk_declared_versions(sdk):
     module = (sdk / "moon.mod").read_text()
     sdk_version = re.search(r'^version\s*=\s*"([^"]+)"$', module, re.M)
     async_version = re.search(r'"moonbitlang/async@([^"]+)"', module)
     if sdk_version is None or async_version is None:
         raise SystemExit("Cannot determine the checkout's SDK and async versions.")
+    return sdk_version[1], async_version[1]
+
+
+def copy_declared_async(cache, workspace, version):
     cached = cache / "moonbitlang/async"
     manifest = next((cached / name for name in ("moon.mod", "moon.mod.json")
                      if (cached / name).is_file()), None)
     if manifest is None or not re.search(
-        r'\bversion(?:"\s*:\s*|\s*=\s*)"' + re.escape(async_version[1]) + '"', manifest.read_text()
+        r'\bversion(?:"\s*:\s*|\s*=\s*)"' + re.escape(version) + '"', manifest.read_text()
     ):
-        raise SystemExit(f"Preinstalled moonbitlang/async {async_version[1]} is required for offline replay.")
+        raise SystemExit(f"Preinstalled moonbitlang/async {version} is required for offline verification.")
     shutil.copytree(cached, workspace / ".mooncakes/moonbitlang/async")
+
+
+def build_reader(workspace, sdk, cache, env, *, build_output=None):
+    sdk_version, async_version = sdk_declared_versions(sdk)
+    copy_declared_async(cache, workspace, async_version)
     app = workspace / "reader"
     command = app / "cmd/main"
     command.mkdir(parents=True)
     (workspace / "moon.work").write_text('members = ["./reader", "./sdk"]\n')
     (app / "moon.mod").write_text(
         'name = "demo/saved-inventory"\nversion = "0.1.0"\npreferred_target = "native"\n'
-        f'import {{ "pangbit/moonipmi@{sdk_version[1]}", "moonbitlang/async@{async_version[1]}" }}\n'
+        f'import {{ "pangbit/moonipmi@{sdk_version}", "moonbitlang/async@{async_version}" }}\n'
     )
     (command / "moon.pkg").write_text(
         'import {\n  "pangbit/moonipmi" @ipmi,\n  "moonbitlang/async",\n'

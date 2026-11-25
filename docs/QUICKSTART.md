@@ -171,9 +171,16 @@ python3 examples/power_supply_replacement/replay_saved_inventory.py _build/publi
 The current offline review workflow lists macOS and Ubuntu jobs for pushes
 and pull requests targeting `main` or `review/offline-public-candidate`.
 Earlier CI receipts describe only the workflow and source at their own commits.
+The package check imports the unpacked module into a new application, uses
+the two code examples from this packaged page, and checks the replacement
+FRU fields in the same run. Only the declared async dependency is copied
+from the preinstalled cache. This tests a source ZIP, not an installation
+from a published version or a cold registry cache.
 
 当前工作流对 `main` 和 `review/offline-public-candidate` 的推送与目标 PR
 配置了 macOS 和 Ubuntu 任务。历史回执只覆盖对应提交的源码与工作流。
+包检查会在独立应用导入解包后的模块，使用打包后的本页示例，并在同一次运行核对更换件 FRU 字段。
+只从本地缓存复制已声明的 async 依赖，不验证已发布版本的安装或空缓存时的包仓库访问。
 
 ## Try the current CLI / 体验当前 CLI
 

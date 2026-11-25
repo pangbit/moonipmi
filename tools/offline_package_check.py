@@ -1,74 +1,82 @@
-"""Import a freshly packaged SDK into a separate native app and decode a synthetic FRU."""
+"""Run the documented native quickstart and a synthetic FRU from the SDK ZIP."""
 
 import argparse
 import json
+import os
 from pathlib import Path
-import re
-import shutil
 import subprocess
+import sys
 import tempfile
-from zipfile import ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE = Path("examples/power_supply_replacement")
+sys.path.insert(0, str(ROOT / EXAMPLE))
+from replay_saved_inventory import copy_declared_async, sdk_declared_versions, unpack_matching_sdk
 
 
-def unpack_sdk(archive, sdk):
-    with ZipFile(archive) as package:
-        names = set(package.namelist())
-        if {str(EXAMPLE / "reference.c"), str(EXAMPLE / "reference.py")} & names:
-            raise SystemExit("the package contains the checkout-only reference adapter")
-        if any(Path(name).name in {"ipmitool", "ipmievd", "libipmitool.a"} for name in names):
-            raise SystemExit("the package contains a reference binary")
-        if not {"LICENSE", "NOTICE", "licenses/ipmitool-BSD.txt"} <= names:
-            raise SystemExit("the package is missing a license or notice")
-        for name in names:
-            path = Path(name)
-            if path.is_absolute() or ".." in path.parts or ".git" in path.parts:
-                raise SystemExit("unexpected path in the package")
-        package.extractall(sdk)
+def first_code_block(document, language):
+    _, begin, rest = document.partition(f"```{language}\n")
+    code, end, _ = rest.partition("```")
+    if not begin or not end:
+        raise SystemExit(f"the packaged quickstart is missing its {language} example")
+    return code
+
+
+def consumer_environment():
+    allow = ("PATH", "HOME", "TMPDIR", "MOON_HOME", "PKG_CONFIG_PATH", "PKG_CONFIG_LIBDIR")
+    env = {key: os.environ[key] for key in allow if key in os.environ}
+    env.update(LC_ALL="C", TZ="UTC", RUST_LOG="error", HOMEBREW_NO_AUTO_UPDATE="1")
+    return env
 
 
 def verify_consumer(archive, workspace):
-    sdk = workspace / "sdk"
-    app = workspace / "consumer"
+    sdk = workspace / "moonipmi-local"
+    app = workspace / "moonipmi-offline"
+    env = consumer_environment()
+    unpack_matching_sdk(archive, sdk)
+    for member in ("docs/QUICKSTART.md", "examples/offline/main.mbt", "examples/offline/moon.pkg", "cmd/moonipmi/moon.pkg"):
+        if not (sdk / member).is_file():
+            raise SystemExit(f"the packaged quickstart is missing {member}")
+    version, async_version = sdk_declared_versions(sdk)
+    copy_declared_async(ROOT / ".mooncakes", workspace, async_version)
+    subprocess.run(["moon", "new", app.name, "--user", "demo"], cwd=workspace, env=env,
+                   stdout=subprocess.DEVNULL, timeout=30, check=True)
+    subprocess.run(["moon", "work", "init", app.name, sdk.name], cwd=workspace, env=env,
+                   stdout=subprocess.DEVNULL, timeout=30, check=True)
     cmd = app / "cmd/main"
-    cmd.mkdir(parents=True)
-    unpack_sdk(archive, sdk)
-    # Mirror the checkout's resolved dependencies. The SDK comes from the ZIP.
-    shutil.copytree(ROOT / ".mooncakes", workspace / ".mooncakes")
-    (workspace / "moon.work").write_text('members = ["./consumer", "./sdk"]\n')
-    version = re.search(r'^version\s*=\s*"([^"]+)"', (sdk / "moon.mod").read_text(), re.M)
-    if not version:
-        raise SystemExit("the packaged moon.mod has no version")
-    (app / "moon.mod").write_text(
-        'name = "demo/inventory-consumer"\nversion = "0.1.0"\n'
-        f'import {{ "pangbit/moonipmi@{version[1]}" }}\n'
-    )
-    (cmd / "moon.pkg").write_text(
-        'import { "pangbit/moonipmi" @ipmi }\npkgtype(kind: "executable")\n'
-        'options(supported_targets: "native")\n'
-    )
+    module = app / "moon.mod"
+    module.write_text(module.read_text() + f'\nimport {{ "pangbit/moonipmi@{version}" }}\n')
+    instructions = (sdk / "docs/QUICKSTART.md").read_text()
+    (cmd / "moon.pkg").write_text(first_code_block(instructions, "text"))
+    example = first_code_block(instructions, "moonbit")
+    if example.count("fn main raise {") != 1:
+        raise SystemExit("the documented quickstart needs a single fn main raise entry point")
+    example = example.replace("fn main raise {", "fn quickstart() -> Unit raise {", 1)
     fixture = json.loads((sdk / EXAMPLE / "snapshots.json").read_text())
     raw = bytes.fromhex(fixture["snapshots"]["replacement"]["fru_image"])
     literal = "".join(f"\\x{byte:02x}" for byte in raw)
     (cmd / "main.mbt").write_text(
-        'fn main raise {\n'
+        example + '\n///|\nfn main raise {\n  quickstart()\n'
         f'  let product = @ipmi.decode_fru_inventory(b"{literal}").product.unwrap()\n'
         '  println(product.fields[4].text.unwrap())\n'
         '  println(product.fields[5].text.unwrap())\n}\n'
     )
     result = subprocess.check_output(
         ["moon", "run", "cmd/main", "--target", "native", "--deny-warn", "--frozen"],
-        cwd=app, text=True,
+        cwd=app, env=env, text=True, timeout=150,
     )
-    if result.splitlines() != ["SN-020", "AT-NEW"]:
-        raise SystemExit("the external app did not read the replacement serial and asset tag")
-    tree = json.loads(subprocess.check_output(["moon", "tree", "--json"], cwd=app, text=True))
+    lines = result.splitlines()
+    if (len(lines) != 6 or lines[0] != "Offline Get Device ID request (no network I/O):" or
+            lines[2:4] != ["RMCP+ Open Session payload bytes: 32",
+                           "Cipher suite 17, User privilege. No session has been authenticated."] or
+            lines[4:] != ["SN-020", "AT-NEW"]):
+        raise SystemExit("the external app did not produce the documented request and synthetic FRU outcomes")
+    tree = json.loads(subprocess.check_output(["moon", "tree", "--json"], cwd=app, env=env, text=True, timeout=30))
     module = next(item for item in tree["modules"] if item["name"] == "pangbit/moonipmi")
     if module["source"]["kind"] != "local" or Path(module["source"]["path"]).resolve() != sdk:
         raise SystemExit("the external app did not resolve the unpacked SDK")
+    print(f"External native app ran the packaged quickstart with only moonbitlang/async {async_version} preinstalled.")
     print("External native app decoded the replacement serial and asset tag from the packaged SDK.")
 
 
