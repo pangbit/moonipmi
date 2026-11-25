@@ -166,6 +166,58 @@ pub fn decode_sel_capture(
 }
 
 ///|
+/// Exact row comparison only, not inferred event history. Unmatched rows in
+/// each capture keep their order and duplicate occurrences.
+#derive(Eq, @debug.Debug)
+pub struct SelCaptureDiff {
+  exact_matches : Int32
+  only_before : Array[SelRecord]
+  only_after : Array[SelRecord]
+}
+
+///|
+pub extend SelCaptureDiff with Eq::{equal, not_equal}
+
+///|
+pub extend SelCaptureDiff with @debug.Debug::{to_repr}
+
+///|
+fn sel_unpaired_rows(
+  records : Array[SelRecord],
+  other : Array[SelRecord],
+) -> Array[SelRecord] {
+  let counts : Map[Bytes, Int32] = Map([])
+  for row in other {
+    counts[row.raw] = counts.get(row.raw).unwrap_or(0) + 1
+  }
+  let unmatched : Array[SelRecord] = []
+  for row in records {
+    let remaining = counts.get(row.raw).unwrap_or(0)
+    if remaining == 0 {
+      unmatched.push(row)
+    } else {
+      counts[row.raw] = remaining - 1
+    }
+  }
+  unmatched
+}
+
+///|
+/// Match equal 16-byte rows one-for-one between two saved captures, regardless
+/// of their order. IDs, timestamps and decoded event labels are not join keys.
+pub fn compare_sel_captures(
+  before : Bytes,
+  after : Bytes,
+  max_records~ : Int32 = 4096,
+) -> SelCaptureDiff raise ProtocolError {
+  let old = decode_sel_capture(before, max_records~)
+  let current = decode_sel_capture(after, max_records~)
+  let only_before = sel_unpaired_rows(old, current)
+  let only_after = sel_unpaired_rows(current, old)
+  { exact_matches: old.length() - only_before.length(), only_before, only_after }
+}
+
+///|
 #derive(Eq, @debug.Debug)
 pub struct SelEvent {
   timestamp : UInt32

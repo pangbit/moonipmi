@@ -645,6 +645,29 @@ test "CLI compares two saved FRU identities without BMC options" {
 }
 
 ///|
+test "CLI compares two SEL captures without BMC options" {
+  let command = ["sel", "compare-captures"]
+  guard invocation(command + ["before log.bin", "after.bin"])
+    is CompareSelCaptures(before, after) else {
+    fail("expected exactly two SEL files")
+  }
+  assert_eq(before, "before log.bin")
+  assert_eq(after, "after.bin")
+  for
+    args in [
+      command,
+      command + ["x", ""],
+      command + ["x", "y", "z"],
+      ["-c"] + command + ["x", "y"],
+      ["-Hfixture.invalid"] + command + ["x", "y"],
+      ["-E"] + command + ["x", "y"],
+    ] {
+    let result = Ok(invocation(args)) catch { error => Err(error) }
+    guard result is Err(_) else { fail("unexpected SEL comparison arguments") }
+  }
+}
+
+///|
 test "CLI parses local SEL captures without BMC options" {
   guard invocation(["-c", "sel", "readraw", "some log.bin"])
     is ReadSelCapture(path, csv=true) else {

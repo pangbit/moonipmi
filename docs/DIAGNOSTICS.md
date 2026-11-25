@@ -196,6 +196,18 @@ SEL 信息在完整 14 字节布局中保留任意版本字节，与参考接受
 `unspecified`；零表示确实配置了零偏移。不支持或回包无效时报告错误，不据此推断任何
 历史条目的偏移或时区，不改变既有时间显示。
 
+`sel compare-captures <before-file> <after-file>` takes two saved binary
+captures (up to 4,096 rows each) and pairs identical 16-byte rows one-for-one.
+The unmatched rows are shown in capture order, with multiplicity intact.
+Matching IDs with different bytes are not paired; a row's absence does not
+prove that a log entry was deleted. The result does not establish new events,
+capture completeness, a shared controller, or an asset identity.
+SDK: `compare_sel_captures(before, after)`.
+
+`sel compare-captures` 逐条配对两份本地文件内完全相同的 16 字节记录，重复保留计数，
+未配对记录按各自文件顺序输出。ID 相同但字节不同不配对；某侧缺少记录不证明被删除。
+不据此认定新增事件、日志完整、同一设备或资产归属。
+
 默认最多 256 条、整体 10 秒；范围为 1..4096 条（每条 16 字节）与 1..60000 毫秒。
 读取前先检查记录数。完整记录使用零预留 ID，不执行预留、清除、删除、添加、修复或改时间。
 空仓库返回空数组。检查记录身份、重复 ID、长度、数量，以及结束时的信息计数/添加/删除时间。

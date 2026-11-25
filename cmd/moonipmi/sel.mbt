@@ -474,6 +474,28 @@ async fn run_sel_readraw(path : String, csv : Bool) -> Unit {
 }
 
 ///|
+async fn run_sel_compare_captures(before : String, after : String) -> Unit {
+  let old = read_local_capture(before, 65536L, "before SEL capture")
+  let current = read_local_capture(after, 65536L, "after SEL capture")
+  let diff = @ipmi.compare_sel_captures(old, current)
+  let output : Array[String] = ["Exact matching rows: \{diff.exact_matches}\n"]
+  for
+    (side, records) in [
+      ("before", diff.only_before),
+      ("after", diff.only_after),
+    ] {
+    output.push("Only in \{side} capture: \{records.length()}\n")
+    for record in records {
+      let id = sensor_hex(record.record_id, 4)
+      let kind = sensor_hex(record.record_type, 2)
+      let raw = sel_raw_hex(record.raw, 0, record.raw.length())
+      output.push("  0x\{id} 0x\{kind} \{raw}\n")
+    }
+  }
+  @stdio.stdout.write(output.join(""))
+}
+
+///|
 fn sel_list_text(
   records : ArrayView[@ipmi.SelRecord],
   csv : Bool,

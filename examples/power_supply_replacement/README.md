@@ -75,7 +75,13 @@ Product Area serial and asset tag. It does not identify a slot or certify a
 replacement. The saved SDK replay above separately checks snapshot-level
 presence and alias deduplication.
 
+Use `sel compare-captures <before-file> <after-file>` to compare two saved
+logs by exact record bytes. It preserves unmatched duplicates and does not
+treat matching record IDs as proof that the rows describe the same event.
+
 这条路径用同一批合成数据生成独立的 SDR、SEL、FRU 文件，再用正常 CLI 离线查看。
 保留原始数据和记录顺序；缺少 FRU 镜像时身份仍未知，不自动把事件关联到旧件或新件。
 若两份 FRU 镜像都存在，可用 `fru compare-identity <before-file> <after-file>` 逐项对照
 产品序列号和资产标签，不据此认定槽位或更换。上面的 SDK 回放另行验证每期的在位状态和别名去重。
+两份已保存的日志可用 `sel compare-captures` 按完整字节核对，未匹配的重复项保留，
+不把相同记录 ID 视为同一事件。

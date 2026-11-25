@@ -7,6 +7,8 @@ import {
 }
 
 // Values
+pub fn compare_sel_captures(Bytes, Bytes, max_records? : Int32) -> SelCaptureDiff raise ProtocolError
+
 pub fn decode_channel_cipher_suites(Bytes) -> Array[ChannelCipherSuite] raise ProtocolError
 
 pub fn decode_fru_inventory(Bytes) -> FruInventory raise ProtocolError
@@ -1153,6 +1155,16 @@ pub struct SelAllocationInfo {
 pub fn SelAllocationInfo::equal(Self, Self) -> Bool
 pub fn SelAllocationInfo::not_equal(Self, Self) -> Bool
 pub fn SelAllocationInfo::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct SelCaptureDiff {
+  exact_matches : Int32
+  only_before : Array[SelRecord]
+  only_after : Array[SelRecord]
+}
+pub fn SelCaptureDiff::equal(Self, Self) -> Bool
+pub fn SelCaptureDiff::not_equal(Self, Self) -> Bool
+pub fn SelCaptureDiff::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct SelEvent {

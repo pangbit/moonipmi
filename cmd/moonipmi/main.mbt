@@ -49,6 +49,7 @@ let usage : String =
   #|       moonipmi [options] sel time get
   #|       moonipmi [options] sel time utc-offset
   #|       moonipmi [-c] sel readraw <file>
+  #|       moonipmi sel compare-captures <before-file> <after-file>
   #|       moonipmi [options] user summary [channel]
   #|       moonipmi [options] user list [channel]
   #|       moonipmi [options] channel getaccess <channel> [id]
@@ -115,6 +116,10 @@ async fn run_cli() -> Int32 {
     }
     ReadSelCapture(path, csv~) => {
       run_sel_readraw(path, csv)
+      0
+    }
+    CompareSelCaptures(before, after) => {
+      run_sel_compare_captures(before, after)
       0
     }
     ReadSdrCapture(path, csv~) => {

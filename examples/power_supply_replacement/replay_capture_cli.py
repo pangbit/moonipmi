@@ -114,6 +114,38 @@ def main():
                  for r in (template, *probes)],
                 "raw CSV no longer preserves invalid/routed locator bytes")
 
+        before_log = base / "before log.bin"
+        after_log = base / "after log.bin"
+        a = bytes.fromhex(sel_snapshots["original"][0])
+        b = bytes.fromhex(sel_snapshots["empty-slot"][-1])
+        # Same ID as b, other raw data. The CLI must not pair them by ID.
+        c = b[:-1] + bytes([b[-1] ^ 1])
+        before_log.write_bytes(a + b + a)
+        after_log.write_bytes(c + a + c)
+        select = ("sel", "compare-captures", before_log, after_log)
+
+        def raw_log_line(row):
+            return f"  0x{int.from_bytes(row[:2], 'little'):04x} 0x{row[2]:02x} {row.hex()}\n"
+
+        require(run(*select) ==
+                "Exact matching rows: 1\nOnly in before capture: 2\n" + raw_log_line(b) + raw_log_line(a) +
+                "Only in after capture: 2\n" + raw_log_line(c) * 2,
+                "capture difference collapsed duplicates or paired by record ID")
+        after_log.write_bytes(a + a + b)
+        require(run(*select) == "Exact matching rows: 3\nOnly in before capture: 0\nOnly in after capture: 0\n",
+                "capture difference is sensitive to reordering identical rows")
+        before_log.write_bytes(b"")
+        after_log.write_bytes(b"")
+        require(run(*select) == "Exact matching rows: 0\nOnly in before capture: 0\nOnly in after capture: 0\n",
+                "two empty captures did not compare")
+        after_log.write_bytes(c[:-1])
+        result = invoke(*select)
+        require(result.returncode == 1 and not result.stdout and "incomplete 16-byte record" in result.stderr,
+                "truncated SEL capture produced output")
+        result = invoke("-E", *select)
+        require(result.returncode == 1 and not result.stdout and "no BMC" in result.stderr,
+                "SEL capture comparison accepted a BMC option")
+
         original = base / "original/fru.bin"
         replacement = base / "replacement/fru.bin"
         absent_area = base / "no-product.bin"
@@ -157,6 +189,7 @@ def main():
     print("PASS: four synthetic snapshots, three local capture readers, no identity inferred from SEL.")
     print("PASS: seven saved FRU identity comparison cases; no inferred location or replacement.")
     print("PASS: five saved FRU locator cases; raw CSV and conservative local ID labels.")
+    print("PASS: five saved SEL capture comparison cases; no inferred event or asset identity.")
 
 
 if __name__ == "__main__":
