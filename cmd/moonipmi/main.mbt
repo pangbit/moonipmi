@@ -19,6 +19,7 @@ let usage : String =
   #|       moonipmi [options] chassis poh
   #|       moonipmi [options] chassis identify [interval|force]
   #|       moonipmi [options] sdr info
+  #|       moonipmi [options] sdr allocation
   #|       moonipmi [options] sdr list [all|full|compact|event]
   #|       moonipmi [options] sdr elist [all|full|compact|event|fru]
   #|       moonipmi [options] sdr type [list|<sensor type name>]
@@ -167,6 +168,7 @@ async fn run_cli() -> Int32 {
         (Identify(argument), _) => exit_code = run_identify(client, argument)
         (SdrInfo, _) =>
           @stdio.stdout.write(sdr_info_text(client.sdr_repository_info()))
+        (SdrAllocation, _) => run_sdr_allocation(client)
         (SdrType(name), _) =>
           exit_code = run_sdr_type(client, name, csv=options.csv)
         (SdrEntity(selector), _) =>

@@ -644,3 +644,28 @@ fn sdr_info_text(info : @ipmi.SdrRepositoryInfo) -> Bytes raise {
     "SDR Repository Alloc info supported : \{yes_no((info.operations & 1) != 0)}\n",
   )
 }
+
+///|
+async fn run_sdr_allocation(client : @ipmi.Client) -> Unit {
+  let result = @async.with_timeout(10000, async fn() {
+    client.sdr_repository_allocation()
+  })
+  let output = match result {
+    None => "SDR repository allocation information not advertised\n"
+    Some(info) => {
+      let show = fn(v : Int32?) {
+        match v {
+          Some(n) => n.to_string()
+          None => "unspecified"
+        }
+      }
+      "SDR repository allocation\n" +
+      "  Possible allocation units : \{show(info.possible_units)}\n" +
+      "  Allocation unit bytes     : \{show(info.unit_bytes)}\n" +
+      "  Free allocation units     : \{info.free_units}\n" +
+      "  Largest free block units  : \{info.largest_free_units}\n" +
+      "  Maximum record units      : \{info.max_record_units}\n"
+    }
+  }
+  @stdio.stdout.write(output)
+}

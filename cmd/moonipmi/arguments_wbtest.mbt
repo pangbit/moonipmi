@@ -491,6 +491,18 @@ test "CLI parses read-only SDR thresholds without accepting changes" {
 }
 
 ///|
+test "CLI parses read-only SDR allocation without arguments" {
+  let prefix = ["-E", "-Hfixture.invalid", "-Ufixture"]
+  guard invocation(prefix + ["sdr", "allocation"]) is Read(_, SdrAllocation) else {
+    fail("expected SDR allocation")
+  }
+  for args in [["sdr", "allocation", "1"], ["sdr", "set-allocation", "1"]] {
+    let result = Ok(invocation(prefix + args)) catch { e => Err(e) }
+    guard result is Err(_) else { fail("invalid allocation invocation accepted") }
+  }
+}
+
+///|
 test "CLI parses local SDR captures without BMC options" {
   guard invocation(["-c", "sdr", "readraw", "some sdr.bin"])
     is ReadSdrCapture(path, csv=true) else {

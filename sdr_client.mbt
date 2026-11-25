@@ -56,6 +56,52 @@ pub async fn Client::sdr_repository_info(self : Client) -> SdrRepositoryInfo {
 }
 
 ///|
+/// Allocation units are separate from the count, byte size and free space
+/// reported by the basic repository info. Unspecified fields remain absent.
+#derive(Eq, @debug.Debug)
+pub struct SdrAllocationInfo {
+  possible_units : Int32?
+  unit_bytes : Int32?
+  free_units : Int32
+  largest_free_units : Int32
+  max_record_units : Int32
+}
+
+///|
+pub extend SdrAllocationInfo with Eq::{equal, not_equal}
+
+///|
+pub extend SdrAllocationInfo with @debug.Debug::{to_repr}
+
+///|
+pub fn Response::sdr_allocation_info(self : Response) -> SdrAllocationInfo raise ProtocolError {
+  let data = command_data(self, "Get SDR Repository Allocation Info")
+  guard data.length() == 9 else {
+    raise invalid("Get SDR Repository Allocation Info payload must contain 9 bytes")
+  }
+  let units = u16(data, 0)
+  let size = u16(data, 2)
+  {
+    possible_units: if units == 0 { None } else { Some(units) },
+    unit_bytes: if size == 0 { None } else { Some(size) },
+    free_units: u16(data, 4),
+    largest_free_units: u16(data, 6),
+    max_record_units: data[8].to_int(),
+  }
+}
+
+///|
+/// Query allocation information only when base repository info advertises it.
+pub async fn Client::sdr_repository_allocation(self : Client) -> SdrAllocationInfo? {
+  let info = self.sdr_repository_info()
+  if (info.operations & 1) == 0 {
+    None
+  } else {
+    Some(self.exchange(0x0a, 0x21, b"").sdr_allocation_info())
+  }
+}
+
+///|
 fn sdr_request(
   reservation : Int32,
   id : Int32,

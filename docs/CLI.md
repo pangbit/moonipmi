@@ -77,6 +77,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `chassis poh` | Reference single-precision POH text; exact SDK counter retained / 参考单精度通电计数文本，SDK 仍保留精确计数 |
 | `chassis identify [interval|force]` | Default 15s, timed/off and force via `00/04`, including force warning and reference help/exit behavior / 默认 15 秒、定时关闭及强制识别，保留 force 警告和参考帮助/退出行为 |
 | `sdr info` | One repository-info read; complete reference fields, free-space sentinels, operation flags and timestamps / 单次仓库信息读取，输出完整参考字段、空间特殊值、操作位和时间 |
+| `sdr allocation` | Separate optional allocation info; one additional Get only when advertised, real zero distinct from unspecified / 单独查看分配信息，声明支持才追加一次 Get，区分零与未指定 |
 | `sdr list [all]` | Complete validated traversal, then CSV for local unshared Full/Compact sensors with supported fixed formulas; no partial output or empty-repository rebuild / 完整验证遍历后输出本地非共享 Full/Compact 传感器的 CSV，支持固定换算，不输出部分结果或重建空仓库 |
 | `sdr list full` / `sdr list compact` | Read only the selected sensor type in repository order and display the reference short table or `-c` CSV / 按仓库顺序仅读取选定类型的传感器并输出参考简表或 `-c` CSV |
 | `sdr elist [full\|compact]` | Extended Full/Compact table with sensor number, status, entity and readings or events, or `-c` CSV / 显示编号、状态、实体和读数或事件的 Full/Compact 扩展表，支持 `-c` CSV |

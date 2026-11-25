@@ -232,6 +232,17 @@ There is no setter, measurement or conversion in this view. SDK:
 `sdr thresholds <name>` 根据声明来源读取一个本地 Full 阈值传感器；
 固定值从 SDR 中取，可读值只发一次 Get，按对应掩码区分缺项与零值。不会设置、测量或换算。
 
+`sdr allocation` reads the basic repository flags first. If supported, it
+reads optional allocation information via `0A/21` without loading records
+or reserving the repository. Counts are reported in allocation units, with
+unspecified total units or unit size distinct from zero free units.
+`sdr info` is unchanged and still only reads basic information. SDK:
+`Client::sdr_repository_allocation()`; synthetic CLI:
+`python3 tools/sdr_allocation_check.py`.
+
+`sdr allocation` 先读取仓库基本信息，仅在声明支持时读分配信息，不查询记录、不预留仓库。
+总单位数或单位大小未指定，不等同于剩余单位为零。普通 `sdr info` 行为不变。
+
 ## Restricted SDR and sensor CLI / 受限 SDR 与传感器 CLI
 
 `cmd/moonipmi` supports `sdr info`, `sdr list [all|full|compact|event]`,
