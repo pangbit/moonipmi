@@ -35,6 +35,7 @@ priv enum FruImageView {
   InventoryFields
   PowerSupplies
   PowerInput
+  PowerSignals
   DcRails
   RailVoltage
   SystemGuid
@@ -343,9 +344,10 @@ fn invocation(args : Array[String]) -> Invocation raise {
     return CompareSdrCaptures(command[2], command[3])
   }
   if command.length() >= 2 && command[0] == "fru" && command[1] == "decode" {
+    let usage = "expected fru decode <file> [inventory|power|input|power-signals|rails|rail-voltage|system-guid|compatibility]"
     guard (command.length() == 3 || command.length() == 4) &&
       !command[2].is_empty() else {
-      raise CliError("expected fru decode <file> [inventory|power|input|rails|rail-voltage|system-guid|compatibility]")
+      raise CliError(usage)
     }
     guard !remote_options && !csv else {
       raise CliError("fru decode accepts no BMC or CSV options")
@@ -354,12 +356,12 @@ fn invocation(args : Array[String]) -> Invocation raise {
       None | Some("inventory") => InventoryFields
       Some("power") => PowerSupplies
       Some("input") => PowerInput
+      Some("power-signals") => PowerSignals
       Some("rails") => DcRails
       Some("rail-voltage") => RailVoltage
       Some("system-guid") => SystemGuid
       Some("compatibility") => Compatibility
-      Some(_) =>
-        raise CliError("expected fru decode <file> [inventory|power|input|rails|rail-voltage]")
+      Some(_) => raise CliError(usage)
     }
     return ReadFruImage(command[2], view)
   }

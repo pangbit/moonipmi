@@ -833,6 +833,10 @@ test "CLI parses local FRU images without BMC options" {
     is ReadFruImage(_, PowerInput) else {
     fail("expected local FRU power input information")
   }
+  guard invocation(["fru", "decode", "image.bin", "power-signals"])
+    is ReadFruImage(_, PowerSignals) else {
+    fail("expected local FRU power signal declarations")
+  }
   guard invocation(["fru", "decode", "image.bin", "rail-voltage"])
     is ReadFruImage(_, RailVoltage) else {
     fail("expected local FRU rail voltage fields")
@@ -852,6 +856,7 @@ test "CLI parses local FRU images without BMC options" {
       ["-c", "fru", "decode", "x"],
       ["-Hfixture.invalid", "fru", "decode", "x"],
       ["-Hfixture.invalid", "fru", "decode", "x", "system-guid"],
+      ["-Hfixture.invalid", "fru", "decode", "x", "power-signals"],
     ] {
     let result = Ok(invocation(args)) catch { error => Err(error) }
     guard result is Err(_) else {

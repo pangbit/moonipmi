@@ -109,6 +109,18 @@ measured values, safety limits for actual equipment, or power controls.
 `fru decode <file> input` 离线显示电源输入规格，保留带符号的原始电压端点、可选第二范围、
 频率或声明的直流输入、浪涌及掉电容限。仅为镜像里的标称信息，不代表实际测量、电气安全建议或控制。
 
+`fru decode <file> power-signals` reports the Power Supply Information
+declarations in FRU §18.1.12 and §18.1.15. It distinguishes an unadvertised
+predictive failure pin, a declared digital failure polarity, and an advertised
+tachometer's pulses per rotation and lower threshold in rotations per second.
+Autoswitch and power factor correction are advertised flags. The two raw
+bytes stay visible even where the threshold is inapplicable. The command
+neither reads current signals nor establishes equipment compatibility.
+SDK: `FruInventory::power_signals()`.
+
+`fru decode <file> power-signals` 区分未声明预测故障信号、数字引脚故障极性及转速计参数，
+同时报告自动切换和功率因数校正的声明。原字节仍可查看；不读取实时信号或判断电气兼容。
+
 `fru decode <file> rail-voltage` shows the three signed stored voltage
 fields for DC Output, DC Load, and their extended variants (§18.2–18.3).
 It distinguishes the named Output extrema from the Load minimum/maximum

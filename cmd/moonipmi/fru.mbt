@@ -278,6 +278,43 @@ fn fru_power_input_text(specs : Array[@ipmi.FruPowerInput]) -> Bytes {
 }
 
 ///|
+fn fru_power_signal_text(signals : Array[@ipmi.FruPowerSignal]) -> Bytes {
+  guard !signals.is_empty() else {
+    return b"FRU image: no Power Supply Information records\n"
+  }
+  let output : Array[String] = []
+  for i, signal in signals {
+    let mode = match signal.mode() {
+      PowerSignalNotAdvertised => "not advertised"
+      PowerSignalDigital(fails_when_asserted~) =>
+        if fails_when_asserted {
+          "digital, asserted indicates failure"
+        } else {
+          "digital, deasserted indicates failure"
+        }
+      PowerSignalTachometer(pulses_per_rotation~, lower_threshold_rps~) => {
+        let pulses = if pulses_per_rotation == 1 {
+          "1 pulse"
+        } else {
+          "\{pulses_per_rotation} pulses"
+        }
+        "tachometer, \{pulses}/rotation, lower threshold \{lower_threshold_rps} rotations/s"
+      }
+    }
+    let flags = signal.flags_raw.to_hex()
+    let threshold = signal.threshold_raw.to_hex()
+    output.append([
+      "FRU image Power Supply Signals #\{i + 1} (recorded)",
+      "  Predictive failure      : \{mode}",
+      "  Autoswitch              : \{if signal.autoswitch_advertised() { "advertised" } else { "not advertised" }}",
+      "  Power factor correction : \{if signal.power_factor_correction_advertised() { "advertised" } else { "not advertised" }}",
+      "  Raw flags/threshold     : 0x\{flags} / 0x\{threshold}",
+    ])
+  }
+  @utf8.encode(output.join("\n") + "\n")
+}
+
+///|
 async fn run_fru_decode(path : String, view : FruImageView) -> Unit {
   let raw = read_local_capture(path, 65535L, "FRU image")
   let inventory = @ipmi.decode_fru_inventory(raw)
@@ -292,6 +329,7 @@ async fn run_fru_decode(path : String, view : FruImageView) -> Unit {
     }
     PowerSupplies => fru_power_text("FRU image", inventory.power_supplies())
     PowerInput => fru_power_input_text(inventory.power_input_specs())
+    PowerSignals => fru_power_signal_text(inventory.power_signals())
     DcRails => fru_rail_text("FRU image", inventory.power_rails())
     RailVoltage => fru_rail_voltage_text(inventory.rail_voltage_specs())
     SystemGuid => fru_system_guid_text(inventory.recorded_system_guids())

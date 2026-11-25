@@ -33,6 +33,14 @@ def main():
     replacement = bytes.fromhex(snapshots["replacement"]["fru_image"])
     ratings = image(record(0, payload(750, 900, 0xa352, True), False),
                     record(9, rail(2, -1200, 20, 30, 200), True))
+    def signal_record(flags, threshold, last=False):
+        data = bytearray(payload(750, 900, 0xa352, True))
+        data[17], data[23] = flags, threshold
+        return record(0, data, last)
+
+    signals = image(signal_record(0x96, 0xfe), record(0xc0, b"\x11\xff", False),
+                    signal_record(0x01, 0), signal_record(0x11, 0),
+                    signal_record(0x13, 0xff), signal_record(0x05, 1, True))
 
     with tempfile.TemporaryDirectory(prefix="moonipmi-fru-file-") as tmp:
         tmp = Path(tmp)
@@ -70,6 +78,25 @@ def main():
         absent = run(data)
         require((absent.returncode, absent.stderr, absent.stdout) ==
                 (0, "", "FRU image: no formatted chassis, board or product fields\n"), absent)
+        signal_path = make("power signals.bin", signals)
+        signal_out = run(signal_path, "power-signals")
+        rows = []
+        for i, mode, autoswitch, pfc, raw in (
+            (1, "not advertised", "advertised", "advertised", "0x96 / 0xfe"),
+            (2, "digital, asserted indicates failure", "not advertised", "not advertised", "0x01 / 0x00"),
+            (3, "digital, deasserted indicates failure", "not advertised", "not advertised", "0x11 / 0x00"),
+            (4, "tachometer, 2 pulses/rotation, lower threshold 255 rotations/s",
+             "not advertised", "advertised", "0x13 / 0xff"),
+            (5, "tachometer, 1 pulse/rotation, lower threshold 1 rotations/s",
+             "advertised", "not advertised", "0x05 / 0x01"),
+        ):
+            rows.extend((f"FRU image Power Supply Signals #{i} (recorded)",
+                         f"  Predictive failure      : {mode}", f"  Autoswitch              : {autoswitch}",
+                         f"  Power factor correction : {pfc}", f"  Raw flags/threshold     : {raw}"))
+        require((signal_out.returncode, signal_out.stderr, signal_out.stdout.splitlines()) == (0, "", rows), signal_out)
+        no_signal = run(old_path, "power-signals")
+        require((no_signal.returncode, no_signal.stderr, no_signal.stdout) ==
+                (0, "", "FRU image: no Power Supply Information records\n"), no_signal)
         guid = bytes.fromhex("33221100554477668899aabbccddeeff")
         usable = record(3, b"\x07" + guid, False)
         guid_image = image(usable, record(3, b"\x01https://not-a-target.invalid", False),
@@ -152,13 +179,17 @@ def main():
              ("system-guid",), (), "missing FRU Management Access subrecord type"),
             (make("truncated-compatibility.bin", image(declared, record(5, b"\x00" * 6, True))),
              ("compatibility",), (), "FRU compatibility record must contain at least 7 bytes"),
+            (make("truncated-signal.bin", image(signal_record(0x11, 1), record(0, bytes(23), True))),
+             ("power-signals",), (), "invalid FRU Power Supply Information record length"),
+            (signal_path, ("power-signals",), ("-Hfixture.invalid",), "fru decode accepts no BMC or CSV options"),
             (invalid_text, ("inventory",), (), "unsupported FRU field encoding"),
         ):
             got = run(path, *views, options=options)
             require(got.returncode == 1 and not got.stdout and error in got.stderr, got)
         assert old_path.read_bytes() == original and new_path.read_bytes() == replacement and data.read_bytes() == ratings
         assert guid_path.read_bytes() == guid_image and compatibility_path.read_bytes() == compatibility
-    print("Passed 25 native FRU file cases; no credentials, device, or input file modifications.")
+        assert signal_path.read_bytes() == signals
+    print("Passed 29 native FRU file cases; no credentials, device, or input file modifications.")
 
 
 if __name__ == "__main__":
