@@ -109,6 +109,20 @@ or support for OEM factors. SDK: `SavedSensorReading::with_saved_factors()`.
 不查询动态/OEM 因子。标准 `0x70` 可以显式再提供一对已保存的因子报文，要求传感器号与原始样本完全一致；
 不跟随下一样本字段。不可用、停扫、未给状态和已保存的状态位分开报告。
 
+`sdr decode-thresholds <record-file> <request-file> <reply-file>` checks
+one saved logical Get Sensor Thresholds reply against the stated local
+Full or unshared Compact threshold SDR (IPMI §35.9). Its input files follow
+the same logical-message rules as `decode-reading`. Each reported
+threshold is determined by the reply mask, not by the SDR access
+declaration. A returned zero can be a value; an unreported position
+remains unavailable and its uninterpreted byte is shown. Even if a reply
+and a fixed/no-access SDR appear inconsistent, the fields stay independent.
+There is no conversion, fallback, configuration change, provenance or
+measurement. SDK: `decode_saved_sensor_thresholds(record, request, reply)`.
+
+`sdr decode-thresholds` 核对显式本地 SDR 与已存整条阈值请求响应。以回复掩码判断各值是否
+报告，区分报告零和未报告；SDR 的读取声明单独显示，不因一侧缺失用另一侧填值。不访问或修改设备。
+
 `sdr compare-captures <before-file> <after-file>` compares two independent
 saved captures without a session. It pairs identical complete binary rows
 one-for-one, regardless of their order, and keeps every surplus duplicate

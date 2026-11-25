@@ -1,7 +1,6 @@
 ///|
-async fn run_sdr_threshold_metadata(path : String) -> Unit {
-  let stored = read_local_capture(path, 1064960L, "SDR capture")
-  let levels : Array[(@ipmi.SdrThresholdLevel, String)] = [
+fn sdr_threshold_levels() -> Array[(@ipmi.SdrThresholdLevel, String)] {
+  [
     (LowerNoncritical, "Lower noncritical"),
     (LowerCritical, "Lower critical"),
     (LowerNonrecoverable, "Lower nonrecoverable"),
@@ -9,16 +8,27 @@ async fn run_sdr_threshold_metadata(path : String) -> Unit {
     (UpperCritical, "Upper critical"),
     (UpperNonrecoverable, "Upper nonrecoverable"),
   ]
+}
+
+///|
+fn sdr_threshold_access_label(access : @ipmi.SdrThresholdAccess) -> String {
+  match access {
+    NoAccess => "none"
+    Readable => "readable"
+    ReadableSettable => "readable and settable"
+    FixedUnreadable => "fixed, not readable by command"
+  }
+}
+
+///|
+async fn run_sdr_threshold_metadata(path : String) -> Unit {
+  let stored = read_local_capture(path, 1064960L, "SDR capture")
+  let levels = sdr_threshold_levels()
   let lines : Array[String] = []
   for index, record in @ipmi.decode_sdr_capture(stored) {
     guard record.stored_threshold_declarations() is Some(data) else { continue }
     let record_id = sensor_hex(record.record_id, 4)
-    let access = match data.access {
-      NoAccess => "none"
-      Readable => "readable"
-      ReadableSettable => "readable and settable"
-      FixedUnreadable => "fixed, not readable by command"
-    }
+    let access = sdr_threshold_access_label(data.access)
     let control = match data.event_control() {
       PerThresholdEvent => "per event"
       EntireSensorOnly => "entire sensor only"

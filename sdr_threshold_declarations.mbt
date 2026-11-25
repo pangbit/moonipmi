@@ -16,6 +16,16 @@ pub extend SdrThresholdAccess with Eq::{equal, not_equal}
 pub extend SdrThresholdAccess with @debug.Debug::{to_repr}
 
 ///|
+fn stored_threshold_access(capabilities : Byte) -> SdrThresholdAccess {
+  match (capabilities >> 2) & 3 {
+    0 => NoAccess
+    1 => Readable
+    2 => ReadableSettable
+    _ => FixedUnreadable
+  }
+}
+
+///|
 #derive(Eq, @debug.Debug)
 pub(all) enum SdrThresholdLevel {
   LowerNoncritical
@@ -189,14 +199,8 @@ pub fn SdrRecord::stored_threshold_declarations(
     return None
   }
   let d = self.data
-  let access = match (d[6] >> 2) & 3 {
-    0 => NoAccess
-    1 => Readable
-    2 => ReadableSettable
-    _ => FixedUnreadable
-  }
   Some({
-    access,
+    access: stored_threshold_access(d[6]),
     initialization_raw: d[5],
     capabilities_raw: d[6],
     assertion_mask_raw: u16(d, 9),

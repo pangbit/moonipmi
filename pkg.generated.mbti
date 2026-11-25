@@ -49,6 +49,8 @@ pub fn decode_saved_self_test(Bytes, Bytes) -> SelfTestResult raise ProtocolErro
 
 pub fn decode_saved_sensor_reading(Bytes, Bytes, Bytes) -> SavedSensorReading raise ProtocolError
 
+pub fn decode_saved_sensor_thresholds(Bytes, Bytes, Bytes) -> SavedSensorThresholds raise ProtocolError
+
 pub fn decode_saved_ssif_sdr_record(Bytes, Bytes) -> SavedSdrRepositoryRecord raise ProtocolError
 
 pub fn decode_sdr_capture(Bytes, max_records? : Int32) -> Array[SdrRecord] raise ProtocolError
@@ -1665,6 +1667,18 @@ pub fn SavedSensorReading::to_repr(Self) -> @debug.Repr
 pub fn SavedSensorReading::with_saved_factors(Self, Bytes, Bytes) -> SavedSensorDynamicValue raise ProtocolError
 
 #derive(Eq, @debug.Debug)
+pub struct SavedSensorThresholds {
+  record_id : Int32
+  sensor_number : Byte
+  declared_access : SdrThresholdAccess
+  capabilities_raw : Byte
+  reported : SensorThresholds
+}
+pub fn SavedSensorThresholds::equal(Self, Self) -> Bool
+pub fn SavedSensorThresholds::not_equal(Self, Self) -> Bool
+pub fn SavedSensorThresholds::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
 pub struct SavedSmicFlags {
   raw : Byte
   receive_data_ready : Bool
@@ -2536,6 +2550,7 @@ pub struct SensorThresholds {
 }
 pub fn SensorThresholds::equal(Self, Self) -> Bool
 pub fn SensorThresholds::not_equal(Self, Self) -> Bool
+pub fn SensorThresholds::reported_raw(Self, SdrThresholdLevel) -> Byte?
 pub fn SensorThresholds::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)

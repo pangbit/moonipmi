@@ -256,8 +256,8 @@ def main():
                 body[18:25] = bytes([linearization, 2, 0, 1, 0, 0, 0])
             return framed(number, 2 if is_compact else 1, body)
 
-        def run_reading(record, request, reply, *options, factors=()):
-            return subprocess.run([str(cli), *options, "sdr", "decode-reading", str(record), str(request), str(reply),
+        def run_reading(record, request, reply, *options, factors=(), view="decode-reading"):
+            return subprocess.run([str(cli), *options, "sdr", view, str(record), str(request), str(reply),
                                    *(str(path) for path in factors)],
                                   env={"PATH": os.environ["PATH"], "LC_ALL": "C", "TZ": "UTC"},
                                   capture_output=True, text=True, encoding="utf-8", timeout=10)
@@ -343,6 +343,41 @@ def main():
             result = run_reading(record, reading_request, reply, factors=factors)
             require(result.returncode == 1 and not result.stdout and message in result.stderr, result)
         assert factors_request.read_bytes().hex() == "10233414" and factors_reply.read_bytes().hex() == factor_raw
+
+        def sensor_threshold_record(number, capability, compact=False):
+            row = bytearray(reading_record(number, is_compact=compact))
+            row[11] = capability
+            return bytes(row)
+
+        fixed_declaration = make("fixed threshold declaration.bin", sensor_threshold_record(0x400, 0x0c))
+        none_declaration = make("compact threshold declaration.bin", sensor_threshold_record(0x401, 0, True))
+        threshold_query = make("Get Sensor Thresholds request.bin", bytes.fromhex("102734"))
+        mixed_response = make("saved threshold report.bin", bytes.fromhex("142700c50010203040ff"))
+        result = run_reading(fixed_declaration, threshold_query, mixed_response, view="decode-thresholds")
+        require((result.returncode, result.stderr, result.stdout.splitlines()) == (0, "", [
+            "Saved Get Sensor Thresholds (matching fields, not live settings or verified origin)",
+            "  SDR record ID: 0x0400", "  Sensor number: 0x34",
+            "  SDR declared access: fixed, not readable by command (raw 0x0c)",
+            "  Reply readable mask (raw): 0xc5",
+            "  Lower noncritical: 0x00 (reported)", "  Lower critical: not reported (raw 0x10)",
+            "  Lower nonrecoverable: 0x20 (reported)", "  Upper noncritical: not reported (raw 0x30)",
+            "  Upper critical: not reported (raw 0x40)", "  Upper nonrecoverable: not reported (raw 0xff)",
+        ]), result)
+        no_response_values = make("saved no readable values.bin", bytes.fromhex("142700c00010203040ff"))
+        no_values = run_reading(none_declaration, threshold_query, no_response_values, view="decode-thresholds")
+        require((no_values.returncode, no_values.stderr) == (0, "") and
+                "SDR declared access: none (raw 0x00)" in no_values.stdout and
+                no_values.stdout.count("not reported (raw") == 6, no_values)
+        for query, response, options, expected in (
+            (make("Get Sensor Thresholds selector mismatch.bin", bytes.fromhex("102735")), mixed_response, (), "number does not match"),
+            (threshold_query, make("wrong threshold response header.bin", bytes.fromhex("142d00")), (), "reply header does not match"),
+            (threshold_query, make("threshold rejected.bin", bytes.fromhex("1427c1")), (), "Get Sensor Thresholds failed (completion code 193)"),
+            (threshold_query, make("short threshold settings.bin", bytes.fromhex("142700c5001020")), (), "payload must contain 7 bytes"),
+            (threshold_query, mixed_response, ("-c",), "accepts no BMC or CSV options"),
+        ):
+            result = run_reading(fixed_declaration, query, response, *options, view="decode-thresholds")
+            require(result.returncode == 1 and not result.stdout and expected in result.stderr, result)
+        assert mixed_response.read_bytes().hex() == "142700c50010203040ff"
 
         def pair(reservation, selector, offset, count, reply):
             return struct.pack("<HHBBH", reservation, selector, offset, count, len(reply)) + reply
@@ -488,7 +523,7 @@ def main():
         assert dump.read_bytes() == total and names_file.read_bytes() == b"".join(named_rows)
         assert oem_file.read_bytes() == b"".join(oems) and legacy_file.read_bytes() == legacy
         assert fixed_file.read_bytes() == b"".join(fixed_names)
-    print("Passed 83 native SDR file cases; no credentials, live sensor reads, or input changes.")
+    print("Passed 90 native SDR file cases; no credentials, live sensor reads, or input changes.")
 
 
 if __name__ == "__main__":
