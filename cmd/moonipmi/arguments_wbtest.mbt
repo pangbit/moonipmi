@@ -951,6 +951,23 @@ test "CLI only reads host message flags from a local payload file" {
 }
 
 ///|
+test "CLI only decodes a saved host event buffer record" {
+  let command = ["host", "decode-event-buffer"]
+  guard invocation(command + ["some buffered event.bin"])
+    is ReadHostEventBuffer("some buffered event.bin") else {
+    fail("expected one saved event record")
+  }
+  for args in [
+    command, command + [""], command + ["x", "clear"],
+    ["-E"] + command + ["x"], ["-c"] + command + ["x"],
+    ["host", "read-event-buffer"],
+  ] {
+    let result = Ok(invocation(args)) catch { e => Err(e) }
+    guard result is Err(_) else { fail("unexpected host event buffer invocation") }
+  }
+}
+
+///|
 test "CLI parses local SEL captures without BMC options" {
   guard invocation(["-c", "sel", "readraw", "some log.bin"])
     is ReadSelCapture(path, csv=true) else {

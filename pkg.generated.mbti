@@ -17,6 +17,8 @@ pub fn decode_fru_inventory(Bytes) -> FruInventory raise ProtocolError
 
 pub fn decode_handshake(Bytes) -> HandshakePacket raise ProtocolError
 
+pub fn decode_host_buffered_event(Bytes) -> HostBufferedEvent raise ProtocolError
+
 pub fn decode_host_interface_capabilities(HostInterfaceKind, Bytes) -> HostInterfaceCapabilities raise ProtocolError
 
 pub fn decode_host_message_flags(Bytes) -> HostMessageFlags raise ProtocolError
@@ -735,6 +737,15 @@ pub fn HandshakePacket::not_equal(Self, Self) -> Bool
 pub fn HandshakePacket::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
+pub struct HostBufferedEvent {
+  record : SelRecord
+}
+pub fn HostBufferedEvent::equal(Self, Self) -> Bool
+pub fn HostBufferedEvent::not_equal(Self, Self) -> Bool
+pub fn HostBufferedEvent::reported_sel_id(Self) -> Int32?
+pub fn HostBufferedEvent::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
 pub struct HostInterfaceCapabilities {
   kind : HostInterfaceKind
   detail : HostInterfaceDetail
@@ -1207,6 +1218,7 @@ pub fn Response::device_sdr_record(Self, Int32) -> DeviceSdrRecord raise Protoco
 pub fn Response::equal(Self, Self) -> Bool
 pub fn Response::fru_info(Self) -> FruInfo raise ProtocolError
 pub fn Response::global_enables(Self) -> GlobalEnables raise ProtocolError
+pub fn Response::host_buffered_event(Self) -> HostBufferedEvent? raise ProtocolError
 pub fn Response::host_interface_capabilities(Self, HostInterfaceKind) -> HostInterfaceCapabilities raise ProtocolError
 pub fn Response::host_message_flags(Self) -> HostMessageFlags raise ProtocolError
 pub fn Response::lan_alert_address(Self) -> LanAlertAddress raise ProtocolError

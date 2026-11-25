@@ -39,6 +39,21 @@ or `Response::host_message_flags()` for an already obtained response.
 `moonipmi host decode-message-flags <file>` 仅解码已保存的一字节标志，分别显示消息可用、事件缓冲满和
 看门狗预超时；保留厂商和保留位，不把历史状态当成当前队列内容，不读取、消费或清除队列。
 
+## Saved event buffer record / 已保存的事件缓冲记录
+
+`moonipmi host decode-event-buffer <file>` decodes one previously saved
+16-byte successful payload in SEL record format (Table 22-11). A raw ID of
+`0xFFFF` can be a dummy when logging was unavailable; `0x0000` is reserved
+too. Neither becomes an SEL entry ID. A nonreserved ID is only the reported
+value, not a check of any repository or proof of identity. The command does
+not retrieve an event from a controller or clear the buffer. SDK:
+`decode_host_buffered_event(bytes)` or `Response::host_buffered_event()`.
+The latter distinguishes the specified empty completion from other failures.
+
+`moonipmi host decode-event-buffer <file>` 只解码一条已保存的 16 字节事件缓冲记录。
+FFFFh 占位和 0000h 保留值都不当成已保存 SEL 的记录号；其他值也只是报告，不查询仓库、
+不确认事件归属，不读取或清除设备缓冲。
+
 Synthetic native CLI check / 合成原生命令检查：
 
 ```sh

@@ -17,7 +17,12 @@ def main():
 
         def run(kind, data, *options):
             fixture.write_bytes(data)
-            action = ("host", "decode-message-flags") if kind is None else (*command, kind)
+            if kind is None:
+                action = ("host", "decode-message-flags")
+            elif kind == "event-buffer":
+                action = ("host", "decode-event-buffer")
+            else:
+                action = (*command, kind)
             result = subprocess.run([str(cli), *options, *action, str(fixture)],
                                     env={"PATH": os.environ["PATH"], "LC_ALL": "C", "TZ": "UTC"},
                                     capture_output=True, text=True, timeout=8)
@@ -73,8 +78,30 @@ def main():
             result = run(None, raw, *options)
             if result.returncode != 1 or result.stdout or message not in result.stderr:
                 raise SystemExit(str(result))
+        event = b"\x02\x00\x00\x00\x20\x20\x00\x04\x25\x31\x6f\x00\xff\xff"
+        for prefix, label in (
+            (b"\xff\xff", "not established (reserved raw record ID)"),
+            (b"\x00\x00", "not established (reserved raw record ID)"),
+            (b"\xfe\xff", "0xfffe (reported, not verified)"),
+        ):
+            raw = prefix + event
+            result = run("event-buffer", raw)
+            if (result.returncode or result.stderr or
+                    "Saved host event buffer record (no queue was read)" not in result.stdout or
+                    f"Reported SEL ID  : {label}\n" not in result.stdout or raw.hex() not in result.stdout or
+                    "Description      : Present" not in result.stdout or "Product Serial" in result.stdout):
+                raise SystemExit(str(result))
+        for raw, message, options in (
+            (event, "SEL record must contain 16 bytes", ()),
+            (b"\0" * 17, "host event buffer payload exceeds the 16-byte limit", ()),
+            (b"\xff\xff" + event, "host decode-event-buffer accepts no BMC or CSV options", ("-E",)),
+        ):
+            result = run("event-buffer", raw, *options)
+            if result.returncode != 1 or result.stdout or message not in result.stderr:
+                raise SystemExit(str(result))
     print("Passed 10 native host capability file cases; no host interface or network was opened.")
     print("Passed 6 native host message flags file cases; no queue was read or changed.")
+    print("Passed 6 native saved host event buffer cases; no log or queue was contacted.")
 
 
 if __name__ == "__main__":

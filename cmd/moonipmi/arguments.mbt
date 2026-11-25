@@ -25,6 +25,7 @@ enum Invocation {
   CompareFruIdentity(String, String)
   ReadHostCapabilities(@ipmi.HostInterfaceKind, String)
   ReadHostMessageFlags(String)
+  ReadHostEventBuffer(String)
   Read(Options, ReadCommand)
 }
 
@@ -287,6 +288,15 @@ fn invocation(args : Array[String]) -> Invocation raise {
       raise CliError("host decode-message-flags accepts no BMC or CSV options")
     }
     return ReadHostMessageFlags(command[2])
+  }
+  if command.length() >= 2 && command[0] == "host" && command[1] == "decode-event-buffer" {
+    guard command.length() == 3 && !command[2].is_empty() else {
+      raise CliError("expected host decode-event-buffer <file>")
+    }
+    guard !remote_options && !csv else {
+      raise CliError("host decode-event-buffer accepts no BMC or CSV options")
+    }
+    return ReadHostEventBuffer(command[2])
   }
   if command.length() >= 2 &&
     (command[0] == "sel" || command[0] == "sdr") &&
