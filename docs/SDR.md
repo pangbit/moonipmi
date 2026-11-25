@@ -296,6 +296,19 @@ fallback or snapshot consistency is implied. SDK:
 
 ## Restricted SDR and sensor CLI / 受限 SDR 与传感器 CLI
 
+`SdrSensor::entity_presence(reading)` classifies an already obtained
+generic Availability (`0x08`) or sensor-specific Entity Presence
+(`0x25/0x6F`) reading. Their present/absent bits have opposite order.
+Unavailable, scanning disabled, missing status, zero, conflicting bits,
+and bits outside the known layout are distinct from explicitly absent.
+The sensor-specific “entity disabled” bit is also retained independently.
+No new reading or asset lookup is performed. Enabled/disabled-only
+readings (`0x09`) are not classified as presence.
+
+`SdrSensor::entity_presence(reading)` 仅分类已取得的两种标准在位读数，正确区分两种相反的
+在位/缺席位序。读数不可用、停扫、缺失状态、零掩码、互相冲突或未知的位不等同于空槽；
+实体禁用也独立保留。不额外读取或查询资产，不把单独的启用/禁用码当作在位证据。
+
 `SdrRecord::fru_locator()` decodes stored type `0x11` FRU Device Locator data
 (IPMI v2.0 §43.8). It distinguishes a logical ID from a physical address,
 keeps unreadable names raw, and does not turn addresses into requests.

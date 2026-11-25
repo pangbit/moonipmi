@@ -57,9 +57,9 @@ async fn read_capture(path : String) -> InventoryRow {
   let reading = @ipmi.ReadCommand::GetSensorReading(sensor.number)
     .decode(reply, 0)
     .sensor_reading()
-  let presence = match sensor.state(reading) {
-    Discrete(1) => sensor.discrete_state_name(0)
-    Discrete(2) => sensor.discrete_state_name(1)
+  let presence = match sensor.entity_presence(reading) {
+    Some(Present) => Some("Present")
+    Some(Absent) => Some("Absent")
     _ => None
   }
   let fru_status = @fs.read_file(path + "/fru-status.bin").binary()
