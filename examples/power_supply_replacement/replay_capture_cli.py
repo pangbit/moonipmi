@@ -151,6 +151,26 @@ def main():
                 [f"0x{int.from_bytes(r[:2], 'little'):04x},0x{r[3]:02x},{r[5:].hex()}" for r in groups],
                 "group annotations altered raw CSV")
 
+        controllers = (
+            framed_sdr(30, 0x12, bytes.fromhex("23a3e59f101112078255c4") + b"BMC2"),
+            framed_sdr(31, 0x12, bytes.fromhex("20000000000000000000c280ff")),
+            framed_sdr(32, 0x12, bytes.fromhex("20000080000000000000c4") + b"BMC"),
+        )
+        controllers_file = base / "controller locator bins.bin"
+        controllers_file.write_bytes(b"".join(controllers))
+        view = run("sdr", "readraw", controllers_file)
+        require(required_rows(view, "MC Locator Address Byte") == ["0x23", "0x20"] and
+                required_rows(view, "MC Locator Channel") == ["3 (raw 0xa3)", "0 (raw 0x00)"] and
+                required_rows(view, "MC Locator Entity") == ["7.2 (logical)", "unspecified"] and
+                required_rows(view, "MC Power/Init Flags") == ["0xe5", "0x00"] and
+                required_rows(view, "MC Declared Capabilities") ==
+                ["sensor device, SDR access, SEL device, FRU inventory, IPMB event receiver, chassis device",
+                 "none declared"] and required_rows(view, "Stored Name") == ["BMC2"],
+                "controller locator lost raw address, invented a name, or inferred a malformed record")
+        require(run("-c", "sdr", "readraw", controllers_file).splitlines() ==
+                [f"0x{int.from_bytes(r[:2], 'little'):04x},0x12,{r[5:].hex()}" for r in controllers],
+                "controller locator view altered raw CSV")
+
         before_log = base / "before log.bin"
         after_log = base / "after log.bin"
         a = bytes.fromhex(sel_snapshots["original"][0])
@@ -228,6 +248,7 @@ def main():
     print("PASS: five saved FRU locator cases; raw CSV and conservative local ID labels.")
     print("PASS: five saved SEL capture comparison cases; no inferred event or asset identity.")
     print("PASS: six saved SDR association records; no endpoints were resolved or used for routing.")
+    print("PASS: three saved management controller locators; capabilities are declarations only.")
 
 
 if __name__ == "__main__":

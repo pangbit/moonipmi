@@ -40,11 +40,12 @@ pub extend SdrFruLocator with Eq::{equal, not_equal}
 pub extend SdrFruLocator with @debug.Debug::{to_repr}
 
 ///|
-pub fn SdrRecord::fru_locator(self : SdrRecord) -> SdrFruLocator? raise ProtocolError {
-  guard self.record_type == 0x11 else { return None }
-  let data = self.data
+fn sdr_locator_name(
+  data : Bytes,
+  label : String,
+) -> (Byte, Bytes, String?) raise ProtocolError {
   guard data.length() >= 11 && data.length() <= 27 else {
-    raise invalid("invalid SDR FRU device locator body length")
+    raise invalid("invalid SDR \{label} body length")
   }
   let code = data[10]
   let length = code.to_int() & 0x1f
@@ -52,7 +53,7 @@ pub fn SdrRecord::fru_locator(self : SdrRecord) -> SdrFruLocator? raise Protocol
   let ascii = code >> 6 == 3
   guard length != 31 && (length == 0) == raw_name.is_empty() &&
     (!ascii || (length != 1 && length == raw_name.length())) else {
-    raise invalid("invalid SDR FRU device locator ID length")
+    raise invalid("invalid SDR \{label} ID length")
   }
   let name = if ascii && !raw_name.is_empty() &&
     raw_name.to_array().all(b => b >= 0x20 && b <= 0x7e) {
@@ -60,6 +61,14 @@ pub fn SdrRecord::fru_locator(self : SdrRecord) -> SdrFruLocator? raise Protocol
   } else {
     None
   }
+  (code, raw_name, name)
+}
+
+///|
+pub fn SdrRecord::fru_locator(self : SdrRecord) -> SdrFruLocator? raise ProtocolError {
+  guard self.record_type == 0x11 else { return None }
+  let data = self.data
+  let (code, raw_name, name) = sdr_locator_name(data, "FRU device locator")
   Some({
     access_address: data[0],
     device: if (data[2] & 0x80) != 0 { LogicalId(data[1]) } else { PhysicalAddress(data[1]) },

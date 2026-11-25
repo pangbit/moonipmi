@@ -73,6 +73,32 @@ fn sdr_addressed_association_lines(
 }
 
 ///|
+fn sdr_mc_locator_lines(locator : @ipmi.SdrMcLocator) -> Array[String] {
+  let channel = (locator.channel_byte & 0x0f).to_int()
+  let entity = match locator.entity_id {
+    Some(id) => sdr_stored_entity(id, locator.entity_instance)
+    None => "unspecified"
+  }
+  let capability_names = locator.capability_names()
+  let capabilities = if capability_names.is_empty() {
+    "none declared"
+  } else {
+    capability_names.join(", ")
+  }
+  let lines = [
+    "MC Locator Address Byte: 0x\{locator.address_byte.to_hex()}\n",
+    "MC Locator Channel     : \{channel} (raw 0x\{locator.channel_byte.to_hex()})\n",
+    "MC Locator Entity      : \{entity}\n",
+    "MC Power/Init Flags    : 0x\{locator.power_and_initialization_flags.to_hex()}\n",
+    "MC Declared Capabilities: \{capabilities}\n",
+  ]
+  if locator.name is Some(name) {
+    lines.push("Stored Name      : \{name}\n")
+  }
+  lines
+}
+
+///|
 fn sdr_capture_bytes(records : Array[@ipmi.SdrRecord], csv : Bool) -> Bytes {
   let output : Array[String] = []
   for i, record in records {
@@ -110,6 +136,10 @@ fn sdr_capture_bytes(records : Array[@ipmi.SdrRecord], csv : Bool) -> Bytes {
       let addressed = record.addressed_entity_association() catch { _ => None }
       if addressed is Some(addressed) {
         output.append(sdr_addressed_association_lines(addressed))
+      }
+      let mc_locator = record.mc_locator() catch { _ => None }
+      if mc_locator is Some(locator) {
+        output.append(sdr_mc_locator_lines(locator))
       }
     }
   }

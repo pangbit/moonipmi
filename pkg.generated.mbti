@@ -1128,6 +1128,24 @@ pub fn SdrFruLocator::not_equal(Self, Self) -> Bool
 pub fn SdrFruLocator::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
+pub struct SdrMcLocator {
+  address_byte : Byte
+  channel_byte : Byte
+  power_and_initialization_flags : Byte
+  declared_capabilities : Byte
+  entity_id : Byte?
+  entity_instance : Byte
+  oem : Byte
+  id_type_length : Byte
+  raw_name : Bytes
+  name : String?
+}
+pub fn SdrMcLocator::capability_names(Self) -> Array[String]
+pub fn SdrMcLocator::equal(Self, Self) -> Bool
+pub fn SdrMcLocator::not_equal(Self, Self) -> Bool
+pub fn SdrMcLocator::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
 pub struct SdrRecord {
   record_id : Int32
   record_type : Int32
@@ -1136,6 +1154,7 @@ pub struct SdrRecord {
 pub fn SdrRecord::addressed_entity_association(Self) -> SdrAddressedEntityAssociation? raise ProtocolError
 pub fn SdrRecord::equal(Self, Self) -> Bool
 pub fn SdrRecord::fru_locator(Self) -> SdrFruLocator? raise ProtocolError
+pub fn SdrRecord::mc_locator(Self) -> SdrMcLocator? raise ProtocolError
 pub fn SdrRecord::not_equal(Self, Self) -> Bool
 pub fn SdrRecord::sensor(Self) -> SdrSensor? raise ProtocolError
 pub fn SdrRecord::sensor_type(Self) -> Int32? raise ProtocolError

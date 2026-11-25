@@ -328,6 +328,17 @@ either format. SDK: `SdrRecord::addressed_entity_association()`.
 不合并链接、不据此推断在位或事件归属。`0x09` 可包含不同作用域的实例，输出每个端点的
 地址及通道原字节，不将同实例号合并、不替代未明的零值、不展开范围或选路由。异常记录仍保留原字节。
 
+`SdrRecord::mc_locator()` reads stored Management Controller Locator
+metadata (`0x12`, §43.9). The offline text view identifies the recorded
+channel and raw address, entity, raw power/initialization flags, and
+declared capabilities. “SDR access” does not distinguish a central
+repository from Device SDRs by itself. It is not a verification of the
+device's presence, privileges, or behavior and does not follow the address.
+
+`SdrRecord::mc_locator()` 解析已保存的 `0x12` 管理控制器定位记录；离线文本只显示
+记录中的地址、通道、实体、原始初始化标志及声明能力。不据此判定设备在位、权限或真实行为，
+也不访问该地址或初始化设备。
+
 `cmd/moonipmi` supports `sdr info`, `sdr list [all|full|compact|event]`,
 `sdr elist [all|full|compact|event|fru]`, `sdr type [name]`, `sdr entity <id>[.<instance>]`, `sdr get <name>`, `sensor list` and `sensor reading <id>...`. `sdr info` uses one repository-info request and
 prints all reference fields, including free-space sentinels, operation flags and
