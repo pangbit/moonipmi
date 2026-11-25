@@ -346,6 +346,18 @@ events. Replay via `python3 tools/sensor_event_status_check.py`.
 `sdr event-status <name>` 只读事件状态。SDR 的重置方式区分当前和闩锁状态；
 控制器报告状态不可用时，CLI 不解释掩码，SDK 则保留原始字节及可用标志。不清除或重置事件。
 
+`sdr decode-event-status <record-file> <request-file> <reply-file>`
+separately checks one saved direct logical exchange against a local
+unshared Full/Compact SDR (§35.13). It labels the declared automatic/
+manual re-arm modes without assuming when a condition held. The reply's
+availability, scanning and event-message flags are independent. Retained
+masks are raw, and omitted bytes are not zero; unavailable state does not
+become an assertion. No live query, event re-arm, origin or freshness claim.
+SDK: `decode_saved_sensor_event_status(record, request, reply)`.
+
+`sdr decode-event-status` 仅读已存报文对和显式 SDR；区分声明的自动/手工重新武装模式与回复
+的可用、扫描和事件标志。掩码保留原字节，缺字节不填零，不把不可用当作事件发生或访问设备。
+
 `sdr sensor-type <name>` uses the optional Get Sensor Type (`04/2F`)
 for the first exact local unshared sensor. It compares the controller-reported
 sensor and event types with the stored SDR values. Raw reserved bits remain

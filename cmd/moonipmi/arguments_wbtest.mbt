@@ -883,6 +883,10 @@ test "CLI parses local SDR captures without BMC options" {
     is ReadSavedSensorThresholds("record", "request", "reply") else {
     fail("expected saved threshold logical messages")
   }
+  guard invocation(["sdr", "decode-event-status", "record", "request", "reply"])
+    is ReadSavedSensorEventStatus("record", "request", "reply") else {
+    fail("expected saved event-status logical messages")
+  }
   guard invocation(["sdr", "decode-reading", "saved record", "request", "reply"])
     is ReadSavedSensorReading("saved record", "request", "reply") else {
     fail("expected one saved SDR and two logical reading frames")
@@ -916,6 +920,9 @@ test "CLI parses local SDR captures without BMC options" {
       ["sdr", "decode-thresholds", "record", "request", "reply", "extra"],
       ["-c", "sdr", "decode-thresholds", "record", "request", "reply"],
       ["-E", "sdr", "decode-thresholds", "record", "request", "reply"],
+      ["sdr", "decode-event-status", "record", "reply"],
+      ["-Hfixture.invalid", "sdr", "decode-event-status", "record", "request", "reply"],
+      ["-c", "sdr", "decode-event-status", "record", "request", "reply"],
       ["-Hfixture.invalid", "sdr", "threshold-metadata", "x"],
       ["sdr", "decode-reading", "record", "request"],
       ["sdr", "decode-reading", "record", "request", "reply", "factor-request"],

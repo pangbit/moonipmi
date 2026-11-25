@@ -49,6 +49,8 @@ pub fn decode_saved_sel_entry(Bytes, Bytes) -> SavedSelEntry raise ProtocolError
 
 pub fn decode_saved_self_test(Bytes, Bytes) -> SelfTestResult raise ProtocolError
 
+pub fn decode_saved_sensor_event_status(Bytes, Bytes, Bytes) -> SavedSensorEventStatus raise ProtocolError
+
 pub fn decode_saved_sensor_reading(Bytes, Bytes, Bytes) -> SavedSensorReading raise ProtocolError
 
 pub fn decode_saved_sensor_thresholds(Bytes, Bytes, Bytes) -> SavedSensorThresholds raise ProtocolError
@@ -1680,6 +1682,18 @@ pub struct SavedSensorDynamicValue {
 pub fn SavedSensorDynamicValue::equal(Self, Self) -> Bool
 pub fn SavedSensorDynamicValue::not_equal(Self, Self) -> Bool
 pub fn SavedSensorDynamicValue::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct SavedSensorEventStatus {
+  record_id : Int32
+  sensor_number : Byte
+  auto_rearm_declared : Bool
+  flags_raw : Byte
+  reported : SensorEventStatus
+}
+pub fn SavedSensorEventStatus::equal(Self, Self) -> Bool
+pub fn SavedSensorEventStatus::not_equal(Self, Self) -> Bool
+pub fn SavedSensorEventStatus::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct SavedSensorReading {

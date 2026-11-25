@@ -379,6 +379,42 @@ def main():
             require(result.returncode == 1 and not result.stdout and expected in result.stderr, result)
         assert mixed_response.read_bytes().hex() == "142700c50010203040ff"
 
+        status_query = make("saved event-status request.bin", bytes.fromhex("102b34"))
+        auto_rearm = make("automatic rearm SDR.bin", sensor_threshold_record(0x402, 0x40))
+        for source, reply, fragments in (
+            (fixed_declaration, "142b00c700", (
+                "manual re-arm (latched-status format)", "Reply flags (raw): 0xc7",
+                "State: marked available in the saved reply", "Assertion bytes (raw): 0x00",
+                "Deassertion bytes (raw): not reported",
+            )),
+            (auto_rearm, "142b00e901020300", (
+                "automatic re-arm (present-status format)", "Reply flags (raw): 0xe9",
+                "State: unavailable; masks not interpreted", "Assertion bytes (raw): 0x01 0x02",
+                "Deassertion bytes (raw): 0x03 0x00",
+            )),
+            (auto_rearm, "142b0081000203", (
+                "automatic re-arm (present-status format)", "Reply flags (raw): 0x81",
+                "State: marked available with scanning disabled; masks kept raw",
+                "Assertion bytes (raw): 0x00 0x02", "Deassertion bytes (raw): 0x03",
+            )),
+        ):
+            raw_event_reply = make("saved event status reply.bin", bytes.fromhex(reply))
+            parsed = run_reading(source, status_query, raw_event_reply, view="decode-event-status")
+            require((parsed.returncode, parsed.stderr) == (0, "") and
+                    "not a current condition or verified origin" in parsed.stdout and
+                    all(fragment in parsed.stdout for fragment in fragments), parsed)
+            assert raw_event_reply.read_bytes().hex() == reply
+        for query, response, options, expected in (
+            (make("event status mismatch.bin", bytes.fromhex("102b35")), bytes.fromhex("142b00c000"), (), "number does not match"),
+            (status_query, bytes.fromhex("142900c000"), (), "reply header does not match"),
+            (status_query, bytes.fromhex("142bc1"), (), "Get Sensor Event Status failed (completion code 193)"),
+            (status_query, bytes.fromhex("142b00c0"), (), "payload must contain 2..5 bytes"),
+            (status_query, bytes.fromhex("142b00c000"), ("-E",), "accepts no BMC or CSV options"),
+        ):
+            parsed = run_reading(auto_rearm, query, make("invalid status reply.bin", response), *options,
+                                 view="decode-event-status")
+            require(parsed.returncode == 1 and not parsed.stdout and expected in parsed.stderr, parsed)
+
         def pair(reservation, selector, offset, count, reply):
             return struct.pack("<HHBBH", reservation, selector, offset, count, len(reply)) + reply
 
@@ -523,7 +559,7 @@ def main():
         assert dump.read_bytes() == total and names_file.read_bytes() == b"".join(named_rows)
         assert oem_file.read_bytes() == b"".join(oems) and legacy_file.read_bytes() == legacy
         assert fixed_file.read_bytes() == b"".join(fixed_names)
-    print("Passed 90 native SDR file cases; no credentials, live sensor reads, or input changes.")
+    print("Passed 98 native SDR file cases; no credentials, live sensor reads, or input changes.")
 
 
 if __name__ == "__main__":

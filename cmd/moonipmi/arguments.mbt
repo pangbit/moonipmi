@@ -25,6 +25,7 @@ enum Invocation {
   ReadSdrThresholdMetadata(String)
   ReadSavedSensorReading(String, String, String)
   ReadSavedSensorThresholds(String, String, String)
+  ReadSavedSensorEventStatus(String, String, String)
   ReadSavedSensorReadingWithFactors(String, String, String, String, String)
   ReadDeviceSdrFragments(String)
   ReadRepositorySdrFragments(String)
@@ -454,6 +455,15 @@ fn invocation(args : Array[String]) -> Invocation raise {
       raise CliError("sdr decode-thresholds accepts no BMC or CSV options")
     }
     return ReadSavedSensorThresholds(command[2], command[3], command[4])
+  }
+  if command.length() >= 2 && command[0] == "sdr" && command[1] == "decode-event-status" {
+    guard command.length() == 5 && command[2:].all(value => !value.is_empty()) else {
+      raise CliError("expected sdr decode-event-status <record-file> <request-file> <reply-file>")
+    }
+    guard !remote_options && !csv else {
+      raise CliError("sdr decode-event-status accepts no BMC or CSV options")
+    }
+    return ReadSavedSensorEventStatus(command[2], command[3], command[4])
   }
   if command.length() >= 2 &&
     command[0] == "sdr" &&

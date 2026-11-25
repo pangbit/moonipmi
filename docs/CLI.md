@@ -111,6 +111,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `sdr threshold-metadata <file>` | Separate saved Full threshold access, comparison-field and initialization declarations / 离线区分阈值访问、比较字段与初始化声明 |
 | `sdr decode-reading <record-file> <request-file> <reply-file> [<factors-request-file> <factors-reply-file>]` | Inspect one saved local reading with an explicit SDR and optionally matching 0x70 factors; not current state or source verification / 离线核对一条读数、显式 SDR 与可选的对应 0x70 因子，不判断实时状态或来源 |
 | `sdr decode-thresholds <record-file> <request-file> <reply-file>` | Distinguish the saved reply's readable mask from the record's access declaration / 离线区别回复标示可读项与记录的访问声明 |
+| `sdr decode-event-status <record-file> <request-file> <reply-file>` | Inspect saved flags and optional raw masks, distinguishing latched from present-status format / 离线查看标志及实际掩码字节，区分闩锁与当前状态格式 |
 | `sdr reassemble-device-record <file>` | Reconstruct one saved Device SDR from consistent request/reply fragments / 从一致的已保存请求和回复分段重组一条 Device SDR |
 | `sdr reassemble-repository-record <file>` | Reconstruct one saved central repository record without a new reservation or traversal / 离线重组一条已保存的中心仓库记录，不预留或遍历 |
 | `sdr compare-captures <before-file> <after-file>` | Compare exact saved binary records and duplicate counts, not sensor or FRU identities / 离线逐字节核对快照与重复项，不关联传感器或 FRU 身份 |
