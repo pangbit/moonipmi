@@ -40,7 +40,11 @@ fn sensor_hex(value : Int32, width : Int32) -> String {
 }
 
 ///|
-fn sensor_event_text(sensor : @ipmi.SdrSensor, status : Bytes) -> String {
+fn sensor_event_labels(
+  sensor : @ipmi.SdrSensor,
+  status : Bytes,
+  preserve_unknown~ : Bool = false,
+) -> Array[String] {
   let low = if status.length() >= 1 { status[0].to_int() } else { 0 }
   let high = if status.length() >= 2 { status[1].to_int() & 0x7f } else { 0 }
   let mask = low | (high << 8)
@@ -57,19 +61,26 @@ fn sensor_event_text(sensor : @ipmi.SdrSensor, status : Bytes) -> String {
             },
           )
         // A partial Processor or Drive Slot label can hide an asserted state.
-        None if sensor.record_type == 2 &&
-          sensor.event_type == 0x6f &&
-          (sensor.sensor_type == 0x07 || sensor.sensor_type == 0x0d) =>
-          return "0x" + sensor_hex(mask, 1)
+        None if preserve_unknown ||
+          (
+            sensor.record_type == 2 &&
+            sensor.event_type == 0x6f &&
+            (sensor.sensor_type == 0x07 || sensor.sensor_type == 0x0d)
+          ) => return ["0x" + sensor_hex(mask, 1)]
         None => ()
       }
     }
   }
   if mask != 0 && names.is_empty() {
-    "0x" + sensor_hex(mask, 1)
+    ["0x" + sensor_hex(mask, 1)]
   } else {
-    names.join(", ")
+    names
   }
+}
+
+///|
+fn sensor_event_text(sensor : @ipmi.SdrSensor, status : Bytes) -> String {
+  sensor_event_labels(sensor, status).join(", ")
 }
 
 ///|

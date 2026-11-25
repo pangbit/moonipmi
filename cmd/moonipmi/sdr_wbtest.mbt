@@ -141,3 +141,38 @@ test "Named analog lookup validates records after the requested sensor" {
     }
   }
 }
+
+///|
+test "SDR get selects one exact name and preserves the first record" {
+  let prefix = ["-E", "-Hfixture.invalid", "-Ufixture"]
+  for (flags, csv) in [([], false), (["-c"], true)] {
+    guard invocation(prefix + flags + ["sdr", "get", "Bay 1"])
+      is Read(options, SdrGet(name)) else {
+      fail("expected named SDR lookup")
+    }
+    assert_eq(name, "Bay 1")
+    assert_eq(options.csv, csv)
+  }
+  for args in [["sdr", "get"], ["sdr", "get", ""], ["sdr", "get", "Bay", "1"]] {
+    let result = Ok(invocation(prefix + args)) catch { error => Err(error) }
+    guard result is Err(_) else { fail("expected a single nonempty name") }
+  }
+  let first = type_test_record(2, 0x25, 0x31, b"Bay 1")
+  let second = type_test_record(2, 0x25, 0x32, b"Bay 1")
+  for name in ["bay 1", "Bay", "Bay 10"] {
+    assert_eq(named_sdr_record([first, second], name), None)
+  }
+  assert_eq(named_sdr_record([first, second], "Bay 1"), Some(first))
+  assert_eq(named_sdr_record([second, first], "Bay 1"), Some(second))
+}
+
+///|
+test "SDR get preserves a mixed known and unknown discrete state mask" {
+  let record = type_test_record(2, 0x25, 0x31, b"Bay")
+  let sensor = record.sensor().unwrap()
+  let reading = compact_test_reading(@ipmi.GetSensorReading(sensor.number), 0x9)
+  assert_eq(
+    sdr_get_text(record, sensor, reading, csv=true),
+    "Bay,31h,ok,7.1,0x9\n",
+  )
+}

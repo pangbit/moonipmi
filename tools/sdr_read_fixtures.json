@@ -176,5 +176,318 @@
         ]
       }
     }
+  },
+  "get-original": {
+    "sdr_records": [
+      "01 00 51 11 18 20 0a 80 00 00 10 00 0a 01 00 cd 50 53 55 20 69 6e 76 65 6e 74 6f 72 79",
+      "02 00 51 02 29 20 00 31 0a 01 63 40 25 6f 07 00 07 00 07 00 c0 00 00 00 00 00 00 00 00 00 00 ce 50 53 55 20 31 20 70 72 65 73 65 6e 63 65",
+      "03 00 51 11 19 20 0a 80 00 00 10 00 0a 01 00 ce 50 53 55 20 73 6c 6f 74 20 61 6c 69 61 73"
+    ],
+    "commands": {
+      "sdr get \"PSU 1 presence\"": {
+        "stdout": [
+          "Sensor ID              : PSU 1 presence (0x31)\n",
+          " Entity ID             : 10.1 (Power Supply)\n",
+          " Sensor Type (Discrete): Entity Presence (0x25)\n",
+          " Sensor Reading        : 0h\n",
+          " Event Message Control : Per-threshold\n",
+          " States Asserted       : Entity Presence\n",
+          "                         [Present]\n",
+          " OEM                   : 0\n",
+          "\n"
+        ],
+        "exit": 0,
+        "reads": [
+          [
+            49,
+            "00 c0 01 00"
+          ]
+        ]
+      },
+      "-c sdr get \"PSU 1 presence\"": {
+        "stdout": [
+          "PSU 1 presence,31h,ok,10.1,Present\n"
+        ],
+        "exit": 0,
+        "reads": [
+          [
+            49,
+            "00 c0 01 00"
+          ]
+        ]
+      },
+      "sdr get \"psu 1 presence\"": {
+        "stdout": [],
+        "stderr": [
+          "Unable to find sensor id 'psu 1 presence'\n"
+        ],
+        "exit": 0,
+        "reads": []
+      },
+      "-c sdr get \"psu 1 presence\"": {
+        "stdout": [],
+        "stderr": [
+          "Unable to find sensor id 'psu 1 presence'\n"
+        ],
+        "exit": 0,
+        "reads": []
+      },
+      "sdr get \"PSU 1\"": {
+        "stdout": [],
+        "stderr": [
+          "Unable to find sensor id 'PSU 1'\n"
+        ],
+        "exit": 0,
+        "reads": []
+      },
+      "-c sdr get \"PSU 1\"": {
+        "stdout": [],
+        "stderr": [
+          "Unable to find sensor id 'PSU 1'\n"
+        ],
+        "exit": 0,
+        "reads": []
+      }
+    }
+  },
+  "get-empty-slot": {
+    "sdr_records": [
+      "01 00 51 11 18 20 0a 80 00 00 10 00 0a 01 00 cd 50 53 55 20 69 6e 76 65 6e 74 6f 72 79",
+      "02 00 51 02 29 20 00 31 0a 01 63 40 25 6f 07 00 07 00 07 00 c0 00 00 00 00 00 00 00 00 00 00 ce 50 53 55 20 31 20 70 72 65 73 65 6e 63 65",
+      "03 00 51 11 19 20 0a 80 00 00 10 00 0a 01 00 ce 50 53 55 20 73 6c 6f 74 20 61 6c 69 61 73"
+    ],
+    "commands": {
+      "sdr get \"PSU 1 presence\"": {
+        "stdout": [
+          "Sensor ID              : PSU 1 presence (0x31)\n",
+          " Entity ID             : 10.1 (Power Supply)\n",
+          " Sensor Type (Discrete): Entity Presence (0x25)\n",
+          " Sensor Reading        : 0h\n",
+          " Event Message Control : Per-threshold\n",
+          " States Asserted       : Entity Presence\n",
+          "                         [Absent]\n",
+          " OEM                   : 0\n",
+          "\n"
+        ],
+        "exit": 0,
+        "reads": [
+          [
+            49,
+            "00 c0 02 00"
+          ]
+        ]
+      },
+      "-c sdr get \"PSU 1 presence\"": {
+        "stdout": [
+          "PSU 1 presence,31h,ok,10.1,Absent\n"
+        ],
+        "exit": 0,
+        "reads": [
+          [
+            49,
+            "00 c0 02 00"
+          ]
+        ]
+      }
+    }
+  },
+  "get-sensor-unavailable": {
+    "sdr_records": [
+      "01 00 51 11 18 20 0a 80 00 00 10 00 0a 01 00 cd 50 53 55 20 69 6e 76 65 6e 74 6f 72 79",
+      "02 00 51 02 29 20 00 31 0a 01 63 40 25 6f 07 00 07 00 07 00 c0 00 00 00 00 00 00 00 00 00 00 ce 50 53 55 20 31 20 70 72 65 73 65 6e 63 65",
+      "03 00 51 11 19 20 0a 80 00 00 10 00 0a 01 00 ce 50 53 55 20 73 6c 6f 74 20 61 6c 69 61 73"
+    ],
+    "commands": {
+      "sdr get \"PSU 1 presence\"": {
+        "stdout": [
+          "Sensor ID              : PSU 1 presence (0x31)\n",
+          " Entity ID             : 10.1 (Power Supply)\n",
+          " Sensor Type (Discrete): Entity Presence (0x25)\n",
+          " Sensor Reading        : No Reading\n",
+          " Event Message Control : Per-threshold\n",
+          " OEM                   : 0\n",
+          "\n"
+        ],
+        "exit": 0,
+        "reads": [
+          [
+            49,
+            "de e0 01 00"
+          ]
+        ]
+      },
+      "-c sdr get \"PSU 1 presence\"": {
+        "stdout": [
+          "PSU 1 presence,31h,ns,10.1,No Reading\n"
+        ],
+        "exit": 0,
+        "reads": [
+          [
+            49,
+            "de e0 01 00"
+          ]
+        ]
+      }
+    }
+  },
+  "get-sensor-disabled": {
+    "sdr_records": [
+      "01 00 51 11 18 20 0a 80 00 00 10 00 0a 01 00 cd 50 53 55 20 69 6e 76 65 6e 74 6f 72 79",
+      "02 00 51 02 29 20 00 31 0a 01 63 40 25 6f 07 00 07 00 07 00 c0 00 00 00 00 00 00 00 00 00 00 ce 50 53 55 20 31 20 70 72 65 73 65 6e 63 65",
+      "03 00 51 11 19 20 0a 80 00 00 10 00 0a 01 00 ce 50 53 55 20 73 6c 6f 74 20 61 6c 69 61 73"
+    ],
+    "commands": {
+      "sdr get \"PSU 1 presence\"": {
+        "stdout": [
+          "Sensor ID              : PSU 1 presence (0x31)\n",
+          " Entity ID             : 10.1 (Power Supply)\n",
+          " Sensor Type (Discrete): Entity Presence (0x25)\n",
+          " Sensor Reading        : Disabled\n",
+          " Event Message Control : Per-threshold\n",
+          " OEM                   : 0\n",
+          "\n"
+        ],
+        "exit": 0,
+        "reads": [
+          [
+            49,
+            "ab 80 02 00"
+          ]
+        ]
+      },
+      "-c sdr get \"PSU 1 presence\"": {
+        "stdout": [
+          "PSU 1 presence,31h,ns,10.1,No Reading\n"
+        ],
+        "exit": 0,
+        "reads": [
+          [
+            49,
+            "ab 80 02 00"
+          ]
+        ]
+      }
+    }
+  },
+  "get-sensor-unasserted": {
+    "sdr_records": [
+      "01 00 51 11 18 20 0a 80 00 00 10 00 0a 01 00 cd 50 53 55 20 69 6e 76 65 6e 74 6f 72 79",
+      "02 00 51 02 29 20 00 31 0a 01 63 40 25 6f 07 00 07 00 07 00 c0 00 00 00 00 00 00 00 00 00 00 ce 50 53 55 20 31 20 70 72 65 73 65 6e 63 65",
+      "03 00 51 11 19 20 0a 80 00 00 10 00 0a 01 00 ce 50 53 55 20 73 6c 6f 74 20 61 6c 69 61 73"
+    ],
+    "commands": {
+      "sdr get \"PSU 1 presence\"": {
+        "stdout": [
+          "Sensor ID              : PSU 1 presence (0x31)\n",
+          " Entity ID             : 10.1 (Power Supply)\n",
+          " Sensor Type (Discrete): Entity Presence (0x25)\n",
+          " Sensor Reading        : 15h\n",
+          " Event Message Control : Per-threshold\n",
+          " OEM                   : 0\n",
+          "\n"
+        ],
+        "exit": 0,
+        "reads": [
+          [
+            49,
+            "15 c0 00 00"
+          ]
+        ]
+      },
+      "-c sdr get \"PSU 1 presence\"": {
+        "stdout": [
+          "PSU 1 presence,31h,ok,10.1,\n"
+        ],
+        "exit": 0,
+        "reads": [
+          [
+            49,
+            "15 c0 00 00"
+          ]
+        ]
+      }
+    }
+  },
+  "get-drive-slot": {
+    "sdr_records": [
+      "01 00 51 11 18 20 0a 80 00 00 10 00 0a 01 00 cd 50 53 55 20 69 6e 76 65 6e 74 6f 72 79",
+      "02 00 51 02 26 20 00 36 04 01 63 40 0d 6f 07 00 07 00 07 00 c0 00 00 00 00 00 00 00 00 00 ad cb 42 61 79 20 31 20 64 72 69 76 65",
+      "03 00 51 02 26 20 00 37 04 02 63 40 0d 6f 07 00 07 00 07 00 c0 00 00 00 00 00 00 00 00 00 ad cb 42 61 79 20 31 20 64 72 69 76 65"
+    ],
+    "commands": {
+      "sdr get \"Bay 1 drive\"": {
+        "stdout": [
+          "Sensor ID              : Bay 1 drive (0x36)\n",
+          " Entity ID             : 4.1 (Disk or Disk Bay)\n",
+          " Sensor Type (Discrete): Drive Slot / Bay (0x0d)\n",
+          " Sensor Reading        : a5h\n",
+          " Event Message Control : Per-threshold\n",
+          " States Asserted       : Drive Slot / Bay\n",
+          "                         [Drive Present]\n",
+          "                         [Drive Fault]\n",
+          " OEM                   : AD\n",
+          "\n"
+        ],
+        "exit": 0,
+        "reads": [
+          [
+            54,
+            "a5 c0 03 00"
+          ]
+        ]
+      },
+      "-c sdr get \"Bay 1 drive\"": {
+        "stdout": [
+          "Bay 1 drive,36h,ok,4.1,Drive Present, Drive Fault\n"
+        ],
+        "exit": 0,
+        "reads": [
+          [
+            54,
+            "a5 c0 03 00"
+          ]
+        ]
+      }
+    }
+  },
+  "get-sensor-no-status": {
+    "sdr_records": [
+      "01 00 51 11 18 20 0a 80 00 00 10 00 0a 01 00 cd 50 53 55 20 69 6e 76 65 6e 74 6f 72 79",
+      "02 00 51 02 29 20 00 31 0a 01 63 40 25 6f 07 00 07 00 07 00 c0 00 00 00 00 00 00 00 00 00 00 ce 50 53 55 20 31 20 70 72 65 73 65 6e 63 65",
+      "03 00 51 11 19 20 0a 80 00 00 10 00 0a 01 00 ce 50 53 55 20 73 6c 6f 74 20 61 6c 69 61 73"
+    ],
+    "commands": {
+      "sdr get \"PSU 1 presence\"": {
+        "stdout": [
+          "Sensor ID              : PSU 1 presence (0x31)\n",
+          " Entity ID             : 10.1 (Power Supply)\n",
+          " Sensor Type (Discrete): Entity Presence (0x25)\n",
+          " Sensor Reading        : 17h\n",
+          " Event Message Control : Per-threshold\n",
+          " States Asserted       : No status bytes\n",
+          " OEM                   : 0\n",
+          "\n"
+        ],
+        "exit": 0,
+        "reads": [
+          [
+            49,
+            "17 c0"
+          ]
+        ]
+      },
+      "-c sdr get \"PSU 1 presence\"": {
+        "stdout": [
+          "PSU 1 presence,31h,ns,10.1,No Reading\n"
+        ],
+        "exit": 0,
+        "reads": [
+          [
+            49,
+            "17 c0"
+          ]
+        ]
+      }
+    }
   }
 }

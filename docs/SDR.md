@@ -98,10 +98,28 @@ Do not silently rerun an inconsistent snapshot.
 请另加外层 async 超时。预留不写硬件配置，但属于临时仓库状态，可能被其他客户端取消；
 不应静默重跑不一致的快照。
 
+## Look up a named local sensor / 按名查看本地传感器
+
+`sdr get "PSU 1 presence"` selects the first exact, case-sensitive SDR name
+in repository order, then reads one local, unshared Compact discrete sensor.
+Text shows its raw reading and asserted states; CSV includes its status and
+entity. Disabled and unavailable readings do not reuse old asserted bits.
+Missing status bytes remain missing, and unknown asserted offsets preserve
+the full numeric mask. A missing name reports a diagnostic and exits 0.
+
+The command shares the 64-record and 10-second limits. It does not read live
+event enables/status or infer a part's identity. The verbose fields not yet
+implemented by this command are not claimed as full ipmitool output parity.
+Reproduce the synthetic cases with `python3 tools/sdr_read_check.py`.
+
+按仓库顺序选择第一个完整同名记录，区分大小写。只读取本地非共享的 Compact 离散传感器；
+停采、无有效读数或缺少状态字节时，不沿用旧状态。无法解释的断言偏移保留完整掩码。
+无同名项时输出诊断并退出 0；不查询事件使能或推断部件身份。
+
 ## Restricted SDR and sensor CLI / 受限 SDR 与传感器 CLI
 
 `cmd/moonipmi` supports `sdr info`, `sdr list [all|full|compact|event]`,
-`sdr elist [all|full|compact|event|fru]`, `sdr type [name]`, `sdr entity <id>[.<instance>]`, `sensor list` and `sensor reading <id>...`. `sdr info` uses one repository-info request and
+`sdr elist [all|full|compact|event|fru]`, `sdr type [name]`, `sdr entity <id>[.<instance>]`, `sdr get <name>`, `sensor list` and `sensor reading <id>...`. `sdr info` uses one repository-info request and
 prints all reference fields, including free-space sentinels, operation flags and
 capability-dependent timestamps. List commands validate up to 64 repository records
 and acquire the selected readings before writing output, within a 10-second overall
@@ -188,7 +206,7 @@ transport errors remain fail-closed and extra reading bytes are a strict local
 boundary. Empty repositories return no rows and are never rebuilt, deliberately
 avoiding ipmitool 1.8.19's rebuild attempt.
 
-`cmd/moonipmi` 支持 `sdr info`、`sdr list [all|full|compact|event]`、`sdr elist [all|full|compact|event|fru]`、`sdr type [name]`、`sdr entity <id>[.<instance>]`、`sensor list` 与
+`cmd/moonipmi` 支持 `sdr info`、`sdr list [all|full|compact|event]`、`sdr elist [all|full|compact|event|fru]`、`sdr type [name]`、`sdr entity <id>[.<instance>]`、`sdr get <name>`、`sensor list` 与
 `sensor reading <id>...`。`sdr info` 单次读取并输出全部参考字段，包括空间特殊值、操作位和
 依赖能力的时间戳。清单命令在 10 秒内验证完整仓库（最多 64 条记录）并读取所选传感器，再输出结果。
 仓库、路由或换算失败时不输出半份清单。读取 Full/Compact 传感器要求 owner=`0x20`、channel=0、

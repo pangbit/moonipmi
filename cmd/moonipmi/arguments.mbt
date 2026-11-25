@@ -60,6 +60,7 @@ enum ReadCommand {
   SdrInfo
   SdrType(String?)
   SdrEntity(SdrEntitySelector)
+  SdrGet(String)
   SdrMetadataList(SdrMetadataFilter)
   SdrList(SdrFilter)
   SdrExtendedList(SdrFilter)
@@ -340,6 +341,11 @@ fn invocation(args : Array[String]) -> Invocation raise {
       None if command[1] == "print" => FruPrintAll
       _ => raise CliError("fru list requires a local FRU ID")
     }
+  } else if command.length() == 3 &&
+    command[0] == "sdr" &&
+    command[1] == "get" &&
+    !command[2].is_empty() {
+    SdrGet(command[2])
   } else if command.length() >= 2 && command[0] == "sdr" && command[1] == "info" {
     SdrInfo
   } else if command.length() >= 2 &&
@@ -488,6 +494,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | SdrInfo
     | SdrType(_)
     | SdrEntity(_)
+    | SdrGet(_)
     | SdrMetadataList(_)
     | SdrList(_)
     | SdrExtendedList(_)
