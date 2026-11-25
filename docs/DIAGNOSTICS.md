@@ -347,12 +347,14 @@ formatting are unchanged.
 
 Revision-4 Memory sensor-specific events (`0x0C/0x6F`) share the same
 standard 0–10 labels as Memory SDR states, including correctable/uncorrectable
-errors, parity, scrub failure and throttling. Unknown offsets and all
-additional bytes remain raw; the standard category does not identify an ECC
-algorithm, a physical DIMM or current health.
+errors, parity, scrub failure and throttling. For the Spare offset, a standard
+tag on Event Data 3 can additionally report a module code relative to the
+sensor entity. Other offset extensions and OEM data remain raw. No label or
+module code identifies an ECC algorithm, a physical DIMM or current health.
 
 标准 revision-4 内存事件与 SDR 共用 0–10 的离散类别，如可纠正/不可纠正错误、奇偶校验、巡检
-失败与节流。保留额外字节和未知 offset，不据此认定具体 DIMM、ECC 算法或当前健康。
+失败与节流。Spare 事件可显示单独标记的 Event Data 3 相对模块码；其他扩展及厂商数据仍原样。
+不据此认定具体 DIMM、ECC 算法或当前健康。
 
 System-level Power Unit (`0x09/0x6F`) states are separate from individual
 Power Supply (`0x08/0x6F`) states. Standard Power Unit offsets 0–7 describe

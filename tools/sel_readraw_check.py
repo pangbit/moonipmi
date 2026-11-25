@@ -128,14 +128,24 @@ def main():
         memory_error = raw[:10] + b"\x0c\x36\x6f\xc0\x12\x34"
         memory_temp = raw[:10] + b"\x0c\x36\xef\xca\xff\x00"
         memory_reserved = raw[:10] + b"\x0c\x36\x6f\xcb\x12\x34"
-        memory_result = run(make("memory-state.bin", memory_error + memory_temp + memory_reserved))
+        memory_spare = [raw[:10] + b"\x0c\x36\x6f" + data for data in (
+            b"\x38\x11\x2a", b"\xf8\x99\xff", b"\x28\x11\x2b", b"\x30\x11\x2c",
+        )]
+        memory_result = run(make("memory-state.bin", memory_error + memory_temp + memory_reserved +
+                                 b"".join(memory_spare)))
         check((memory_result.returncode, memory_result.stderr) == (0, "") and
               [line for line in memory_result.stdout.splitlines() if line.startswith("Description")] ==
               ["Description      : Correctable memory error (ECC or other)",
-               "Description      : Memory critical overtemperature"] and
+               "Description      : Memory critical overtemperature", "Description      : Spare memory",
+               "Description      : Spare memory", "Description      : Spare memory",
+               "Description      : Correctable memory error (ECC or other)"] and
+              [line for line in memory_result.stdout.splitlines() if line.startswith("Memory Module Code")] ==
+              ["Memory Module Code: 0x2a (reported, relative to sensor entity)",
+               "Memory Module Code: 0xff (reported, relative to sensor entity)"] and
               "Event Direction  : Deasserted" in memory_result.stdout and
               "Event Data       : c01234" in memory_result.stdout and
               memory_reserved.hex() in memory_result.stdout and
+              all(row.hex() in memory_result.stdout for row in memory_spare) and
               "DIMM" not in memory_result.stdout, memory_result)
         unit_off = raw[:10] + b"\x09\x36\x6f\xc0\x12\x34"
         unit_reserved = raw[:10] + b"\x09\x36\x6f\xc8\x12\x34"

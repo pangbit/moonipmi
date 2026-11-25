@@ -1752,6 +1752,7 @@ pub fn SelEvent::psu_configuration_issue(Self) -> SelPsuConfigurationIssue?
 pub fn SelEvent::reported_affected_sensor_number(Self) -> Byte?
 pub fn SelEvent::reported_clock_sync_marker(Self) -> SelClockSyncMarker?
 pub fn SelEvent::reported_logical_fru_failure(Self) -> SelLogicalFruFailure?
+pub fn SelEvent::reported_memory_spare_module(Self) -> Byte?
 pub fn SelEvent::slot_context(Self) -> SelSlotContext?
 pub fn SelEvent::threshold_description(Self) -> String?
 pub fn SelEvent::threshold_samples(Self) -> SelThresholdSamples?

@@ -454,6 +454,12 @@ fn sel_get_text(record : @ipmi.SelRecord, csv : Bool) -> Bytes raise {
     if event.firmware_detail() is Some(detail) {
       sel_text(output, "Firmware Detail  : \{detail}\n")
     }
+    if event.reported_memory_spare_module() is Some(module_code) {
+      sel_text(
+        output,
+        "Memory Module Code: 0x\{module_code.to_hex()} (reported, relative to sensor entity)\n",
+      )
+    }
     if event.logged_sel_fill_percent() is Some(percent) {
       sel_text(output, "Logged SEL fill  : \{percent.to_int()}%\n")
     }
