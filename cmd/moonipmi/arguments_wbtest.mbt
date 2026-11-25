@@ -1523,12 +1523,23 @@ test "CLI parses only explicit LAN6 router channels and does not allow mutations
     is Read(_, Lan6RouterSlots(1)) else {
     fail("expected one explicit channel slot read")
   }
+  guard invocation(prefix + ["lan6", "router-prefix-status", "1", "0xfe"])
+    is Read(_, Lan6RouterPrefixStatus(1, 254)) else {
+    fail("expected one explicit indexed prefix status")
+  }
+  guard invocation(prefix + ["lan6", "router-hop-limit", "14"])
+    is Read(_, Lan6RouterHopLimit(14)) else {
+    fail("expected one global hop-limit read on the explicit channel")
+  }
   for args in [
     ["lan6", "router-policy", "0"],
     ["lan6", "router-policy", "15"],
     ["lan6", "router-policy", "1", "extra"],
     ["lan6", "router-slots"],
     ["lan6", "router-slots", "auto"],
+    ["lan6", "router-prefix-status", "14"],
+    ["lan6", "router-prefix-status", "14", "255"],
+    ["lan6", "router-hop-limit", "1", "2"],
     ["-c", "lan6", "router-slots", "1"],
     ["lan6", "set", "1", "router-policy", "both"],
   ] {

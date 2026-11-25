@@ -328,7 +328,9 @@ pub async fn Client::identify(Self, IdentifyRequest) -> Response
 pub async fn Client::lan6_dynamic_address_response(Self, Int32, Byte) -> Response
 pub async fn Client::lan6_enables_response(Self, Int32) -> Response
 pub async fn Client::lan6_flow_label_response(Self, Int32) -> Response
+pub async fn Client::lan6_router_hop_limit(Self, Int32) -> Lan6RouterHopLimit
 pub async fn Client::lan6_router_policy(Self, Int32) -> Lan6RouterPolicy
+pub async fn Client::lan6_router_prefix_status(Self, Int32, Byte) -> Lan6RouterPrefixStatus
 pub async fn Client::lan6_router_slots(Self, Int32) -> Lan6RouterSlots
 pub async fn Client::lan6_static_address_response(Self, Int32, Byte) -> Response
 pub async fn Client::lan6_static_hops_response(Self, Int32) -> Response
@@ -947,6 +949,16 @@ pub fn KcsSmicCapabilities::to_repr(Self) -> @debug.Repr
 pub fn KcsSmicCapabilities::version_code(Self) -> Byte
 
 #derive(Eq, @debug.Debug)
+pub struct Lan6RouterHopLimit {
+  revision : Byte
+  hop_limit_raw : Byte
+}
+pub fn Lan6RouterHopLimit::advertised_limit(Self) -> Int32?
+pub fn Lan6RouterHopLimit::equal(Self, Self) -> Bool
+pub fn Lan6RouterHopLimit::not_equal(Self, Self) -> Bool
+pub fn Lan6RouterHopLimit::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
 pub struct Lan6RouterPolicy {
   revision : Byte
   flags_raw : Byte
@@ -956,6 +968,18 @@ pub fn Lan6RouterPolicy::equal(Self, Self) -> Bool
 pub fn Lan6RouterPolicy::not_equal(Self, Self) -> Bool
 pub fn Lan6RouterPolicy::static_enabled(Self) -> Bool
 pub fn Lan6RouterPolicy::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct Lan6RouterPrefixStatus {
+  revision : Byte
+  index : Byte
+  length_raw : Byte
+}
+pub fn Lan6RouterPrefixStatus::equal(Self, Self) -> Bool
+pub fn Lan6RouterPrefixStatus::not_equal(Self, Self) -> Bool
+pub fn Lan6RouterPrefixStatus::prefix_length(Self) -> Int32?
+pub fn Lan6RouterPrefixStatus::to_repr(Self) -> @debug.Repr
+pub fn Lan6RouterPrefixStatus::unspecified(Self) -> Bool
 
 #derive(Eq, @debug.Debug)
 pub struct Lan6RouterSlots {
@@ -1406,7 +1430,9 @@ pub fn Response::global_enables(Self) -> GlobalEnables raise ProtocolError
 pub fn Response::host_buffered_event(Self) -> HostBufferedEvent? raise ProtocolError
 pub fn Response::host_interface_capabilities(Self, HostInterfaceKind) -> HostInterfaceCapabilities raise ProtocolError
 pub fn Response::host_message_flags(Self) -> HostMessageFlags raise ProtocolError
+pub fn Response::lan6_router_hop_limit(Self) -> Lan6RouterHopLimit raise ProtocolError
 pub fn Response::lan6_router_policy(Self) -> Lan6RouterPolicy raise ProtocolError
+pub fn Response::lan6_router_prefix_status(Self, Byte) -> Lan6RouterPrefixStatus raise ProtocolError
 pub fn Response::lan6_router_slots(Self) -> Lan6RouterSlots raise ProtocolError
 pub fn Response::lan_alert_address(Self) -> LanAlertAddress raise ProtocolError
 pub fn Response::lan_alert_count(Self) -> LanAlertCount raise ProtocolError

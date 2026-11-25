@@ -64,6 +64,8 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `lan6 print <channel> dynamic_addr <index>` | Explicit channel 1..14 and index 0..255. One `0c/02 [channel, 0x3b, index, 0]` read reports address source/type, IPv6 address/prefix and status / 显式指定通道 1..14、索引 0..255，一次读取显示地址来源、IPv6 地址及前缀和记录状态 |
 | `lan6 router-policy <channel>` | One read of the configured IPv6 router address source flags, not active routes / 单次读取 IPv6 路由地址来源策略，不验证当前路由 |
 | `lan6 router-slots <channel>` | One read of the dynamic router info set capacity without listing or contacting routers / 单次读取动态路由信息槽位容量，不遍历或访问路由器 |
+| `lan6 router-prefix-status <channel> <0..254>` | Read one matching set's reported prefix length; raw FFh is unspecified, not 255 bits / 读取指定槽位的前缀长度，FFh 表示未指定 |
+| `lan6 router-hop-limit <channel>` | Read the optional reported advertisement hop limit, not a setting or a value tied to a router set / 读取可选广告跳数值，不表示设置或指定槽位 |
 | `lan stats get` | First LAN in 1..13, two selected-channel rechecks, then `0c/04 [channel, 00]` / 发现 1..13 中首个 LAN，复查两次，再不清零读取 |
 | `lan stats get <channel>` | Explicit 1..14, including 12/13/14; two rechecks and the same read / 显式 1..14（含 12/13/14），复查两次后读取 |
 | `lan alert print` | First LAN in 1..13, one recheck, parameter 17, then parameters 18/19 for selectors 0..maximum (at most 16 entries) / 发现 1..13 中首个 LAN，复查一次，读取参数 17，再按 0..最大编号读取 18/19，最多 16 项 |
@@ -444,6 +446,17 @@ address, or info set is contacted or enumerated. The synthetic CLI check is
 
 这两个命令分别只读指定通道的一个参数，显示已配置来源或动态信息槽位容量，不报告当前路由选择。
 零容量、返回不支持和错误长度分别处理；不探测、枚举或访问任何路由器。
+
+`lan6 router-prefix-status <channel> <index>` reads only parameter 76.
+It verifies the echoed selector, separates 0–128 from the FFh unspecified
+sentinel and keeps other values raw. `lan6 router-hop-limit <channel>`
+reads only optional parameter 78, whose value is not associated with an
+indexed entry. Zero is unspecified ([RFC 4861 §4.2](https://www.rfc-editor.org/rfc/rfc4861#section-4.2));
+it does not prove that an advertisement was received. Neither command reads
+router addresses, discovers a router or verifies active configuration.
+
+前缀状态核对回显索引，区分 0–128、明确未指定与保留值。可选广告跳数与槽位无关，零不表示
+已收到广告。两个命令均不读取路由器地址、不发现设备、不确认活动设置。
 
 ## Chassis power control / 机箱电源控制
 

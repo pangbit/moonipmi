@@ -73,6 +73,8 @@ enum ReadCommand {
   Lan6Print(Lan6Field, Int32)
   Lan6RouterPolicy(Int32)
   Lan6RouterSlots(Int32)
+  Lan6RouterPrefixStatus(Int32, Byte)
+  Lan6RouterHopLimit(Int32)
   Statistics
   Alerts(Int32?)
   Enables
@@ -762,11 +764,17 @@ fn invocation(args : Array[String]) -> Invocation raise {
     command[0] == "lan" &&
     (command[1] == "print" || command[1] == "printconf") {
     LanPrint
-  } else if command.length() == 3 && command[0] == "lan6" &&
-    (command[1] == "router-policy" || command[1] == "router-slots") {
+  } else if command.length() >= 2 && command[0] == "lan6" &&
+    ["router-policy", "router-slots", "router-prefix-status", "router-hop-limit"].contains(command[1]) {
     guard !csv else { raise CliError("LAN6 router diagnostics do not support CSV") }
-    let channel = number(command[2], 1, 14)
-    if command[1] == "router-policy" { Lan6RouterPolicy(channel) } else { Lan6RouterSlots(channel) }
+    match (command[1], command.length()) {
+      ("router-policy", 3) => Lan6RouterPolicy(number(command[2], 1, 14))
+      ("router-slots", 3) => Lan6RouterSlots(number(command[2], 1, 14))
+      ("router-prefix-status", 4) =>
+        Lan6RouterPrefixStatus(number(command[2], 1, 14), number(command[3], 0, 254).to_byte())
+      ("router-hop-limit", 3) => Lan6RouterHopLimit(number(command[2], 1, 14))
+      _ => raise CliError("expected LAN6 router diagnostic with a channel and any required set index")
+    }
   } else if (command.length() == 4 || command.length() == 5) &&
     command[0] == "lan6" &&
     command[1].to_lower() == "print" {
@@ -821,6 +829,8 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | Lan6Print(_, _)
     | Lan6RouterPolicy(_)
     | Lan6RouterSlots(_)
+    | Lan6RouterPrefixStatus(_, _)
+    | Lan6RouterHopLimit(_)
     | DeviceGuid(_)
     | ControllerGuid
     | SystemInfo(_)
