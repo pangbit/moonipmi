@@ -500,6 +500,14 @@ fn sel_get_text(record : @ipmi.SelRecord, csv : Bool) -> Bytes raise {
         "Reported FRU ID   : 0x\{id} (LUN \{lun}, event controller only)\n",
       )
     }
+    if event.fru_state_context() is Some(context) {
+      let previous = context.previous_state_label().unwrap_or("not established")
+      let prev_raw = sensor_hex(context.previous_state_code.to_int(), 1)
+      let cause = context.cause_label().unwrap_or("unrecognized")
+      let cause_raw = sensor_hex(context.cause_code.to_int(), 1)
+      sel_text(output, "Prior FRU State   : \{previous} (0x\{prev_raw})\n")
+      sel_text(output, "FRU Change Cause  : \{cause} (0x\{cause_raw})\n")
+    }
   }
   Bytes::from_array(output)
 }

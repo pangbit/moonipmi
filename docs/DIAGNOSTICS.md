@@ -361,6 +361,17 @@ there is no routing, query, asset inference or present availability check.
 传感器编号不等于记录来源。合法的逻辑 FRU 编号和 LUN 只属于该事件控制器；物理、厂商或畸形
 字段保留原始字节，不选路、不查询、不识别资产，也不确认当前是否可用。
 
+FRU State (`0x2C/0x6F`) distinguishes activation/deactivation stages from
+communication loss and a reported uninstalled state. A tagged Event Data 2
+byte keeps separate cause and previous state codes. The same previous and
+new code cannot establish the previous state; a reserved code remains raw.
+These historical states neither establish present asset identity nor drive
+FRU commands, and do not change how saved presence or FRU data are joined.
+
+FRU 状态历史区分激活/停用阶段、通信丢失与报告未安装。只有明确标记的 Event Data 2 才提供
+原因和前态；同码不能证实前态，保留码只展示原始值。历史记录不推断当前资产、不发送 FRU 命令，
+也不改变已存占位与 FRU 数据的关联规则。
+
 默认最多 256 条、整体 10 秒；范围为 1..4096 条（每条 16 字节）与 1..60000 毫秒。
 读取前先检查记录数。完整记录使用零预留 ID，不执行预留、清除、删除、添加、修复或改时间。
 空仓库返回空数组。检查记录身份、重复 ID、长度、数量，以及结束时的信息计数/添加/删除时间。

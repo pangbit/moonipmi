@@ -586,6 +586,9 @@ pub fn SelEvent::discrete_description(self : SelEvent) -> String? {
   if self.sensor_type == 0x28 {
     return management_health_description(offset)
   }
+  if self.sensor_type == 0x2c {
+    return fru_state_description(offset)
+  }
   guard self.sensor_type == 5 else { return None }
   let names = [
     "General Chassis intrusion", "Drive Bay intrusion", "I/O Card area intrusion",

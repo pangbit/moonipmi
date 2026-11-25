@@ -1434,6 +1434,7 @@ pub struct SelEvent {
 pub fn SelEvent::discrete_description(Self) -> String?
 pub fn SelEvent::equal(Self, Self) -> Bool
 pub fn SelEvent::firmware_detail(Self) -> String?
+pub fn SelEvent::fru_state_context(Self) -> SelFruStateContext?
 pub fn SelEvent::generic_context(Self) -> SelGenericEventContext?
 pub fn SelEvent::logged_sel_fill_percent(Self) -> Byte?
 pub fn SelEvent::not_equal(Self, Self) -> Bool
@@ -1446,6 +1447,18 @@ pub fn SelEvent::threshold_description(Self) -> String?
 pub fn SelEvent::threshold_samples(Self) -> SelThresholdSamples?
 pub fn SelEvent::to_repr(Self) -> @debug.Repr
 pub fn SelEvent::watchdog2_context(Self) -> SelWatchdogContext?
+
+#derive(Eq, @debug.Debug)
+pub struct SelFruStateContext {
+  state_code : Byte
+  previous_state_code : Byte
+  cause_code : Byte
+}
+pub fn SelFruStateContext::cause_label(Self) -> String?
+pub fn SelFruStateContext::equal(Self, Self) -> Bool
+pub fn SelFruStateContext::not_equal(Self, Self) -> Bool
+pub fn SelFruStateContext::previous_state_label(Self) -> String?
+pub fn SelFruStateContext::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct SelGenericEventContext {

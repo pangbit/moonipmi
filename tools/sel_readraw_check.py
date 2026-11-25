@@ -283,6 +283,23 @@ def main():
               [f"Timestamp (raw)  : {stamp}" for stamp in (40, 5, 50, 42, 60, 17)] and
               "Description      : Platform event filtering prepared an action; outcome unknown" in system.stdout and
               all(row.hex() in system.stdout for row in system_reports), system)
+        fru_prefix = raw[:10] + b"\x2c\x36\x6f"
+        fru_reports = [fru_prefix + payload for payload in (
+            b"\xc4\x03\xff", b"\xc4\xf4\xff", b"\xc7\x55\xff",
+            b"\xc0\xba\xff", b"\x84\x74\xff", b"\xc8\x73\xff",
+        )]
+        fru = run(make("fru-state-history.bin", b"".join(fru_reports)))
+        check((fru.returncode, fru.stderr) == (0, "") and
+              [line for line in fru.stdout.splitlines() if line.startswith("Prior FRU State")] ==
+              ["Prior FRU State   : FRU activation in progress (0x3)",
+               "Prior FRU State   : not established (0x4)",
+               "Prior FRU State   : FRU deactivation requested (0x5)",
+               "Prior FRU State   : not established (0xa)"] and
+              [line for line in fru.stdout.splitlines() if line.startswith("FRU Change Cause")] ==
+              ["FRU Change Cause  : normal state change (0x0)", "FRU Change Cause  : reported cause unknown (0xf)",
+               "FRU Change Cause  : communication lost (0x5)", "FRU Change Cause  : unrecognized (0xb)"] and
+              "Description      : FRU communication lost" in fru.stdout and
+              all(row.hex() in fru.stdout for row in fru_reports) and "Asset" not in fru.stdout, fru)
         empty = run(make("empty.bin", b""))
         check((empty.returncode, empty.stdout, empty.stderr) == (0, "", "SEL capture is empty\n"), empty)
         limit = run(make("maximum.bin", raw * 4096), "-c")
@@ -304,7 +321,7 @@ def main():
             result = run(path, *options)
             check(result.returncode == 1 and not result.stdout and expected in result.stderr, result)
         assert capture.read_bytes() == raw + opaque
-    print("Passed 33 native SEL file cases; no credentials, BMC connection, or file modification.")
+    print("Passed 34 native SEL file cases; no credentials, BMC connection, or file modification.")
 
 
 if __name__ == "__main__":
