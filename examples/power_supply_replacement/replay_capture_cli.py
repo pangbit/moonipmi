@@ -122,6 +122,8 @@ def main():
             framed_sdr(21, 0x08, bytes.fromhex("1301800a070a081d001d00")),
             framed_sdr(22, 0x08, bytes.fromhex("2501800a010b0200000000")),
             framed_sdr(23, 0x09, bytes.fromhex("2501800a010a0200000000")),
+            framed_sdr(24, 0x09, bytes.fromhex("2581200040731f0a6174200a61") + bytes(14)),
+            framed_sdr(25, 0x09, bytes.fromhex("13012410a000000a6474300a66") + bytes(14)),
         )
         group_file = base / "entity groups.bin"
         group_file.write_bytes(b"".join(groups))
@@ -132,6 +134,18 @@ def main():
                 required_rows(view, "Record Link Flag") == ["true", "false"] and
                 required_rows(view, "Presence Policy Flag") == ["true", "false"],
                 "system group viewer inferred an invalid/device-relative group or lost a recorded flag")
+        require(required_rows(view, "SDR Addressed Container") ==
+                ["37.1 (logical) [address-byte=0x20, channel-byte=0x00]",
+                 "19.1 [address-byte=0x24, channel-byte=0x10]"] and
+                required_rows(view, "Stored Addressed Member") ==
+                ["10.97 [address-byte=0x73, channel-byte=0x1f]",
+                 "10.97 [address-byte=0x74, channel-byte=0x20]"] and
+                required_rows(view, "Stored Addressed Range") ==
+                ["10.100 [address-byte=0x00, channel-byte=0x00] .. "
+                 "10.102 [address-byte=0x74, channel-byte=0x30]"] and
+                required_rows(view, "Addressed Link Flag") == ["true", "false"] and
+                required_rows(view, "Addressed Presence Policy Flag") == ["false", "true"],
+                "device-relative view collapsed scopes, normalized bytes or interpreted a malformed record")
         raw_groups = run("-c", "sdr", "readraw", group_file)
         require(raw_groups.splitlines() ==
                 [f"0x{int.from_bytes(r[:2], 'little'):04x},0x{r[3]:02x},{r[5:].hex()}" for r in groups],
@@ -213,7 +227,7 @@ def main():
     print("PASS: seven saved FRU identity comparison cases; no inferred location or replacement.")
     print("PASS: five saved FRU locator cases; raw CSV and conservative local ID labels.")
     print("PASS: five saved SEL capture comparison cases; no inferred event or asset identity.")
-    print("PASS: four saved SDR association records; only system-relative metadata was interpreted.")
+    print("PASS: six saved SDR association records; no endpoints were resolved or used for routing.")
 
 
 if __name__ == "__main__":

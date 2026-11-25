@@ -44,6 +44,35 @@ fn sdr_association_lines(
 }
 
 ///|
+fn sdr_stored_addressed_entity(entity : @ipmi.SdrAddressedEntity) -> String {
+  sdr_stored_entity(entity.entity_id, entity.instance) +
+  " [address-byte=0x\{entity.address_byte.to_hex()}, channel-byte=0x\{entity.channel_byte.to_hex()}]"
+}
+
+///|
+fn sdr_addressed_association_lines(
+  association : @ipmi.SdrAddressedEntityAssociation,
+) -> Array[String] {
+  let container = sdr_stored_addressed_entity(association.container)
+  let lines = [
+    "SDR Addressed Container : \{container}\n",
+    "Addressed Link Flag    : \{association.linked}\n",
+    "Addressed Presence Policy Flag: \{association.presence_sensor_required}\n",
+  ]
+  for item in association.members {
+    let first = sdr_stored_addressed_entity(item.first)
+    match item.last {
+      None => lines.push("Stored Addressed Member: \{first}\n")
+      Some(last) => {
+        let end = sdr_stored_addressed_entity(last)
+        lines.push("Stored Addressed Range : \{first} .. \{end}\n")
+      }
+    }
+  }
+  lines
+}
+
+///|
 fn sdr_capture_bytes(records : Array[@ipmi.SdrRecord], csv : Bool) -> Bytes {
   let output : Array[String] = []
   for i, record in records {
@@ -77,6 +106,10 @@ fn sdr_capture_bytes(records : Array[@ipmi.SdrRecord], csv : Bool) -> Bytes {
       let association = record.system_entity_association() catch { _ => None }
       if association is Some(association) {
         output.append(sdr_association_lines(association))
+      }
+      let addressed = record.addressed_entity_association() catch { _ => None }
+      if addressed is Some(addressed) {
+        output.append(sdr_addressed_association_lines(addressed))
       }
     }
   }

@@ -1039,6 +1039,38 @@ pub fn RestartCause::not_equal(Self, Self) -> Bool
 pub fn RestartCause::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
+pub struct SdrAddressedEntity {
+  entity_id : Byte
+  instance : Byte
+  address_byte : Byte
+  channel_byte : Byte
+}
+pub fn SdrAddressedEntity::equal(Self, Self) -> Bool
+pub fn SdrAddressedEntity::not_equal(Self, Self) -> Bool
+pub fn SdrAddressedEntity::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct SdrAddressedEntityAssociation {
+  container : SdrAddressedEntity
+  linked : Bool
+  presence_sensor_required : Bool
+  members : Array[SdrAddressedMember]
+  reserved_tail : Bytes
+}
+pub fn SdrAddressedEntityAssociation::equal(Self, Self) -> Bool
+pub fn SdrAddressedEntityAssociation::not_equal(Self, Self) -> Bool
+pub fn SdrAddressedEntityAssociation::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct SdrAddressedMember {
+  first : SdrAddressedEntity
+  last : SdrAddressedEntity?
+}
+pub fn SdrAddressedMember::equal(Self, Self) -> Bool
+pub fn SdrAddressedMember::not_equal(Self, Self) -> Bool
+pub fn SdrAddressedMember::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
 pub struct SdrAllocationInfo {
   possible_units : Int32?
   unit_bytes : Int32?
@@ -1101,6 +1133,7 @@ pub struct SdrRecord {
   record_type : Int32
   data : Bytes
 }
+pub fn SdrRecord::addressed_entity_association(Self) -> SdrAddressedEntityAssociation? raise ProtocolError
 pub fn SdrRecord::equal(Self, Self) -> Bool
 pub fn SdrRecord::fru_locator(Self) -> SdrFruLocator? raise ProtocolError
 pub fn SdrRecord::not_equal(Self, Self) -> Bool

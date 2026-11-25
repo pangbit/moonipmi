@@ -314,11 +314,19 @@ For a saved system-relative Entity Association SDR (type `0x08`, §43.4),
 `sdr readraw` can also show its container, member list or ranges, and
 the recorded link/presence policy flags. It does not resolve linked records,
 expand ranges into live identities, read presence, or infer event/asset
-ownership. Invalid records and type `0x09` device-relative associations
-remain raw. SDK: `SdrRecord::system_entity_association()`.
+ownership. SDK: `SdrRecord::system_entity_association()`.
+
+Type `0x09` (§43.5) can contain both system-relative and device-relative
+instances. Its optional annotations preserve the recorded address byte and
+channel byte at each endpoint without resolving them to a controller,
+normalizing ambiguous zeroes, or assuming two identical instance numbers
+denote the same entity. Range endpoints are displayed as recorded, not
+expanded or used to choose a route. Invalid associations stay raw in
+either format. SDK: `SdrRecord::addressed_entity_association()`.
 
 保存的 `0x08` 系统相对实体关系记录可显示容器、成员或范围及记录内标志；
-不合并链接、不据此推断在位或事件归属。坏记录和 `0x09` 设备相对关系仍仅保留原始数据。
+不合并链接、不据此推断在位或事件归属。`0x09` 可包含不同作用域的实例，输出每个端点的
+地址及通道原字节，不将同实例号合并、不替代未明的零值、不展开范围或选路由。异常记录仍保留原字节。
 
 `cmd/moonipmi` supports `sdr info`, `sdr list [all|full|compact|event]`,
 `sdr elist [all|full|compact|event|fru]`, `sdr type [name]`, `sdr entity <id>[.<instance>]`, `sdr get <name>`, `sensor list` and `sensor reading <id>...`. `sdr info` uses one repository-info request and
