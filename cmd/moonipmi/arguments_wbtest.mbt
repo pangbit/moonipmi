@@ -978,6 +978,22 @@ test "CLI legacy SDR channel record is an offline single-file read" {
 }
 
 ///|
+test "CLI decodes saved SPMI tables without a connection" {
+  let command = ["host", "decode-spmi"]
+  guard invocation(command + ["saved SPMI.bin"])
+    is ReadHostSpmi("saved SPMI.bin") else {
+    fail("expected an explicitly saved SPMI table")
+  }
+  for args in [
+    command, command + [""], command + ["x", "extra"],
+    ["-E"] + command + ["x"], ["-c"] + command + ["x"],
+  ] {
+    let result = Ok(invocation(args)) catch { error => Err(error) }
+    assert_true(result is Err(_))
+  }
+}
+
+///|
 test "CLI decodes saved host interface capability files without a connection" {
   let command = ["host", "decode-capabilities"]
   guard invocation(command + ["ssif", "saved response.bin"])

@@ -26,6 +26,21 @@ obtained by the caller, `Response::host_interface_capabilities(kind)`.
 KCS/SMIC 的 `0xFF` 表示至少 255 字节，不补造输出上限。BT 的长度字段和超时/重试值仅供查看。
 不打开主机接口或网络、不改变设备、不宣称驱动可用。
 
+## Saved ACPI SPMI table / 已保存的 ACPI SPMI 表
+
+`moonipmi host decode-spmi <file>` examines the explicitly supplied 65-byte
+revision-5 table (IPMI Appendix C3-1). It checks signature, declared length and
+checksum; it is not a full ACPI compliance validator. The output distinguishes
+advertised interrupt fields, retains unknown flags and shows the Generic
+Address Structure and PCI-or-UID bytes without resolving them. The IPMI
+revision stays in its recorded byte order. A boot-time table can be stale
+after OS resource allocation. The CLI never reads firmware, evaluates ACPI
+methods, opens a device or accesses a reported register. SDK: `decode_host_spmi(bytes)`.
+
+`moonipmi host decode-spmi <file>` 只检查明确提供的 65 字节、修订 5 表的签名、声明长度及校验和，
+不声称 ACPI 完整符合性。仅报告启动时声明的接口/中断，并保留 GAS 和 PCI/UID 原字节，不选路、不访问
+固件或 ACPI 方法，也不打开设备或寄存器。操作系统分配后，表中资源可能不再有效。
+
 ## Saved message flags / 已保存的消息标志
 
 `moonipmi host decode-message-flags <file>` reads one byte from a successful

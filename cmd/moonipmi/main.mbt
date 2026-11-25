@@ -45,6 +45,7 @@ let usage : String =
   #|       moonipmi sdr compare-captures <before-file> <after-file>
   #|       moonipmi sdr decode-legacy-channel <file>
   #|       moonipmi host decode-capabilities <ssif|kcs|smic|bt> <file>
+  #|       moonipmi host decode-spmi <file>
   #|       moonipmi host decode-message-flags <file>
   #|       moonipmi host decode-event-buffer <file>
   #|       moonipmi [options] sensor list
@@ -165,6 +166,10 @@ async fn run_cli() -> Int32 {
     }
     ReadHostCapabilities(kind, path) => {
       run_host_capability_decode(kind, path)
+      0
+    }
+    ReadHostSpmi(path) => {
+      run_host_spmi_decode(path)
       0
     }
     ReadHostMessageFlags(path) => {

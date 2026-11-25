@@ -107,6 +107,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `sdr compare-captures <before-file> <after-file>` | Compare exact saved binary records and duplicate counts, not sensor or FRU identities / 离线逐字节核对快照与重复项，不关联传感器或 FRU 身份 |
 | `sdr decode-legacy-channel <file>` | Decode one saved version-01h/type-14h channel record, not present configuration or a route / 离线解码一条旧通道声明，不确认当前配置或选路 |
 | `host decode-capabilities <kind> <file>` | [Offline host-interface reply decoder](HOST_INTERFACE.md) for SSIF, KCS, SMIC or BT; no driver or network / 离线解码主机接口响应，不打开驱动或网络 |
+| `host decode-spmi <file>` | Inspect a saved revision-5 ACPI SPMI table without accessing described resources / 查看已保存的 ACPI SPMI 表，不访问表内地址或中断资源 |
 | `host decode-message-flags <file>` | Offline standard message flag metadata; does not read or clear queues / 离线解码消息标志，不读取或清除队列 |
 | `host decode-event-buffer <file>` | Decode one saved event without inferring an SEL entry from reserved IDs or accessing a queue / 离线解码已存事件，保留占位记录号，不关联仓库或访问队列 |
 | `sensor list` | Three-decimal analog values plus six threshold-setting columns from read-only `04/27`; unavailable settings remain `na`, threshold changes unsupported / 模拟量固定三位小数，通过只读 `04/27` 输出六项阈值设置值；不可用设置为 `na`，不支持写阈值 |

@@ -23,6 +23,8 @@ pub fn decode_host_interface_capabilities(HostInterfaceKind, Bytes) -> HostInter
 
 pub fn decode_host_message_flags(Bytes) -> HostMessageFlags raise ProtocolError
 
+pub fn decode_host_spmi(Bytes) -> HostSpmiDescription raise ProtocolError
+
 pub fn decode_open_session(Bytes, Int32, UInt32) -> OpenSession raise ProtocolError
 
 pub fn decode_rakp2(Bytes, Int32, UInt32) -> RakpChallenge raise ProtocolError
@@ -888,6 +890,26 @@ pub fn HostMessageFlags::not_equal(Self, Self) -> Bool
 pub fn HostMessageFlags::receive_available(Self) -> Bool
 pub fn HostMessageFlags::to_repr(Self) -> @debug.Repr
 pub fn HostMessageFlags::watchdog_pre_timeout(Self) -> Bool
+
+#derive(Eq, @debug.Debug)
+pub struct HostSpmiDescription {
+  interface_raw : Byte
+  specification_revision_raw : Bytes
+  interrupt_flags_raw : Byte
+  gpe_raw : Byte
+  global_interrupt_raw : UInt32
+  pci_flags_raw : Byte
+  gas_raw : Bytes
+  locator_raw : Bytes
+  raw : Bytes
+}
+pub fn HostSpmiDescription::equal(Self, Self) -> Bool
+pub fn HostSpmiDescription::global_interrupt(Self) -> UInt32?
+pub fn HostSpmiDescription::gpe(Self) -> Byte?
+pub fn HostSpmiDescription::interface_kind(Self) -> HostInterfaceKind?
+pub fn HostSpmiDescription::not_equal(Self, Self) -> Bool
+pub fn HostSpmiDescription::pci_locator_declared(Self) -> Bool?
+pub fn HostSpmiDescription::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub(all) enum IdentifyRequest {

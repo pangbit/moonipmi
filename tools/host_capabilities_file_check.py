@@ -2,6 +2,7 @@
 
 import os
 from pathlib import Path
+import struct
 import subprocess
 import sys
 import tempfile
@@ -21,6 +22,8 @@ def main():
                 action = ("host", "decode-message-flags")
             elif kind == "event-buffer":
                 action = ("host", "decode-event-buffer")
+            elif kind == "spmi":
+                action = ("host", "decode-spmi")
             else:
                 action = (*command, kind)
             result = subprocess.run([str(cli), *options, *action, str(fixture)],
@@ -99,9 +102,68 @@ def main():
             result = run("event-buffer", raw, *options)
             if result.returncode != 1 or result.stdout or message not in result.stderr:
                 raise SystemExit(str(result))
+
+        def spmi(interface, interrupt, pci, space, *, length=65, revision=5, signature=b"SPMI",
+                 compatibility=(0xa1, 0x22, 0x44), gsi=0xfedcba98):
+            table = bytearray(65)
+            struct.pack_into("<4sIB", table, 0, signature, length, revision)
+            table[36:44] = bytes((interface, compatibility[0], 0x01, 0x50, interrupt, 0x2a, compatibility[1], pci))
+            struct.pack_into("<I", table, 44, gsi)
+            table[48:64] = bytes((space, 8, 0, 1)) + bytes.fromhex("0022114433665588") + b"\x01\x02\x03\x04"
+            table[64] = compatibility[2]
+            table[9] = -sum(table) % 256
+            return bytes(table)
+
+        normal = spmi(1, 0x83, 0x81, 1)
+        for raw, details in (
+            (spmi(1, 0x01, 0, 1, compatibility=(1, 0, 0), gsi=0), (
+                "Interface          : KCS (raw 0x01)", "SCI GPE            : 0x2a (raw 0x2a)",
+                "Global Interrupt   : not declared (raw 0x00000000)", "ACPI _UID bytes: 01020304",
+                "Compatibility bytes (raw): 01/00/00",
+            )),
+            (normal, (
+                "Interface          : KCS (raw 0x01)", "IPMI Revision Raw  : 0150",
+                "Interrupt Flags    : 0x83", "SCI GPE            : 0x2a (raw 0x2a)",
+                "Global Interrupt   : 4275878552 (raw 0xfedcba98)", "GAS Space          : system I/O (raw 0x01)",
+                "GAS Raw            : 010800010022114433665588", "PCI Flags (raw)    : 0x81",
+                "PCI locator bytes: 01020304", "Compatibility bytes (raw): a1/22/44",
+            )),
+            (spmi(4, 0x01, 0, 4), (
+                "Interface          : SSIF (raw 0x04)", "SCI GPE            : not applicable or not declared (raw 0x2a)",
+                "Global Interrupt   : not declared (raw 0xfedcba98)", "GAS Space          : SMBus (raw 0x04)",
+                "ACPI _UID bytes: 01020304",
+            )),
+            (spmi(0xff, 0, 1, 0xfe), (
+                "Interface          : unrecognized (raw 0xff)", "GAS Space          : unrecognized or inconsistent (raw 0xfe)",
+                "Locator bytes (uninterpreted): 01020304",
+            )),
+            (spmi(4, 0, 1, 1), (
+                "Interface          : SSIF (raw 0x04)", "GAS Space          : unrecognized or inconsistent (raw 0x01)",
+                "Locator bytes (uninterpreted): 01020304",
+            )),
+        ):
+            result = run("spmi", raw)
+            if (result.returncode, result.stderr) != (0, "") or not (
+                set(details) <= {line.strip() for line in result.stdout.splitlines()} and
+                "not current resources" in result.stdout
+            ):
+                raise SystemExit(str(result))
+        for raw, message, options in (
+            (normal[:-1], "SPMI table must contain 65 bytes", ()),
+            (normal + b"\x00", "SPMI table exceeds the 65-byte limit", ()),
+            (spmi(1, 0, 0, 1, signature=b"NOPE"), "expected ACPI SPMI signature", ()),
+            (spmi(1, 0, 0, 1, length=64), "incorrect SPMI declared length", ()),
+            (spmi(1, 0, 0, 1, revision=4), "expected ACPI SPMI revision 5", ()),
+            (normal[:-1] + b"\x00", "invalid SPMI table checksum", ()),
+            (normal, "host decode-spmi accepts no BMC or CSV options", ("-E",)),
+        ):
+            result = run("spmi", raw, *options)
+            if result.returncode != 1 or result.stdout or message not in result.stderr:
+                raise SystemExit(str(result))
     print("Passed 10 native host capability file cases; no host interface or network was opened.")
     print("Passed 6 native host message flags file cases; no queue was read or changed.")
     print("Passed 6 native saved host event buffer cases; no log or queue was contacted.")
+    print("Passed 12 native saved ACPI SPMI cases; no firmware, host interface, or route was accessed.")
 
 
 if __name__ == "__main__":

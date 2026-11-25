@@ -26,6 +26,7 @@ enum Invocation {
   ReadFruImage(String, FruImageView)
   CompareFruIdentity(String, String)
   ReadHostCapabilities(@ipmi.HostInterfaceKind, String)
+  ReadHostSpmi(String)
   ReadHostMessageFlags(String)
   ReadHostEventBuffer(String)
   Read(Options, ReadCommand)
@@ -279,6 +280,17 @@ fn invocation(args : Array[String]) -> Invocation raise {
       raise CliError("sdr decode-legacy-channel accepts no BMC or CSV options")
     }
     return ReadLegacySdrChannel(command[2])
+  }
+  if command.length() >= 2 &&
+    command[0] == "host" &&
+    command[1] == "decode-spmi" {
+    guard command.length() == 3 && !command[2].is_empty() else {
+      raise CliError("expected host decode-spmi <file>")
+    }
+    guard !remote_options && !csv else {
+      raise CliError("host decode-spmi accepts no BMC or CSV options")
+    }
+    return ReadHostSpmi(command[2])
   }
   if command.length() >= 2 && command[0] == "host" && command[1] == "decode-capabilities" {
     guard command.length() == 4 && !command[3].is_empty() else {
