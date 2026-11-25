@@ -469,6 +469,10 @@ and close behavior for normal and failure cases.
 
 - For saved evidence, use `sdr readraw <file>`, `sel readraw <file>`, or
   `fru decode <file>` without a BMC address or credentials. The files stay separate.
+  Use completed, stable capture files. The reader checks for regular-file paths
+  and compares size, modification time and status-change time on the open file.
+  Detected changes fail without output. These checks are not an atomic snapshot
+  or a guarantee about files in a concurrently modified directory.
 - For a known local sensor on an authorized controller, use `sdr get <name>`
   for its reading, `sdr thresholds <name>` and `sdr hysteresis <name>` for settings,
   or `sdr event-enables <name>` and `sdr event-status <name>` to tell settings and
@@ -480,6 +484,8 @@ and close behavior for normal and failure cases.
   do no writes.
 
 已经保存的证据用三种本地文件入口分别查看，无需设备或凭据。
+建议使用已写完的稳定文件。读前后检查同一打开文件的大小、修改时间和状态变更时间；若发现变化
+则不输出。这不是原子快照，不能保证并发修改目录中的文件一致。
 显示当前阈值/滞回设置、事件开关和事件状态时分别使用对应的只读命令，不把设置当成已发生的事件。
 对于存在标准动态系数的传感器，只有显式 `sdr dynamic-value` 才会在可用读数后查询该样本的系数。
 `sdr dynamic-thresholds` 则明确选择换算已报告阈值，不读取实时测量值。

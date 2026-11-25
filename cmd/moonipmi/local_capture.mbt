@@ -1,4 +1,30 @@
 ///|
+priv struct CaptureFileVersion {
+  size : Int64
+  modified : (Int64, Int32)
+  changed : (Int64, Int32)
+}
+
+///|
+async fn capture_file_version(file : @fs.File, size : Int64) -> CaptureFileVersion {
+  { size, modified: file.mtime(), changed: file.ctime() }
+}
+
+///|
+fn check_capture_file_version(
+  before : CaptureFileVersion,
+  after : CaptureFileVersion,
+  label : String,
+) -> Unit raise CliError {
+  guard before.size == after.size else {
+    raise CliError("\{label} size changed during read")
+  }
+  guard before.modified == after.modified && before.changed == after.changed else {
+    raise CliError("\{label} metadata changed during read")
+  }
+}
+
+///|
 async fn read_local_capture(
   path : String,
   limit : Int64,
@@ -13,10 +39,16 @@ async fn read_local_capture(
     guard file.kind() is Regular else {
       raise CliError("\{label} must be a regular file")
     }
+    // The installed fs.open cannot request an atomic no-follow. Recheck the
+    // visible path before reading, but do not treat it as a snapshot guarantee.
+    guard @fs.kind(path, follow_symlink=false) is Regular else {
+      raise CliError("\{label} must be a regular file, not a link")
+    }
     let size = file.size()
     guard size >= 0L && size <= limit else {
       raise CliError("\{label} exceeds the \{limit}-byte limit")
     }
+    let before = capture_file_version(file, size)
     let data = if size == 0L {
       b""
     } else {
@@ -26,6 +58,7 @@ async fn read_local_capture(
     guard file.read_at(end_probe, position=size) == 0 else {
       raise CliError("\{label} size changed during read")
     }
+    check_capture_file_version(before, capture_file_version(file, file.size()), label)
     data
   }) catch {
     CliError(message) => raise CliError(message)
