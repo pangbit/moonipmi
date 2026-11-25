@@ -3,6 +3,8 @@ priv enum SolConfigField {
   SolEnabled
   SolBuffering
   SolRetries
+  SolRateNonvolatile
+  SolRateVolatile
 }
 
 ///|
@@ -52,6 +54,29 @@ async fn run_sol_config(
         "  Revision (raw)    : 0x\{config.revision.to_hex()}",
         "  Retry Count       : \{retries} (raw 0x\{config.count_raw.to_hex()})",
         "  Configured Interval: \{interval} (raw 0x\{config.interval_raw.to_hex()})",
+      ]
+    }
+    SolRateNonvolatile | SolRateVolatile => {
+      let persisted = field is SolRateNonvolatile
+      let config = if persisted {
+        client.sol_nonvolatile_bit_rate(channel)
+      } else {
+        client.sol_volatile_bit_rate(channel)
+      }
+      let kind = if persisted {
+        "nonvolatile bit rate"
+      } else {
+        "volatile bit rate"
+      }
+      let rate = match config.setting() {
+        Some(FollowsSerialSetting) => "follow serial setting if shared"
+        Some(FixedBitsPerSecond(bps)) => "\{bps} bps"
+        None => "unrecognized"
+      }
+      [
+        "SOL \{kind} on channel \{channel} (reported configuration)",
+        "  Revision (raw)    : 0x\{config.revision.to_hex()}",
+        "  Configured Bit Rate: \{rate} (raw 0x\{config.rate_raw.to_hex()})",
       ]
     }
   }

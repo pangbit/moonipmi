@@ -396,8 +396,10 @@ pub async fn Client::session_info(Self, selector? : SessionSelector) -> SessionI
 pub async fn Client::sessions(Self, max_slots? : Int32, timeout_ms? : Int32) -> Array[SessionEntry]
 pub async fn Client::sol_buffering_config(Self, Int32) -> SolBufferingConfig
 pub async fn Client::sol_enable_config(Self, Int32) -> SolEnableConfig
+pub async fn Client::sol_nonvolatile_bit_rate(Self, Int32) -> SolBitRateConfig
 pub async fn Client::sol_payload_status(Self) -> SolPayloadStatus
 pub async fn Client::sol_retry_config(Self, Int32) -> SolRetryConfig
+pub async fn Client::sol_volatile_bit_rate(Self, Int32) -> SolBitRateConfig
 pub async fn Client::system_guid(Self) -> DeviceGuid
 pub async fn Client::system_guid_response(Self) -> Response
 pub async fn Client::system_info(Self, SystemInfoParameter, max_bytes? : Int32, timeout_ms? : Int32) -> SystemInfoString
@@ -1507,6 +1509,7 @@ pub fn Response::sensor_reading_factors(Self) -> SensorReadingFactors raise Prot
 pub fn Response::sensor_thresholds(Self) -> SensorThresholds raise ProtocolError
 pub fn Response::sensor_type_info(Self) -> SensorTypeInfo raise ProtocolError
 pub fn Response::session_info(Self) -> SessionInfo raise ProtocolError
+pub fn Response::sol_bit_rate_config(Self) -> SolBitRateConfig raise ProtocolError
 pub fn Response::sol_buffering_config(Self) -> SolBufferingConfig raise ProtocolError
 pub fn Response::sol_enable_config(Self) -> SolEnableConfig raise ProtocolError
 pub fn Response::sol_payload_status(Self) -> SolPayloadStatus raise ProtocolError
@@ -2475,6 +2478,25 @@ pub(all) enum SessionSelector {
 pub fn SessionSelector::equal(Self, Self) -> Bool
 pub fn SessionSelector::not_equal(Self, Self) -> Bool
 pub fn SessionSelector::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct SolBitRateConfig {
+  revision : Byte
+  rate_raw : Byte
+}
+pub fn SolBitRateConfig::equal(Self, Self) -> Bool
+pub fn SolBitRateConfig::not_equal(Self, Self) -> Bool
+pub fn SolBitRateConfig::setting(Self) -> SolBitRateSetting?
+pub fn SolBitRateConfig::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SolBitRateSetting {
+  FollowsSerialSetting
+  FixedBitsPerSecond(Int32)
+}
+pub fn SolBitRateSetting::equal(Self, Self) -> Bool
+pub fn SolBitRateSetting::not_equal(Self, Self) -> Bool
+pub fn SolBitRateSetting::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct SolBufferingConfig {

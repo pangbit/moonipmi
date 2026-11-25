@@ -23,6 +23,18 @@ test "SOL configuration decodes configured units without inventing reserved valu
     assert_eq((retry.count_raw, retry.interval_raw), (byte_, byte_))
     assert_eq(retry.retry_count(), raw % 8)
     assert_eq(retry.configured_interval_ms(), raw * 10)
+    let rate = Response::{ completion_code: 0, data: Bytes::from_array([0x21, byte_]), }.sol_bit_rate_config()
+    let expected = match raw % 16 {
+      0 => Some(FollowsSerialSetting)
+      6 => Some(FixedBitsPerSecond(9600))
+      7 => Some(FixedBitsPerSecond(19200))
+      8 => Some(FixedBitsPerSecond(38400))
+      9 => Some(FixedBitsPerSecond(57600))
+      10 => Some(FixedBitsPerSecond(115200))
+      _ => None
+    }
+    assert_eq(rate.setting(), expected)
+    assert_eq((rate.revision, rate.rate_raw), (0x21, byte_))
   }
 }
 
@@ -45,10 +57,20 @@ test "SOL configuration checks completion before parsing each documented length"
     } noraise {
       _ => fail("malformed SOL retry value accepted")
     }
+    try response.sol_bit_rate_config() catch {
+      ProtocolError(message) => assert_eq(message, "SOL bit rate configuration requires a revision and one value byte")
+    } noraise {
+      _ => fail("malformed SOL bit rate accepted")
+    }
   }
   try Response::{ completion_code: 0x80, data: b"\x11\x00", }.sol_enable_config() catch {
     ProtocolError(message) => assert_eq(message, "Get SOL Enable configuration failed (completion code 128)")
   } noraise {
     _ => fail("an unsupported parameter was mistaken for disabled configuration")
+  }
+  try Response::{ completion_code: 0x80, data: b"\x11\x00", }.sol_bit_rate_config() catch {
+    ProtocolError(message) => assert_eq(message, "Get SOL bit rate configuration failed (completion code 128)")
+  } noraise {
+    _ => fail("unsupported bit rate setting was treated as follow serial")
   }
 }

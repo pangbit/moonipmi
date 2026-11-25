@@ -123,3 +123,73 @@ pub async fn Client::sol_buffering_config(self : Client, channel : Int32) -> Sol
 pub async fn Client::sol_retry_config(self : Client, channel : Int32) -> SolRetryConfig {
   self.sol_config_response(channel, 4).sol_retry_config()
 }
+
+///|
+/// A reported SOL bit-rate setting, not a measured baud rate. Following
+/// the serial setting is defined only if serial port sharing is supported.
+#derive(Eq, @debug.Debug)
+pub(all) enum SolBitRateSetting {
+  FollowsSerialSetting
+  FixedBitsPerSecond(Int32)
+}
+
+///|
+pub extend SolBitRateSetting with Eq::{equal, not_equal}
+
+///|
+pub extend SolBitRateSetting with @debug.Debug::{to_repr}
+
+///|
+#derive(Eq, @debug.Debug)
+pub struct SolBitRateConfig {
+  revision : Byte
+  rate_raw : Byte
+}
+
+///|
+pub extend SolBitRateConfig with Eq::{equal, not_equal}
+
+///|
+pub extend SolBitRateConfig with @debug.Debug::{to_repr}
+
+///|
+pub fn SolBitRateConfig::setting(self : SolBitRateConfig) -> SolBitRateSetting? {
+  match self.rate_raw & 0x0f {
+    0 => Some(FollowsSerialSetting)
+    6 => Some(FixedBitsPerSecond(9600))
+    7 => Some(FixedBitsPerSecond(19200))
+    8 => Some(FixedBitsPerSecond(38400))
+    9 => Some(FixedBitsPerSecond(57600))
+    10 => Some(FixedBitsPerSecond(115200))
+    _ => None
+  }
+}
+
+///|
+pub fn Response::sol_bit_rate_config(
+  self : Response,
+) -> SolBitRateConfig raise ProtocolError {
+  let data = command_data(self, "Get SOL bit rate configuration")
+  guard data.length() == 2 else {
+    raise invalid("SOL bit rate configuration requires a revision and one value byte")
+  }
+  { revision: data[0], rate_raw: data[1] }
+}
+
+///|
+/// One read for the nonvolatile setting (#5, Table 26-5).
+pub async fn Client::sol_nonvolatile_bit_rate(
+  self : Client,
+  channel : Int32,
+) -> SolBitRateConfig {
+  self.sol_config_response(channel, 5).sol_bit_rate_config()
+}
+
+///|
+/// One read for the volatile setting (#6), with no shadow or fallback read.
+pub async fn Client::sol_volatile_bit_rate(
+  self : Client,
+  channel : Int32,
+) -> SolBitRateConfig {
+  self.sol_config_response(channel, 6).sol_bit_rate_config()
+}

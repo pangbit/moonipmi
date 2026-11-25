@@ -559,7 +559,9 @@ fn invocation(args : Array[String]) -> Invocation raise {
       "enabled" => SolEnabled
       "buffering" => SolBuffering
       "retries" => SolRetries
-      _ => raise CliError("sol config requires enabled, buffering or retries")
+      "nonvolatile-bit-rate" => SolRateNonvolatile
+      "volatile-bit-rate" => SolRateVolatile
+      _ => raise CliError("sol config requires a supported configuration field")
     }
     SolConfiguration(channel, field)
   } else if command.length() == 3 && command[0] == "channel" && command[1] == "payload-support" {

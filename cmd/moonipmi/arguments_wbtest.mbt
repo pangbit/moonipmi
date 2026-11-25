@@ -269,6 +269,12 @@ test "CLI supports only explicit read-only SOL configuration fields" {
   guard invocation(prefix + ["sol", "config", "1", "retries"]) is Read(_, SolConfiguration(1, SolRetries)) else {
     fail("expected one SOL retry setting query")
   }
+  guard invocation(prefix + ["sol", "config", "1", "nonvolatile-bit-rate"]) is Read(_, SolConfiguration(1, SolRateNonvolatile)) else {
+    fail("expected the persistent SOL rate field")
+  }
+  guard invocation(prefix + ["sol", "config", "14", "volatile-bit-rate"]) is Read(_, SolConfiguration(14, SolRateVolatile)) else {
+    fail("expected the volatile SOL rate field")
+  }
   for args in [
     ["sol", "config", "1"],
     ["sol", "config", "0", "enabled"],

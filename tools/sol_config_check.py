@@ -43,8 +43,20 @@ def main():
                              "SOL buffering configuration requires a revision and two value bytes"),
         "retry-bad-width": ("retries", 1, 0, b"\x11\x01\x01\x01", "",
                             "SOL retry configuration requires a revision and two value bytes"),
+        "rate-nonvolatile": ("nonvolatile-bit-rate", 11, 0, b"\x11\xa7", text("nonvolatile bit rate", 11, 0x11,
+                             "  Configured Bit Rate: 19200 bps (raw 0xa7)"), ""),
+        "rate-volatile": ("volatile-bit-rate", 14, 0, b"\x21\x0a", text("volatile bit rate", 14, 0x21,
+                          "  Configured Bit Rate: 115200 bps (raw 0x0a)"), ""),
+        "rate-follow": ("volatile-bit-rate", 1, 0, b"\x11\xf0", text("volatile bit rate", 1, 0x11,
+                         "  Configured Bit Rate: follow serial setting if shared (raw 0xf0)"), ""),
+        "rate-reserved": ("nonvolatile-bit-rate", 1, 0, b"\x11\x05", text("nonvolatile bit rate", 1, 0x11,
+                           "  Configured Bit Rate: unrecognized (raw 0x05)"), ""),
+        "rate-optional-unsupported": ("volatile-bit-rate", 11, 0x80, b"", "",
+                                      "Get SOL bit rate configuration failed (completion code 128)"),
+        "rate-bad-width": ("nonvolatile-bit-rate", 14, 0, b"\x11\x07\x00", "",
+                           "SOL bit rate configuration requires a revision and one value byte"),
     }
-    selectors = {"enabled": 1, "buffering": 3, "retries": 4}
+    selectors = {"enabled": 1, "buffering": 3, "retries": 4, "nonvolatile-bit-rate": 5, "volatile-bit-rate": 6}
 
     def exchanges(_fixture, snapshot, _command):
         field, channel, code, data, *_ = cases[snapshot["state"]]
@@ -63,7 +75,7 @@ def main():
                 error not in result.stderr if error else bool(result.stderr)
             ):
                 raise SystemExit(f"{name}: {result!r}")
-    print("Passed 11 in-memory native SOL configuration cases; one exact read and no writes or serial stream.")
+    print("Passed 17 in-memory native SOL configuration cases; one exact read and no writes or serial stream.")
 
 
 if __name__ == "__main__":

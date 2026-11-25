@@ -82,7 +82,7 @@ let usage : String =
   #|       moonipmi [options] channel payload-support <0..11|14|15>
   #|       moonipmi [options] channel payload-version <0..11|14|15> <ipmi|sol>
   #|       moonipmi [options] sol status
-  #|       moonipmi [options] sol config <1..11|14> <enabled|buffering|retries>
+  #|       moonipmi [options] sol config <1..11|14> <enabled|buffering|retries|nonvolatile-bit-rate|volatile-bit-rate>
   #|       moonipmi [options] channel getciphers <ipmi|sol> [channel]
   #|       moonipmi [options] channel authcap <channel> <privilege>
   #|       moonipmi [options] dcmi discover
