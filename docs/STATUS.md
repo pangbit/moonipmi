@@ -1,8 +1,10 @@
 # Scope and evidence / 范围与证据
 
-The review branch uses the [offline checks](QUICKSTART.md#offline-review). The comparison runs and CI coverage below describe earlier commits.
+Use the [current offline verification index](READ_ONLY_VERIFICATION.md) to
+reproduce current checkout behavior. The comparison runs and CI coverage
+below describe their original commits.
 
-本审阅分支使用[离线检查](QUICKSTART.md#offline-review)。下文的对照记录及 CI 覆盖说明对应此前提交。
+当前源码可从[离线复现索引](READ_ONLY_VERIFICATION.md)核对。下文的历史对照及 CI 覆盖只对应各自提交。
 
 ## Implemented / 已实现
 
@@ -367,15 +369,20 @@ requires a separately authorised target and account.
 发布前需要 Linux/macOS CI、打包内容与敏感信息检查、原生消费方兼容性验证，以及包仓库要求确认。
 发布描述应准确写明以只读为主、含显式机箱电源控制与识别的实验性子集。后续真实硬件验证必须另有明确授权的目标与账号。
 
-## Explicit exclusions / 明确不含
+## Current exclusions / 当前不含
 
-No anonymous access, downgrade fallback, IPMI 1.5, Kg override, OEM/SOL, hardware
-writes, automatic reconnect/retry, nonlinear/OEM sensor conversion, Device SDRs,
-bridging, shared Compact expansion or network scanning. Each exchange fails closed; an application may explicitly reconnect.
+Outside the documented Chassis Power Control and Identify commands, there are
+no hardware-configuration writes. No anonymous access, downgrade fallback,
+IPMI 1.5, Kg override, general OEM protocols, SOL activation/stream, automatic
+reconnect, OEM sensor conversion, Device SDR discovery/traversal, bridging,
+shared Compact expansion or network scanning. The [current read-only index](READ_ONLY_VERIFICATION.md)
+lists the selected Device SDR, SOL metadata and explicit sensor conversion
+paths separately. An application may explicitly reconnect.
 The module uses the toolchain's documented experimental native build-config API;
 that API and its pinned toolchain compatibility are maintenance considerations.
 
-不含匿名、降级、IPMI 1.5、Kg 覆盖、OEM/SOL、硬件写操作、自动重连/重试、非线性/OEM 换算、
-Device SDR、桥接、共享 Compact 展开或网络扫描。
-每次交换失败即关闭；应用可以明确重新连接。使用官方文档中的实验性原生构建配置 API，
+除已记录的 Chassis Power Control 与 Identify 之外，不写硬件配置。不含匿名、降级、IPMI 1.5、
+Kg 覆盖、通用 OEM 协议、SOL 激活/数据流、自动重连、OEM 传感器换算、Device SDR 发现/遍历、
+桥接、共享 Compact 展开或网络扫描。[当前复现索引](READ_ONLY_VERIFICATION.md)另列有限的
+Device SDR、SOL 元数据及显式传感器换算。应用可以明确重新连接。使用官方文档中的实验性原生构建配置 API，
 维护时需要关注其变化和固定工具链兼容性。

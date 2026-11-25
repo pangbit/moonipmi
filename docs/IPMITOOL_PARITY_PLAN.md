@@ -63,7 +63,8 @@ ipmitool 中不可复现的未定义行为、崩溃或对环境偶然依赖的�
 |---|---|---|
 | native/OpenSSL 3，RMCP+ suite 17，User 权限，认证/完整性/防重放，单在途 UDP 请求 | 原生测试、独立 Python 合成握手/交互、既有 Linux/macOS CI | 不覆盖其他认证、接口、权限、重试和默认行为 |
 | Device ID、Chassis Status、raw Sensor Reading | 同一 Python 模拟器上 30 项三客户端对照，记录在 [COMPARISON](COMPARISON.md) | 这 30 项不是全部命令，也不验证 CLI 全输出 |
-| SDR 仓库与 Full/Compact 部分解释 | 原 SDK 33 项输出对照、9 项仓库边界；直接 CLI 85 次执行/52 叶项，含 `sdr info`、阈值设置值及命名读数；[SDR](SDR.md) | 非线性/动态因子、Device SDR、共享/桥接记录、`sensor get`、非 CSV list 与阈值写入等仍缺失 |
+| SDR 仓库与 Full/Compact 部分解释 | 历史 SDK 33 项输出对照、9 项仓库边界；直接 CLI 85 次执行/52 叶项。选定 `sensor get`、固定公式、显式标准 `0x70` 因子或阈值、单设备计数和单记录均有[针对性合成复跑入口](READ_ONLY_VERIFICATION.md)；[SDR](SDR.md) | 不代表全量命名/清单、任意 Device SDR 发现与遍历、自动动态或 OEM 换算、共享/桥接、完整参考对齐或阈值写入 |
+| SOL 配置及载荷状态 | 读取选定字段和已报告的载荷实例状态；[进程内检查](READ_ONLY_VERIFICATION.md) | 不支持激活、串口数据流、交互会话、写入或实机验证 |
 | 机箱能力/重启原因、基础 FRU、SEL | 历史阶段 41 组原生测试总数；原诊断 62 次执行/24 项映射；直接 FRU/SEL CLI 88 次执行/53 叶项，含分配信息、阈值/离散及 OEM 输出；[DIAGNOSTICS](DIAGNOSTICS.md) | 完整编码/事件语义、自动发现、其他 CLI、写入及实机仍缺失；FRU 读取策略、分配失败与一致性检查保留差异，不合并为覆盖率 |
 | 自检/全局使能/看门狗/通电计数读取 | 共 46 组原生测试；[管理状态 127 次执行](MANAGEMENT.md)，含 56 项输出、8 项完成码错误映射、11 项本库边界及 1 项显示差异 | 仅类型化 API；CLI、控制、硬件仍缺失；通电计数 float 显示有差异 |
 | GUID 与六项系统信息字符串读取 | 共 50 组原生测试；[身份信息 180 次执行 / 94 叶项](IDENTITY.md)；新增身份 CLI 197 次执行 / 99 叶项：97 项全等、1 项 signed-char 差异、1 项安全边界 | 严格 SDK 保留边界；GUID 时间及 System Info 文本/分块/正完成码 CLI 已对齐，其他构建/权限/OEM 与实机仍待验收 |

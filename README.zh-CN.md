@@ -56,15 +56,19 @@
 - 机箱能力/重启原因、有界基础 FRU 清单与 SEL 记录，限制总量与整体时长。SEL 信息保留所有版本字节，
   已知重启原因文字与 ipmitool 1.8.19 一致；受限 `fru print/list <id>`、`sel info` 与 `sel list`
   CLI 提供参考文本/CSV 和只读分配信息，见 [只读诊断](docs/DIAGNOSTICS.md)。
-- 有界 SDR 仓库遍历、Full/Compact 记录、常见线性工程值、阈值/离散状态及单位，
-  并提供面向本地非共享线性传感器的受限 `sdr info`、`sdr list [all]`、`sensor list` 与
-  `sensor reading` CLI；`sensor list` 读取可用阈值设置值，`sensor reading` 支持按名称读取模拟量，
+- 有界 SDR 仓库遍历、Full/Compact 记录、支持的固定公式工程值、阈值/离散状态及单位，
+  并提供面向本地非共享传感器的受限 `sdr info`、`sdr list [all]`、`sensor list` 与
+  `sensor reading`；`sensor list` 读取可用阈值设置值，`sensor get` 查看一个支持的同名 Full
+  或 Compact 记录。选定的标准 `0x70` 动态读数和阈值需显式调用并使用对应值的因子，
   见 [SDR 支持](docs/SDR.md)。
+- `sdr device-info` 与 `sdr device-record` 仅读取当前设备计数或指定的一条完整记录，
+  不进行 Device SDR 发现和遍历。`sol status` 与 `sol config` 只读选定声明，不启动串口会话。
+  见[只读复现索引](docs/READ_ONLY_VERIFICATION.md)。
 
 仅 Chassis Power Control（`00/02`）与 Identify（`00/04`）作为有状态命令实现，不包含其他硬件控制写操作、
-通用网络命令入口、通用 OEM 命令族/SOL、FRU 写入或 SEL 修改、Device SDR、桥接、IPMI 1.5、
+通用网络命令入口、通用 OEM 命令族、SOL 激活或数据流、FRU 写入或 SEL 修改、桥接、IPMI 1.5、
 密码套件协商、Kg 覆盖或自动重连。会话管理与 SDR 预留不修改硬件配置。
-非线性/OEM 换算和共享 Compact 展开明确标记为不支持。用户名/密码长度分别为 1..16 / 1..20 字节。
+OEM 传感器换算和共享 Compact 展开不支持。用户名/密码长度分别为 1..16 / 1..20 字节。
 
 ## 构建与测试
 

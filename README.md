@@ -79,19 +79,26 @@ Use only on explicitly authorised systems and isolated management networks.
   Restricted `fru print/list <id>`, `sel info` and `sel list` CLIs add reference
   text/CSV output and read-only allocation metadata. Reads have total size/count
   and whole-operation deadlines. See [diagnostics](docs/DIAGNOSTICS.md).
-- Bounded SDR repository traversal, Full/Compact Sensor records, common linear
+- Bounded SDR repository traversal, Full/Compact Sensor records, supported fixed
   engineering values, threshold/discrete states and units, plus restricted
   `sdr info`, `sdr list [all]`, `sensor list` and `sensor reading` CLIs for local
-  unshared linear sensors. `sensor list` reads available threshold settings;
-  `sensor reading` supports named analog readings in text or CSV form.
+  unshared sensors. `sensor list` reads available threshold settings;
+  `sensor get` inspects one supported named Full or Compact record.
+  Selected standard `0x70` dynamic readings and thresholds use explicit
+  commands and matching per-value factors.
   See [SDR support](docs/SDR.md).
+- Separate `sdr device-info` and `sdr device-record` reads for one addressed
+  device's count or one complete record; no Device SDR discovery/traversal.
+  Selected `sol status` and `sol config` reads report declarations
+  without starting a serial session. See the [read-only checks](docs/READ_ONLY_VERIFICATION.md).
 
 Chassis Power Control (`00/02`) and Identify (`00/04`) are the only implemented
-state-changing commands. No other hardware-control writes, generic network command API, general OEM command families/SOL,
-FRU writes or SEL mutation, Device SDRs, bridging, IPMI 1.5, cipher negotiation,
-Kg override or automatic reconnection. Session housekeeping and SDR reservations do not change hardware
-configuration. Nonlinear/OEM conversion and shared Compact expansion are explicitly
-unsupported. Username/password lengths are 1..16/1..20 bytes.
+state-changing commands. No other hardware-control writes, generic network command
+API, general OEM command families, SOL activation or stream, FRU writes, SEL
+mutation, bridging, IPMI 1.5, cipher negotiation, Kg override or automatic
+reconnection. Session housekeeping and SDR reservations do not change hardware
+configuration. OEM sensor conversion and shared Compact expansion are unsupported.
+Username/password lengths are 1..16/1..20 bytes.
 
 ## Build and test
 
