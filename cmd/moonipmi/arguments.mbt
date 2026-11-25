@@ -92,6 +92,7 @@ enum ReadCommand {
   SdrExtendedList(SdrFilter)
   SensorList
   SensorReading(Array[String])
+  SensorGet(String)
   FruPrint(String)
   FruPrintAll
   FruPower(Byte)
@@ -513,6 +514,13 @@ fn invocation(args : Array[String]) -> Invocation raise {
     command[0] == "sensor" &&
     command[1] == "reading" {
     SensorReading(command[2:].to_owned())
+  } else if command.length() >= 2 &&
+    command[0] == "sensor" &&
+    command[1] == "get" {
+    guard command.length() == 3 && !command[2].is_empty() && !csv else {
+      raise CliError("expected sensor get <one-name> without CSV")
+    }
+    SensorGet(command[2])
   } else if command.length() == 2 &&
     command[0] == "sensor" &&
     command[1] == "list" {
@@ -673,6 +681,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | SdrExtendedList(_)
     | SensorList
     | SensorReading(_)
+    | SensorGet(_)
     | FruPrint(_)
     | FruPrintAll
     | FruPower(_)

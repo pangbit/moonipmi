@@ -498,6 +498,24 @@ test "CLI parses read-only SDR thresholds without accepting changes" {
 }
 
 ///|
+test "CLI parses sensor get for one name without other formats" {
+  let prefix = ["-E", "-Hfixture.invalid", "-Ufixture"]
+  guard invocation(prefix + ["sensor", "get", "Outlet Temp"])
+    is Read(_, SensorGet("Outlet Temp")) else {
+    fail("expected one named sensor read")
+  }
+  for args in [
+    ["sensor", "get"],
+    ["sensor", "get", ""],
+    ["sensor", "get", "Temp", "Fan"],
+    ["-c", "sensor", "get", "Temp"],
+  ] {
+    let invoked = Ok(invocation(prefix + args)) catch { e => Err(e) }
+    guard invoked is Err(_) else { fail("unsupported sensor get was accepted") }
+  }
+}
+
+///|
 test "CLI parses read-only SDR allocation without arguments" {
   let prefix = ["-E", "-Hfixture.invalid", "-Ufixture"]
   guard invocation(prefix + ["sdr", "allocation"]) is Read(_, SdrAllocation) else {

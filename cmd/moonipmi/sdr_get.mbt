@@ -394,13 +394,11 @@ fn sensor_engineering_number_for_dynamic(value : Double) -> String raise {
 }
 
 ///|
-async fn run_sdr_thresholds(client : @ipmi.Client, name : String) -> Unit {
-  let result = @async.with_timeout(10000, async fn() {
-    client.read_advertised_sensor_thresholds(
-      named_sdr_read_record(client, name),
-    )
-  })
-  let output = match result {
+fn sdr_thresholds_raw_text(
+  name : String,
+  result : @ipmi.SensorThresholdSource,
+) -> String {
+  match result {
     NoThresholds => "Sensor \{name}: thresholds not advertised\n"
     SdrFixed(value) | DeviceRead(value) => {
       let source = if result is SdrFixed(_) {
@@ -428,5 +426,35 @@ async fn run_sdr_thresholds(client : @ipmi.Client, name : String) -> Unit {
       fields.join("\n") + "\n"
     }
   }
+}
+
+///|
+async fn run_sdr_thresholds(client : @ipmi.Client, name : String) -> Unit {
+  let result = @async.with_timeout(10000, async fn() {
+    client.read_advertised_sensor_thresholds(
+      named_sdr_read_record(client, name),
+    )
+  })
+  @stdio.stdout.write(sdr_thresholds_raw_text(name, result))
+}
+
+///|
+async fn run_sensor_get(client : @ipmi.Client, name : String) -> Unit {
+  let output = @async.with_timeout(10000, async fn() {
+    let record = named_sdr_read_record(client, name)
+    let scope = "sensor get requires a standard Full analog threshold sensor"
+    guard record.record_type == 1 else { raise CliError(scope) }
+    let sensor = checked_sdr_sensor(record)
+    guard sensor.event_type == 1 &&
+      sensor.analog_format != 3 &&
+      sensor.sensor_type > 0 &&
+      sensor.sensor_type < sensor_type_names.length() else {
+      raise CliError(scope)
+    }
+    let reading = client.read_sensor(sensor)
+    let thresholds = client.read_advertised_sensor_thresholds(record)
+    full_sdr_get_text(record, sensor, reading, csv=false) +
+    sdr_thresholds_raw_text(name, thresholds)
+  })
   @stdio.stdout.write(output)
 }

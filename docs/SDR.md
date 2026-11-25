@@ -232,6 +232,17 @@ There is no setter, measurement or conversion in this view. SDK:
 `sdr thresholds <name>` 根据声明来源读取一个本地 Full 阈值传感器；
 固定值从 SDR 中取，可读值只发一次 Get，按对应掩码区分缺项与零值。不会设置、测量或换算。
 
+`sensor get <name>` combines one named local Full analog threshold reading
+and the same declared-source raw thresholds. It is text-only, supports one
+case-sensitive exact name, and stops at the first matching SDR. No fallback
+for metadata, foreign, shared, or unsupported sensors. On required read or
+parse failure it sends no partial display. It does not set thresholds or
+claim ipmitool's full verbose output. Validate with
+`python3 tools/sensor_get_check.py`.
+
+`sensor get <name>` 只读一个精确命名的本地 Full 模拟阈值传感器，并显示同规则的原始阈值；
+不跳过不支持的同名项、不设置阈值；必要读取失败不输出半份结果。这不是完整参考 verbose 对齐。
+
 `sdr allocation` reads the basic repository flags first. If supported, it
 reads optional allocation information via `0A/21` without loading records
 or reserving the repository. Counts are reported in allocation units, with
@@ -668,13 +679,13 @@ Compact 的 `sensor list` 将 `01 00` 显示为 `0x0100`，不同于库中小端
 
 Calibration accuracy/tolerance, non-ASCII ID decoding, Device SDRs, bridged
 sensors, shared-record expansion, dynamic/OEM factors, full vendor event
-tables, `sensor get`, threshold writes and unfiltered non-CSV list output remain outside
-this subset. The original fixture reports no readable dynamic thresholds; the
+tables, the broader `sensor get` forms, threshold writes and unfiltered non-CSV list output remain outside
+this comparison. The original fixture reports no readable dynamic thresholds; the
 direct CLI checker separately supplies each readable bit and real setting values.
 Threshold **writes** are not implemented. Go-ipmi is not part of this comparison.
 
 本阶段不含精度/容差、非 ASCII 名称解码、Device SDR、桥接、共享记录展开、动态/OEM 因子、
-完整厂商事件表、`sensor get`、阈值写入及未筛选清单的非 CSV 输出。原 fixture 默认报告无可读动态阈值，
+完整厂商事件表、更广的 `sensor get`、阈值写入及未筛选清单的非 CSV 输出。原 fixture 默认报告无可读动态阈值，
 直接 CLI 检查器另行覆盖每个 readable 位及真实设置值；阈值**写入**仍未实现。
 此对照不包括 go-ipmi。
 

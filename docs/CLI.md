@@ -99,8 +99,9 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `sdr dynamic-value <name>` | Explicitly read a local standard 0x70 analog threshold sensor, then apply the factors for its actual raw reading / 显式读取一个本地标准 0x70 模拟阈值传感器，并使用该次原始读数对应的系数 |
 | `sdr thresholds <name>` | Show six raw threshold fields from fixed SDR or one read, with absent fields explicit / 按声明来源查看六个原始阈值字段，保留缺失，不设置阈值 |
 | `sdr readraw <file>` | Offline 0x51 record framing and stored sensor/FRU locator metadata, text or raw CSV / 离线查看 0x51 记录原始数据及本地传感器/FRU 定位元数据 |
-| `sensor list` | Three-decimal analog values plus six threshold-setting columns from read-only `04/27`; unavailable settings remain `na`, `get`/`thresh` unsupported / 模拟量固定三位小数，通过只读 `04/27` 输出六项阈值设置值；不可用设置为 `na`，不支持 `get`/`thresh` |
+| `sensor list` | Three-decimal analog values plus six threshold-setting columns from read-only `04/27`; unavailable settings remain `na`, threshold changes unsupported / 模拟量固定三位小数，通过只读 `04/27` 输出六项阈值设置值；不可用设置为 `na`，不支持写阈值 |
 | `sensor reading <id>...` | Case-sensitive named analog readings, one repository traversal and only selected reads; first matching metadata or unsupported route does not redirect to a duplicate / 大小写敏感且仅读取所选项，若首个同名项仅是元数据或路由不支持，不会转读后续同名项 |
+| `sensor get <name>` | Text detail for one exact, local Full analog threshold sensor. Reads thresholds only from their advertised source / 仅对一个精确名称的本地 Full 模拟阈值传感器显示文本详情，严格按声明来源取阈值 |
 | `fru print` | Local asset inventory with locator names, product serials and asset tags. Reads the advertised built-in FRU first, then local logical FRUs in SDR order. / 本地资产清单，先读设备声明支持的内建 FRU，再按 SDR 顺序列出本地逻辑 FRU 的定位名称、产品序列号和资产标签 |
 | `fru print/list <id>` | Explicit-ID byte/word inventory with BCD Plus, binary hex, printable and packed 6-bit ASCII, Extra fields and manufacturing time; bounded whole-inventory validation, no discovery or writes / 显式 ID 的 byte/word 清单，支持 BCD Plus、二进制十六进制、可打印 ASCII、压缩 6 位 ASCII、Extra 和制造时间，有界整仓校验，不支持发现或写入 |
 | `fru power <id>` | Advertised PSU capacity, optional peak ratings and hot-swap flag from the local FRU, not live measurement / 从指定本地 FRU 读取标称功率、可选峰值和热插拔标志，不是实时测量 |
@@ -479,8 +480,12 @@ Full/Compact sensors are accepted, and empty repositories are never rebuilt.
 reference case-sensitive lookup, text/CSV formatting, repeated and missing names,
 Compact/discrete/unavailable branches and recoverable exit behavior. Transport
 failures remain fail-closed; extra reading bytes retain a strict local error.
-Other records, routes, encodings, unfiltered non-CSV list output, `sensor get` and threshold
-writes remain unsupported. See [SDR scope and evidence](SDR.md) for exact
+The separate `sensor get <name>` supports one local Full analog threshold
+sensor in text only, with no fallback to later matches. It makes one reading
+request and displays raw threshold bytes from the advertised source; it
+queries the device for thresholds only if declared readable. This restricted
+view is not full ipmitool verbose parity. Other routes, unfiltered non-CSV
+list output and threshold writes remain unsupported. See [SDR scope and evidence](SDR.md) for exact
 formatting and the **85-execution/52-leaf** checker.
 
 `sdr info` 输出完整参考仓库信息。`sdr list` 与 `sdr list all` 共用 CSV 实现，
@@ -490,7 +495,9 @@ formatting and the **85-execution/52-leaf** checker.
 
 `sensor reading <id>...` 一次遍历且仅读取命名传感器，对齐参考大小写查找、文本/CSV、重复/缺失名称、
 Compact/离散/不可用分支及可恢复退出行为；传输失败仍中止，多余读数字节保留严格本地错误。
-其他记录、路由、编码、未筛选清单的非 CSV 输出、`sensor get` 和阈值写入仍不支持。精确格式及每平台
+独立的 `sensor get <name>` 仅支持一个本地 Full 模拟阈值传感器的文本详情。只读一次传感器，
+按声明来源显示六个原始阈值，声明设备可读才发 Get，不转读同名项，不是完整参考 verbose 行为。
+其他路由、未筛选清单的非 CSV 输出和阈值写入仍不支持。精确格式及每平台
 **85 次执行、52 个叶项**的检查见 [SDR 范围与证据](SDR.md)。
 
 ## FRU and SEL diagnostics / FRU 与 SEL 诊断
