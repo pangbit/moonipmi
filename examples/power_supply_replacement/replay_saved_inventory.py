@@ -59,10 +59,6 @@ def unpack_matching_sdk(archive, sdk):
             dest.write_bytes(payload)
 
 
-def checked(data):
-    return data + bytes([-sum(data) % 256])
-
-
 def write_saved_inputs(root):
     inventory = json.loads((EXAMPLE / "snapshots.json").read_text())
     sel = json.loads((EXAMPLE / "saved_inventory_sel.json").read_text())
@@ -70,8 +66,10 @@ def write_saved_inputs(root):
         raise SystemExit("Incomplete saved inventory inputs.")
     sdr = [bytes.fromhex(record) for record in inventory["sdr_records"]]
     fru_ids = {record[6] for record in sdr if record[3] == 0x11}
-    if len(fru_ids) != 1:
-        raise SystemExit("The synthetic fixture must contain one local FRU with two aliases.")
+    sensors = [record[7] for record in sdr
+               if record[3] in (1, 2) and record[12:14] == b"\x25\x6f"]
+    if len(fru_ids) != 1 or len(sensors) != 1:
+        raise SystemExit("The synthetic fixture must contain one local FRU and one presence sensor.")
     for role in ROLES:
         snapshot = inventory["snapshots"][role]
         readings = bytes.fromhex(snapshot["sensor_reading"])
@@ -82,12 +80,15 @@ def write_saved_inputs(root):
         files = {
             "controller.txt": b"fixture-controller",
             "sdr.bin": b"".join(sdr),
-            "reading.bin": checked(b"\x81\x14") + checked(b"\x20\x00\x2d\x00" + readings),
-            "fru-status.bin": bytes([next(iter(fru_ids)), completion]),
+            "sensor-request.bin": bytes([0x10, 0x2d, sensors[0]]),
+            "sensor-reply.bin": b"\x14\x2d\x00" + readings,
+            "fru-request.bin": bytes([0x28, 0x10, next(iter(fru_ids))]),
+            "fru-reply.bin": bytes([0x2c, 0x10, completion]),
             "sel.bin": b"".join(sel_records),
         }
         if completion == 0 and snapshot["fru_image"] is not None:
             files["fru.bin"] = bytes.fromhex(snapshot["fru_image"])
+            files["fru-reply.bin"] += len(files["fru.bin"]).to_bytes(2, "little") + b"\x00"
         elif completion == 0 or snapshot["fru_image"] is not None:
             raise SystemExit(f"Inconsistent saved FRU status: {role}")
         path = root / role

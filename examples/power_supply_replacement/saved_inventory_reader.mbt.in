@@ -30,67 +30,45 @@ async fn read_capture(path : String) -> InventoryRow {
     @fs.read_file(path + "/controller.txt").binary(),
   )
   let raw_sdr = @fs.read_file(path + "/sdr.bin").binary()
-  let records = @ipmi.decode_sdr_capture(raw_sdr)
-  let sensors = []
-  for record in records {
-    if record.sensor() is Some(sensor) && sensor.sensor_type == 0x25 {
-      sensors.push(sensor)
-    }
+  let fru_reply = @fs.read_file(path + "/fru-reply.bin").binary()
+  guard fru_reply.length() >= 3 else { fail("missing saved FRU completion") }
+  let image = if fru_reply[2] == 0 {
+    Some(@fs.read_file(path + "/fru.bin").binary())
+  } else {
+    None
   }
-  guard sensors.length() == 1 else {
-    fail("expected one local presence sensor")
-  }
-  let sensor = sensors[0]
-  guard sensor.read_support() is None && sensor.name is Some(name) else {
+  let inventory = @ipmi.inspect_saved_fru_slot(
+    raw_sdr,
+    @fs.read_file(path + "/sensor-request.bin").binary(),
+    @fs.read_file(path + "/sensor-reply.bin").binary(),
+    @fs.read_file(path + "/fru-request.bin").binary(),
+    fru_reply,
+    image~,
+  )
+  let sensor = inventory.sensor
+  guard sensor.name is Some(name) else {
     fail("expected a named local presence sensor")
   }
-  let reply = @fs.read_file(path + "/reading.bin").binary()
-  let reading = @ipmi.ReadCommand::GetSensorReading(sensor.number)
-    .decode(reply, 0)
-    .sensor_reading()
-  let presence = match sensor.entity_presence(reading) {
-    Some(Present) => Some("Present")
-    Some(Absent) => Some("Absent")
+  let presence = match inventory.presence {
+    Reported(Present) => Some("Present")
+    Reported(Absent) => Some("Absent")
     _ => None
   }
-  let fru_status = @fs.read_file(path + "/fru-status.bin").binary()
-  guard fru_status.length() == 2 else {
-    fail("missing saved FRU ID or completion")
-  }
-  let fru_id = fru_status[0].to_int()
-  let completion = fru_status[1].to_int()
-  let aliases_by_id : Map[(String, Int32), Array[String]] = Map([])
-  for locators in @ipmi.group_local_fru_locators(records[:]) {
-    let names = []
-    for source in locators.sources {
-      let locator = source.locator
-      if !locator.logical_entity &&
-        locator.entity_id == sensor.entity_id &&
-        locator.entity_instance == sensor.entity_instance {
-        guard locator.name is Some(name) else {
-          fail("expected saved ASCII locator")
-        }
-        names.push(name)
-      }
+  let fru_id = inventory.local_fru_id.to_int()
+  let aliases = []
+  let locator_keys : Map[(String, Byte), Bool] = Map([])
+  for source in inventory.locator_sources {
+    guard source.locator.name is Some(locator_name) &&
+      source.locator.local_standard_id() is Some(id) else {
+      fail("expected saved ASCII local locator")
     }
-    if !names.is_empty() {
-      aliases_by_id[(controller, locators.id.to_int())] = names
-    }
+    aliases.push(locator_name)
+    locator_keys[(controller, id)] = true
   }
-  guard aliases_by_id.get((controller, fru_id)) is Some(aliases) else {
-    fail("saved FRU has no matching locator")
-  }
-  let (serial, tag) = if completion == 0 {
-    let image = @ipmi.decode_fru_inventory(
-      @fs.read_file(path + "/fru.bin").binary(),
-    )
-    guard image.product is Some(_) else {
-      fail("expected product fields")
-    }
-    let identity = image.product_identity()
-    (identity.serial_number, identity.asset_tag)
-  } else {
-    (None, None)
+  let (completion, serial, tag) = match inventory.fru {
+    AreaInfoFailed(code) => (code.to_int(), None, None)
+    ImageNotSupplied(_) => (0, None, None)
+    ImageSupplied(_, identity) => (0, identity.serial_number, identity.asset_tag)
   }
   let raw_sel = @fs.read_file(path + "/sel.bin").binary()
   guard raw_sel.length() % 16 == 0 else { fail("incomplete saved SEL") }
@@ -123,7 +101,7 @@ async fn read_capture(path : String) -> InventoryRow {
     fru_id,
     completion,
     aliases,
-    locator_keys: aliases_by_id.length(),
+    locator_keys: locator_keys.length(),
     serial: serial.map(s => Json::string(s)).unwrap_or(Json::null()),
     tag: tag.map(s => Json::string(s)).unwrap_or(Json::null()),
     events,

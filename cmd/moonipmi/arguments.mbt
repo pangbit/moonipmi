@@ -34,6 +34,7 @@ enum Invocation {
   ReadFruImage(String, FruImageView)
   ReadSavedFruCapture(String)
   CompareFruIdentity(String, String)
+  InspectSavedFruSlot(String, String, String, String, String, String?)
   ReadHostCapabilities(@ipmi.HostInterfaceKind, String)
   ReadHostInterfaceStatus(@ipmi.HostInterfaceKind, String)
   ReadSavedSelfTest(String, String)
@@ -570,6 +571,20 @@ fn invocation(args : Array[String]) -> Invocation raise {
       raise CliError("fru compare-identity accepts no BMC or CSV options")
     }
     return CompareFruIdentity(command[2], command[3])
+  }
+  if command.length() >= 2 && command[0] == "fru" &&
+    command[1] == "inspect-slot" {
+    guard (command.length() == 7 || command.length() == 8) &&
+      command[2:].iter().all(path => !path.is_empty()) else {
+      raise CliError("expected fru inspect-slot <sdr-file> <sensor-request> <sensor-reply> <fru-request> <fru-reply> [<fru-image>]")
+    }
+    guard !remote_options && !csv else {
+      raise CliError("fru inspect-slot accepts no BMC or CSV options")
+    }
+    let image = if command.length() == 8 { Some(command[7]) } else { None }
+    return InspectSavedFruSlot(
+      command[2], command[3], command[4], command[5], command[6], image,
+    )
   }
   let read_command = if sdr_diagnostic_command(command) is Some(named) {
     named

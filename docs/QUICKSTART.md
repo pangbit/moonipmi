@@ -136,6 +136,18 @@ run `moon run cmd/main --target native --deny-warn`.
 ## Reproduce the offline review / 复现离线检查
 
 From the source checkout, use the native toolchain and dependencies listed above.
+With those dependencies already cached, this single command checks the
+independently imported SDK, the normal native CLI and the exact checkout:
+
+```sh
+python3 examples/power_supply_replacement/check_offline.py \
+  --expect-commit "$(git rev-parse HEAD)" --json-receipt
+```
+
+依赖已缓存时，可用上面一条命令验证当前精确提交、独立导入的 SDK 和正常原生 CLI。
+机器可读凭证输出到 stdout；构建与检查进度在 stderr。
+
+The following steps keep the SDK ZIP and binary for separate checks.
 The first check resolves the MoonBit dependencies if needed. The replay uses
 recorded outputs from ipmitool 1.8.19. The last command creates a temporary
 application outside the checkout, imports the unpacked ZIP and verifies the
@@ -150,16 +162,18 @@ moon check --target native --deny-warn
 moon build --target native --deny-warn --frozen
 moon test . --target native --deny-warn --frozen --filter 'FRU chassis board product retain fields and raw image'
 python3 examples/power_supply_replacement/replay.py
+python3 examples/power_supply_replacement/replay_capture_cli.py _build/native/debug/build/cmd/moonipmi/moonipmi.exe
 moon package --frozen
 python3 tools/offline_package_check.py _build/publish/pangbit-moonipmi-*.zip
+python3 examples/power_supply_replacement/replay_saved_inventory.py _build/publish/pangbit-moonipmi-*.zip
 ```
 
-The offline review workflow runs these checks on macOS and Ubuntu for pushes
-to its review branch and pull requests targeting that branch. Earlier CI receipts
-describe the workflow at their own commits.
+The current offline review workflow lists macOS and Ubuntu jobs for pushes
+and pull requests targeting `main` or `review/offline-public-candidate`.
+Earlier CI receipts describe only the workflow and source at their own commits.
 
-离线审阅工作流在审阅分支收到推送或作为 PR 目标时运行上述 macOS 和 Ubuntu 检查。
-历史 CI 回执对应各自提交当时的工作流。
+当前工作流对 `main` 和 `review/offline-public-candidate` 的推送与目标 PR
+配置了 macOS 和 Ubuntu 任务。历史回执只覆盖对应提交的源码与工作流。
 
 ## Try the current CLI / 体验当前 CLI
 

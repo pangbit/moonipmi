@@ -25,13 +25,15 @@ membership check is not a full disclosure or license review. The three consumer
 cases separate an empty slot from an occupied slot with unreadable FRU,
 retain local aliases while comparing changed serial and asset values, and
 keep independent earlier and later capture identities separate. The CLI
-also reads the saved files and checks byte-level comparisons and selected
-metadata. There is no hardware endpoint; a successful run is not a registry
+also reads the saved files, checks byte-level comparisons, and runs
+[`fru inspect-slot`](../examples/power_supply_replacement/README.md#inspect-one-slot)
+on all four snapshots plus missing and mismatched inputs. There is no hardware endpoint; a successful run is not a registry
 publication or a real replacement test.
 
 此入口严格校验所选清洁提交，临时打包 SDK，再用独立消费者和正常原生 CLI 验证合成历史捕获。
 独立消费者核对包内文件与检出一致，要求许可和声明文件，不接收本地证据或参考适配器；不等同完整披露/许可审查。
 三项分别覆盖空位与不可读、同本地 ID/别名而资产变更，以及旧新快照不倒填身份。
+正常 CLI 用 `fru inspect-slot` 复查四期保存数据，并检查缺失或不匹配输入。
 
 To also replay the six standalone saved FRU (including input and voltage),
 SDR, SEL and host-reply suites, add `--capture-regressions`. They use the same

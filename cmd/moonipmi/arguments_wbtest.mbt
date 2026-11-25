@@ -1029,6 +1029,28 @@ test "CLI compares two saved FRU identities without BMC options" {
 }
 
 ///|
+test "CLI inspects one saved FRU slot without BMC options" {
+  let command = ["fru", "inspect-slot", "sdr.bin", "sensor request.bin", "sensor reply.bin", "fru request.bin", "fru reply.bin"]
+  guard invocation(command) is InspectSavedFruSlot("sdr.bin", "sensor request.bin", "sensor reply.bin", "fru request.bin", "fru reply.bin", None) else {
+    fail("expected one local slot without a supplied FRU image")
+  }
+  guard invocation(command + ["image with spaces.bin"]) is InspectSavedFruSlot(_, _, _, _, _, Some("image with spaces.bin")) else {
+    fail("expected one local slot with the explicit image")
+  }
+  for args in [
+    command[:6].to_owned(),
+    command + [""],
+    command + ["image.bin", "extra"],
+    ["-c"] + command,
+    ["-Hfixture.invalid"] + command,
+    ["-E"] + command,
+  ] {
+    let result = Ok(invocation(args)) catch { error => Err(error) }
+    guard result is Err(_) else { fail("unexpected slot inspection arguments") }
+  }
+}
+
+///|
 test "CLI compares two SEL captures without BMC options" {
   let command = ["sel", "compare-captures"]
   guard invocation(command + ["before log.bin", "after.bin"])

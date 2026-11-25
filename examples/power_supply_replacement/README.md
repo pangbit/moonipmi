@@ -89,7 +89,9 @@ python3 examples/power_supply_replacement/replay_capture_cli.py \
 ```
 
 The example prepares separate local files and runs `sdr readraw`, `sel readraw`
-and `fru decode` without any BMC session. It checks capture order and bytes,
+and `fru decode` without any BMC session. It also runs `fru inspect-slot` to
+show the distinction between an explicit empty slot and an unreadable FRU in
+the normal CLI. It checks capture order and bytes,
 shows the recorded transitions independently, and reports a missing FRU image
 as unknown, not as a previous or replacement part. When two FRU files actually
 exist, `fru compare-identity <before-file> <after-file>` compares only their
@@ -107,3 +109,45 @@ treat matching record IDs as proof that the rows describe the same event.
 产品序列号和资产标签，不据此认定槽位或更换。上面的 SDK 回放另行验证每期的在位状态和别名去重。
 两份已保存的日志可用 `sel compare-captures` 按完整字节核对，未匹配的重复项保留，
 不把相同记录 ID 视为同一事件。
+
+<a id="inspect-one-slot"></a>
+
+### Inspect one saved slot / 查看一个已保存槽位
+
+If you already have the separate input files for one snapshot, run the normal
+CLI directly with those files. Omit the last path when no complete FRU image
+was saved. It does not fetch a missing file or consult another snapshot.
+
+如果已有同一期的保存文件，可直接运行正常 CLI。没有保存完整 FRU 镜像时省略最后一个路径。
+命令不会补读文件、查询设备，或查看其他快照。
+
+```sh
+moon run cmd/moonipmi --target native --frozen -- fru inspect-slot \
+  sdr.bin sensor-request.bin sensor-reply.bin fru-request.bin fru-reply.bin fru.bin
+```
+
+| Input / 输入 | Exact format / 格式 |
+|---|---|
+| SDR file / SDR 文件 | Concatenated version-`51h` records, as in `sdr readraw` / 与 `sdr readraw` 相同的连续 `51h` 记录 |
+| Sensor request and reply / 在位读取请求及回复 | Same direct logical messages as `sdr decode-reading`: `10 2d <sensor-number>` and `14 2d <completion> [reading-data]` / 使用与 `sdr decode-reading` 一致的逻辑报文 |
+| FRU request and reply / FRU 区信息请求及回复 | `28 10 <local-fru-id>` and `2c 10 <completion> [size-lo size-hi access]`; only a successful reply carries the three data bytes / 仅成功回复包含三字节数据 |
+| Optional image / 可选镜像 | Complete bytes of the declared size, as in `fru decode` / 与 `fru decode` 相同、大小符合声明的完整镜像 |
+
+These are logical message bytes, not IPMB/RMCP packets or hex text. The sensor
+number must select one direct local, unshared Full/Compact presence SDR;
+the requested FRU must have direct local locator records for the same
+physical entity. Matching aliases keep their order. Multiple matching sensor
+records or conflicting physical aliases are errors, not a guess. A failed
+reading, missing status, failed FRU query, and successful FRU size declaration
+without an image remain distinct. A supplied image is checked for size and
+structure; its fields stay separate from presence, even if they disagree.
+Neither matching selectors nor a valid decode verifies where or when any file
+was captured. The command does not accept SEL, scan devices or identify a
+replacement. The SDK operation is `inspect_saved_fru_slot`.
+
+文件保存逻辑报文字节，不是 IPMB/RMCP 外层包或十六进制文本。传感器编号须指向唯一、直连、
+非共享的本地 Full/Compact 在位 SDR；FRU 请求须指向同一物理实体的本地定位记录。
+别名保持原顺序；重复传感器或互相冲突的物理定位会报错。读取失败、缺状态、FRU 请求失败、
+成功声明大小但没镜像都不混为一谈。镜像校验大小及格式，其字段始终与在位状态分开，
+即使两者矛盾。匹配或解码成功不证明采集来源或时间，不读 SEL、不识别换件。
+SDK 对应入口为 `inspect_saved_fru_slot`。

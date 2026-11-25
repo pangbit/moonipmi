@@ -499,21 +499,25 @@ fn sensor_get_presence_text(
   sensor : @ipmi.SdrSensor,
   reading : @ipmi.SensorReading,
 ) -> String {
-  let text = match sensor.entity_presence(reading) {
-    None => return ""
-    Some(Present) => "Present"
-    Some(Absent) => "Absent"
-    Some(EntityDisabled) => "Entity disabled (reported present)"
-    Some(ReadingUnavailable) => "Unknown (reading unavailable)"
-    Some(ScanningDisabled) => "Unknown (scanning disabled)"
-    Some(NoStatus) => "Unknown (no status bytes)"
-    Some(NoAssertedState) => "Unknown (no asserted state)"
-    Some(ConflictingStates(mask)) =>
+  guard sensor.entity_presence(reading) is Some(state) else { return "" }
+  "Entity Presence: \{entity_presence_text(state)}\n"
+}
+
+///|
+fn entity_presence_text(state : @ipmi.EntityPresence) -> String {
+  match state {
+    Present => "Present"
+    Absent => "Absent"
+    EntityDisabled => "Entity disabled (reported present)"
+    ReadingUnavailable => "Unknown (reading unavailable)"
+    ScanningDisabled => "Unknown (scanning disabled)"
+    NoStatus => "Unknown (no status bytes)"
+    NoAssertedState => "Unknown (no asserted state)"
+    ConflictingStates(mask) =>
       "Unknown (conflicting states 0x\{sensor_hex(mask, 1)})"
-    Some(UnrecognizedMask(mask)) =>
+    UnrecognizedMask(mask) =>
       "Unknown (unrecognized mask 0x\{sensor_hex(mask, 1)})"
   }
-  "Entity Presence: \{text}\n"
 }
 
 ///|

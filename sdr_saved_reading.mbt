@@ -50,24 +50,44 @@ pub fn decode_saved_sensor_reading(
   if sensor.read_support() is Some(reason) {
     raise invalid(reason)
   }
+  let number = saved_sensor_reading_number(request)
+  guard number == sensor.number else {
+    raise invalid("saved Get Sensor Reading number does not match the SDR")
+  }
+  saved_sensor_reading_from_response(record.record_id, sensor, saved_sensor_reading_response(reply))
+}
+
+///|
+fn saved_sensor_reading_number(request : Bytes) -> Byte raise ProtocolError {
   guard request.length() == 3 && request[0] == 0x10 && request[1] == 0x2d && request[2] != 0xff else {
     raise invalid("expected a saved direct LUN-0 Get Sensor Reading request")
   }
-  guard request[2] == sensor.number else {
-    raise invalid("saved Get Sensor Reading number does not match the SDR")
-  }
+  request[2]
+}
+
+///|
+fn saved_sensor_reading_response(reply : Bytes) -> Response raise ProtocolError {
   guard reply.length() >= 3 && reply[0] == 0x14 && reply[1] == 0x2d else {
     raise invalid("saved Get Sensor Reading reply header does not match")
   }
   guard reply.length() <= 7 else {
     raise invalid("saved Get Sensor Reading reply exceeds seven bytes")
   }
-  let response_data = slice(reply, 3, reply.length())
-  let reading = Response::{ completion_code: reply[2].to_int(), data: response_data }.sensor_reading()
+  { completion_code: reply[2].to_int(), data: slice(reply, 3, reply.length()) }
+}
+
+///|
+fn saved_sensor_reading_from_response(
+  record_id : Int32,
+  sensor : SdrSensor,
+  response : Response,
+) -> SavedSensorReading raise ProtocolError {
+  let response_data = response.data
+  let reading = response.sensor_reading()
   guard sensor.event_type != 1 || response_data.length() != 4 || response_data[3] == 0 else {
     raise invalid("saved threshold reading has a nonzero discrete-only status byte")
   }
-  { record_id: record.record_id, sensor, reading, response_data }
+  { record_id, sensor, reading, response_data }
 }
 
 ///|

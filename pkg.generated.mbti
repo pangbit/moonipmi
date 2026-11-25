@@ -77,6 +77,8 @@ pub fn encode_request(Int32, Int32, Int32, Bytes) -> Bytes raise ProtocolError
 
 pub fn group_local_fru_locators(ArrayView[SdrRecord]) -> Array[SdrLocalFruLocatorGroup] raise ProtocolError
 
+pub fn inspect_saved_fru_slot(Bytes, Bytes, Bytes, Bytes, Bytes, image? : Bytes?) -> SavedSlotInventory raise ProtocolError
+
 pub fn open_session_request(Int32, UInt32) -> Bytes raise ProtocolError
 
 pub fn rakp1_request(Int32, UInt32, Bytes, Bytes) -> Bytes raise ProtocolError
@@ -1720,6 +1722,38 @@ pub struct SavedSensorThresholds {
 pub fn SavedSensorThresholds::equal(Self, Self) -> Bool
 pub fn SavedSensorThresholds::not_equal(Self, Self) -> Bool
 pub fn SavedSensorThresholds::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SavedSlotFru {
+  AreaInfoFailed(Byte)
+  ImageNotSupplied(FruInfo)
+  ImageSupplied(FruInfo, FruProductIdentity)
+}
+pub fn SavedSlotFru::equal(Self, Self) -> Bool
+pub fn SavedSlotFru::not_equal(Self, Self) -> Bool
+pub fn SavedSlotFru::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct SavedSlotInventory {
+  sensor_record_id : Int32
+  sensor : SdrSensor
+  local_fru_id : Byte
+  locator_sources : Array[SdrLocalFruLocatorSource]
+  presence : SavedSlotPresence
+  fru : SavedSlotFru
+}
+pub fn SavedSlotInventory::equal(Self, Self) -> Bool
+pub fn SavedSlotInventory::not_equal(Self, Self) -> Bool
+pub fn SavedSlotInventory::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SavedSlotPresence {
+  Reported(EntityPresence)
+  PresenceReadFailed(Byte)
+}
+pub fn SavedSlotPresence::equal(Self, Self) -> Bool
+pub fn SavedSlotPresence::not_equal(Self, Self) -> Bool
+pub fn SavedSlotPresence::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct SavedSmicFlags {

@@ -7,12 +7,20 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+from replay_saved_inventory import write_saved_inputs
+
 EXAMPLE = Path(__file__).resolve().parent
 SEL_DESCRIPTIONS = {
     "original": ["Present"],
     "empty-slot": ["Present", "Absent"],
     "replacement": ["Present", "Absent", "Present"],
     "original-fru-unreadable": ["Present"],
+}
+SLOT_OBSERVATIONS = {
+    "original": ("Present", "image supplied", '"SN-010"', '"AT-ORIGINAL"'),
+    "empty-slot": ("Absent", "Area Info completion 0xcb; no FRU image", "unknown", "unknown"),
+    "replacement": ("Present", "image supplied", '"SN-020"', '"AT-NEW"'),
+    "original-fru-unreadable": ("Present", "Area Info completion 0xcb; no FRU image", "unknown", "unknown"),
 }
 
 
@@ -56,11 +64,19 @@ def main():
 
     verdicts = []
     with tempfile.TemporaryDirectory(prefix="moonipmi-saved-cli-") as temp:
+        base = Path(temp)
+        write_saved_inputs(base)
+        slot_command = ("fru", "inspect-slot")
+
+        def slot_args(directory):
+            return tuple(directory / name for name in (
+                "sdr.bin", "sensor-request.bin", "sensor-reply.bin",
+                "fru-request.bin", "fru-reply.bin",
+            ))
+
         for name, snapshot in inventory["snapshots"].items():
-            directory = Path(temp) / name
-            directory.mkdir()
+            directory = base / name
             sdr = directory / "sdr.bin"
-            sdr.write_bytes(b"".join(sdr_records))
             require(run("-c", "sdr", "readraw", sdr).splitlines() == sdr_rows, name + ": SDR bytes changed")
             locator_text = run("sdr", "readraw", sdr)
             require(required_rows(locator_text, "Local FRU ID") == ["0x0a", "0x0a"],
@@ -68,7 +84,6 @@ def main():
 
             sel = directory / "sel.bin"
             sel_entries = [bytes.fromhex(value) for value in sel_snapshots[name]]
-            sel.write_bytes(b"".join(sel_entries))
             sel_rows = [f"0x{int.from_bytes(e[:2], 'little'):04x},0x{e[2]:02x},{e.hex()}" for e in sel_entries]
             require(run("-c", "sel", "readraw", sel).splitlines() == sel_rows, name + ": raw SEL rows changed")
             sel_text = run("sel", "readraw", sel)
@@ -79,7 +94,6 @@ def main():
 
             if snapshot["fru_image"]:
                 fru = directory / "fru.bin"
-                fru.write_bytes(bytes.fromhex(snapshot["fru_image"]))
                 decoded = run("fru", "decode", fru)
                 expected = snapshot["expected"]["fru print"]["stdout"]
                 labels = (" Product Serial ", " Product Asset Tag ")
@@ -92,9 +106,45 @@ def main():
                 identity = " / ".join(values)
             else:
                 identity = "unknown (no saved FRU image)"
+            supplied = (directory / "fru.bin",) if snapshot["fru_image"] else ()
+            view = run(*slot_command, *slot_args(directory), *supplied)
+            fields = tuple(required_rows(view, "  " + label + ":")[0] for label in (
+                "Recorded Presence", "Saved FRU Evidence", "Saved FRU Product Serial", "Saved FRU Product Asset Tag",
+            ))
+            require(fields == SLOT_OBSERVATIONS[name] and
+                    required_rows(view, "  SDR Entity:") == ["10.1"] and
+                    required_rows(view, "  Local FRU ID:") == ["0x0a"] and
+                    required_rows(view, "  FRU Locator:") ==
+                    ['"PSU inventory" (SDR 0x0001)', '"PSU slot alias" (SDR 0x0003)'] and
+                    "not current state or verified origin" in view and "SEL" not in view,
+                    name + ": slot snapshot lost metadata, invents identity, or links SEL")
             verdicts.append(f"{name}: recorded SEL {', '.join(descriptions)}; separately saved FRU {identity}")
 
-        base = Path(temp)
+        prior_slot = slot_args(base / "original")
+        no_image = run(*slot_command, *prior_slot)
+        require("no image supplied (Area Info declares " in no_image and
+                required_rows(no_image, "  Saved FRU Product Serial:") == ["unknown"],
+                "successful Area Info without a saved image was treated as readable identity")
+        no_sensor = base / "sensor failure.bin"
+        no_sensor.write_bytes(b"\x14\x2d\xcb")
+        fru_image = base / "original/fru.bin"
+        no_reading = run(*slot_command, *prior_slot[:2], no_sensor, *prior_slot[3:], fru_image)
+        require(required_rows(no_reading, "  Recorded Presence:") ==
+                ["Unknown (Get Sensor Reading completion 0xcb)"] and
+                required_rows(no_reading, "  Saved FRU Product Serial:") == ['"SN-010"'],
+                "unavailable presence hid evidence or was treated as physical absence")
+        ambiguous = base / "ambiguous presence.bin"
+        ambiguous.write_bytes(prior_slot[0].read_bytes() + next(row for row in sdr_records if row[3] == 0x02))
+        for args, diagnostic in (
+            ((*slot_command, ambiguous, *prior_slot[1:], fru_image), "multiple direct SDRs"),
+            ((*slot_command, *slot_args(base / "empty-slot"), fru_image), "unexpected data or image"),
+            (("-c", *slot_command, *prior_slot), "no BMC or CSV options"),
+            (("-E", *slot_command, *prior_slot), "no BMC or CSV options"),
+        ):
+            result = invoke(*args)
+            require(result.returncode == 1 and not result.stdout and diagnostic in result.stderr,
+                    "invalid slot selection accepted or produced partial output")
+
         template = next(record for record in sdr_records if record[3] == 0x11)
         probes = []
         for index, (at, value) in enumerate(((7, 0), (8, 0x10), (9, 0x80), (15, 0xff)), start=10):
@@ -352,6 +402,7 @@ def main():
     for text in verdicts:
         print(text)
     print("PASS: four synthetic snapshots, three local capture readers, no identity inferred from SEL.")
+    print("PASS: ten saved slot inspection cases; presence and inventory remain independent.")
     print("PASS: seven saved FRU identity comparison cases; no inferred location or replacement.")
     print("PASS: five saved FRU locator cases; raw CSV and conservative local ID labels.")
     print("PASS: five saved SEL capture comparison cases; no inferred event or asset identity.")
