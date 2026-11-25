@@ -14,6 +14,11 @@ fn platform_state_description(sensor : Int32, offset : Int32) -> String? {
       "FRU latch open", "FRU service requested",
     ].get(offset)
     0x1b => ["Cable or interconnect connected", "Cable or interconnect configuration error"].get(offset)
+    0x24 => [
+      "Platform generated a page", "Platform generated a LAN alert",
+      "Platform Event Trap generated (PET)", "Platform generated an OEM SNMP trap",
+    ].get(offset)
+    0x27 => ["LAN heartbeat loss reported", "LAN heartbeat reported"].get(offset)
     0x29 => ["Low battery (predictive failure)", "Battery failure", "Battery presence detected"].get(offset)
     _ => None
   }

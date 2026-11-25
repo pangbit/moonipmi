@@ -50,6 +50,10 @@ def main():
     switch_record = named_compact(0x0a, 0x14, switch_name)
     cable_name = b"Interconnect"
     cable_record = named_compact(7, 0x1b, cable_name)
+    alert_name = b"Platform Alert"
+    alert_record = named_compact(7, 0x24, alert_name)
+    heartbeat_name = b"LAN Heartbeat"
+    heartbeat_record = named_compact(7, 0x27, heartbeat_name)
     battery_name = b"Battery Status"
     battery_record = named_compact(0x0a, 0x29, battery_name)
     chipset_name = b"Chipset Status"
@@ -128,6 +132,8 @@ def main():
         "compact-interrupt-reserved": ([interrupt_record], (0, b"\x00\xc0\x80\x10"), None, interrupt_name.decode()),
         "compact-service-switch": ([switch_record], (0, b"\x00\xc0\x18"), None, switch_name.decode()),
         "compact-interconnect": ([cable_record], (0, b"\x00\xc0\x03"), None, cable_name.decode()),
+        "compact-platform-alert": ([alert_record], (0, b"\x00\xc0\x0c"), None, alert_name.decode()),
+        "compact-lan-heartbeat": ([heartbeat_record], (0, b"\x00\xc0\x03"), None, heartbeat_name.decode()),
         "compact-battery": ([battery_record], (0, b"\x00\xc0\x07"), None, battery_name.decode()),
         "compact-chipset": ([chipset_record], (0, b"\x00\xc0\x03"), None, chipset_name.decode()),
         "compact-boot-status": ([boot_record], (0, b"\x00\xc0\x08"), None, boot_name.decode()),
@@ -251,6 +257,8 @@ def main():
             ("compact-interrupt-reserved", ("[0x1080]",)),
             ("compact-service-switch", ("[FRU latch open]", "[FRU service requested]")),
             ("compact-interconnect", ("[Cable or interconnect connected]", "[Cable or interconnect configuration error]")),
+            ("compact-platform-alert", ("[Platform Event Trap generated (PET)]", "[Platform generated an OEM SNMP trap]")),
+            ("compact-lan-heartbeat", ("[LAN heartbeat loss reported]", "[LAN heartbeat reported]")),
             ("compact-battery", ("[Low battery (predictive failure)]", "[Battery failure]",
                                  "[Battery presence detected]")),
             ("compact-chipset", ("[Chipset did not respond to a power-state request]", "[Chipset thermal trip]")),
@@ -275,7 +283,7 @@ def main():
             labels = tuple(line.strip() for line in result.stdout.splitlines() if line.strip().startswith("["))
             if (result.returncode, result.stderr, labels) != (0, "", expected) or "Entity Presence:" in result.stdout:
                 raise SystemExit(str(result))
-    print("Passed 57 in-memory native sensor get cases; no new route or writes.")
+    print("Passed 59 in-memory native sensor get cases; no new route or writes.")
 
 
 if __name__ == "__main__":

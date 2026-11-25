@@ -348,6 +348,9 @@ def main():
                                 (0x13, 0x6f, 0x0a), (0x13, 0x6f, 0x0b), (0x13, 0x6f, 0x0c),
                                 (0x14, 0x6f, 0x03), (0x14, 0x6f, 0xa4), (0x14, 0x6f, 0x05),
                                 (0x1b, 0x6f, 0x00), (0x1b, 0x6f, 0xd1), (0x1b, 0x6f, 0x02),
+                                (0x24, 0x6f, 0x00), (0x24, 0x6f, 0x01), (0x24, 0x6f, 0xa2),
+                                (0x24, 0x6f, 0xc3), (0x24, 0x6f, 0x04),
+                                (0x27, 0x6f, 0x00), (0x27, 0x6f, 0x01), (0x27, 0x6f, 0x02),
                                 (0x29, 0x6f, 0x00), (0x29, 0x6f, 0x01), (0x29, 0xef, 0x02),
                                 (0x29, 0x6f, 0x03),
                             )]
@@ -359,11 +362,15 @@ def main():
                "Description      : Bus running in a degraded state", "Description      : FRU latch open",
                "Description      : FRU service requested", "Description      : Cable or interconnect connected",
                "Description      : Cable or interconnect configuration error",
+               "Description      : Platform generated a page", "Description      : Platform generated a LAN alert",
+               "Description      : Platform Event Trap generated (PET)", "Description      : Platform generated an OEM SNMP trap",
+               "Description      : LAN heartbeat loss reported", "Description      : LAN heartbeat reported",
                "Description      : Low battery (predictive failure)",
                "Description      : Battery failure", "Description      : Battery presence detected"] and
               platform.stdout.count("Event Direction  : Deasserted") == 2 and
               all(row.hex() in platform.stdout for row in platform_reports) and
-              "Asset" not in platform.stdout and "Prior FRU State" not in platform.stdout, platform)
+              "Asset" not in platform.stdout and "Prior FRU State" not in platform.stdout and
+              "delivered" not in platform.stdout, platform)
         audit = raw[:10] + b"\x2a\x36"
         audit_records = [audit + data for data in (
             b"\x6f\x00\x31\xad", b"\x6f\xf1\x89\xaa", b"\x6f\xa2\xc3\xf0",

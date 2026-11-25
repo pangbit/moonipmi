@@ -487,6 +487,15 @@ SDK: `SelEvent::session_audit_kind()`.
 线缆/互连事件区分连接声明与配置错误，不验证可达性；会话审计只分类历史启动、停止、凭据被拒绝或访问禁用，
 不从原始事件字节提取账号、口令或活跃会话。保留单独的事件方向和保留数据。
 
+Platform Alert (`0x24/0x6F`) distinguishes a generated page, LAN alert,
+standard PET trap or OEM SNMP trap. Generation is not delivery to a receiver.
+LAN (`0x27/0x6F`) distinguishes a heartbeat report from a heartbeat loss
+report, not reachability of a controller or recovery of a path. Neither
+view interprets reserved bytes, sends an alert or contacts a recipient.
+
+平台告警区分已生成的寻呼、LAN 告警、标准 PET 与厂商 SNMP 陷阱，不等于已送达。LAN 心跳与丢失
+仅为记录类别，不确认当前网络可达或恢复；不发送告警、查询接收人或解释保留数据。
+
 Boot/restart initiation, boot errors and base OS or hypervisor installation
 status (`0x1D–0x1F/0x6F`) and OS stop or shutdown (`0x20/0x6F`) use separate
 standard offset tables. A System Restart event can separately report the

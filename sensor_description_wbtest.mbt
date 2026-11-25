@@ -2,7 +2,7 @@
 test "common sensor names preserve source and record type eligibility" {
   let types : Array[Byte] = [
     0x00, 0x05, 0x07, 0x09, 0x0c, 0x0d, 0x0f, 0x10, 0x12, 0x13, 0x14, 0x1b, 0x1d,
-    0x1e, 0x1f, 0x20, 0x21, 0x22, 0x23, 0x25, 0x28, 0x29, 0x2c, 0xc0,
+    0x1e, 0x1f, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x27, 0x28, 0x29, 0x2c, 0xc0,
   ]
   let head = b"\x10\x00\x02\x00\x00\x00\x20\x20\x00\x04"
   for kind in types {
@@ -71,6 +71,11 @@ test "platform sensor states preserve direction, reserved offsets and raw contex
       ],
     ),
     (0x1b, ["Cable or interconnect connected", "Cable or interconnect configuration error"]),
+    (0x24, [
+      "Platform generated a page", "Platform generated a LAN alert",
+      "Platform Event Trap generated (PET)", "Platform generated an OEM SNMP trap",
+    ]),
+    (0x27, ["LAN heartbeat loss reported", "LAN heartbeat reported"]),
     (
       0x29,
       [
