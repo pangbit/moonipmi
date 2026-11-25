@@ -116,14 +116,13 @@ test "Compact Processor retains the whole mask for unnamed offsets" {
 test "Named analog lookup validates records after the requested sensor" {
   let record = type_test_record(1, 1, 0x42, b"Outlet Temp")
   let locator = asset_test_locator(10, b"Outlet Temp")
-  let sensor = record.sensor().unwrap()
   assert_eq(
     sensor_reading_index([record, locator]).get("Outlet Temp"),
-    Some(Some(sensor)),
+    Some(record),
   )
   assert_eq(
     sensor_reading_index([locator, record]).get("Outlet Temp"),
-    Some(None),
+    Some(locator),
   )
   assert_eq(sensor_reading_index([locator]).get("Missing"), None)
   // Each header is complete. Its body still has to pass the relevant parser.

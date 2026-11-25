@@ -1068,5 +1068,112 @@
         ]
       }
     }
+  },
+  "named-mixed-opaque": {
+    "sdr_records": [
+      "63 00 51 c0 03 01 02 03",
+      "62 00 51 10 19 00 00 00 00 00 00 00 00 00 00 ce 53 74 6f 72 61 67 65 20 4d 6f 64 75 6c 65",
+      "03 00 51 01 36 20 00 42 0a 01 67 68 01 01 ff 7f ff 7f 3f 00 00 01 00 00 01 00 00 00 00 f0 00 00 00 00 ff 00 00 00 00 00 00 00 00 00 00 00 00 cb 4f 75 74 6c 65 74 20 54 65 6d 70"
+    ],
+    "commands": {
+      "sensor reading \"Outlet Temp\"": {
+        "stdout": [
+          "Outlet Temp      | 12.500\n"
+        ],
+        "exit": 0,
+        "reads": [
+          [
+            66,
+            "7d c0 00 00"
+          ]
+        ]
+      }
+    }
+  },
+  "named-metadata-first": {
+    "sdr_records": [
+      "60 00 51 03 17 00 00 00 00 00 00 00 00 00 00 00 cb 4f 75 74 6c 65 74 20 54 65 6d 70",
+      "03 00 51 01 36 20 00 42 0a 01 67 68 01 01 ff 7f ff 7f 3f 00 00 01 00 00 01 00 00 00 00 f0 00 00 00 00 ff 00 00 00 00 00 00 00 00 00 00 00 00 cb 4f 75 74 6c 65 74 20 54 65 6d 70"
+    ],
+    "commands": {
+      "sensor reading \"Outlet Temp\"": {
+        "stdout": [],
+        "reads": [],
+        "exit": 0
+      }
+    }
+  },
+  "named-locator-first": {
+    "sdr_records": [
+      "61 00 51 12 16 00 00 00 00 00 00 00 00 00 00 cb 4f 75 74 6c 65 74 20 54 65 6d 70",
+      "03 00 51 01 36 20 00 42 0a 01 67 68 01 01 ff 7f ff 7f 3f 00 00 01 00 00 01 00 00 00 00 f0 00 00 00 00 ff 00 00 00 00 00 00 00 00 00 00 00 00 cb 4f 75 74 6c 65 74 20 54 65 6d 70"
+    ],
+    "commands": {
+      "sensor reading \"Outlet Temp\"": {
+        "stdout": [],
+        "reads": [],
+        "exit": 0
+      }
+    }
+  },
+  "named-unsupported-route": {
+    "sdr_records": [
+      "03 00 51 01 36 22 00 42 0a 01 67 68 01 01 ff 7f ff 7f 3f 00 00 01 00 00 01 00 00 00 00 f0 00 00 00 00 ff 00 00 00 00 00 00 00 00 00 00 00 00 cb 4f 75 74 6c 65 74 20 54 65 6d 70",
+      "04 00 51 01 36 20 00 43 0a 01 67 68 01 01 ff 7f ff 7f 3f 00 00 01 00 00 01 00 00 00 00 00 00 00 00 00 ff 00 00 00 00 00 00 00 00 00 00 00 00 cb 4f 75 74 6c 65 74 20 54 65 6d 70",
+      "08 00 51 01 35 20 00 48 0a 01 67 68 02 01 ff 7f ff 7f 3f 00 00 04 00 00 02 00 00 00 00 e0 00 00 00 00 ff 00 00 00 00 00 00 00 00 00 00 00 00 ca 52 61 69 6c 20 56 6f 6c 74 73"
+    ],
+    "commands": {
+      "-c sensor reading \"Outlet Temp\" \"Rail Volts\"": {
+        "stdout": [
+          "Rail Volts,2.500\n"
+        ],
+        "reads": [
+          [
+            72,
+            "7d c0 00 00"
+          ]
+        ],
+        "exit": 1,
+        "stderr": [
+          "Sensor \"Outlet Temp\": unsupported sensor owner/channel/LUN; bridging is not implemented\n"
+        ]
+      }
+    }
+  },
+  "named-unrelated-dynamic": {
+    "sdr_records": [
+      "03 00 51 01 36 20 00 42 0a 01 67 68 01 01 ff 7f ff 7f 3f 00 00 01 00 70 01 00 00 00 00 f0 00 00 00 00 ff 00 00 00 00 00 00 00 00 00 00 00 00 cb 4f 75 74 6c 65 74 20 54 65 6d 70",
+      "08 00 51 01 35 20 00 48 0a 01 67 68 02 01 ff 7f ff 7f 3f 00 00 04 00 00 02 00 00 00 00 e0 00 00 00 00 ff 00 00 00 00 00 00 00 00 00 00 00 00 ca 52 61 69 6c 20 56 6f 6c 74 73"
+    ],
+    "commands": {
+      "-c sensor reading \"Rail Volts\"": {
+        "stdout": [
+          "Rail Volts,2.500\n"
+        ],
+        "reads": [
+          [
+            72,
+            "7d c0 00 00"
+          ]
+        ],
+        "exit": 0
+      }
+    }
+  },
+  "named-invalid-metadata": {
+    "sdr_records": [
+      "60 00 51 03 16 00 00 00 00 00 00 00 00 00 00 00 cb 4f 75 74 6c 65 74 20 54 65 6d",
+      "03 00 51 01 36 20 00 42 0a 01 67 68 01 01 ff 7f ff 7f 3f 00 00 01 00 00 01 00 00 00 00 f0 00 00 00 00 ff 00 00 00 00 00 00 00 00 00 00 00 00 cb 4f 75 74 6c 65 74 20 54 65 6d 70"
+    ],
+    "commands": {
+      "sensor reading \"Outlet Temp\"": {
+        "stdout": [],
+        "reads": [],
+        "exit": 1,
+        "stderr": [
+          "moonipmi: invalid Event-Only sensor ID length\n"
+        ]
+      }
+    }
   }
 }

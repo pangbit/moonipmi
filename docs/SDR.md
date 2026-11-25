@@ -229,11 +229,14 @@ threshold setting is sent. `sdr list` never issues threshold queries.
 
 `sensor reading` traverses once and reads only named sensors. Lookup is
 case-sensitive, with repeated names and the first duplicate record preserved.
-Full and Compact sensors may be mixed with FRU Device Locators. A same-name
-locator in the first matching position produces no row and triggers neither a
-sensor read nor a FRU read. The CLI validates supported records before
-requesting any selected sensor value. Run `python3 tools/sdr_read_check.py` to
-reproduce the mixed-repository cases without a BMC.
+Full and Compact sensors may coexist with Event-Only, standard locators and
+opaque records. An Event-Only or locator record in the first matching position
+produces no row and no device read, even if a later sensor has the same name.
+The first matched sensor alone is checked for a supported route and conversion;
+an unsupported selected sensor is reported and later requested names continue.
+Unknown record types do not prevent a known-name match. Malformed identifiers
+in known records still fail before any sensor reads. Run
+`python3 tools/sdr_read_check.py` without a BMC to reproduce these cases.
 For the compared linear cases, default text and `-c` CSV match the reference. A missing name reports an
 error, continues with later names and produces a failing final exit. Compact,
 unavailable and scanning-disabled readings produce no row; a readable Full
@@ -296,8 +299,9 @@ Full 或 Compact 传感器读一次，Event-Only 行只取元数据。默认输�
 `sdr list` 不发送阈值查询。
 
 `sensor reading` 一次遍历且仅读取命名传感器，名称大小写敏感，保留重复名称及首个同名记录。
-清单可混列 Full/Compact 传感器与 FRU 定位记录。若首个同名项为定位记录，不读取传感器或 FRU，也不输出该行。
-读取前仍校验记录；合成复验运行 `python3 tools/sdr_read_check.py`。
+Full/Compact 传感器可与 Event-Only、标准定位和未知记录并存。若首个同名项仅是元数据，
+不访问设备，也不跳过它去读后面的同名传感器。只对实际匹配的传感器检查路由和换算；
+所选项不支持时报告后继续处理其他名称。已知记录中的畸形标识仍在读取传感器前导致失败；合成复验运行 `python3 tools/sdr_read_check.py`。
 已对照的线性用例中，默认文本和 `-c` CSV 均对齐参考。名称缺失会报错、继续处理后续名称并以失败退出；Compact、不可用和
 停扫读数不输出记录，可读 Full 离散传感器输出参考诊断但不改变成功退出。完成码失败和 Full 短读按参考
 跳过；传输错误仍中止，多余读数字节为严格本地边界。空仓库不输出记录且绝不重建，有意不执行
