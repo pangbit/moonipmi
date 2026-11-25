@@ -1041,11 +1041,15 @@ test "CLI compares two saved FRU identities without BMC options" {
 ///|
 test "CLI inspects one saved FRU slot without BMC options" {
   let command = ["fru", "inspect-slot", "sdr.bin", "sensor request.bin", "sensor reply.bin", "fru request.bin", "fru reply.bin"]
-  guard invocation(command) is InspectSavedFruSlot("sdr.bin", "sensor request.bin", "sensor reply.bin", "fru request.bin", "fru reply.bin", None) else {
+  guard invocation(command) is InspectSavedFruSlot("sdr.bin", "sensor request.bin", "sensor reply.bin", "fru request.bin", "fru reply.bin", None, as_json=false) else {
     fail("expected one local slot without a supplied FRU image")
   }
-  guard invocation(command + ["image with spaces.bin"]) is InspectSavedFruSlot(_, _, _, _, _, Some("image with spaces.bin")) else {
+  guard invocation(command + ["image with spaces.bin"]) is InspectSavedFruSlot(_, _, _, _, _, Some("image with spaces.bin"), as_json=false) else {
     fail("expected one local slot with the explicit image")
+  }
+  let format_json = ["fru", "inspect-slot", "--json"] + command[2:].to_owned()
+  guard invocation(format_json) is InspectSavedFruSlot(_, _, _, _, _, None, as_json=true) else {
+    fail("expected JSON from the same supplied inputs")
   }
   for args in [
     command[:6].to_owned(),
@@ -1054,6 +1058,9 @@ test "CLI inspects one saved FRU slot without BMC options" {
     ["-c"] + command,
     ["-Hfixture.invalid"] + command,
     ["-E"] + command,
+    format_json[:6].to_owned(),
+    ["-Hfixture.invalid"] + format_json,
+    ["-c"] + format_json,
   ] {
     let result = Ok(invocation(args)) catch { error => Err(error) }
     guard result is Err(_) else { fail("unexpected slot inspection arguments") }

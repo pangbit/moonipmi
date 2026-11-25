@@ -73,7 +73,7 @@ let usage : String =
   #|       moonipmi fru decode <file> [inventory|power|input|power-signals|rails|rail-voltage|system-guid|management-names|compatibility]
   #|       moonipmi fru reassemble <file> [raw]
   #|       moonipmi fru compare-identity <before-file> <after-file>
-  #|       moonipmi fru inspect-slot <sdr-file> <sensor-request> <sensor-reply> <fru-request> <fru-reply> [<fru-image>]
+  #|       moonipmi fru inspect-slot [--json] <sdr-file> <sensor-request> <sensor-reply> <fru-request> <fru-reply> [<fru-image>]
   #|       moonipmi [options] fru retry-busy <0..254>
   #|       moonipmi [options] sel [info]
   #|       moonipmi [options] sel list|elist [first|last <count>]
@@ -221,8 +221,8 @@ async fn run_cli() -> Int32 {
       run_fru_compare_identity(before, after)
       0
     }
-    InspectSavedFruSlot(sdr, sensor_request, sensor_reply, fru_request, fru_reply, image) => {
-      run_saved_fru_slot(sdr, sensor_request, sensor_reply, fru_request, fru_reply, image)
+    InspectSavedFruSlot(sdr, sensor_request, sensor_reply, fru_request, fru_reply, image, as_json~) => {
+      run_saved_fru_slot(sdr, sensor_request, sensor_reply, fru_request, fru_reply, image, as_json~)
       0
     }
     ReadHostCapabilities(kind, path) => {

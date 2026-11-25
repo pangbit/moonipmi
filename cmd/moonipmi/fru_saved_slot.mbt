@@ -6,6 +6,7 @@ async fn run_saved_fru_slot(
   fru_request : String,
   fru_reply : String,
   image : String?,
+  as_json~ : Bool,
 ) -> Unit {
   let inventory = match image {
     Some(path) => Some(read_local_capture(path, 65535L, "saved FRU image"))
@@ -19,6 +20,10 @@ async fn run_saved_fru_slot(
     read_local_capture(fru_reply, 6L, "saved FRU Area Info reply"),
     image=inventory,
   )
+  if as_json {
+    @stdio.stdout.write(saved_slot_json(result))
+    return
+  }
   let presence = match result.presence {
     Reported(state) => entity_presence_text(state)
     PresenceReadFailed(code) =>

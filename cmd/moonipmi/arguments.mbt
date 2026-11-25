@@ -34,7 +34,7 @@ enum Invocation {
   ReadFruImage(String, FruImageView)
   ReadSavedFruCapture(String, raw~ : Bool)
   CompareFruIdentity(String, String)
-  InspectSavedFruSlot(String, String, String, String, String, String?)
+  InspectSavedFruSlot(String, String, String, String, String, String?, as_json~ : Bool)
   ReadHostCapabilities(@ipmi.HostInterfaceKind, String)
   ReadHostInterfaceStatus(@ipmi.HostInterfaceKind, String)
   ReadSavedSelfTest(String, String)
@@ -578,16 +578,18 @@ fn invocation(args : Array[String]) -> Invocation raise {
   }
   if command.length() >= 2 && command[0] == "fru" &&
     command[1] == "inspect-slot" {
-    guard (command.length() == 7 || command.length() == 8) &&
-      command[2:].iter().all(path => !path.is_empty()) else {
-      raise CliError("expected fru inspect-slot <sdr-file> <sensor-request> <sensor-reply> <fru-request> <fru-reply> [<fru-image>]")
+    let as_json = command.length() > 2 && command[2] == "--json"
+    let paths = command[(if as_json { 3 } else { 2 }):]
+    guard (paths.length() == 5 || paths.length() == 6) &&
+      paths.iter().all(path => !path.is_empty()) else {
+      raise CliError("expected fru inspect-slot [--json] <sdr-file> <sensor-request> <sensor-reply> <fru-request> <fru-reply> [<fru-image>]")
     }
     guard !remote_options && !csv else {
       raise CliError("fru inspect-slot accepts no BMC or CSV options")
     }
-    let image = if command.length() == 8 { Some(command[7]) } else { None }
+    let image = if paths.length() == 6 { Some(paths[5]) } else { None }
     return InspectSavedFruSlot(
-      command[2], command[3], command[4], command[5], command[6], image,
+      paths[0], paths[1], paths[2], paths[3], paths[4], image, as_json~,
     )
   }
   let read_command = if sdr_diagnostic_command(command) is Some(named) {

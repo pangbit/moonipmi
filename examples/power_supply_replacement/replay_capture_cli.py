@@ -71,6 +71,7 @@ def main():
         base = Path(temp)
         write_saved_inputs(base)
         slot_command = ("fru", "inspect-slot")
+        slot_json = (*slot_command, "--json")
 
         def slot_args(directory):
             return tuple(directory / name for name in (
@@ -122,6 +123,27 @@ def main():
                     ['"PSU inventory" (SDR 0x0001)', '"PSU slot alias" (SDR 0x0003)'] and
                     "not current state or verified origin" in view and "SEL" not in view,
                     name + ": slot snapshot lost metadata, invents identity, or links SEL")
+            encoded = run(*slot_json, *slot_args(directory), *supplied)
+            serial, tag = (json.loads(field) if field != "unknown" else None
+                           for field in SLOT_OBSERVATIONS[name][2:])
+            require(encoded.count("\n") == 1 and json.loads(encoded) == {
+                "schema": "moonipmi.saved-slot/v1",
+                "scope": "saved_inputs_origin_unverified",
+                "entity_id": 10, "entity_instance": 1, "sensor_number": 49, "sensor_record_id": 2,
+                "local_fru_id": 10,
+                "locators": [
+                    {"sdr_record_id": 1, "name": "PSU inventory", "raw_name_hex": b"PSU inventory".hex()},
+                    {"sdr_record_id": 3, "name": "PSU slot alias", "raw_name_hex": b"PSU slot alias".hex()},
+                ],
+                "presence": {"status": SLOT_OBSERVATIONS[name][0].lower(), "completion_code": 0, "mask": None},
+                "fru": {
+                    "status": "image_supplied" if supplied else "area_info_failed",
+                    "area_info_completion_code": 0 if supplied else 0xCB,
+                    "declared_size_bytes": len(bytes.fromhex(snapshot["fru_image"])) if supplied else None,
+                    "word_access": False if supplied else None,
+                    "product_serial": serial, "product_asset_tag": tag,
+                },
+            }, name + ": machine output lost an independent presence or inventory value")
             verdicts.append(f"{name}: recorded SEL {', '.join(descriptions)}; separately saved FRU {identity}")
 
         prior_slot = slot_args(base / "original")
@@ -129,6 +151,12 @@ def main():
         require("no image supplied (Area Info declares " in no_image and
                 required_rows(no_image, "  Saved FRU Product Serial:") == ["unknown"],
                 "successful Area Info without a saved image was treated as readable identity")
+        missing_json = json.loads(run(*slot_json, *prior_slot))["fru"]
+        require(missing_json["status"] == "image_not_supplied" and
+                missing_json["area_info_completion_code"] == 0 and
+                missing_json["declared_size_bytes"] > 0 and missing_json["word_access"] is False and
+                missing_json["product_serial"] is None and missing_json["product_asset_tag"] is None,
+                "JSON confused missing image and a failed Area Info query")
         no_sensor = base / "sensor failure.bin"
         no_sensor.write_bytes(b"\x14\x2d\xcb")
         fru_image = base / "original/fru.bin"
@@ -137,6 +165,15 @@ def main():
                 ["Unknown (Get Sensor Reading completion 0xcb)"] and
                 required_rows(no_reading, "  Saved FRU Product Serial:") == ['"SN-010"'],
                 "unavailable presence hid evidence or was treated as physical absence")
+        no_reading_json = json.loads(run(*slot_json, *prior_slot[:2], no_sensor, *prior_slot[3:], fru_image))
+        require(no_reading_json["presence"] == {"status": "completion_failed", "completion_code": 0xCB, "mask": None}
+                and no_reading_json["fru"]["product_serial"] == "SN-010",
+                "JSON inferred absence from a completion or hid the independently supplied image")
+        conflict_file = base / "conflicting presence.bin"
+        conflict_file.write_bytes(b"\x14\x2d\x00\x00\xc0\x03")
+        conflict = json.loads(run(*slot_json, *prior_slot[:2], conflict_file, *prior_slot[3:]))
+        require(conflict["presence"] == {"status": "conflicting_states", "completion_code": 0, "mask": 3},
+                "JSON normalized a conflicting presence mask to a yes/no value")
         ambiguous = base / "ambiguous presence.bin"
         ambiguous.write_bytes(prior_slot[0].read_bytes() + next(row for row in sdr_records if row[3] == 0x02))
         for args, diagnostic in (
@@ -144,6 +181,8 @@ def main():
             ((*slot_command, *slot_args(base / "empty-slot"), fru_image), "unexpected data or image"),
             (("-c", *slot_command, *prior_slot), "no BMC or CSV options"),
             (("-E", *slot_command, *prior_slot), "no BMC or CSV options"),
+            ((*slot_json, ambiguous, *prior_slot[1:]), "multiple direct SDRs"),
+            (("-E", *slot_json, *prior_slot), "no BMC or CSV options"),
         ):
             result = invoke(*args)
             require(result.returncode == 1 and not result.stdout and diagnostic in result.stderr,
@@ -461,6 +500,7 @@ def main():
         print(text)
     print("PASS: four synthetic snapshots, three local capture readers, no identity inferred from SEL.")
     print("PASS: ten saved slot inspection cases; presence and inventory remain independent.")
+    print("PASS: nine machine-readable slot cases; missing fields stay null and failed inputs emit no JSON.")
     print("PASS: reassembled FRU/SDR/SEL bytes feed the normal local readers; incomplete inputs emit no bytes.")
     print("PASS: seven saved FRU identity comparison cases; no inferred location or replacement.")
     print("PASS: five saved FRU locator cases; raw CSV and conservative local ID labels.")

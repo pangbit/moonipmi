@@ -182,6 +182,42 @@ replacement. The SDK operation is `inspect_saved_fru_slot`.
 即使两者矛盾。匹配或解码成功不证明采集来源或时间，不读 SEL、不识别换件。
 SDK 对应入口为 `inspect_saved_fru_slot`。
 
+### Use one slot observation in scripts / 在脚本中读取一个槽位
+
+Put `--json` immediately after `inspect-slot` for a single
+`moonipmi.saved-slot/v1` object on stdout. For example, after exporting
+the synthetic files above:
+
+在 `inspect-slot` 后紧跟 `--json`，stdout 会输出一个
+`moonipmi.saved-slot/v1` 对象。已按上文生成合成文件后，可这样运行：
+
+```sh
+CLI=_build/native/debug/build/cmd/moonipmi/moonipmi.exe
+capture="$sample/original-fru-unreadable"
+"$CLI" fru inspect-slot --json \
+  "$capture/sdr.bin" "$capture/sensor-request.bin" "$capture/sensor-reply.bin" \
+  "$capture/fru-request.bin" "$capture/fru-reply.bin"
+```
+
+This capture has `presence.status: "present"`, independently of
+`fru.status: "area_info_failed"` with completion code `203` and null
+product fields. A successful area-size reply without an image is
+`image_not_supplied`; a valid image is `image_supplied`, even if
+one or both product fields are unreadable and remain null. Only an explicit
+`absent` presence status indicates that the recorded sensor reported absence.
+Other presence statuses keep the reason, with a decimal mask for conflicting
+or unrecognized states. IDs and reply completions are decimal, and aliases
+keep their source record IDs, optional decoded names and raw name bytes as
+hex. Invalid inputs exit nonzero with no JSON. The output is one snapshot's
+observation, not an identity key, event join or verification of origin.
+
+此例的在位为 `present`，独立的 FRU 结果是 `area_info_failed`，完成码为 `203`，
+产品字段为 `null`。成功声明大小但没有镜像为 `image_not_supplied`；具有合法镜像为
+`image_supplied`，仍可有不可读的空字段。只有 `absent` 表示保存的传感器明确报告空位。
+其他在位状态保留原因，冲突或不可解释时保留十进制掩码。编号与完成码均为十进制，别名保留
+来源记录号、可选名称、原始十六进制字节。输入无效时非零退出且不输出 JSON；单期结果不能作为
+资产身份键、事件关联或来源证明。
+
 ### Reuse bytes from saved exchanges / 复用保存的交换字节
 
 If the input exists as checked exchange files instead of complete records,
