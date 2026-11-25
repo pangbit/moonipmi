@@ -265,6 +265,21 @@ fn sdr_capture_bytes(records : Array[@ipmi.SdrRecord], csv : Bool) -> Bytes {
       if confirmation is Some(identity) {
         output.append(sdr_mc_confirmation_lines(identity))
       }
+      let oem = record.oem_envelope() catch { _ => None }
+      if oem is Some(envelope) {
+        let raw = [
+          for value in envelope.manufacturer_raw => value.to_hex()
+        ].join("")
+        let vendor = match envelope.manufacturer {
+          ReportedOemManufacturer(id) => "0x" + sensor_hex(id, 5)
+          UnspecifiedOemManufacturer => "unspecified"
+          UnrecognizedOemManufacturer => "unrecognized"
+        }
+        output.push("OEM Manufacturer : \{vendor} (raw \{raw})\n")
+        output.push(
+          "OEM Payload Bytes: \{envelope.vendor_payload.length()} (opaque)\n",
+        )
+      }
     }
   }
   @utf8.encode(output.join(""))

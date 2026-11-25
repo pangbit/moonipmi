@@ -1534,6 +1534,26 @@ pub fn SdrMcLocator::not_equal(Self, Self) -> Bool
 pub fn SdrMcLocator::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
+pub struct SdrOemEnvelope {
+  manufacturer_raw : Bytes
+  manufacturer : SdrOemManufacturer
+  vendor_payload : Bytes
+}
+pub fn SdrOemEnvelope::equal(Self, Self) -> Bool
+pub fn SdrOemEnvelope::not_equal(Self, Self) -> Bool
+pub fn SdrOemEnvelope::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SdrOemManufacturer {
+  ReportedOemManufacturer(Int32)
+  UnspecifiedOemManufacturer
+  UnrecognizedOemManufacturer
+}
+pub fn SdrOemManufacturer::equal(Self, Self) -> Bool
+pub fn SdrOemManufacturer::not_equal(Self, Self) -> Bool
+pub fn SdrOemManufacturer::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
 pub struct SdrRecord {
   record_id : Int32
   record_type : Int32
@@ -1548,6 +1568,7 @@ pub fn SdrRecord::generic_locator(Self) -> SdrGenericLocator? raise ProtocolErro
 pub fn SdrRecord::mc_confirmation(Self) -> SdrMcConfirmation? raise ProtocolError
 pub fn SdrRecord::mc_locator(Self) -> SdrMcLocator? raise ProtocolError
 pub fn SdrRecord::not_equal(Self, Self) -> Bool
+pub fn SdrRecord::oem_envelope(Self) -> SdrOemEnvelope? raise ProtocolError
 pub fn SdrRecord::sensor(Self) -> SdrSensor? raise ProtocolError
 pub fn SdrRecord::sensor_type(Self) -> Int32? raise ProtocolError
 pub fn SdrRecord::system_entity_association(Self) -> SdrEntityAssociation? raise ProtocolError

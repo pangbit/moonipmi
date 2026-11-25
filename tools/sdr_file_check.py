@@ -70,6 +70,32 @@ def main():
                 name_csv.stdout.splitlines() ==
                 [f"0x{int.from_bytes(r[:2], 'little'):04x},0x{r[3]:02x},{r[5:].hex()}" for r in named_rows],
                 name_csv)
+
+        def framed(record_id, kind, body):
+            return record_id.to_bytes(2, "little") + bytes([0x51, kind, len(body)]) + body
+
+        oems = (
+            framed(110, 0xc0, b"\x57\x01\x00\xaa\xbb"),
+            framed(111, 0xc0, b"\xff\xff\x0f"),
+            framed(112, 0xc0, b"\x57\x01\x90\xdd"),
+            framed(113, 0xc0, bytes(59)),
+            framed(114, 0xc0, bytes(60)),
+            framed(115, 0xc1, b"\x57\x01\x00\xaa"),
+        )
+        oem_file = make("oem envelopes.bin", b"".join(oems))
+        oem_text = run(oem_file)
+        require((oem_text.returncode, oem_text.stderr) == (0, "") and
+                [row for row in oem_text.stdout.splitlines() if row.startswith("OEM Manufacturer")] ==
+                ["OEM Manufacturer : 0x00157 (raw 570100)", "OEM Manufacturer : unrecognized (raw ffff0f)",
+                 "OEM Manufacturer : unrecognized (raw 570190)", "OEM Manufacturer : unspecified (raw 000000)"] and
+                [row for row in oem_text.stdout.splitlines() if row.startswith("OEM Payload Bytes")] ==
+                ["OEM Payload Bytes: 2 (opaque)", "OEM Payload Bytes: 0 (opaque)",
+                 "OEM Payload Bytes: 1 (opaque)", "OEM Payload Bytes: 56 (opaque)"], oem_text)
+        oem_csv = run(oem_file, "-c")
+        require((oem_csv.returncode, oem_csv.stderr) == (0, "") and
+                oem_csv.stdout.splitlines() ==
+                [f"0x{int.from_bytes(r[:2], 'little'):04x},0x{r[3]:02x},{r[5:].hex()}" for r in oems],
+                oem_csv)
         duplicate = run(make("duplicate.bin", total + opaque), "-c")
         require((duplicate.returncode, duplicate.stderr, duplicate.stdout.splitlines()) ==
                 (0, "", [*raw_rows, raw_rows[-2]]), duplicate)
@@ -88,7 +114,8 @@ def main():
             result = run(path, *options)
             require(result.returncode == 1 and not result.stdout and expected in result.stderr, result)
         assert dump.read_bytes() == total and names_file.read_bytes() == b"".join(named_rows)
-    print("Passed 13 native SDR file cases; no credentials, live sensor reads, or input changes.")
+        assert oem_file.read_bytes() == b"".join(oems)
+    print("Passed 15 native SDR file cases; no credentials, live sensor reads, or input changes.")
 
 
 if __name__ == "__main__":
