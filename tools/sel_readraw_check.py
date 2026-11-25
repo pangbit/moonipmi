@@ -325,6 +325,25 @@ def main():
                "FRU Change Cause  : communication lost (0x5)", "FRU Change Cause  : unrecognized (0xb)"] and
               "Description      : FRU communication lost" in fru.stdout and
               all(row.hex() in fru.stdout for row in fru_reports) and "Asset" not in fru.stdout, fru)
+        platform_reports = [raw[:10] + bytes([sensor, 0x36, reading, offset, 0x34, 0x99])
+                            for sensor, reading, offset in (
+                                (0x13, 0x6f, 0x00), (0x13, 0x6f, 0x07), (0x13, 0xef, 0x08),
+                                (0x13, 0x6f, 0x0a), (0x13, 0x6f, 0x0b), (0x13, 0x6f, 0x0c),
+                                (0x14, 0x6f, 0x03), (0x14, 0x6f, 0xa4), (0x14, 0x6f, 0x05),
+                                (0x29, 0x6f, 0x00), (0x29, 0x6f, 0x01), (0x29, 0xef, 0x02),
+                                (0x29, 0x6f, 0x03),
+                            )]
+        platform = run(make("platform-state-history.bin", b"".join(platform_reports)))
+        check((platform.returncode, platform.stderr) == (0, "") and
+              [line for line in platform.stdout.splitlines() if line.startswith("Description")] ==
+              ["Description      : Front-panel diagnostic NMI", "Description      : Correctable bus error",
+               "Description      : Uncorrectable bus error", "Description      : Fatal bus error",
+               "Description      : Bus running in a degraded state", "Description      : FRU latch open",
+               "Description      : FRU service requested", "Description      : Low battery (predictive failure)",
+               "Description      : Battery failure", "Description      : Battery presence detected"] and
+              platform.stdout.count("Event Direction  : Deasserted") == 2 and
+              all(row.hex() in platform.stdout for row in platform_reports) and
+              "Asset" not in platform.stdout and "Prior FRU State" not in platform.stdout, platform)
         version_reports = [raw[:10] + b"\x2b\x36" + payload for payload in (
             b"\xef\xc1\x09\xff", b"\xef\xc6\x15\xff", b"\x6f\x87\x09\xff",
             b"\xef\xc5\x00\xff", b"\x6f\xc2\x80\xff", b"\x6f\xc8\x01\xff",
@@ -359,7 +378,7 @@ def main():
             result = run(path, *options)
             check(result.returncode == 1 and not result.stdout and expected in result.stderr, result)
         assert capture.read_bytes() == raw + opaque
-    print("Passed 35 native SEL file cases; no credentials, BMC connection, or file modification.")
+    print("Passed 36 native SEL file cases; no credentials, BMC connection, or file modification.")
 
 
 if __name__ == "__main__":

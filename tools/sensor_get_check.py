@@ -44,6 +44,12 @@ def main():
     log_record = named_compact(0x21, 0x10, log_name)
     system_name = b"System Event"
     system_record = named_compact(7, 0x12, system_name)
+    interrupt_name = b"Bus Interrupt"
+    interrupt_record = named_compact(7, 0x13, interrupt_name)
+    switch_name = b"Service Switch"
+    switch_record = named_compact(0x0a, 0x14, switch_name)
+    battery_name = b"Battery Status"
+    battery_record = named_compact(0x0a, 0x29, battery_name)
     boot_name = b"Boot Status"
     boot_record = named_compact(7, 0x1d, boot_name)
     os_stop_name = b"OS Stop"
@@ -114,6 +120,10 @@ def main():
         "compact-event-log": ([log_record], (0, b"\x00\xc0\x04"), None, log_name.decode()),
         "compact-system-event": ([system_record], (0, b"\x00\xc0\x30"), None, system_name.decode()),
         "compact-system-event-reserved": ([system_record], (0, b"\x00\xc0\xa0"), None, system_name.decode()),
+        "compact-interrupt": ([interrupt_record], (0, b"\x00\xc0\x80\x09"), None, interrupt_name.decode()),
+        "compact-interrupt-reserved": ([interrupt_record], (0, b"\x00\xc0\x80\x10"), None, interrupt_name.decode()),
+        "compact-service-switch": ([switch_record], (0, b"\x00\xc0\x18"), None, switch_name.decode()),
+        "compact-battery": ([battery_record], (0, b"\x00\xc0\x07"), None, battery_name.decode()),
         "compact-boot-status": ([boot_record], (0, b"\x00\xc0\x08"), None, boot_name.decode()),
         "compact-boot-status-reserved": ([boot_record], (0, b"\x00\xc0\x08\x01"), None, boot_name.decode()),
         "compact-os-stop": ([os_stop_record], (0, b"\x00\xc0\x0c"), None, os_stop_name.decode()),
@@ -230,6 +240,12 @@ def main():
             ("compact-system-event", ("[Platform event filtering prepared an action; outcome unknown]",
                                       "[Timestamp clock synchronization marker]")),
             ("compact-system-event-reserved", ("[0xa0]",)),
+            ("compact-interrupt", ("[Correctable bus error]", "[Uncorrectable bus error]",
+                                   "[Bus running in a degraded state]")),
+            ("compact-interrupt-reserved", ("[0x1080]",)),
+            ("compact-service-switch", ("[FRU latch open]", "[FRU service requested]")),
+            ("compact-battery", ("[Low battery (predictive failure)]", "[Battery failure]",
+                                 "[Battery presence detected]")),
             ("compact-boot-status", ("[User requested network boot (PXE)]",)),
             ("compact-boot-status-reserved", ("[0x108]",)),
             ("compact-os-stop", ("[Graceful OS stop; system stayed powered]", "[Graceful shutdown by the OS]")),
@@ -251,7 +267,7 @@ def main():
             labels = tuple(line.strip() for line in result.stdout.splitlines() if line.strip().startswith("["))
             if (result.returncode, result.stderr, labels) != (0, "", expected) or "Entity Presence:" in result.stdout:
                 raise SystemExit(str(result))
-    print("Passed 51 in-memory native sensor get cases; no new route or writes.")
+    print("Passed 55 in-memory native sensor get cases; no new route or writes.")
 
 
 if __name__ == "__main__":

@@ -1,8 +1,8 @@
 ///|
 test "common sensor names preserve source and record type eligibility" {
   let types : Array[Byte] = [
-    0x00, 0x05, 0x07, 0x09, 0x0c, 0x0d, 0x0f, 0x10, 0x12, 0x1d, 0x1e, 0x1f, 0x20,
-    0x21, 0x22, 0x23, 0x25, 0x28, 0x2c, 0xc0,
+    0x00, 0x05, 0x07, 0x09, 0x0c, 0x0d, 0x0f, 0x10, 0x12, 0x13, 0x14, 0x1d, 0x1e,
+    0x1f, 0x20, 0x21, 0x22, 0x23, 0x25, 0x28, 0x29, 0x2c, 0xc0,
   ]
   let head = b"\x10\x00\x02\x00\x00\x00\x20\x20\x00\x04"
   for kind in types {
@@ -49,4 +49,48 @@ test "common sensor names do not overwrite the PSU compatibility wording" {
     fail("expected synthetic PSU event")
   }
   assert_eq(event.discrete_description(), Some("PSU configuration error"))
+}
+
+///|
+test "platform sensor states preserve direction, reserved offsets and raw context" {
+  let families : Array[(Byte, Array[String])] = [
+    (
+      0x13,
+      [
+        "Front-panel diagnostic NMI", "Bus access timed out", "I/O channel check NMI",
+        "Software-generated NMI", "PCI parity error (PERR)", "PCI system error (SERR)",
+        "EISA fail-safe timed out", "Correctable bus error", "Uncorrectable bus error",
+        "Fatal NMI", "Fatal bus error", "Bus running in a degraded state",
+      ],
+    ),
+    (
+      0x14,
+      [
+        "Power button pressed", "Sleep button pressed", "Reset button pressed", "FRU latch open",
+        "FRU service requested",
+      ],
+    ),
+    (
+      0x29,
+      [
+        "Low battery (predictive failure)", "Battery failure", "Battery presence detected",
+      ],
+    ),
+  ]
+  for family in families {
+    let (sensor, labels) = family
+    for offset in 0..<16 {
+      for typ in [0x6f, 0xef] {
+        let header = (0xa0 | offset).to_byte()
+        let event = system_report(sensor, 4, typ.to_byte(), header, 0x25)
+        assert_eq(event.discrete_description(), labels.get(offset))
+        assert_eq(event.deassertion, typ == 0xef)
+        assert_eq(event.event_data, Bytes::from_array([header, 0x25, 0xaa]))
+        assert_eq(event.psu_configuration_issue(), None)
+        assert_eq(event.fru_state_context(), None)
+      }
+    }
+    assert_eq(system_report(sensor, 3, 0x6f, 0, 1).discrete_description(), None)
+    assert_eq(system_report(sensor, 4, 0x79, 0, 1).discrete_description(), None)
+  }
 }

@@ -428,6 +428,18 @@ or clear either log. Other extension data remain raw.
 辅助日志扩展仅显示分别编码的历史动作和日志类型，即使报告同时产生了 SEL 条目，也不自动关联，
 不会读取或清除任一日志。
 
+Critical Interrupt (`0x13`), Button/Switch (`0x14`), and Battery (`0x29`)
+keep their own sensor-specific (`0x6F`) event categories. The base descriptions
+distinguish correctable, uncorrectable, fatal and degraded bus reports, a
+FRU latch opening from a service request, and low battery from failure or
+presence. Direction is separate; reserved offsets and extension bytes remain
+raw. The stored record does not confirm a replacement, suggest that it is
+safe to remove equipment, or initiate power or diagnostic operations.
+
+历史关键中断、按钮与开关、电池事件各有独立类别。可纠正、不可纠正、致命与降级总线事件互不混淆；
+锁扣打开不等于申请维护；电池低电量不等于故障或存在。保留事件方向和未解释字节；不确认实物换件、
+是否适宜移除设备，也不触发电源或诊断操作。
+
 Boot/restart initiation, boot errors and base OS or hypervisor installation
 status (`0x1D–0x1F/0x6F`) and OS stop or shutdown (`0x20/0x6F`) use separate
 standard offset tables. A System Restart event can separately report the

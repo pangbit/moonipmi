@@ -1,0 +1,19 @@
+///|
+/// These IPMI Table 42-3 entries report categories, not instructions or
+/// a correlation with current power, installed parts, or sensor readings.
+fn platform_state_description(sensor : Int32, offset : Int32) -> String? {
+  match sensor {
+    0x13 => [
+      "Front-panel diagnostic NMI", "Bus access timed out", "I/O channel check NMI",
+      "Software-generated NMI", "PCI parity error (PERR)", "PCI system error (SERR)",
+      "EISA fail-safe timed out", "Correctable bus error", "Uncorrectable bus error",
+      "Fatal NMI", "Fatal bus error", "Bus running in a degraded state",
+    ].get(offset)
+    0x14 => [
+      "Power button pressed", "Sleep button pressed", "Reset button pressed",
+      "FRU latch open", "FRU service requested",
+    ].get(offset)
+    0x29 => ["Low battery (predictive failure)", "Battery failure", "Battery presence detected"].get(offset)
+    _ => None
+  }
+}
