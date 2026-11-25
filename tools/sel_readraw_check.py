@@ -157,6 +157,16 @@ def main():
               "Event Direction  : Deasserted" in drive_result.stdout and
               drive_reserved.hex() in drive_result.stdout and "Event Data       : c83738" in drive_result.stdout,
               drive_result)
+        processor_thermal = raw[:10] + b"\x07\x36\x6f\xc1\x11\x22"
+        processor_correctable = raw[:10] + b"\x07\x36\xef\xcc\x17\x81"
+        processor_reserved = raw[:10] + b"\x07\x36\x6f\xcd\x11\x22"
+        processor_result = run(make("processor-state.bin", processor_thermal + processor_correctable + processor_reserved))
+        check((processor_result.returncode, processor_result.stderr) == (0, "") and
+              [line for line in processor_result.stdout.splitlines() if line.startswith("Description")] ==
+              ["Description      : Thermal Trip", "Description      : Correctable machine check error"] and
+              "Event Direction  : Deasserted" in processor_result.stdout and
+              processor_reserved.hex() in processor_result.stdout and "Event Data       : cc1781" in processor_result.stdout,
+              processor_result)
         empty = run(make("empty.bin", b""))
         check((empty.returncode, empty.stdout, empty.stderr) == (0, "", "SEL capture is empty\n"), empty)
         limit = run(make("maximum.bin", raw * 4096), "-c")
@@ -178,7 +188,7 @@ def main():
             result = run(path, *options)
             check(result.returncode == 1 and not result.stdout and expected in result.stderr, result)
         assert capture.read_bytes() == raw + opaque
-    print("Passed 24 native SEL file cases; no credentials, BMC connection, or file modification.")
+    print("Passed 25 native SEL file cases; no credentials, BMC connection, or file modification.")
 
 
 if __name__ == "__main__":

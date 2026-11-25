@@ -513,6 +513,27 @@ fn drive_slot_state_description(offset : Int32) -> String? {
 }
 
 ///|
+fn processor_state_description(offset : Int32) -> String? {
+  // IPMI v2.0 rev. 1.1 type 0x07. Keep existing SDR labels.
+  match offset {
+    0 => Some("IERR")
+    1 => Some("Thermal Trip")
+    2 => Some("FRB1/BIST failure")
+    3 => Some("FRB2/Hang in POST failure")
+    4 => Some("FRB3/Processor startup/init failure")
+    5 => Some("Configuration Error")
+    6 => Some("SM BIOS Uncorrectable CPU-complex Error")
+    7 => Some("Presence detected")
+    8 => Some("Disabled")
+    9 => Some("Terminator presence detected")
+    10 => Some("Throttled")
+    11 => Some("Uncorrectable machine check exception")
+    12 => Some("Correctable machine check error")
+    _ => None
+  }
+}
+
+///|
 /// Describe standard generic discrete states and selected sensor-specific events.
 /// Direction and any optional Event Data 2/3 are separate from the base state.
 pub fn SelEvent::discrete_description(self : SelEvent) -> String? {
@@ -525,6 +546,9 @@ pub fn SelEvent::discrete_description(self : SelEvent) -> String? {
   }
   if self.sensor_type == 0x25 {
     return entity_presence_description(offset)
+  }
+  if self.sensor_type == 0x07 {
+    return processor_state_description(offset)
   }
   if self.sensor_type == 0x08 {
     return sel_power_supply_description(offset)

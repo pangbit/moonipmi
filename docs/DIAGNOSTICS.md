@@ -267,6 +267,14 @@ identify the current drive, prove a current array state, or initiate repair.
 历史盘位/硬盘槽事件使用已有 Compact SDR 的 0–8 类别，Parity Check 含一致性检查，
 Rebuild 含重建/重映射。方向与附加字节独立保留，不据旧事件认定当前硬盘、阵列或执行修复。
 
+Processor (`0x07/0x6F`) events share the existing Compact labels for
+standard offsets 0–12, including startup faults, thermal trip, throttling
+and machine check categories. A category is not a diagnosis of the CPU
+socket, current state or vendor-defined extension bytes.
+
+处理器事件复用 Compact 原有 0–12 类别，包括启动故障、过热跳闸、节流及机器检查；
+不据此判断具体 CPU 插槽、当前状态或厂商附加字节。
+
 默认最多 256 条、整体 10 秒；范围为 1..4096 条（每条 16 字节）与 1..60000 毫秒。
 读取前先检查记录数。完整记录使用零预留 ID，不执行预留、清除、删除、添加、修复或改时间。
 空仓库返回空数组。检查记录身份、重复 ID、长度、数量，以及结束时的信息计数/添加/删除时间。
