@@ -935,6 +935,22 @@ test "CLI decodes saved host interface capability files without a connection" {
 }
 
 ///|
+test "CLI only reads host message flags from a local payload file" {
+  let command = ["host", "decode-message-flags"]
+  guard invocation(command + ["saved flags.bin"]) is ReadHostMessageFlags("saved flags.bin") else {
+    fail("expected one saved host message flags byte")
+  }
+  for args in [
+    command, command + [""], command + ["x", "clear"],
+    ["-E"] + command + ["x"], ["-c"] + command + ["x"],
+    ["host", "clear-message-flags", "x"],
+  ] {
+    let result = Ok(invocation(args)) catch { e => Err(e) }
+    guard result is Err(_) else { fail("invalid message flags file invocation accepted") }
+  }
+}
+
+///|
 test "CLI parses local SEL captures without BMC options" {
   guard invocation(["-c", "sel", "readraw", "some log.bin"])
     is ReadSelCapture(path, csv=true) else {

@@ -17,7 +17,8 @@ def main():
 
         def run(kind, data, *options):
             fixture.write_bytes(data)
-            result = subprocess.run([str(cli), *options, *command, kind, str(fixture)],
+            action = ("host", "decode-message-flags") if kind is None else (*command, kind)
+            result = subprocess.run([str(cli), *options, *action, str(fixture)],
                                     env={"PATH": os.environ["PATH"], "LC_ALL": "C", "TZ": "UTC"},
                                     capture_output=True, text=True, timeout=8)
             assert fixture.read_bytes() == data
@@ -51,7 +52,29 @@ def main():
             result = run(kind, raw, *options)
             if result.returncode != 1 or result.stdout or error not in result.stderr:
                 raise SystemExit(str(result))
+        labels = ("Receive Message Available", "Event Message Buffer Full", "Watchdog Pre-timeout")
+        for value, expected in (
+            (0xf4, ("not reported", "not reported", "not reported")),
+            (0x03, ("reported", "reported", "not reported")),
+            (0x08, ("not reported", "not reported", "reported")),
+        ):
+            result = run(None, bytes([value]))
+            lines = result.stdout.splitlines()
+            if (result.returncode or result.stderr or not lines or
+                    lines[0] != "Saved host message flags (reported, no queue was read)" or
+                    [tuple(part.strip() for part in line.split(":", 1)) for line in lines[1:]] !=
+                    [("Flags (raw)", f"0x{value:02x}"), *zip(labels, expected)]):
+                raise SystemExit(str(result))
+        for raw, message, options in (
+            (b"", "Get Message Flags payload must contain 1 byte", ()),
+            (b"\x01\x02", "host message flags payload exceeds the 1-byte limit", ()),
+            (b"\x01", "host decode-message-flags accepts no BMC or CSV options", ("-E",)),
+        ):
+            result = run(None, raw, *options)
+            if result.returncode != 1 or result.stdout or message not in result.stderr:
+                raise SystemExit(str(result))
     print("Passed 10 native host capability file cases; no host interface or network was opened.")
+    print("Passed 6 native host message flags file cases; no queue was read or changed.")
 
 
 if __name__ == "__main__":

@@ -26,6 +26,19 @@ obtained by the caller, `Response::host_interface_capabilities(kind)`.
 KCS/SMIC 的 `0xFF` 表示至少 255 字节，不补造输出上限。BT 的长度字段和超时/重试值仅供查看。
 不打开主机接口或网络、不改变设备、不宣称驱动可用。
 
+## Saved message flags / 已保存的消息标志
+
+`moonipmi host decode-message-flags <file>` reads one byte from a successful
+Get Message Flags payload (Table 22-5), excluding the completion code. It
+reports receive availability, event-buffer full and watchdog pre-timeout
+indications from that byte. A clear flag is not current evidence about queue
+contents. Reserved and OEM bits stay opaque in the raw value. No queue is
+read, consumed, cleared or modified. SDK: `decode_host_message_flags(bytes)`
+or `Response::host_message_flags()` for an already obtained response.
+
+`moonipmi host decode-message-flags <file>` 仅解码已保存的一字节标志，分别显示消息可用、事件缓冲满和
+看门狗预超时；保留厂商和保留位，不把历史状态当成当前队列内容，不读取、消费或清除队列。
+
 Synthetic native CLI check / 合成原生命令检查：
 
 ```sh

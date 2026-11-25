@@ -24,6 +24,7 @@ enum Invocation {
   ReadFruImage(String, FruImageView)
   CompareFruIdentity(String, String)
   ReadHostCapabilities(@ipmi.HostInterfaceKind, String)
+  ReadHostMessageFlags(String)
   Read(Options, ReadCommand)
 }
 
@@ -277,6 +278,15 @@ fn invocation(args : Array[String]) -> Invocation raise {
       _ => raise CliError("host capability kind must be ssif, kcs, smic or bt")
     }
     return ReadHostCapabilities(kind, command[3])
+  }
+  if command.length() >= 2 && command[0] == "host" && command[1] == "decode-message-flags" {
+    guard command.length() == 3 && !command[2].is_empty() else {
+      raise CliError("expected host decode-message-flags <file>")
+    }
+    guard !remote_options && !csv else {
+      raise CliError("host decode-message-flags accepts no BMC or CSV options")
+    }
+    return ReadHostMessageFlags(command[2])
   }
   if command.length() >= 2 &&
     (command[0] == "sel" || command[0] == "sdr") &&

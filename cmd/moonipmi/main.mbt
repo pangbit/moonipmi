@@ -42,6 +42,7 @@ let usage : String =
   #|       moonipmi [-c] sdr readraw <file>
   #|       moonipmi sdr compare-captures <before-file> <after-file>
   #|       moonipmi host decode-capabilities <ssif|kcs|smic|bt> <file>
+  #|       moonipmi host decode-message-flags <file>
   #|       moonipmi [options] sensor list
   #|       moonipmi [options] sensor reading <id>...
   #|       moonipmi [options] sensor get <name>
@@ -152,6 +153,10 @@ async fn run_cli() -> Int32 {
     }
     ReadHostCapabilities(kind, path) => {
       run_host_capability_decode(kind, path)
+      0
+    }
+    ReadHostMessageFlags(path) => {
+      run_host_message_flags_decode(path)
       0
     }
     Read(options, command) => {
