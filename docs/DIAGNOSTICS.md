@@ -466,6 +466,17 @@ or a new power command, even when the two stored codes agree.
 芯片组历史事件区分软电源请求未响应与热跳闸。两个字节仅在各自有标准标签时分别显示请求状态
 与当时状态；`0x0D` 只在当时状态字段表示明确未知。相同码不代表已成功切换，也不读取或控制当前状态。
 
+Cable/Interconnect (`0x1B/0x6F`) separates connection from a configuration
+error without determining reachability or cable identity. Session Audit
+(`0x2A/0x6F`) distinguishes activation, deactivation, rejected credentials
+and access disabled after invalid passwords. Session Audit is historical
+only. No raw event bytes are interpreted as usernames, passwords, accounts
+or active session IDs. Direction is separate, and reserved offsets stay raw.
+SDK: `SelEvent::session_audit_kind()`.
+
+线缆/互连事件区分连接声明与配置错误，不验证可达性；会话审计只分类历史启动、停止、凭据被拒绝或访问禁用，
+不从原始事件字节提取账号、口令或活跃会话。保留单独的事件方向和保留数据。
+
 Boot/restart initiation, boot errors and base OS or hypervisor installation
 status (`0x1D–0x1F/0x6F`) and OS stop or shutdown (`0x20/0x6F`) use separate
 standard offset tables. A System Restart event can separately report the

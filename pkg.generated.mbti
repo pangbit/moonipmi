@@ -1916,6 +1916,7 @@ pub fn SelEvent::reported_clock_sync_marker(Self) -> SelClockSyncMarker?
 pub fn SelEvent::reported_logical_fru_failure(Self) -> SelLogicalFruFailure?
 pub fn SelEvent::reported_memory_spare_module(Self) -> Byte?
 pub fn SelEvent::restart_context(Self) -> SelRestartContext?
+pub fn SelEvent::session_audit_kind(Self) -> SelSessionAuditKind?
 pub fn SelEvent::slot_context(Self) -> SelSlotContext?
 pub fn SelEvent::threshold_description(Self) -> String?
 pub fn SelEvent::threshold_samples(Self) -> SelThresholdSamples?
@@ -2031,6 +2032,18 @@ pub fn SelRestartContext::cause_label(Self) -> String?
 pub fn SelRestartContext::equal(Self, Self) -> Bool
 pub fn SelRestartContext::not_equal(Self, Self) -> Bool
 pub fn SelRestartContext::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SelSessionAuditKind {
+  AuditSessionStarted
+  AuditSessionEnded
+  AuditCredentialsRejected
+  AuditAccessDisabled
+}
+pub fn SelSessionAuditKind::equal(Self, Self) -> Bool
+pub fn SelSessionAuditKind::label(Self) -> String
+pub fn SelSessionAuditKind::not_equal(Self, Self) -> Bool
+pub fn SelSessionAuditKind::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct SelSlotContext {

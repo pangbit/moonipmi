@@ -533,7 +533,7 @@ fn sensor_specific_description(sensor_type : Int32, offset : Int32) -> String? {
     0x0f => firmware_state_description(offset)
     0x10 => log_status_description(offset)
     0x12 => system_event_description(offset)
-    0x13 | 0x14 | 0x29 => platform_state_description(sensor_type, offset)
+    0x13 | 0x14 | 0x1b | 0x29 => platform_state_description(sensor_type, offset)
     0x19 => ["Chipset did not respond to a power-state request", "Chipset thermal trip"].get(offset)
     0x1d | 0x1e | 0x1f | 0x20 => boot_event_description(sensor_type, offset)
     0x21 => slot_event_description(offset)
@@ -557,6 +557,9 @@ pub fn SelEvent::discrete_description(self : SelEvent) -> String? {
   let offset = self.event_data[0].to_int() & 15
   if self.event_type != 0x6f {
     return generic_discrete_description(self.event_type, offset)
+  }
+  if self.sensor_type == 0x2a {
+    return self.session_audit_kind().map(kind => kind.label())
   }
   sensor_specific_description(self.sensor_type, offset)
 }

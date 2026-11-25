@@ -337,6 +337,7 @@ def main():
                                 (0x13, 0x6f, 0x00), (0x13, 0x6f, 0x07), (0x13, 0xef, 0x08),
                                 (0x13, 0x6f, 0x0a), (0x13, 0x6f, 0x0b), (0x13, 0x6f, 0x0c),
                                 (0x14, 0x6f, 0x03), (0x14, 0x6f, 0xa4), (0x14, 0x6f, 0x05),
+                                (0x1b, 0x6f, 0x00), (0x1b, 0x6f, 0xd1), (0x1b, 0x6f, 0x02),
                                 (0x29, 0x6f, 0x00), (0x29, 0x6f, 0x01), (0x29, 0xef, 0x02),
                                 (0x29, 0x6f, 0x03),
                             )]
@@ -346,11 +347,28 @@ def main():
               ["Description      : Front-panel diagnostic NMI", "Description      : Correctable bus error",
                "Description      : Uncorrectable bus error", "Description      : Fatal bus error",
                "Description      : Bus running in a degraded state", "Description      : FRU latch open",
-               "Description      : FRU service requested", "Description      : Low battery (predictive failure)",
+               "Description      : FRU service requested", "Description      : Cable or interconnect connected",
+               "Description      : Cable or interconnect configuration error",
+               "Description      : Low battery (predictive failure)",
                "Description      : Battery failure", "Description      : Battery presence detected"] and
               platform.stdout.count("Event Direction  : Deasserted") == 2 and
               all(row.hex() in platform.stdout for row in platform_reports) and
               "Asset" not in platform.stdout and "Prior FRU State" not in platform.stdout, platform)
+        audit = raw[:10] + b"\x2a\x36"
+        audit_records = [audit + data for data in (
+            b"\x6f\x00\x31\xad", b"\x6f\xf1\x89\xaa", b"\x6f\xa2\xc3\xf0",
+            b"\xef\xc3\x44\xcc", b"\x6f\xf4\x22\x44",
+        )]
+        audit_path = make("session-audit-history.bin", b"".join(audit_records))
+        audit_result = run(audit_path)
+        check((audit_result.returncode, audit_result.stderr) == (0, "") and
+              [line for line in audit_result.stdout.splitlines() if line.startswith("Description")] ==
+              ["Description      : Session activation reported", "Description      : Session deactivation reported",
+               "Description      : Invalid username or password reported",
+               "Description      : Access disabled after invalid passwords (reported)"] and
+              audit_result.stdout.count("Event Direction  : Deasserted") == 1 and
+              all(row.hex() in audit_result.stdout for row in audit_records) and
+              audit_path.read_bytes() == b"".join(audit_records), audit_result)
         chipset = raw[:10] + b"\x19\x36"
         chipset_reports = [chipset + data for data in (
             b"\x6f\xc0\x05\x00", b"\xef\x30\x05\x00", b"\x6f\xf0\x0d\x0d",
@@ -402,7 +420,7 @@ def main():
             result = run(path, *options)
             check(result.returncode == 1 and not result.stdout and expected in result.stderr, result)
         assert capture.read_bytes() == raw + opaque
-    print("Passed 37 native SEL file cases; no credentials, BMC connection, or file modification.")
+    print("Passed 38 native SEL file cases; no credentials, BMC connection, or file modification.")
 
 
 if __name__ == "__main__":

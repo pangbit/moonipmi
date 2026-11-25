@@ -48,6 +48,8 @@ def main():
     interrupt_record = named_compact(7, 0x13, interrupt_name)
     switch_name = b"Service Switch"
     switch_record = named_compact(0x0a, 0x14, switch_name)
+    cable_name = b"Interconnect"
+    cable_record = named_compact(7, 0x1b, cable_name)
     battery_name = b"Battery Status"
     battery_record = named_compact(0x0a, 0x29, battery_name)
     chipset_name = b"Chipset Status"
@@ -125,6 +127,7 @@ def main():
         "compact-interrupt": ([interrupt_record], (0, b"\x00\xc0\x80\x09"), None, interrupt_name.decode()),
         "compact-interrupt-reserved": ([interrupt_record], (0, b"\x00\xc0\x80\x10"), None, interrupt_name.decode()),
         "compact-service-switch": ([switch_record], (0, b"\x00\xc0\x18"), None, switch_name.decode()),
+        "compact-interconnect": ([cable_record], (0, b"\x00\xc0\x03"), None, cable_name.decode()),
         "compact-battery": ([battery_record], (0, b"\x00\xc0\x07"), None, battery_name.decode()),
         "compact-chipset": ([chipset_record], (0, b"\x00\xc0\x03"), None, chipset_name.decode()),
         "compact-boot-status": ([boot_record], (0, b"\x00\xc0\x08"), None, boot_name.decode()),
@@ -247,6 +250,7 @@ def main():
                                    "[Bus running in a degraded state]")),
             ("compact-interrupt-reserved", ("[0x1080]",)),
             ("compact-service-switch", ("[FRU latch open]", "[FRU service requested]")),
+            ("compact-interconnect", ("[Cable or interconnect connected]", "[Cable or interconnect configuration error]")),
             ("compact-battery", ("[Low battery (predictive failure)]", "[Battery failure]",
                                  "[Battery presence detected]")),
             ("compact-chipset", ("[Chipset did not respond to a power-state request]", "[Chipset thermal trip]")),
@@ -271,7 +275,7 @@ def main():
             labels = tuple(line.strip() for line in result.stdout.splitlines() if line.strip().startswith("["))
             if (result.returncode, result.stderr, labels) != (0, "", expected) or "Entity Presence:" in result.stdout:
                 raise SystemExit(str(result))
-    print("Passed 56 in-memory native sensor get cases; no new route or writes.")
+    print("Passed 57 in-memory native sensor get cases; no new route or writes.")
 
 
 if __name__ == "__main__":
