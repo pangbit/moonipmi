@@ -88,6 +88,21 @@ is bound to the platform in the receipt. This option is not a publication step.
 `_build` 下留存本次核对的 SDK ZIP、原生程序及 `receipt.json`。
 写凭证前复核两份保留文件的哈希；不覆盖已有目录、不上传，原生程序仅对应凭证所列平台。
 
+To check a copied result directory's two files against its receipt without
+MoonBit, native dependencies or a runnable executable for this host:
+
+不安装 MoonBit、不运行任何被检查的文件，也可用 Python 核对复制目录的两份文件：
+
+```sh
+python3 examples/power_supply_replacement/check_offline.py \
+  --verify-evidence path/to/retained-result --expect-commit FULL_COMMIT_FROM_A_TRUSTED_SOURCE
+```
+
+This verifies file hashes and the receipt's expected commit; it does not
+replay tests, verify the receipt author's identity or authenticate the bundle.
+Use the original exact-build command for new verification.
+此操作只核对哈希和预期提交，不重跑测试，也不认证提供方或凭证来源。
+
 ## Targeted checks / 单项复现
 
 Build once when a check takes a CLI path:

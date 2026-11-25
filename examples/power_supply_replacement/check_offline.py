@@ -83,6 +83,48 @@ def receipt_json_text(receipt):
     return json.dumps(receipt, indent=2, sort_keys=True) + "\n"
 
 
+def regular_evidence_file(path, max_size):
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > max_size:
+        raise SystemExit(f"Expected a bounded regular file for {path.name}.")
+    return path
+
+
+def verify_evidence(directory, expected):
+    """Verify local receipt contents and file digests, not who ran the checks."""
+    if not isinstance(expected, str) or not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", expected):
+        raise SystemExit("Provide the full lowercase Git object ID expected in the receipt.")
+    manifest = regular_evidence_file(directory / "receipt.json", 65536)
+    try:
+        receipt = json.loads(manifest.read_text(encoding="utf-8"))
+    except ValueError:
+        raise SystemExit("The retained receipt is not valid UTF-8 JSON.") from None
+    if not isinstance(receipt, dict):
+        raise SystemExit("The retained receipt is not a JSON object.")
+    source = receipt.get("source")
+    if (receipt.get("schema") != "moonipmi.offline-verification/v1" or
+            receipt.get("scope") != "offline_synthetic_only" or
+            not isinstance(source, dict) or
+            source.get("kind") != "clean_commit" or
+            any(source.get(key) != expected for key in ("head", "exact_commit", "required_commit"))):
+        raise SystemExit("The receipt does not describe the requested exact clean commit.")
+    scenarios = [{"id": name, "status": "passed"} for name, _ in SCENARIOS]
+    if receipt.get("inventory_scenarios") != scenarios:
+        raise SystemExit("The receipt does not list the three expected inventory verdicts.")
+    for key, filename, size in (
+        ("sdk_archive", r"pangbit-moonipmi-[0-9][0-9A-Za-z.+-]*\.zip", 512 * 1024 * 1024),
+        ("native_cli", r"moonipmi\.exe", 64 * 1024 * 1024),
+    ):
+        member = receipt.get(key)
+        if (not isinstance(member, dict) or not isinstance(member.get("filename"), str) or
+                not re.fullmatch(filename, member["filename"]) or not isinstance(member.get("sha256"), str) or
+                not re.fullmatch(r"[0-9a-f]{64}", member["sha256"])):
+            raise SystemExit(f"Invalid retained {key} filename or digest.")
+        path = regular_evidence_file(directory / member["filename"], size)
+        if file_sha256(path) != member["sha256"]:
+            raise SystemExit(f"Retained {key} bytes do not match the receipt.")
+    return receipt
+
+
 def moon_version_fields(output):
     """Permit only an ordinary version and commit abbreviation, not paths."""
     first_line = output.lstrip().partition("\n")[0]
@@ -139,19 +181,33 @@ def json_receipt(before, expected, sdk_name, sdk_digest, cli_name, cli_digest, c
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--expect-commit", metavar="FULL_SHA",
-                        help="require the exact clean source commit before and after running")
+                        help="select the exact clean source commit for a build or receipt check")
     parser.add_argument("--capture-regressions", action="store_true",
                         help="also run the offline file regressions on the same native binary")
     parser.add_argument("--json-receipt", action="store_true",
                         help="write one success receipt as JSON to stdout, with progress on stderr")
     parser.add_argument("--keep-evidence", type=Path, metavar="NEW_DIR",
                         help="retain the verified ZIP, CLI and JSON receipt in a new local directory")
+    parser.add_argument("--verify-evidence", type=Path, metavar="DIR",
+                        help="check a retained receipt against its files without building or executing either file")
     args = parser.parse_args()
     expected = args.expect_commit
     if expected is not None and not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", expected):
         parser.error("--expect-commit requires a full lowercase Git object ID")
     if args.keep_evidence is not None and expected is None:
         parser.error("--keep-evidence requires --expect-commit FULL_SHA")
+    if args.verify_evidence is not None:
+        if expected is None:
+            parser.error("--verify-evidence requires --expect-commit FULL_SHA")
+        if args.keep_evidence is not None or args.capture_regressions or args.json_receipt:
+            parser.error("--verify-evidence is separate from build, retention and new receipt options")
+        try:
+            verify_evidence(args.verify_evidence, expected)
+        except OSError as error:
+            raise SystemExit(f"Retained evidence could not be read: {error}") from error
+        print(f"PASS: retained SDK ZIP and native CLI match the receipt for {expected}.")
+        print("No checks were rerun; this does not verify the receipt's origin.")
+        return
     need_receipt = args.json_receipt or args.keep_evidence is not None
     progress = sys.stderr if args.json_receipt else sys.stdout
     checks = []

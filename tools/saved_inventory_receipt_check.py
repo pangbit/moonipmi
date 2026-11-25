@@ -11,7 +11,7 @@ import unittest
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples/power_supply_replacement"
 sys.path.insert(0, str(EXAMPLE))
-from check_offline import ROOT, evidence_destination, file_sha256, inventory_results, keep_evidence
+from check_offline import ROOT, evidence_destination, file_sha256, inventory_results, keep_evidence, verify_evidence
 
 
 class SavedInventoryReceiptTests(unittest.TestCase):
@@ -122,6 +122,47 @@ class SavedInventoryReceiptTests(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "no receipt was written"):
                 keep_evidence(kept, sdk, cli, receipt)
             self.assertFalse((kept / "receipt.json").exists())
+
+    def test_receipt_verification_is_portable_and_does_not_run_artifacts(self):
+        with tempfile.TemporaryDirectory(prefix="moonipmi-receipt-transfer-") as temp:
+            place = Path(temp)
+            sdk = place / "pangbit-moonipmi-0.2.0.zip"
+            sdk.write_bytes(b"synthetic SDK bytes")
+            cli = place / "moonipmi.exe"
+            cli.write_bytes(b"not an executable")
+            commit = "0123456789ab" + "c" * 28
+            receipt = {
+                "schema": "moonipmi.offline-verification/v1", "scope": "offline_synthetic_only",
+                "source": {"kind": "clean_commit", "head": commit, "exact_commit": commit, "required_commit": commit},
+                "inventory_scenarios": [
+                    {"id": "empty_slot_vs_present_unreadable", "status": "passed"},
+                    {"id": "one_local_fru_with_changed_identity", "status": "passed"},
+                    {"id": "no_backfill_for_earlier_sel", "status": "passed"},
+                ],
+                "sdk_archive": {"filename": sdk.name, "sha256": file_sha256(sdk)},
+                "native_cli": {"filename": cli.name, "sha256": file_sha256(cli)},
+            }
+            retained = place / "retained"
+            keep_evidence(retained, sdk, cli, receipt)
+            result = subprocess.run(
+                [sys.executable, str(EXAMPLE / "check_offline.py"),
+                 "--verify-evidence", str(retained), "--expect-commit", commit],
+                cwd=place, env={"PATH": "/nonexistent", "PYTHONDONTWRITEBYTECODE": "1"},
+                capture_output=True, text=True, timeout=10,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("No checks were rerun", result.stdout)
+            with self.assertRaisesRegex(SystemExit, "requested exact clean commit"):
+                verify_evidence(retained, "a" * 40)
+            (retained / sdk.name).write_bytes(b"unexpected ZIP bytes")
+            with self.assertRaisesRegex(SystemExit, "Retained sdk_archive bytes do not match"):
+                verify_evidence(retained, commit)
+            (retained / sdk.name).unlink()
+            (retained / sdk.name).symlink_to(sdk)
+            with self.assertRaisesRegex(SystemExit, "bounded regular file"):
+                verify_evidence(retained, commit)
+            with self.assertRaisesRegex(SystemExit, "full lowercase Git object ID"):
+                verify_evidence(retained, "not-a-commit")
 
 
 if __name__ == "__main__":

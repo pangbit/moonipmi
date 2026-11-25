@@ -6,7 +6,6 @@ import json
 import os
 from datetime import datetime, timezone
 from pathlib import Path
-import re
 import subprocess
 import sys
 import tempfile
@@ -16,27 +15,13 @@ sys.path.insert(0, str(EXAMPLE))
 from reference import build_reference
 from replay import repository_info
 from replay_saved_inventory import write_saved_inputs
+from check_offline import verify_evidence
 
 
 def exact_binary(directory, expected):
-    manifest = directory / "receipt.json"
-    if manifest.is_symlink() or not manifest.is_file() or manifest.stat().st_size > 65536:
-        raise SystemExit("A regular, bounded local receipt file is required.")
-    receipt = json.loads(manifest.read_text())
-    source = receipt.get("source", {})
-    if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", expected) or (
-            receipt.get("schema") != "moonipmi.offline-verification/v1" or
-            receipt.get("scope") != "offline_synthetic_only" or
-            source != {"kind": "clean_commit", "head": expected, "exact_commit": expected,
-                       "required_commit": expected}):
-        raise SystemExit("A retained offline receipt for the specified clean commit is required.")
-    binary = directory / "moonipmi.exe"
-    if binary.is_symlink() or not binary.is_file() or binary.stat().st_size > 64 * 1024 * 1024:
-        raise SystemExit("A regular, bounded local MoonIPMI build is required.")
-    digest = hashlib.sha256(binary.read_bytes()).hexdigest()
-    if receipt.get("native_cli") != {"filename": binary.name, "sha256": digest}:
-        raise SystemExit("The native CLI bytes do not match the retained offline receipt.")
-    return binary, {"source_commit": expected, "binary_sha256": digest}
+    receipt = verify_evidence(directory, expected)
+    cli = receipt["native_cli"]
+    return directory / cli["filename"], {"source_commit": expected, "binary_sha256": cli["sha256"]}
 
 
 def run(command, env):
