@@ -123,7 +123,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `-U`, `-E` | Required username and environment-password flag; UTF-8 1..16 / 1..20 bytes; `IPMITOOL_PASSWORD` takes precedence over `IPMI_PASSWORD`, including an empty primary value that is rejected / 用户名及环境凭据开关必填，UTF-8 长度分别为 1..16 / 1..20 字节，首个变量优先，即使其为空也不改用后备值 |
 | `-I lanplus`, `-C 17`, `-L USER[+]` | Only supported interface/suite/privilege; current SDK defaults and RAKP role `0x02` retained / 仅支持该接口/套件/权限，保留当前 SDK 默认值与 RAKP role `0x02` |
 | `-N`, `-R` | Exchange seconds 1..60 (default 2); only `-R 1`; no retry; multi-read LAN, SDR/sensor, FRU, SEL-list, user, channel-cipher, session-enumeration and DCMI-temperature acquisitions also have a 10-second overall limit, excluding resolution/login/close; other commands use their documented request flows / 单次交换时限 1..60 秒（默认 2），只接受 `-R 1`、不重试；多次读取的 LAN、SDR/sensor、FRU、SEL 清单、用户、通道套件、会话枚举及 DCMI 温度采集另有 10 秒整体时限，不含解析/登录/关闭；其他命令使用各自文档定义的请求流程 |
-| `-c` | Selects CSV for filtered `sdr list` (full, compact, event), `sdr elist`, `sdr type`, `sensor reading`, `sel list`, `user summary`, `user list`, `channel getciphers` and `session info`. Bare `sdr list` and `sdr list all` already print CSV. / SDR 分类短表（full、compact、event）、SDR 扩展表、按传感器类型筛选的清单及前述传感器、SEL、用户、通道和会话命令均可用此选项输出 CSV。裸 `sdr list` 和 `sdr list all` 默认输出 CSV。 |
+| `-c` | Selects CSV for filtered `sdr list` (full, compact, event), `sdr elist`, `sdr type/entity/get/readraw`, `sensor reading`, `sel list/elist/get/readraw`, `user summary`, `user list`, `channel getciphers` and `session info`. Bare `sdr list` and `sdr list all` already print CSV. / SDR 分类短表（full、compact、event）、SDR 扩展表、按传感器类型筛选的清单及前述传感器、SEL、用户、通道和会话命令均可用此选项输出 CSV。裸 `sdr list` 和 `sdr list all` 默认输出 CSV。 |
 | `-h`, `-V` | Local help and moonipmi identity, with no connection; not ipmitool help/version equivalence / 本地帮助及 moonipmi 身份，不连接；尚非参考帮助/版本一致 |
 
 Options precede the command. Separate/attached values, short flag clusters, `--`
@@ -441,6 +441,22 @@ and close behavior for normal and failure cases.
 `chassis poh` 对齐参考单精度天/小时/分钟文本，SDK 仍保留精确计算。`chassis identify`
 支持默认、数字 interval 和 force 请求，保留参考数字语法、force 警告、响应迟到的不确定性和关闭诊断。
 辅助检查器每平台执行 66 次、形成 34 个叶项，对照正常及失败场景的输出、退出码、请求字节和关闭行为。
+
+## Read-only inspection choices / 只读诊断入口
+
+- For saved evidence, use `sdr readraw <file>`, `sel readraw <file>`, or
+  `fru decode <file>` without a BMC address or credentials. The files stay separate.
+- For a known local sensor on an authorized controller, use `sdr get <name>`
+  for its reading, `sdr thresholds <name>` and `sdr hysteresis <name>` for settings,
+  or `sdr event-enables <name>` and `sdr event-status <name>` to tell settings and
+  reported events apart.
+- To compare classification, use `sdr sensor-type <name>`. To inspect one
+  calibration row, use `sdr factors <name> <byte>`; `sdr dynamic-value <name>`
+  opts into the standard two-step reading. These named diagnostics do no writes.
+
+已经保存的证据用三种本地文件入口分别查看，无需设备或凭据。
+显示当前阈值/滞回设置、事件开关和事件状态时分别使用对应的只读命令，不把设置当成已发生的事件。
+对于存在标准动态系数的传感器，只有显式 `sdr dynamic-value` 才会在可用读数后查询该样本的系数。
 
 ## SDR info and sensor reads / SDR 信息与传感器读取
 

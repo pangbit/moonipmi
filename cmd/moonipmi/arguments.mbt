@@ -136,6 +136,26 @@ fn number(text : StringView, minimum : Int32, maximum : Int32) -> Int32 raise {
 }
 
 ///|
+fn sdr_diagnostic_command(command : ArrayView[String]) -> ReadCommand? raise {
+  match command {
+    ["sdr", verb, name] if !name.is_empty() =>
+      match verb {
+        "get" => Some(SdrGet(name))
+        "hysteresis" => Some(SdrHysteresis(name))
+        "event-enables" => Some(SdrEventEnables(name))
+        "event-status" => Some(SdrEventStatus(name))
+        "sensor-type" => Some(SdrReportedType(name))
+        "dynamic-value" => Some(SdrDynamicValue(name))
+        "thresholds" => Some(SdrThresholds(name))
+        _ => None
+      }
+    ["sdr", "factors", name, raw] if !name.is_empty() =>
+      Some(SdrFactors(name, number(raw, 0, 255).to_byte()))
+    _ => None
+  }
+}
+
+///|
 // This is the supported short-option subset, not a replacement for getopt.
 fn invocation(args : Array[String]) -> Invocation raise {
   let mut host = ""
@@ -237,11 +257,14 @@ fn invocation(args : Array[String]) -> Invocation raise {
       None | Some("inventory") => InventoryFields
       Some("power") => PowerSupplies
       Some("rails") => DcRails
-      Some(_) => raise CliError("expected fru decode <file> [inventory|power|rails]")
+      Some(_) =>
+        raise CliError("expected fru decode <file> [inventory|power|rails]")
     }
     return ReadFruImage(command[2], view)
   }
-  let read_command = if command.length() >= 4 &&
+  let read_command = if sdr_diagnostic_command(command) is Some(named) {
+    named
+  } else if command.length() >= 4 &&
     command[0] == "chassis" &&
     command[1] == "bootparam" &&
     command[2] == "get" {
@@ -384,9 +407,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
       ["last", count] => SelList(Last(number(count, 0, 2147483647)), extended~)
       _ => raise CliError("expected sel list|elist [first|last <count>]")
     }
-  } else if command.length() == 3 &&
-    command[0] == "sel" &&
-    command[1] == "get" {
+  } else if command.length() == 3 && command[0] == "sel" && command[1] == "get" {
     SelGet(number(command[2], 1, 65534))
   } else if command.length() == 3 &&
     command[0] == "sel" &&
@@ -401,7 +422,11 @@ fn invocation(args : Array[String]) -> Invocation raise {
     command[0] == "fru" &&
     (command[1] == "power" || command[1] == "rails") {
     let id = number(command[2], 0, 255).to_byte()
-    if command[1] == "power" { FruPower(id) } else { FruRails(id) }
+    if command[1] == "power" {
+      FruPower(id)
+    } else {
+      FruRails(id)
+    }
   } else if command.length() >= 2 &&
     command[0] == "fru" &&
     (command[1] == "print" || command[1] == "list") {
@@ -410,46 +435,6 @@ fn invocation(args : Array[String]) -> Invocation raise {
       None if command[1] == "print" => FruPrintAll
       _ => raise CliError("fru list requires a local FRU ID")
     }
-  } else if command.length() == 3 &&
-    command[0] == "sdr" &&
-    command[1] == "get" &&
-    !command[2].is_empty() {
-    SdrGet(command[2])
-  } else if command.length() == 3 &&
-    command[0] == "sdr" &&
-    command[1] == "hysteresis" &&
-    !command[2].is_empty() {
-    SdrHysteresis(command[2])
-  } else if command.length() == 3 &&
-    command[0] == "sdr" &&
-    command[1] == "event-enables" &&
-    !command[2].is_empty() {
-    SdrEventEnables(command[2])
-  } else if command.length() == 3 &&
-    command[0] == "sdr" &&
-    command[1] == "event-status" &&
-    !command[2].is_empty() {
-    SdrEventStatus(command[2])
-  } else if command.length() == 3 &&
-    command[0] == "sdr" &&
-    command[1] == "sensor-type" &&
-    !command[2].is_empty() {
-    SdrReportedType(command[2])
-  } else if command.length() == 4 &&
-    command[0] == "sdr" &&
-    command[1] == "factors" &&
-    !command[2].is_empty() {
-    SdrFactors(command[2], number(command[3], 0, 255).to_byte())
-  } else if command.length() == 3 &&
-    command[0] == "sdr" &&
-    command[1] == "dynamic-value" &&
-    !command[2].is_empty() {
-    SdrDynamicValue(command[2])
-  } else if command.length() == 3 &&
-    command[0] == "sdr" &&
-    command[1] == "thresholds" &&
-    !command[2].is_empty() {
-    SdrThresholds(command[2])
   } else if command.length() >= 2 && command[0] == "sdr" && command[1] == "info" {
     SdrInfo
   } else if command.length() >= 2 &&
