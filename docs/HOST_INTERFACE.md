@@ -43,18 +43,23 @@ methods, opens a device or accesses a reported register. SDK: `decode_host_spmi(
 
 ## Saved host Device ID frames / 已保存的主机设备标识帧
 
-`moonipmi host decode-device-id <kcs|smic|bt> <request-file> <reply-file>`
+`moonipmi host decode-device-id <kcs|smic|bt|ssif> <request-file> <reply-file>`
 accepts two explicitly saved message byte strings, not bus/register traces.
 It supports only a direct LUN-0 Get Device ID pair. KCS and SMIC use the
 NetFn/LUN and command fields, while BT must also carry exact length bytes
 and the same full sequence byte (IPMI §§9.2–3, 10.14–15, 11.1–3; §20.1).
-Only a successful completion and a valid Device ID payload produce output.
-SSIF blocks, other commands, and incomplete or unmatched frames are not
-interpreted. Matching fields are not proof of origin, execution or
+For SSIF, provide each single-part block as the SMBus command byte,
+count byte and IPMI message (IPMI §§12.2/12.4). Do not include bus
+addresses, protocol markers or PEC. The decoder checks the single-part
+commands and block counts; it does not assemble multipart blocks or
+validate a PEC. Only a successful completion and a valid Device ID
+payload produce output. Other commands and incomplete or unmatched
+frames are not interpreted. Matching fields are not proof of origin, execution or
 hardware support. SDK: `decode_host_device_id_exchange(kind, request, reply)`.
 
-`host decode-device-id` 只接受分别保存的 KCS/SMIC/BT 本地 LUN 0 Get Device ID 请求和回复。
-BT 还校验长度和完整序号；匹配且成功的响应才显示设备声明及原始数据。不开主机驱动，不发送命令，
+`host decode-device-id` 只接受分别保存的 KCS/SMIC/BT/SSIF 本地 LUN 0 Get Device ID 请求和回复。
+BT 校验长度和完整序号；单段 SSIF 文件由 SMBus 命令、字节计数和 IPMI 消息组成，不包含地址、
+传输标记或 PEC，不拼接多段。匹配且成功的响应才显示设备声明及原始数据。不开主机驱动，不发送命令，
 不验证实际设备或帧来源。
 
 ## Saved message flags / 已保存的消息标志

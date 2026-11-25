@@ -46,7 +46,7 @@ let usage : String =
   #|       moonipmi sdr decode-legacy-channel <file>
   #|       moonipmi host decode-capabilities <ssif|kcs|smic|bt> <file>
   #|       moonipmi host decode-spmi <file>
-  #|       moonipmi host decode-device-id <kcs|smic|bt> <request-file> <reply-file>
+  #|       moonipmi host decode-device-id <kcs|smic|bt|ssif> <request-file> <reply-file>
   #|       moonipmi host decode-message-flags <file>
   #|       moonipmi host decode-event-buffer <file>
   #|       moonipmi [options] sensor list

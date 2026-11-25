@@ -175,10 +175,12 @@ def main():
         aux = b"\x00\x12\xfe\xff"
         simple_query = b"\x18\x01"
         bt_query = b"\x03\x18\xfd\x01"
+        ssif_query = b"\x02\x02\x18\x01"
         for kind, query, reply, sequence, data in (
             ("kcs", simple_query, b"\x1c\x01\x00" + payload, "not on wire", payload),
             ("smic", simple_query, b"\x1c\x01\x00" + payload + aux, "not on wire", payload + aux),
             ("bt", bt_query, b"\x0f\x1c\xfd\x01\x00" + payload, "0xfd", payload),
+            ("ssif", ssif_query, b"\x03\x0e\x1c\x01\x00" + payload, "not on wire", payload),
         ):
             result = run_device_id(kind, query, reply)
             expected = [
@@ -197,8 +199,12 @@ def main():
             ("bt", bt_query, b"\x0f\x1c\x7d\x01\x00" + payload, "BT Get Device ID response sequence does not match", ()),
             ("bt", bt_query, b"\x04\x1c\xfd\x01\xc1", "Get Device ID failed (completion code 193)", ()),
             ("bt", bt_query, b"\x05\x1c\xfd\x01\x00\x80", "Get Device ID payload must contain 11 or 15 bytes", ()),
-            ("ssif", simple_query, b"", "host Device ID framing must be kcs, smic or bt", ()),
+            ("unknown", simple_query, b"", "host Device ID framing must be kcs, smic, bt or ssif", ()),
             ("kcs", simple_query, b"", "host decode-device-id accepts no BMC or CSV options", ("-Hfixture.invalid",)),
+            ("ssif", b"\x06" + ssif_query[1:], b"", "expected a saved single-part SSIF LUN-0 Get Device ID request", ()),
+            ("ssif", ssif_query, b"\x03\x0f\x1c\x01\x00" + payload, "invalid SSIF Get Device ID block count", ()),
+            ("ssif", ssif_query, b"\x03\x0e\x1c\x01\x00" + payload + b"\x00", "invalid SSIF Get Device ID block count", ()),
+            ("ssif", ssif_query, b"\x03\x20\x00\x01" + bytes(30), "expected a single-part SSIF Get Device ID reply block", ()),
         ):
             result = run_device_id(kind, query, reply, *options)
             if result.returncode != 1 or result.stdout or message not in result.stderr:
@@ -207,7 +213,7 @@ def main():
     print("Passed 6 native host message flags file cases; no queue was read or changed.")
     print("Passed 6 native saved host event buffer cases; no log or queue was contacted.")
     print("Passed 12 native saved ACPI SPMI cases; no firmware, host interface, or route was accessed.")
-    print("Passed 11 native saved host Device ID frame cases; no driver, queue, or device was opened.")
+    print("Passed 16 native saved host Device ID frame and block cases; no driver, queue, or device was opened.")
 
 
 if __name__ == "__main__":

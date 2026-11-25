@@ -16,9 +16,10 @@ pub extend HostDeviceIdExchange with Eq::{equal, not_equal}
 pub extend HostDeviceIdExchange with @debug.Debug::{to_repr}
 
 ///|
-/// Inspect one direct LUN-0 Get Device ID pair in KCS, SMIC or BT framing
-/// (IPMI §§9.2–3, 10.14–15, 11.1–3 and 20.1). There is no command sender
-/// or generic request parser; SSIF transport blocks are not accepted.
+/// Inspect one direct LUN-0 Get Device ID pair in KCS, SMIC, BT or single-part
+/// SSIF framing (IPMI §§9.2–3, 10.14–15, 11.1–3, 12.2/12.4 and 20.1).
+/// Saved SSIF files start at SMBus CMD, then the block count and IPMI message;
+/// they do not include addresses, PEC or multipart blocks. Nothing is sent.
 pub fn decode_host_device_id_exchange(
   kind : HostInterfaceKind,
   request : Bytes,
@@ -56,7 +57,19 @@ pub fn decode_host_device_id_exchange(
       }
       (Some(request[2]), 4)
     }
-    Ssif => raise invalid("SSIF transport blocks are not supported by this decoder")
+    Ssif => {
+      guard request == b"\x02\x02\x18\x01" else {
+        raise invalid("expected a saved single-part SSIF LUN-0 Get Device ID request")
+      }
+      guard response.length() >= 5 && response.length() <= 34 &&
+        response.length() - 2 == response[1].to_int() else {
+        raise invalid("invalid SSIF Get Device ID block count")
+      }
+      guard response[0] == 0x03 && response[2] == 0x1c && response[3] == 0x01 else {
+        raise invalid("expected a single-part SSIF Get Device ID reply block")
+      }
+      (None, 4)
+    }
   }
   let response_data = slice(response, completion_offset + 1, response.length())
   let reported = Response::{

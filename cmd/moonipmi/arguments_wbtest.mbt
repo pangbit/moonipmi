@@ -984,9 +984,13 @@ test "CLI parses only supported framing for a saved host Device ID exchange" {
     is ReadHostDeviceId(Bt, "saved request.bin", "saved reply.bin") else {
     fail("expected an explicit offline BT frame pair")
   }
+  guard invocation(command + ["ssif", "request", "reply"])
+    is ReadHostDeviceId(Ssif, "request", "reply") else {
+    fail("expected an explicit offline SSIF block pair")
+  }
   for args in [
     command + ["kcs", "one.bin"],
-    command + ["ssif", "query", "reply"],
+    command + ["unknown", "query", "reply"],
     command + ["smic", "", "reply"],
     ["-E"] + command + ["bt", "query", "reply"],
     ["-c"] + command + ["bt", "query", "reply"],

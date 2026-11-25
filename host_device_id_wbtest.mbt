@@ -1,11 +1,12 @@
 ///|
-test "saved host Device ID checks the three fixed frame forms" {
+test "saved host Device ID checks the four fixed frame forms" {
   let payload = b"\x20\x81\x01\x02\x02\x00\x57\x01\x00\x34\x12"
   let aux = b"\x00\x12\xfe\xff"
   let rows : Array[(HostInterfaceKind, Bytes, Bytes, Byte?, Bytes)] = [
     (Kcs, b"\x18\x01", b"\x1c\x01\x00" + payload, None, payload),
     (Smic, b"\x18\x01", b"\x1c\x01\x00" + payload + aux, None, payload + aux),
     (Bt, b"\x03\x18\xfd\x01", b"\x0f\x1c\xfd\x01\x00" + payload, Some(0xfd), payload),
+    (Ssif, b"\x02\x02\x18\x01", b"\x03\x0e\x1c\x01\x00" + payload, None, payload),
   ]
   for (kind, request, reply, sequence, data) in rows {
     let result = decode_host_device_id_exchange(kind, request, reply)
@@ -24,8 +25,13 @@ test "saved host Device ID refuses unsupported or mismatched frames and preserve
   let payload = b"\x20\x81\x01\x02\x02\x00\x57\x01\x00\x34\x12"
   let request = b"\x18\x01"
   let bt = b"\x03\x18\xfd\x01"
+  let ssif = b"\x02\x02\x18\x01"
   let rows : Array[(HostInterfaceKind, Bytes, Bytes, String)] = [
-    (Ssif, request, b"", "SSIF transport blocks are not supported by this decoder"),
+    (Ssif, request, b"", "expected a saved single-part SSIF LUN-0 Get Device ID request"),
+    (Ssif, b"\x06\x02\x18\x01", b"", "expected a saved single-part SSIF LUN-0 Get Device ID request"),
+    (Ssif, ssif, b"\x03\x0f\x1c\x01\x00" + payload, "invalid SSIF Get Device ID block count"),
+    (Ssif, ssif, b"\x03\x0e\x1c\x01\x00" + payload + b"\xaa", "invalid SSIF Get Device ID block count"),
+    (Ssif, ssif, b"\x03\x20\x00\x01" + Bytes::make(30, 0), "expected a single-part SSIF Get Device ID reply block"),
     (Kcs, b"\x19\x01", b"", "expected a saved LUN-0 Get Device ID request"),
     (Smic, b"\x18\x02", b"", "expected a saved LUN-0 Get Device ID request"),
     (Kcs, request, b"\x1c\x01", "missing host Get Device ID response header"),
