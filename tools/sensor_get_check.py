@@ -46,6 +46,8 @@ def main():
     boot_record = named_compact(7, 0x1d, boot_name)
     os_stop_name = b"OS Stop"
     os_stop_record = named_compact(7, 0x20, os_stop_name)
+    slot_name = b"Slot Status"
+    slot_record = named_compact(0x1e, 0x21, slot_name)
     watchdog_name = b"Watchdog Status"
     watchdog_record = named_compact(7, 0x23, watchdog_name)
     leading_metadata = [bytes.fromhex(row) for row in fixtures["named-metadata-first"]["sdr_records"]]
@@ -100,6 +102,8 @@ def main():
         "compact-boot-status-reserved": ([boot_record], (0, b"\x00\xc0\x08\x01"), None, boot_name.decode()),
         "compact-os-stop": ([os_stop_record], (0, b"\x00\xc0\x0c"), None, os_stop_name.decode()),
         "compact-os-stop-reserved": ([os_stop_record], (0, b"\x00\xc0\x44"), None, os_stop_name.decode()),
+        "compact-generic-slot": ([slot_record], (0, b"\x00\xc0\x04\x02"), None, slot_name.decode()),
+        "compact-generic-slot-reserved": ([slot_record], (0, b"\x00\xc0\x04\x04"), None, slot_name.decode()),
         "compact-watchdog": ([watchdog_record], (0, b"\x00\xc0\x02\x01"), None, watchdog_name.decode()),
     }
 
@@ -202,13 +206,15 @@ def main():
             ("compact-boot-status-reserved", ("[0x108]",)),
             ("compact-os-stop", ("[Graceful OS stop; system stayed powered]", "[Graceful shutdown by the OS]")),
             ("compact-os-stop-reserved", ("[0x44]",)),
+            ("compact-generic-slot", ("[Device installed or attached to slot]", "[Slot holds a spare device]")),
+            ("compact-generic-slot-reserved", ("[0x404]",)),
             ("compact-watchdog", ("[Watchdog hard reset reported]", "[Watchdog timer interrupt reported]")),
         ):
             result = run(state)
             labels = tuple(line.strip() for line in result.stdout.splitlines() if line.strip().startswith("["))
             if (result.returncode, result.stderr, labels) != (0, "", expected) or "Entity Presence:" in result.stdout:
                 raise SystemExit(str(result))
-    print("Passed 38 in-memory native sensor get cases; no new route or writes.")
+    print("Passed 40 in-memory native sensor get cases; no new route or writes.")
 
 
 if __name__ == "__main__":

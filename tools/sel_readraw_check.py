@@ -213,6 +213,21 @@ def main():
               "Event Data       : f71405" in boot.stdout and
               all(row.hex() in boot.stdout for row in boot_records) and "Restart Cause" not in boot.stdout,
               boot)
+        connector = raw[:10] + b"\x21\x36\x6f"
+        connector_reports = [connector + payload for payload in (
+            b"\xf2\x09\x07", b"\xc1\x89\x00", b"\x37\x09\xff",
+            b"\xa5\x09\x06", b"\xfa\x09\x06",
+        )]
+        slots = run(make("slot-connector-history.bin", b"".join(connector_reports)))
+        check((slots.returncode, slots.stderr) == (0, "") and
+              [line for line in slots.stdout.splitlines() if line.startswith(("Slot Type", "Slot Number"))] ==
+              ["Slot Type        : PCI Express (0x09)", "Slot Number      : 7",
+               "Slot Type        : unrecognized (0x89)", "Slot Number      : 255"] and
+              [line for line in slots.stdout.splitlines() if line.startswith("Description")] ==
+              ["Description      : Device installed or attached to slot",
+               "Description      : Slot identify indication reported",
+               "Description      : Slot interlock asserted", "Description      : Slot power off reported"] and
+              all(row.hex() in slots.stdout for row in connector_reports), slots)
         watchdog_prefix = raw[:10] + b"\x23\x36\x6f"
         reports = [watchdog_prefix + body for body in (
             b"\xc8\x23\x12", b"\xc1\xa4\x12", b"\xc0\xff\x12",
@@ -248,7 +263,7 @@ def main():
             result = run(path, *options)
             check(result.returncode == 1 and not result.stdout and expected in result.stderr, result)
         assert capture.read_bytes() == raw + opaque
-    print("Passed 29 native SEL file cases; no credentials, BMC connection, or file modification.")
+    print("Passed 30 native SEL file cases; no credentials, BMC connection, or file modification.")
 
 
 if __name__ == "__main__":

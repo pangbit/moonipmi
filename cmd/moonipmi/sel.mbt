@@ -457,6 +457,15 @@ fn sel_get_text(record : @ipmi.SelRecord, csv : Bool) -> Bytes raise {
     if event.logged_sel_fill_percent() is Some(percent) {
       sel_text(output, "Logged SEL fill  : \{percent.to_int()}%\n")
     }
+    if event.slot_context() is Some(context) {
+      if context.slot_type_code is Some(code) {
+        let label = context.slot_type_label().unwrap_or("unrecognized")
+        sel_text(output, "Slot Type        : \{label} (0x\{code.to_hex()})\n")
+      }
+      if context.slot_number is Some(number) {
+        sel_text(output, "Slot Number      : \{number.to_int()}\n")
+      }
+    }
     if event.watchdog2_context() is Some(context) {
       let interrupt = context.interrupt_label().unwrap_or("unrecognized")
       let timer_use = context.timer_use_label().unwrap_or("unrecognized")

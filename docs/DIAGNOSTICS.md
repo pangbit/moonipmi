@@ -314,6 +314,15 @@ remain distinct historical labels. None reports the current power state.
 附加重启字节保留原样，不能据此确认当前启动介质、当前重启原因或虚拟机来宾安装。
 主机仍通电的 OS 停止、OS 正常关机以及本地代理未完成关机请求是不同的历史记录，不表示当前电源状态。
 
+Standard Slot/Connector events (`0x21/0x6F`) are separate from Drive Slot
+events (`0x0D/0x6F`). The extension can report a slot type and a number, each
+only if its own byte is tagged as standard. Reserved types retain raw codes.
+These fields do not identify assets, map physical slots, or authorize any
+action. A reported identify indication is not an identify command.
+
+通用槽位/连接器历史事件与硬盘槽事件分开。槽类型与编号只在各自字节标记为标准扩展时显示，保留
+未识别码；不能据此识别资产或映射实际槽位。记录到的定位指示不是定位指令。
+
 Watchdog 2 (`0x23/0x6F`) decodes recorded expiry, action and interrupt
 categories. A standard, explicitly tagged Event Data 2 field supplies
 independent interrupt and timer-use codes; an unknown nibble remains raw.

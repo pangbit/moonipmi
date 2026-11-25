@@ -1420,6 +1420,7 @@ pub fn SelEvent::generic_context(Self) -> SelGenericEventContext?
 pub fn SelEvent::logged_sel_fill_percent(Self) -> Byte?
 pub fn SelEvent::not_equal(Self, Self) -> Bool
 pub fn SelEvent::psu_configuration_issue(Self) -> SelPsuConfigurationIssue?
+pub fn SelEvent::slot_context(Self) -> SelSlotContext?
 pub fn SelEvent::threshold_description(Self) -> String?
 pub fn SelEvent::threshold_samples(Self) -> SelThresholdSamples?
 pub fn SelEvent::to_repr(Self) -> @debug.Repr
@@ -1479,6 +1480,16 @@ pub fn SelRecord::event(Self) -> SelEvent? raise ProtocolError
 pub fn SelRecord::not_equal(Self, Self) -> Bool
 pub fn SelRecord::oem_body(Self) -> SelOemBody? raise ProtocolError
 pub fn SelRecord::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct SelSlotContext {
+  slot_type_code : Byte?
+  slot_number : Byte?
+}
+pub fn SelSlotContext::equal(Self, Self) -> Bool
+pub fn SelSlotContext::not_equal(Self, Self) -> Bool
+pub fn SelSlotContext::slot_type_label(Self) -> String?
+pub fn SelSlotContext::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct SelThresholdSamples {
