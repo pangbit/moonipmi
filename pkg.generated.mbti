@@ -21,6 +21,8 @@ pub fn decode_rakp4(Bytes, Int32, UInt32) -> Bytes raise ProtocolError
 
 pub fn decode_response(Bytes, Int32, Int32, Int32) -> Response raise ProtocolError
 
+pub fn decode_sdr_capture(Bytes, max_records? : Int32) -> Array[SdrRecord] raise ProtocolError
+
 pub fn decode_sdr_record(Bytes) -> SdrRecord raise ProtocolError
 
 pub fn decode_sel_capture(Bytes, max_records? : Int32) -> Array[SelRecord] raise ProtocolError

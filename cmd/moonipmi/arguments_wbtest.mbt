@@ -375,6 +375,25 @@ test "CLI parses SEL reads and rejects mutations" {
 }
 
 ///|
+test "CLI parses local SDR captures without BMC options" {
+  guard invocation(["-c", "sdr", "readraw", "some sdr.bin"])
+    is ReadSdrCapture(path, csv=true) else {
+    fail("expected a local SDR capture")
+  }
+  assert_eq(path, "some sdr.bin")
+  for
+    args in [
+      ["sdr", "readraw"],
+      ["sdr", "readraw", "x", "y"],
+      ["-E", "sdr", "readraw", "x"],
+      ["-Hfixture.invalid", "sdr", "readraw", "x"],
+    ] {
+    let result = Ok(invocation(args)) catch { error => Err(error) }
+    guard result is Err(_) else { fail("invalid SDR capture arguments were accepted") }
+  }
+}
+
+///|
 test "CLI parses local FRU images without BMC options" {
   guard invocation(["fru", "decode", "some image.bin"])
     is ReadFruImage(path, InventoryFields) else {

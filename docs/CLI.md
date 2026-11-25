@@ -86,6 +86,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `sdr type [name]` | Lists type names when omitted. A name such as `Fan` selects matching Full, Compact and Event-Only records in repository order, with extended text or `-c` CSV. / 省略名称时显示类型目录。按名称筛选三类记录，按仓库顺序输出扩展文本或 CSV。 |
 | `sdr entity <id>[.<instance>]` | Selects one decimal SDR entity or slot before acquiring matching local sensor readings; text or CSV, locator aliases retained / 先按十进制 SDR 实体或槽位筛选，再读匹配的本地传感器；文本或 CSV 保留别名 |
 | `sdr get <name>` | Reads one exact-name local Compact discrete or linear Full analog threshold sensor / 按完整名称读取本地 Compact 离散或线性 Full 模拟阈值传感器 |
+| `sdr readraw <file>` | Offline 0x51 record framing and stored sensor/FRU locator metadata, text or raw CSV / 离线查看 0x51 记录原始数据及本地传感器/FRU 定位元数据 |
 | `sensor list` | Three-decimal analog values plus six threshold-setting columns from read-only `04/27`; unavailable settings remain `na`, `get`/`thresh` unsupported / 模拟量固定三位小数，通过只读 `04/27` 输出六项阈值设置值；不可用设置为 `na`，不支持 `get`/`thresh` |
 | `sensor reading <id>...` | Case-sensitive named analog readings, one repository traversal and only selected reads; reference text/CSV, multiple-name continuation and exits / 大小写敏感的命名模拟读数，一次仓库遍历且仅读取所选项，保留参考文本/CSV、多名称继续处理和退出行为 |
 | `fru print` | Local asset inventory with locator names, product serials and asset tags. Reads the advertised built-in FRU first, then local logical FRUs in SDR order. / 本地资产清单，先读设备声明支持的内建 FRU，再按 SDR 顺序列出本地逻辑 FRU 的定位名称、产品序列号和资产标签 |

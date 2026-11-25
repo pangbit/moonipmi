@@ -9,6 +9,23 @@ introduced. Mooncakes 0.1.0 is unchanged; publication remains manual.
 继续使用套件 17/User 已认证客户端，不新增原生依赖、任意命令入口或硬件控制 API。
 Mooncakes 0.1.0 未变，仍由维护者手动发布。
 
+## Saved SDR captures / 已保存的 SDR 文件
+
+`moonipmi [-c] sdr readraw <file>` accepts existing binary files of consecutive
+five-byte headers and length-delimited record bodies, as written by
+[ipmitool 1.8.19](https://github.com/ipmitool/ipmitool/blob/IPMITOOL_1_8_19/lib/ipmi_sdr.c#L4291-L4316).
+Only record format `0x51` is accepted. The command requires a regular local
+file, reads at most 4096 records, and never uses credentials or a BMC session.
+It keeps file order, duplicate IDs and opaque payloads. Partial headers or
+bodies fail without output. Text shows stored names or local FRU IDs where
+recognized, never live reading/state; CSV contains ID, type and raw payload.
+The pure SDK entry is `decode_sdr_capture`. Pass the native CLI to
+`python3 tools/sdr_file_check.py` for a synthetic replay.
+
+`moonipmi [-c] sdr readraw <file>` 离线读取已有的 0x51 二进制 SDR 记录，最多 4096 条；
+保留顺序、重复 ID 和未知记录，不需要凭据或设备。文本可显示保存的名称和本地 FRU ID，
+不表示实时在位或读数；CSV 仅给出记录 ID、类型及原始负载。尾部短记录会拒绝整个文件。
+
 ## API and supported data / API 与支持范围
 
 - `Client.sdr_repository_info()` reads version, count, free space, timestamps and

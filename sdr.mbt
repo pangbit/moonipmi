@@ -34,6 +34,38 @@ pub fn decode_sdr_record(data : Bytes) -> SdrRecord raise ProtocolError {
 }
 
 ///|
+/// Decode saved SDR 0x51 headers and bodies in file order. Unknown types and
+/// duplicate IDs remain in the capture; no live readings or routes are inferred.
+pub fn decode_sdr_capture(
+  raw : Bytes,
+  max_records~ : Int32 = 4096,
+) -> Array[SdrRecord] raise ProtocolError {
+  guard max_records >= 1 && max_records <= 4096 else {
+    raise invalid("SDR capture limit must be in 1..4096")
+  }
+  guard raw.length() <= max_records * 260 else {
+    raise invalid("SDR capture exceeds byte limit")
+  }
+  let records : Array[SdrRecord] = []
+  let mut at = 0
+  while at < raw.length() {
+    guard records.length() < max_records else {
+      raise invalid("SDR capture exceeds record limit")
+    }
+    guard raw.length() - at >= 5 else {
+      raise invalid("SDR capture has an incomplete record header")
+    }
+    let length = 5 + raw[at + 4].to_int()
+    guard length <= raw.length() - at else {
+      raise invalid("SDR capture has an incomplete record body")
+    }
+    records.push(decode_sdr_record(slice(raw, at, at + length)))
+    at += length
+  }
+  records
+}
+
+///|
 /// Sensor type for a Full, Compact or Event-Only record, without reading a sensor.
 pub fn SdrRecord::sensor_type(self : SdrRecord) -> Int32? raise ProtocolError {
   let offset = match self.record_type {

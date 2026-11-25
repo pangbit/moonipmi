@@ -18,6 +18,7 @@ enum Invocation {
   Help
   Version
   ReadSelCapture(String, csv~ : Bool)
+  ReadSdrCapture(String, csv~ : Bool)
   ReadFruImage(String, FruImageView)
   Read(Options, ReadCommand)
 }
@@ -202,14 +203,20 @@ fn invocation(args : Array[String]) -> Invocation raise {
     }
   }
   let command = args[index:]
-  if command.length() >= 2 && command[0] == "sel" && command[1] == "readraw" {
+  if command.length() >= 2 &&
+    (command[0] == "sel" || command[0] == "sdr") &&
+    command[1] == "readraw" {
+    let group = command[0]
     guard command.length() == 3 && !command[2].is_empty() else {
-      raise CliError("expected sel readraw <file>")
+      raise CliError("expected \{group} readraw <file>")
     }
     guard !remote_options else {
-      raise CliError("sel readraw accepts -c but no BMC options")
+      raise CliError("\{group} readraw accepts -c but no BMC options")
     }
-    return ReadSelCapture(command[2], csv~)
+    if group == "sel" {
+      return ReadSelCapture(command[2], csv~)
+    }
+    return ReadSdrCapture(command[2], csv~)
   }
   if command.length() >= 2 && command[0] == "fru" && command[1] == "decode" {
     guard (command.length() == 3 || command.length() == 4) &&
