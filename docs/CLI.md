@@ -108,6 +108,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `sensor get <name>` | Text detail for one exact, local Full analog threshold or Compact discrete sensor. Thresholds use only their advertised source / 仅对一个精确名称的本地 Full 模拟阈值或 Compact 离散传感器显示文本详情，阈值严格按声明来源 |
 | `fru print` | Local asset inventory with locator names, product serials and asset tags. Reads the advertised built-in FRU first, then local logical FRUs in SDR order. / 本地资产清单，先读设备声明支持的内建 FRU，再按 SDR 顺序列出本地逻辑 FRU 的定位名称、产品序列号和资产标签 |
 | `fru print/list <id>` | Explicit-ID byte/word inventory with BCD Plus, binary hex, printable and packed 6-bit ASCII, Extra fields and manufacturing time; bounded whole-inventory validation, no discovery or writes / 显式 ID 的 byte/word 清单，支持 BCD Plus、二进制十六进制、可打印 ASCII、压缩 6 位 ASCII、Extra 和制造时间，有界整仓校验，不支持发现或写入 |
+| `fru info <id>` | One inventory-area metadata read for ID 0..254; reports bytes and access mode without reading the body or inferring presence / 对一个 0..254 ID 只读区元数据，显示字节数和访问方式，不读库存内容、不推断在位 |
 | `fru retry-busy <id>` | Explicit single-ID read with one complete restart after Read FRU Data `81h`; no stale prefix, discovery or writes / 显式单 ID 只读，数据读取返回 `81h` 时最多完整重读一次，不拼接旧前缀、不发现或写入 |
 | `fru power <id>` | Advertised PSU capacity, optional peak ratings and hot-swap flag from the local FRU, not live measurement / 从指定本地 FRU 读取标称功率、可选峰值和热插拔标志，不是实时测量 |
 | `fru rails <id>` | Nominal voltages, current and ripple ratings for standard/extended DC output and load records, not sensor readings / 指定 FRU 中普通与扩展 DC 输出/负载的标称电压、电流和纹波，不读取实时传感器值 |

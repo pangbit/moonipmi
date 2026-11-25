@@ -99,6 +99,7 @@ enum ReadCommand {
   SensorGet(String)
   FruPrint(String)
   FruPrintAll
+  FruAreaInfo(Byte)
   FruRetryBusy(Byte)
   FruPower(Byte)
   FruRails(Byte)
@@ -482,6 +483,8 @@ fn invocation(args : Array[String]) -> Invocation raise {
     command[0] == "sel" &&
     (command.length() == 1 || command[1] == "info") {
     SelInfo
+  } else if command.length() == 3 && command[0] == "fru" && command[1] == "info" {
+    FruAreaInfo(number(command[2], 0, 254).to_byte())
   } else if command.length() == 3 &&
     command[0] == "fru" &&
     command[1] == "retry-busy" {
@@ -722,6 +725,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | SensorGet(_)
     | FruPrint(_)
     | FruPrintAll
+    | FruAreaInfo(_)
     | FruRetryBusy(_)
     | FruPower(_)
     | FruRails(_)

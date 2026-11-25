@@ -163,6 +163,18 @@ fn main raise {
 }
 ```
 
+### FRU area metadata / FRU 区信息
+
+`fru info <id>` sends a single Get FRU Inventory Area Info request (`0A/10`,
+§34.1) for an explicit local ID. Its reported size is in bytes even for word
+access, and zero is shown as reported. A successful metadata read neither
+validates inventory contents nor identifies an asset; a failed one does not
+prove the slot is empty. No inventory body is read. SDK: `Client::fru_info()`;
+in-memory CLI: `python3 tools/fru_reserved_check.py`.
+
+`fru info <id>` 只读指定 ID 的库存区字节数和 byte/word 访问方式，保留已报告的零。
+不读库存内容，不把成功当成资产识别，也不把读取失败当成空槽。
+
 ### Optional FRU busy restart / 可选 FRU 暂忙重读
 
 `fru retry-busy <id>` opts into one restart after the Read FRU Data command

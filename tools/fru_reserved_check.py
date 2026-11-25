@@ -22,6 +22,11 @@ def main():
     recorded = json.loads((EXAMPLE / "snapshots.json").read_text())
     locator = next(raw for field in recorded["sdr_records"] if (raw := bytes.fromhex(field))[3] == 0x11)
     reserved = b"\x41\x00" + locator[2:6] + b"\xff" + locator[7:]
+
+    def metadata(device, size, access):
+        return (f"FRU ID {device}: reported inventory area metadata\n"
+                f"  Size in bytes : {size}\n  Access mode   : {access}\n")
+
     cases = {
         "reserved-power": ("fru power 255", 1, "", "numeric argument out of supported range"),
         "reserved-rails": ("fru rails 0xff", 1, "", "numeric argument out of supported range"),
@@ -33,11 +38,32 @@ def main():
         "locator": ("fru print", 0,
                     "FRU Device Description : Builtin FRU Device (ID 0)\n"
                     "FRU Device Description : PSU inventory (ID 10)\n\n", ""),
+        "reserved-info": ("fru info 255", 1, "", "numeric argument out of supported range"),
+        "info-zero": ("fru info 0", 0, metadata(0, 0, "byte"), ""),
+        "info-byte": ("fru info 10", 0, metadata(10, 65535, "byte"), ""),
+        "info-word": ("fru info 254", 0, metadata(254, 65534, "word"), ""),
+        "info-unreadable": ("fru info 10", 1, "", "Get FRU Inventory Area Info failed (completion code 203)"),
+        "info-reserved-access": ("fru info 10", 1, "", "invalid FRU Inventory Area Info"),
+        "info-short": ("fru info 10", 1, "", "invalid FRU Inventory Area Info"),
+        "info-extra": ("fru info 10", 1, "", "invalid FRU Inventory Area Info"),
+    }
+    metadata_responses = {
+        "info-zero": (0, 0, b"\x00\x00\x00"),
+        "info-byte": (10, 0, b"\xff\xff\x00"),
+        "info-word": (254, 0, b"\xfe\xff\x01"),
+        "info-unreadable": (10, 0xcb, b""),
+        "info-reserved-access": (10, 0, b"\x28\x00\x82"),
+        "info-short": (10, 0, b"\x28\x00"),
+        "info-extra": (10, 0, b"\x28\x00\x00\x00"),
     }
 
     def exchanges(_fixture, snapshot, command):
         state = snapshot["state"]
         if command != cases[state][0]:
+            return
+        if state in metadata_responses:
+            device_id, completion, response = metadata_responses[state]
+            yield 10, 0x10, bytes([device_id]), completion, response
             return
         if state == "locator":
             yield 6, 1, b"", 0, b"\x20\x01\x00\x00\x02\x00\x00\x00\x00\x00\x00"
@@ -50,7 +76,7 @@ def main():
         yield 10, 0x10, bytes([device_id]), 0, struct.pack("<HB", len(data), 0)
         yield 10, 0x11, struct.pack("<BHB", device_id, 0, len(data)), 0, bytes([len(data)]) + data
 
-    replay.COMMANDS = tuple(value[0] for value in cases.values())
+    replay.COMMANDS = tuple(dict.fromkeys(value[0] for value in cases.values()))
     replay.exchanges = exchanges
     fixture = {"snapshots": {name: {"state": name} for name in cases}}
     with tempfile.TemporaryDirectory(prefix="moonipmi-reserved-fru-") as tmp:
@@ -66,7 +92,7 @@ def main():
                 raise SystemExit(str(result))
             if (stderr and stderr not in result.stderr) or (not stderr and result.stderr):
                 raise SystemExit(str(result))
-    print("Passed 8 native FRU ID cases; no reserved-selector request or real BMC.")
+    print("Passed 16 native FRU ID and area metadata cases; no body read for info or real BMC.")
 
 
 if __name__ == "__main__":

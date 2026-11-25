@@ -45,6 +45,7 @@ let usage : String =
   #|       moonipmi [options] sensor reading <id>...
   #|       moonipmi [options] sensor get <name>
   #|       moonipmi [options] fru print [id] | fru list <id>
+  #|       moonipmi [options] fru info <0..254>
   #|       moonipmi [options] fru power <id> | fru rails <id>
   #|       moonipmi fru decode <file> [inventory|power|input|rails|rail-voltage]
   #|       moonipmi fru compare-identity <before-file> <after-file>
@@ -233,6 +234,8 @@ async fn run_cli() -> Int32 {
         (SensorGet(name), _) => run_sensor_get(client, name)
         (FruPrint(argument), _) => exit_code = run_fru_print(client, argument)
         (FruPrintAll, _) => exit_code = run_fru_print_all(client)
+        (FruAreaInfo(id), _) =>
+          @stdio.stdout.write(fru_area_info_text(id, client.fru_info(id)))
         (FruRetryBusy(id), _) =>
           @stdio.stdout.write(
             fru_print_text(client.fru_inventory_with_busy_retry(id)),

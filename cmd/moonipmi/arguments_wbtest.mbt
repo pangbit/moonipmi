@@ -209,6 +209,21 @@ test "CLI chassis capabilities has a separate read without destination or setter
 }
 
 ///|
+test "CLI FRU area metadata accepts one local nonreserved ID only" {
+  let opts = ["-E", "-Hfixture.invalid", "-Ufixture"]
+  guard invocation(opts + ["fru", "info", "0xfe"]) is Read(_, FruAreaInfo(254)) else {
+    fail("expected an explicit FRU inventory metadata read")
+  }
+  for args in [
+    ["fru", "info"], ["fru", "info", "0xff"], ["fru", "info", "all"],
+    ["fru", "info", "0", "extra"],
+  ] {
+    let result = Ok(invocation(opts + args)) catch { e => Err(e) }
+    guard result is Err(_) else { fail("unexpected FRU info invocation") }
+  }
+}
+
+///|
 test "CLI distinguishes MC and chassis stored self-test reads" {
   let prefix = ["-E", "-H127.0.0.1", "-Utester"]
   for name in ["mc", "bmc", "chassis"] {
