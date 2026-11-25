@@ -218,7 +218,9 @@ In ipmitool 1.8.19 the catalog includes `FRU State`, but the name lookup ends at
 `sensor list` prints three-decimal analog values and reads threshold settings for
 local Full threshold sensors through `04/27`. The columns use LNR/bit 2,
 LCR/bit 1, LNC/bit 0, UNC/bit 3, UCR/bit 4 and UNR/bit 5 in that output order,
-with shared linear conversion and three decimals. A clear mask bit, completion failure or empty response gives
+using the record's fixed conversion. Ordinary values keep three decimals;
+large or small fixed values keep their exponent when needed. A clear mask bit,
+undefined conversion, failed completion or empty response gives
 `na`; malformed nonempty responses are strict errors with no partial list. No
 threshold setting is sent. `sdr list` never issues threshold queries.
 
@@ -239,7 +241,9 @@ boundary. Empty repositories return no rows and are never rebuilt, deliberately
 avoiding ipmitool 1.8.19's rebuild attempt. In synthetic checks, named analog
 reads also support the fixed formulas with the same Get Sensor Reading request.
 Undefined or unrepresentable values produce a diagnostic and failing exit,
-not zero, NaN or infinity. Other list/get views remain linear-only.
+not zero, NaN or infinity. The `sdr list`, `sdr elist`, `sdr type/entity`
+and `sensor list` views use the same fixed conversion. Undefined readings
+do not report a healthy status. The detailed `sdr get` remains linear-only.
 
 `cmd/moonipmi` 支持 `sdr info`、`sdr list [all|full|compact|event]`、`sdr elist [all|full|compact|event|fru]`、`sdr type [name]`、`sdr entity <id>[.<instance>]`、`sdr get <name>`、`sensor list` 与
 `sensor reading <id>...`。`sdr info` 单次读取并输出全部参考字段，包括空间特殊值、操作位和
@@ -283,8 +287,8 @@ Full 或 Compact 传感器读一次，Event-Only 行只取元数据。默认输�
 
 `sensor list` 模拟量固定三位小数，并通过 `04/27` 读取本地 Full 阈值传感器的设置值。
 六列依次为 LNR/位 2、LCR/位 1、LNC/位 0、UNC/位 3、UCR/位 4、UNR/位 5，
-复用线性换算并保留三位小数。
-掩码未声明、完成码失败或空响应输出 `na`；非空畸形响应严格报错且不输出部分清单，不发送阈值设置。
+按 SDR 固定换算，普通值保留三位小数，必要时保留科学记数的指数。
+掩码未声明、换算无定义、完成码失败或空响应输出 `na`；非空畸形响应严格报错且不输出部分清单，不发送阈值设置。
 `sdr list` 不发送阈值查询。
 
 `sensor reading` 一次遍历且仅读取命名传感器，名称大小写敏感，保留重复名称及首个同名记录。
@@ -294,7 +298,8 @@ Full 或 Compact 传感器读一次，Event-Only 行只取元数据。默认输�
 停扫读数不输出记录，可读 Full 离散传感器输出参考诊断但不改变成功退出。完成码失败和 Full 短读按参考
 跳过；传输错误仍中止，多余读数字节为严格本地边界。空仓库不输出记录且绝不重建，有意不执行
 ipmitool 1.8.19 的重建路径。按名读取的固定函数使用同一个只读请求；
-无法表示的值报错退出，不显示为零、NaN 或无穷。其余 list/get 入口仍限线性换算。
+无法表示的值报错退出，不显示为零、NaN 或无穷。`sdr list/elist/type/entity` 和 `sensor list`
+也使用同一固定换算，读数无定义时不显示正常状态。详细 `sdr get` 仍限线性换算。
 
 Reproduce the entity-selection checks on synthetic records, without a BMC: 用合成记录复验实体筛选，无需连接 BMC：
 

@@ -23,8 +23,10 @@ def main():
         if command not in scenario["commands"]:
             return
         yield from replay.repository_reads([bytes.fromhex(record) for record in scenario["sdr_records"]])
-        for sensor, response in scenario["commands"][command]["reads"]:
-            yield 4, 0x2d, bytes([sensor]), 0, bytes.fromhex(response)
+        for sensor, response, *request in scenario["commands"][command]["reads"]:
+            code, = request or [0x2d]
+            assert code in (0x27, 0x2d), "the fixture only reads sensors or thresholds"
+            yield 4, code, bytes([sensor]), 0, bytes.fromhex(response)
 
     replay.COMMANDS = tuple(dict.fromkeys(command for s in scenarios.values() for command in s["commands"]))
     replay.exchanges = exchanges

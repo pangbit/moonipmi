@@ -35,6 +35,27 @@ fn sensor_number(value : Double, always_three : Bool) -> String raise {
 }
 
 ///|
+fn sensor_needs_scientific(sensor : @ipmi.SdrSensor, value : Double) -> Bool {
+  let magnitude = value.abs()
+  sensor.conversion is Some(factors) &&
+  factors.linearization != 0 &&
+  (magnitude >= 1.0e15 || (magnitude > 0.0 && magnitude < 0.0005))
+}
+
+///|
+fn sensor_engineering_number(
+  sensor : @ipmi.SdrSensor,
+  value : Double,
+  always_three : Bool,
+) -> String raise {
+  if sensor_needs_scientific(sensor, value) {
+    double_text(value, -1)
+  } else {
+    sensor_number(value, always_three)
+  }
+}
+
+///|
 fn sensor_hex(value : Int32, width : Int32) -> String {
   value.to_string(radix=16).pad_start(width, '0')
 }
@@ -98,7 +119,7 @@ fn discrete_reading_hex(reading : @ipmi.SensorReading) -> String {
 ///|
 fn checked_sdr_sensor(
   record : @ipmi.SdrRecord,
-  allow_fixed~ : Bool = false,
+  allow_fixed~ : Bool = true,
 ) -> @ipmi.SdrSensor raise {
   guard record.sensor() is Some(sensor) else {
     raise CliError("unsupported SDR sensor layout")
@@ -178,6 +199,9 @@ async fn read_sensor_results(
 
 ///|
 fn sdr_status(result : SensorResult, missing~ : String = "ns") -> String {
+  if result.sensor.value(result.reading) is Unsupported(_) {
+    return "ns"
+  }
   match result.sensor.state(result.reading) {
     Threshold(mask) =>
       @ipmi.SensorState::Threshold(mask).threshold_status().unwrap_or("ok")
@@ -200,7 +224,11 @@ fn sdr_display_unit(sensor : @ipmi.SdrSensor) -> String {
 }
 
 ///|
-fn sdr_analog_text(value : Double, unit : String) -> String raise {
+fn sdr_analog_text(sensor : @ipmi.SdrSensor, value : Double, unit : String) -> String raise {
+  if sensor_needs_scientific(sensor, value) {
+    // Truncating a scientific exponent can change the value by many orders.
+    return "\{double_text(value, -1)} \{unit}"
+  }
   let decimals = if value.to_int().to_double() == value { 0 } else { 2 }
   let text = "\{double_text(value, decimals)} \{unit}"
   // The reference uses a 16-byte buffer for the reading and unit together.
@@ -211,7 +239,7 @@ fn sdr_analog_text(value : Double, unit : String) -> String raise {
 fn sdr_list_text(result : SensorResult) -> String raise {
   let sensor = result.sensor
   let reading = match sensor.value(result.reading) {
-    Numeric(value) => sdr_analog_text(value, sdr_display_unit(sensor))
+    Numeric(value) => sdr_analog_text(sensor, value, sdr_display_unit(sensor))
     Discrete => "0x" + sensor_hex(result.reading.raw_reading, 2)
     _ =>
       if sensor.record_type == 2 {
@@ -251,6 +279,9 @@ fn sdr_threshold_labels(mask : Int32) -> (String, String) {
 
 ///|
 fn sdr_extended_status(result : SensorResult) -> String {
+  if result.sensor.value(result.reading) is Unsupported(_) {
+    return "ns"
+  }
   match result.sensor.state(result.reading) {
     Unavailable | ScanningDisabled => "ns"
     Threshold(mask) => sdr_threshold_labels(mask).0
@@ -265,7 +296,7 @@ fn sdr_extended_text(result : SensorResult) -> String raise {
     "Disabled"
   } else {
     match sensor.value(result.reading) {
-      Numeric(value) => sdr_analog_text(value, sdr_display_unit(sensor))
+      Numeric(value) => sdr_analog_text(sensor, value, sdr_display_unit(sensor))
       Discrete => sensor_event_text(sensor, result.reading.status_bits)
       _ => "No Reading"
     }
@@ -386,7 +417,7 @@ fn sdr_list_row(
       } else {
         sdr_status(result)
       }
-      "\{sensor.name.unwrap()},\{sensor_number(value, false)},\{sdr_display_unit(sensor)},\{status}\n"
+      "\{sensor.name.unwrap()},\{sensor_engineering_number(sensor, value, false)},\{sdr_display_unit(sensor)},\{status}\n"
     }
     Discrete => sdr_discrete_csv(result)
     Unavailable | ScanningDisabled if sensor.event_type != 1 =>
@@ -408,10 +439,8 @@ fn sensor_threshold_text(
   if sensor.analog_format == 3 {
     return "0x" + raw.to_hex()
   }
-  guard sensor.linear_value(raw) is Some(value) else {
-    raise CliError("unsupported threshold conversion")
-  }
-  sensor_number(value, true)
+  guard sensor.engineering_value(raw) is Some(value) else { return "na" }
+  sensor_engineering_number(sensor, value, true)
 }
 
 ///|
@@ -460,7 +489,7 @@ async fn run_sensor_list(client : @ipmi.Client) -> Unit {
   for result in results {
     let sensor = result.sensor
     let (reading_text, status) = match sensor.value(result.reading) {
-      Numeric(value) => (sensor_number(value, true), sdr_status(result))
+      Numeric(value) => (sensor_engineering_number(sensor, value, true), sdr_status(result))
       Discrete =>
         (
           "0x" + sensor_hex(result.reading.raw_reading, 1),
@@ -488,7 +517,7 @@ fn sensor_reading_index(
   for record in records {
     let (name, sensor) = match record.record_type {
       1 | 2 => {
-        let sensor = checked_sdr_sensor(record, allow_fixed=true)
+        let sensor = checked_sdr_sensor(record)
         (sensor.name.unwrap(), Some(sensor))
       }
       // A matching locator takes the name in repository order but has no reading.
@@ -537,15 +566,7 @@ async fn run_sensor_reading(
       }
       match sensor.value(reading) {
         Numeric(value) => {
-          let fixed = sensor.conversion is Some(factors) &&
-            factors.linearization != 0
-          let magnitude = value.abs()
-          let value = if fixed &&
-            (magnitude >= 1.0e15 || (magnitude > 0.0 && magnitude < 0.0005)) {
-            double_text(value, -1)
-          } else {
-            sensor_number(value, false)
-          }
+          let value = sensor_engineering_number(sensor, value, false)
           if csv {
             @stdio.stdout.write("\{name},\{value}\n")
           } else {

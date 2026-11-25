@@ -193,7 +193,7 @@ async fn run_sdr_get(client : @ipmi.Client, name : String, csv~ : Bool) -> Unit 
       return
     }
     if record.record_type == 1 {
-      let sensor = checked_sdr_sensor(record)
+      let sensor = checked_sdr_sensor(record, allow_fixed=false)
       guard sensor.event_type == 1 &&
         sensor.analog_format != 3 &&
         sensor.sensor_type > 0 &&

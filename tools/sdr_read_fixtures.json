@@ -845,5 +845,156 @@
         "stdout": []
       }
     }
+  },
+  "fixed-list-views": {
+    "sdr_records": [
+      "03 00 51 01 36 20 00 42 0a 01 67 68 01 01 ff 7f ff 7f 3f 00 00 01 00 02 01 00 00 00 00 00 00 00 00 00 ff 00 00 00 00 00 00 00 00 00 00 00 00 cb 4f 75 74 6c 65 74 20 54 65 6d 70"
+    ],
+    "commands": {
+      "sdr list full": {
+        "reads": [
+          [
+            66,
+            "64 c0 00 00"
+          ]
+        ],
+        "exit": 0,
+        "stdout": [
+          "Outlet Temp      | 2 degrees C       | ok\n"
+        ]
+      },
+      "sdr elist full": {
+        "reads": [
+          [
+            66,
+            "64 c0 00 00"
+          ]
+        ],
+        "exit": 0,
+        "stdout": [
+          "Outlet Temp      | 42h | ok  | 10.1 | 2 degrees C\n"
+        ]
+      },
+      "-c sdr list full": {
+        "reads": [
+          [
+            66,
+            "64 c0 00 00"
+          ]
+        ],
+        "exit": 0,
+        "stdout": [
+          "Outlet Temp,2,degrees C,ok\n"
+        ]
+      },
+      "sensor list": {
+        "reads": [
+          [
+            66,
+            "64 c0 00 00"
+          ],
+          [
+            66,
+            "3f 00 01 0a 64 c8 fa",
+            39
+          ]
+        ],
+        "exit": 0,
+        "stdout": [
+          "Outlet Temp,2.000,degrees C,ok,1.000,0.000,na,2.000,2.301,2.398\n"
+        ]
+      }
+    }
+  },
+  "fixed-list-undefined": {
+    "sdr_records": [
+      "03 00 51 01 36 20 00 42 0a 01 67 68 01 01 ff 7f ff 7f 3f 00 00 01 00 02 01 00 00 00 00 00 00 00 00 00 ff 00 00 00 00 00 00 00 00 00 00 00 00 cb 4f 75 74 6c 65 74 20 54 65 6d 70"
+    ],
+    "commands": {
+      "sdr list full": {
+        "reads": [
+          [
+            66,
+            "00 c0 00 00"
+          ]
+        ],
+        "exit": 0,
+        "stdout": [
+          "Outlet Temp      | no reading        | ns\n"
+        ]
+      },
+      "sdr elist full": {
+        "reads": [
+          [
+            66,
+            "00 c0 00 00"
+          ]
+        ],
+        "exit": 0,
+        "stdout": [
+          "Outlet Temp      | 42h | ns  | 10.1 | No Reading\n"
+        ]
+      },
+      "-c sdr list full": {
+        "reads": [
+          [
+            66,
+            "00 c0 00 00"
+          ]
+        ],
+        "exit": 0,
+        "stdout": [
+          "Outlet Temp,,,ns\n"
+        ]
+      },
+      "sensor list": {
+        "reads": [
+          [
+            66,
+            "00 c0 00 00"
+          ],
+          [
+            66,
+            "3f 00 01 0a 64 c8 fa",
+            39
+          ]
+        ],
+        "exit": 0,
+        "stdout": [
+          "Outlet Temp,na,,na,1.000,0.000,na,2.000,2.301,2.398\n"
+        ]
+      }
+    }
+  },
+  "fixed-list-extreme": {
+    "sdr_records": [
+      "03 00 51 01 36 20 00 42 0a 01 67 68 01 01 ff 7f ff 7f 3f 00 00 01 00 05 01 00 00 00 00 00 00 00 00 00 ff 00 00 00 00 00 00 00 00 00 00 00 00 cb 4f 75 74 6c 65 74 20 54 65 6d 70"
+    ],
+    "commands": {
+      "sdr list full": {
+        "reads": [
+          [
+            66,
+            "64 c0 00 00"
+          ]
+        ],
+        "exit": 0,
+        "stdout": [
+          "Outlet Temp      | 1e+100 degrees C  | ok\n"
+        ]
+      },
+      "sdr elist full": {
+        "reads": [
+          [
+            66,
+            "64 c0 00 00"
+          ]
+        ],
+        "exit": 0,
+        "stdout": [
+          "Outlet Temp      | 42h | ok  | 10.1 | 1e+100 degrees C\n"
+        ]
+      }
+    }
   }
 }
