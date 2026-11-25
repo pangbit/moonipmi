@@ -66,6 +66,7 @@ enum ReadCommand {
   SystemInfo(String)
   DeviceInfo
   Watchdog
+  ReportedAcpiPowerState
   SelfTest(chassis~ : Bool)
   ChassisStatus(power_only~ : Bool)
   PowerControl(String)
@@ -592,6 +593,11 @@ fn invocation(args : Array[String]) -> Invocation raise {
     (command[0] == "mc" || command[0] == "bmc") &&
     command[1] == "getenables" {
     Enables
+  } else if command.length() == 3 &&
+    (command[0] == "mc" || command[0] == "bmc") &&
+    command[1] == "acpi" &&
+    command[2] == "get" {
+    ReportedAcpiPowerState
   } else if command.length() >= 3 &&
     (command[0] == "mc" || command[0] == "bmc") &&
     command[1] == "watchdog" &&
@@ -657,6 +663,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | SystemInfo(_)
     | Enables
     | Watchdog
+    | ReportedAcpiPowerState
     | SelfTest(_)
     | ChassisStatus(_)
     | PowerControl(_)

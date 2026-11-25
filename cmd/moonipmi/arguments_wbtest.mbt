@@ -124,6 +124,23 @@ test "CLI parses read-only management commands and reference alias" {
 }
 
 ///|
+test "CLI permits only an explicit reported ACPI read" {
+  let prefix = ["-E", "-Hfixture.invalid", "-Ufixture"]
+  for name in ["mc", "bmc"] {
+    guard invocation(prefix + [name, "acpi", "get"]) is Read(options, ReportedAcpiPowerState) else {
+      fail("expected the controller's reported ACPI state")
+    }
+    assert_eq(options.channel, None)
+  }
+  for args in [
+    ["mc", "acpi"], ["mc", "acpi", "set"], ["mc", "acpi", "get", "1"],
+  ] {
+    let result = Ok(invocation(prefix + args)) catch { e => Err(e) }
+    guard result is Err(_) else { fail("unsupported ACPI arguments accepted") }
+  }
+}
+
+///|
 test "CLI distinguishes MC and chassis stored self-test reads" {
   let prefix = ["-E", "-H127.0.0.1", "-Utester"]
   for name in ["mc", "bmc", "chassis"] {

@@ -67,6 +67,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `lan alert print` | First LAN in 1..13, one recheck, parameter 17, then parameters 18/19 for selectors 0..maximum (at most 16 entries) / 发现 1..13 中首个 LAN，复查一次，读取参数 17，再按 0..最大编号读取 18/19，最多 16 项 |
 | `lan alert print <channel> [destination]` | Explicit channel 1..14; destination 0..255 must fit the advertised maximum; omit destination to enumerate / 显式通道 1..14，目的地 0..255 仍须落在声明范围内，省略目的地则枚举 |
 | `mc getenables` / `bmc getenables` | One empty-payload `06/2f` read; seven reference enable lines, omitting reserved bit 4 / 一次无参数读取，输出参考七行使能状态，不显示第 4 保留位 |
+| `mc acpi get` / `bmc acpi get` | One empty-payload `06/07` read of recorded system and device ACPI settings, not actual power or a setter / 一次无参数读取控制器记录的系统和设备 ACPI，不测量或修改电源 |
 | `mc info` / `bmc info` | One empty-payload `06/01` read; complete normal Device ID text, selected-source manufacturer bytes and fixed OEM product names / 一次无参数身份读取，完整正常字段、选定来源的制造商名称字节及固定产品名；默认 IANA 数据仍缺 |
 | `mc guid [mode]` / `bmc guid [mode]` | Default/unknown mode auto, explicit rfc/smbios/ipmi/auto/dump; reference GUID text, encoding warning and uint32 timestamp / 默认及未知模式为 auto，保留参考 GUID 文本、编码警告和 uint32 时间 |
 | `mc getsysinfo <name>` / `bmc getsysinfo <name>` | Six named strings with reference block/text/NUL/padding behavior and positive-completion exit zero / 六项字符串，保留参考分块、文本、NUL、填充及正完成码零退出 |

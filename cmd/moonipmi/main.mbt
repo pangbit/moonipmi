@@ -8,6 +8,7 @@ let usage : String =
   #|       moonipmi [options] lan stats get [channel]
   #|       moonipmi [options] lan alert print [channel [destination]]
   #|       moonipmi [options] mc getenables
+  #|       moonipmi [options] mc acpi get
   #|       moonipmi [options] mc info
   #|       moonipmi [options] mc guid [auto|smbios|ipmi|rfc|dump]
   #|       moonipmi [options] mc getsysinfo <argument>
@@ -277,6 +278,8 @@ async fn run_cli() -> Int32 {
           @stdio.stdout.write(enables_text(client.global_enables()))
         (Watchdog, _) =>
           @stdio.stdout.write(watchdog_text(client.watchdog_timer()))
+        (ReportedAcpiPowerState, _) =>
+          @stdio.stdout.write(mc_acpi_state_text(client.reported_acpi_power_state()))
         (Statistics, Some(channel)) =>
           @stdio.stdout.write(statistics_text(client.lan_statistics(channel)))
         (Statistics, None) => {

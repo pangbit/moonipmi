@@ -1,5 +1,22 @@
 # Read-only management status / 只读管理状态
 
+## Reported ACPI state / 控制器记录的 ACPI 状态
+
+`mc acpi get` (also `bmc acpi get`) sends one empty-payload `06/07` read to
+the addressed controller. The response has separate system and device bytes.
+It reports what the controller has stored, which may differ from actual
+system power. It neither sets nor measures power and never falls back to
+chassis status or a historical SEL record. The command codes for legacy and
+unknown states differ from the historical SEL offsets; reserved codes stay raw.
+SDK: `Client::reported_acpi_power_state()` and the corresponding
+`Response` decoder. In-memory CLI check: `python3 tools/mc_acpi_check.py`.
+
+`mc acpi get`（别名 `bmc acpi get`）仅读取指定控制器记录的系统和设备 ACPI 字节，
+不测量、不设置电源，也不回退到机箱状态或历史 SEL。传统/未知状态的读取编码和历史事件编号不同；
+保留码以原始字节展示。
+
+## Existing status reads / 其他已有状态读取
+
 The current unreleased library adds four actual client operations on the existing suite-17/User session. They send one empty-payload read each and use the client's exchange deadline. There are no new runtime dependencies, authentication defaults or control operations. Mooncakes 0.1.0 remains unchanged.
 
 当前未发布库新增四个实际客户端操作，沿用套件 17/User 会话，每项发送一个无参数读取命令并使用已有交换时限。不增加运行时依赖，不改变认证默认值，不提供控制操作；Mooncakes 0.1.0 不变。
