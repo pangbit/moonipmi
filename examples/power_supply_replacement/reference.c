@@ -15,8 +15,9 @@ struct snapshot { struct blob reading, fru; uint8_t fru_completion; };
 int verbose, csv_output;
 static const struct snapshot *snapshot;
 static unsigned sensor_reads, fru_info_reads;
-static int exporting_fru;
+static int exporting_fru, exporting_sdr;
 static size_t exported_bytes;
+static size_t exported_records;
 
 static void require(int condition) {
     if (!condition) {
@@ -47,6 +48,11 @@ static struct ipmi_rs *respond(struct ipmi_intf *intf, struct ipmi_rq *request) 
     if (exporting_fru)
         require(request->msg.netfn == 0x0a &&
                 (request->msg.cmd == 0x10 || request->msg.cmd == 0x11));
+    if (exporting_sdr) {
+        unsigned command = request->msg.netfn << 8 | request->msg.cmd;
+        require(command == 0x0601 || command == 0x0a20 ||
+                command == 0x0a22 || command == 0x0a23);
+    }
     memset(&reply, 0, sizeof(reply));
     switch (request->msg.netfn << 8 | request->msg.cmd) {
     case 0x0601:
@@ -72,6 +78,10 @@ static struct ipmi_rs *respond(struct ipmi_intf *intf, struct ipmi_rq *request) 
         require(index < count);
         struct blob record = records[index];
         require(data[4] + data[5] <= record.size);
+        if (exporting_sdr && data[4] + data[5] == record.size) {
+            require(index == exported_records);
+            ++exported_records;
+        }
         if (index + 1 == count) {
             reply.data[0] = reply.data[1] = 0xff;
         } else {
@@ -133,7 +143,12 @@ int main(int argc, char **argv) {
     struct ipmi_intf intf = { .name = "memory", .my_addr = 0x20, .target_addr = 0x20,
                               .max_response_data_size = 32, .open = deny_interface_open, .sendrecv = respond };
     int status;
-    if (strcmp(argv[2], "sdr") == 0) {
+    if (argc == 5 && strcmp(argv[2], "sdr") == 0 && strcmp(argv[3], "dump") == 0) {
+        exporting_sdr = 1;
+        status = ipmi_sdr_main(&intf, 2, argv + 3);
+        require(sensor_reads == 0 && fru_info_reads == 0 &&
+                exported_records == sizeof(records) / sizeof(records[0]));
+    } else if (strcmp(argv[2], "sdr") == 0) {
         require(argc == 5 && strcmp(argv[3], "elist") == 0 && strcmp(argv[4], "all") == 0);
         status = ipmi_sdr_main(&intf, 2, argv + 3);
         require(sensor_reads == 1 && fru_info_reads == 0);

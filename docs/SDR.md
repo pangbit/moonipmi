@@ -166,6 +166,9 @@ source verified. The optional final `raw` emits only the complete
 version-`51h` record on stdout. Use it as an input to `sdr readraw`;
 reported selectors and reply framing are not part of those bytes.
 SDK: `decode_sdr_repository_fragment_capture(bytes)`.
+The [pinned offline SDR comparison](IPMITOOL_REFERENCE.md#saved-sdr-reference)
+rebuilds the three saved records byte for byte and reads the reference dump
+through the normal local command, without a device or sensor read.
 
 该入口仅从专用 `MRS1` 本地封装重组一条中心 SDR 仓库记录。首包需有完整头，区分首条/末条
 选择器和真实记录号；续读遵循真实记录号、连续偏移、同一非零预留号及相同 next 字段。

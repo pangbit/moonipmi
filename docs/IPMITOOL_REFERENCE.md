@@ -122,6 +122,34 @@ Area Info 返回 `0xcb` 时两边都没有镜像；参考安静地零退出，Mo
 报告完成码 203、退出 1 且没有字节输出。未运行半截、读中断、参考端 word access、
 上游完整 CLI 启动或任何 FRU 写入。
 
+<a id="saved-sdr-reference"></a>
+
+### Complete synthetic SDR repository / 完整合成 SDR 仓库
+
+```sh
+python3 tools/saved_sdr_reference_check.py \
+  --expect-commit "$commit" --evidence-dir "_build/offline-$commit" \
+  --reference-profile _build/ipmitool-reference/profile.json \
+  --output "_build/saved-sdr-reference-$commit.json"
+```
+
+This calls the pinned `sdr dump` handler through an in-memory adapter.
+Only Device ID, repository info, a simulated reservation and known Get
+SDR reads are permitted. No sensor is read and no real repository is
+accessed or reserved. The resulting temporary file exactly matches three
+ordered records (105 bytes) obtained with the normal
+`sdr reassemble-repository-record ... raw` entry point. The normal
+`sdr readraw` also consumes the reference file in order. Both FRU locator
+records survive with the same local FRU ID; this says nothing about real
+presence or identity. No malformed repository, Device SDR or upstream
+CLI startup is tested.
+
+仅在进程内调用固定的 `sdr dump` 处理函数，允许设备标识、仓库信息、模拟预留及已知 SDR
+读取。不读传感器、不访问或预留真实仓库。临时输出与正常的
+`sdr reassemble-repository-record ... raw` 逐条重组的三条 105 字节记录完全相同；
+正常 `sdr readraw` 也按原顺序读取参考文件。两个定位记录仍指向同一 FRU ID，
+不推断真机在位或身份。不含异常仓库、Device SDR 或上游完整 CLI 启动测试。
+
 ## Leaf inventory and actual evidence / 叶项及实际证据
 
 Local validation on 2026-11-11: macOS 27.2 arm64, Apple clang 21.0.0, OpenSSL 3.6.3, autoconf 2.72, automake 1.18.1. This is not Linux/other-platform evidence; consult the new CI run for those results.
