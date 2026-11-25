@@ -826,6 +826,10 @@ test "CLI parses local SDR captures without BMC options" {
     fail("expected saved Full Sensor calibration fields")
   }
   assert_eq(calibration, "calibration capture.bin")
+  guard invocation(["sdr", "reassemble-device-record", "saved pairs.bin"])
+    is ReadDeviceSdrFragments("saved pairs.bin") else {
+    fail("expected a captured Device SDR fragment stream")
+  }
   for
     args in [
       ["sdr", "readraw"],
@@ -836,6 +840,9 @@ test "CLI parses local SDR captures without BMC options" {
       ["-Hfixture.invalid", "sdr", "decode-calibration", "x"],
       ["sdr", "decode-calibration"],
       ["sdr", "decode-calibration", "x", "extra"],
+      ["-E", "sdr", "reassemble-device-record", "x"],
+      ["-c", "sdr", "reassemble-device-record", "x"],
+      ["sdr", "reassemble-device-record"],
     ] {
     let result = Ok(invocation(args)) catch { error => Err(error) }
     guard result is Err(_) else {

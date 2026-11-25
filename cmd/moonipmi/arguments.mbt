@@ -21,6 +21,7 @@ enum Invocation {
   CompareSelCaptures(String, String)
   ReadSdrCapture(String, csv~ : Bool)
   ReadSdrCalibration(String)
+  ReadDeviceSdrFragments(String)
   ReadLegacySdrChannel(String)
   CompareSdrCaptures(String, String)
   ReadFruImage(String, FruImageView)
@@ -367,6 +368,17 @@ fn invocation(args : Array[String]) -> Invocation raise {
       raise CliError("sdr decode-calibration accepts no BMC or CSV options")
     }
     return ReadSdrCalibration(command[2])
+  }
+  if command.length() >= 2 &&
+    command[0] == "sdr" &&
+    command[1] == "reassemble-device-record" {
+    guard command.length() == 3 && !command[2].is_empty() else {
+      raise CliError("expected sdr reassemble-device-record <file>")
+    }
+    guard !remote_options && !csv else {
+      raise CliError("sdr reassemble-device-record accepts no BMC or CSV options")
+    }
+    return ReadDeviceSdrFragments(command[2])
   }
   if command.length() >= 2 &&
     (command[0] == "sel" || command[0] == "sdr") &&

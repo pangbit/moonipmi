@@ -68,6 +68,23 @@ identity. Either invalid file prevents all output. The SDK entry is
 允许相同记录重新排序，未匹配的重复项按各自顺序保留完整头和记录体；不以 ID 或名称推断设备或资产身份，
 任何一个文件不合法则不输出局部结果。
 
+`sdr reassemble-device-record <file>` validates and reassembles exactly
+one previously saved Get Device SDR exchange series (IPMI §35.3), without
+making a reservation or sending any commands. The file uses a local
+wrapper: four ASCII bytes `MDS1` followed by repeated pairs of the
+six recorded request data bytes, a little-endian 16-bit reply byte count,
+and the saved reply beginning with completion code. The wrapper is not a
+transport format. Use one record selector throughout, reservation zero at
+offset zero and one consistent nonzero reservation for continuations.
+The decoder checks contiguous offsets, exact sizes and the stable
+next-record field. A changed record, missing fragment, or trailing bytes
+fails without partial output. Accepted inputs do not prove provenance or
+that a live repository is unchanged. SDK: `decode_device_sdr_fragment_capture(bytes)`.
+
+此入口只重组一条曾保存的 Device SDR。文件为本地 `MDS1` 封装，每段依次是 6 字节请求、
+两字节小端回复长度，以及含完成码的回复。严格核对固定记录号、连续偏移、同一个非零续读预留号
+和完整长度；任一段不一致不返回部分结果。它不预留或访问控制器，也不验证来源和现有仓库状态。
+
 `sdr decode-legacy-channel <file>` inspects one explicitly selected 16-byte
 IPMI 1.0 BMC Message Channel Info record (version `0x01`, type `0x14`,
 Table 43-10). This deprecated layout is not accepted by the normal `0x51`

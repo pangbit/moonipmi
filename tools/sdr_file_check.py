@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import struct
 import subprocess
 import sys
 import tempfile
@@ -144,6 +145,41 @@ def main():
             require(result.returncode == 1 and not result.stdout and message in result.stderr, result)
         assert calibration_path.read_bytes() == calibration
 
+        def pair(reservation, selector, offset, count, reply):
+            return struct.pack("<HHBBH", reservation, selector, offset, count, len(reply)) + reply
+
+        device_record = bytes.fromhex("791351c10412345678")
+        leading = pair(0, 0x1379, 0, 3, b"\x00\x43\x21" + device_record[:3])
+        middle = pair(0x8844, 0x1379, 3, 2, b"\x00\x43\x21" + device_record[3:5])
+        tail = pair(0x8844, 0x1379, 5, 4, b"\x00\x43\x21" + device_record[5:])
+        capture = b"MDS1" + leading + middle + tail
+        fragments_path = make("Device SDR pairs.bin", capture)
+        entire = b"MDS1" + pair(0, 0, 0, 255, b"\x00\xff\xff" + device_record)
+        entire_path = make("Device SDR first.bin", entire)
+        for path, next_id in ((fragments_path, "0x2143"), (entire_path, "end marker (0xffff)")):
+            assembled = run(path, view="reassemble-device-record")
+            require((assembled.returncode, assembled.stderr, assembled.stdout.splitlines()) == (0, "", [
+                "Saved Device SDR (locally reassembled, source not verified)",
+                "  Record ID       : 0x1379", f"  Next Record ID  : {next_id}",
+                "  Record Type     : 0xc1", "  Raw Payload     : 12345678",
+            ]), assembled)
+        for data, message, options in (
+            (b"MDS1" + leading + middle, "saved Device SDR capture is incomplete", ()),
+            (b"MDS1" + leading + middle + pair(0x8844, 0x1379, 5, 4, b"\x00\x44\x21" + device_record[5:]),
+             "saved Device SDR next-record ID changed", ()),
+            (b"MDS1" + leading + middle + pair(0x8844, 0x1379, 6, 4, b"\x00\x43\x21" + device_record[5:]),
+             "saved Device SDR fragment offset does not continue the record", ()),
+            (b"MDS1" + leading + middle + pair(0, 0x1379, 5, 4, b"\x00\x43\x21" + device_record[5:]),
+             "saved Device SDR continuation needs a nonzero reservation", ()),
+            (b"MDS1" + leading + middle + pair(0x8844, 0x1379, 5, 4, b"\x80"),
+             "saved Device SDR reports that the record changed", ()),
+            (device_record, "expected a bounded MDS1 Device SDR capture", ()),
+            (capture, "sdr reassemble-device-record accepts no BMC or CSV options", ("-E",)),
+        ):
+            result = run(make("bad Device SDR pairs.bin", data), *options, view="reassemble-device-record")
+            require(result.returncode == 1 and not result.stdout and message in result.stderr, result)
+        assert fragments_path.read_bytes() == capture and entire_path.read_bytes() == entire
+
         oems = (
             framed(110, 0xc0, b"\x57\x01\x00\xaa\xbb"),
             framed(111, 0xc0, b"\xff\xff\x0f"),
@@ -218,7 +254,7 @@ def main():
         assert dump.read_bytes() == total and names_file.read_bytes() == b"".join(named_rows)
         assert oem_file.read_bytes() == b"".join(oems) and legacy_file.read_bytes() == legacy
         assert fixed_file.read_bytes() == b"".join(fixed_names)
-    print("Passed 28 native SDR file cases; no credentials, live sensor reads, or input changes.")
+    print("Passed 37 native SDR file cases; no credentials, live sensor reads, or input changes.")
 
 
 if __name__ == "__main__":
