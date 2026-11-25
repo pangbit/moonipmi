@@ -142,6 +142,34 @@ async fn run_fru_print(client : @ipmi.Client, argument : String) -> Int32 {
 }
 
 ///|
+fn fru_power_text(id : Byte, supplies : Array[@ipmi.FruPowerSupply]) -> Bytes {
+  let device_id = id.to_int()
+  guard !supplies.is_empty() else {
+    return @utf8.encode(
+      "FRU ID \{device_id}: no Power Supply Information records\n",
+    )
+  }
+  let output : Array[Byte] = []
+  for i, supply in supplies {
+    let lines = [
+      "FRU ID \{device_id} Power Supply Information #\{i + 1}",
+      "  Rated capacity : \{supply.capacity_watts} W",
+      "  Peak input     : \{if supply.peak_va is Some(va) { "\{va} VA" } else { "Unspecified" }}",
+      "  Peak output    : \{if supply.peak_watts is Some(watts) && supply.peak_hold_seconds is Some(seconds) { "\{watts} W for \{seconds} s" } else { "Unspecified" }}",
+      "  Hot-swap rated : \{if supply.hot_swap { "Yes" } else { "No" }}",
+    ]
+    fru_append(output, @utf8.encode(lines.join("\n") + "\n"))
+  }
+  Bytes::from_array(output)
+}
+
+///|
+async fn run_fru_power(client : @ipmi.Client, id : Byte) -> Unit {
+  let inventory = client.fru_inventory(id)
+  @stdio.stdout.write(fru_power_text(id, inventory.power_supplies()))
+}
+
+///|
 fn local_inventory_id(record : @ipmi.SdrRecord) -> Byte? raise {
   if record.record_type != 0x11 {
     return None

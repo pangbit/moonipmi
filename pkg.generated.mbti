@@ -444,7 +444,20 @@ pub struct FruInventory {
 }
 pub fn FruInventory::equal(Self, Self) -> Bool
 pub fn FruInventory::not_equal(Self, Self) -> Bool
+pub fn FruInventory::power_supplies(Self) -> Array[FruPowerSupply] raise ProtocolError
 pub fn FruInventory::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct FruPowerSupply {
+  capacity_watts : Int32
+  peak_va : Int32?
+  peak_watts : Int32?
+  peak_hold_seconds : Int32?
+  hot_swap : Bool
+}
+pub fn FruPowerSupply::equal(Self, Self) -> Bool
+pub fn FruPowerSupply::not_equal(Self, Self) -> Bool
+pub fn FruPowerSupply::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct GlobalEnables {

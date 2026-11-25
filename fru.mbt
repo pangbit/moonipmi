@@ -32,7 +32,7 @@ pub extend FruArea with Eq::{equal, not_equal}
 pub extend FruArea with @debug.Debug::{to_repr}
 
 ///|
-/// Internal-use and multirecord contents are preserved, not semantically decoded.
+/// Internal-use and multirecord contents are always preserved raw.
 #derive(Eq, @debug.Debug)
 pub struct FruInventory {
   raw : Bytes
@@ -171,6 +171,7 @@ fn fru_multirecord(
   data : Bytes,
   start : Int32,
   end : Int32,
+  visit : (Int32, Int32, Int32) -> Unit raise ProtocolError,
 ) -> Unit raise ProtocolError {
   let mut at = start
   while at < end {
@@ -194,12 +195,59 @@ fn fru_multirecord(
       0 else {
       raise invalid("invalid FRU multirecord payload checksum")
     }
+    visit(data[at].to_int(), at + 5, at + 5 + length)
     at += 5 + length
     if (flags & 0x80) != 0 {
       return
     }
   }
   raise invalid("missing FRU multirecord end marker")
+}
+
+///|
+/// Selected advertised capabilities from a FRU Power Supply Information record.
+/// These describe stored inventory, not live consumption or health.
+#derive(Eq, @debug.Debug)
+pub struct FruPowerSupply {
+  capacity_watts : Int32
+  peak_va : Int32?
+  peak_watts : Int32?
+  peak_hold_seconds : Int32?
+  hot_swap : Bool
+}
+
+///|
+pub extend FruPowerSupply with Eq::{equal, not_equal}
+
+///|
+pub extend FruPowerSupply with @debug.Debug::{to_repr}
+
+///|
+/// Decode MultiRecord revision-2, type-0x00 power supply data in record order.
+/// Other record types remain opaque. An absent area or type yields no entries.
+pub fn FruInventory::power_supplies(
+  self : FruInventory,
+) -> Array[FruPowerSupply] raise ProtocolError {
+  let result : Array[FruPowerSupply] = []
+  guard self.multirecord is Some(data) else { return result }
+  fru_multirecord(data, 0, data.length(), fn(kind, start, end) raise ProtocolError {
+    if kind == 0 {
+      // FRU Information Storage Definition rev. 1.3, Table 18-1.
+      guard end - start == 24 else {
+        raise invalid("invalid FRU Power Supply Information record length")
+      }
+      let va = u16(data, start + 2)
+      let peak = u16(data, start + 18)
+      result.push({
+        capacity_watts: u16(data, start) & 0xfff,
+        peak_va: if va == 0xffff { None } else { Some(va) },
+        peak_watts: if (peak & 0xfff) == 0xfff { None } else { Some(peak & 0xfff) },
+        peak_hold_seconds: if (peak & 0xfff) == 0xfff { None } else { Some(peak >> 12) },
+        hot_swap: (data[start + 17] & 8) != 0,
+      })
+    }
+  })
+  result
 }
 
 ///|
@@ -253,7 +301,7 @@ pub fn decode_fru_inventory(data : Bytes) -> FruInventory raise ProtocolError {
       3 => board = Some(fru_area(data, start, end, i))
       4 => product = Some(fru_area(data, start, end, i))
       _ => {
-        fru_multirecord(data, start, end)
+        fru_multirecord(data, start, end, (_, _, _) => ())
         multirecord = Some(slice(data, start, end))
       }
     }

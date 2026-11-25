@@ -63,9 +63,12 @@ packed 6-bit ASCII independently of the area language. As in ipmitool 1.8.19,
 a short final group is zero-filled to four characters. Type-3 fields provide text
 for printable ASCII in chassis or language-code-zero areas. Other encodings and
 languages return `None`. Board manufacturing time is
-raw minutes since 1996-01-01, zero meaning unspecified. Internal-use/multirecord
-semantics are unsupported and preserved raw; multirecord framing/checksums are
-validated. No FRU editing or writing. A mutable FRU is not an atomic snapshot;
+raw minutes since 1996-01-01, zero meaning unspecified. Internal-use and
+MultiRecord areas are preserved raw; MultiRecord framing and both checksums
+are validated. `FruInventory::power_supplies()` separately decodes selected
+ratings from revision-2 Power Supply Information records (type `0x00`) using
+[FRU Information Storage Definition rev. 1.3, Table 18-1](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-platform-mgt-fru-info-storage-def-v1-0-rev-1-3-spec-update.pdf).
+Other record types stay opaque. No FRU editing or writing. A mutable FRU is not an atomic snapshot;
 checksums detect some inconsistent reads, not all concurrent changes.
 
 设备 ID 必须明确指定，不自动发现或桥接。默认最多 8192 字节、整体 10 秒；允许范围为
@@ -210,7 +213,15 @@ produces no line regardless of the area's language. Other fields and subsequent
 local locators still appear. The CLI also prints
 the standard chassis type and reference manufacturing time. Byte and word access use the existing bounded
 whole-inventory reader. Unsupported encodings and malformed areas fail before
-stdout. FRU files, internal-use/multirecord semantics and all writes remain absent.
+stdout. FRU files, internal-use semantics and all writes remain absent.
+
+`fru power <id>` uses the same bounded whole-inventory read for a single
+explicit local ID. It reports the advertised capacity, optional peak ratings
+and hot-swap flag; it does not measure power, prove present health or
+perform SDR discovery, bridging or writes. More than one PSU record is printed
+in on-device order. An absent record is not a zero-watt supply; malformed
+power records fail without partial output. Replay with
+`python3 tools/fru_power_check.py`.
 
 `sel` and `sel info` print every base field, including computed percentage,
 capability timestamps and supported-command text. If allocation information is
@@ -266,7 +277,8 @@ FRU 区域信息命令返回非零完成码时，在对应标题下显示参考�
 BCD Plus、可打印 ASCII 和压缩 6 位 ASCII 显示为文本，
 type-0 二进制字段显示为小写十六进制。输出包括非空 Extra 字段、标准机箱类型和参考制造时间。
 byte/word 访问沿用有界整仓读取；不支持的编码和畸形区域在 stdout 前失败。不支持 FRU 文件、
-内部区/多记录语义或任何写入。
+内部区语义或任何写入。`fru power <id>` 仅用有界读取获取指定本地 FRU 的额定容量、可选峰值和热插拔标志。
+结果并非当前功耗或健康状态；没有该记录不会报告为 0 W，记录格式错误时不会输出部分结果。
 
 `sel` 与 `sel info` 输出全部基础字段，包括计算的百分比、能力时间和支持命令文本。
 声明分配能力时，还通过只读 `0a/41` 获取全部五个分配字段，然后才写 stdout；分配完成码失败时
