@@ -48,7 +48,9 @@ The optional argument requires a clean checkout at that exact Git commit;
 omit it for local experiments. The script reports the generated ZIP digest,
 uses temporary build targets and local synthetic captures, and never connects
 to a device or publishes an archive. The separate commands below are useful
-when you want to keep the built files.
+when you want to keep the built files. Add `--json-receipt` for one success
+object on stdout, with a separate verdict for each of the three workflows
+and progress on stderr.
 
 Add `--capture-regressions` to reuse that CLI binary for the standalone saved
 FRU, SDR, SEL and host-reply regression suites. The three inventory workflows
@@ -57,6 +59,7 @@ above are the same with or without this option.
 已安装本地构建依赖时，可用这一条命令复跑独立 SDK 应用和正常 CLI。可选参数要求
 开始和结束均为该精确干净提交；普通本地实验可省略。脚本输出本次 ZIP 摘要，
 只用临时目录和本地合成文件，不发布或连接设备。要保留产物，使用下面分步命令。
+加 `--json-receipt` 时，成功后 stdout 仅输出一份包含三个场景各自结果的 JSON。
 加 `--capture-regressions` 可用同一 CLI 二进制执行 FRU、SDR、SEL 和主机响应的文件回归；三项清单流程不变。
 
 The saved replay uses only the synthetic fixtures in this checkout. With MoonBit
@@ -113,6 +116,33 @@ treat matching record IDs as proof that the rows describe the same event.
 <a id="inspect-one-slot"></a>
 
 ### Inspect one saved slot / 查看一个已保存槽位
+
+To try the four bundled snapshots outside the replay runner, write them to
+a new local directory. This Python-only step does not build, fetch, contact
+a device, or overwrite an existing directory.
+
+如需在回放程序外单独查看四组自带快照，可先把合成文件写入一个新的本地目录。
+这一步只需 Python，不构建、不联网、不覆盖已有目录。
+
+```sh
+sample="$(mktemp -d)/fixtures"
+python3 examples/power_supply_replacement/replay_saved_inventory.py --write-fixtures "$sample"
+for case in empty-slot original-fru-unreadable; do
+  capture="$sample/$case"
+  moon run cmd/moonipmi --target native --deny-warn --frozen -- fru inspect-slot \
+    "$capture/sdr.bin" "$capture/sensor-request.bin" "$capture/sensor-reply.bin" \
+    "$capture/fru-request.bin" "$capture/fru-reply.bin"
+done
+```
+
+Both FRU identities are unknown; the first capture reports `Absent` and the
+second reports `Present`. The `original` and `replacement` directories also
+have `fru.bin` files for `fru compare-identity`. The SEL file in each directory
+is separate; use `sel readraw` to inspect it.
+
+两组的 FRU 身份都未知，但第一组记录了 `Absent`，第二组记录了 `Present`。
+`original` 和 `replacement` 的 `fru.bin` 可另用 `fru compare-identity` 核对。
+每组 SEL 文件独立，用 `sel readraw` 查看。
 
 If you already have the separate input files for one snapshot, run the normal
 CLI directly with those files. Omit the last path when no complete FRU image

@@ -12,6 +12,8 @@ import subprocess
 import sys
 import tempfile
 
+from replay_saved_inventory import SCENARIOS, SCENARIO_RESULT_SCHEMA
+
 EXAMPLE = Path(__file__).resolve().parent
 ROOT = EXAMPLE.parents[1]
 CAPTURE_CHECKS = (
@@ -78,7 +80,18 @@ def toolchain_metadata(env):
     }
 
 
-def json_receipt(before, expected, sdk_name, sdk_digest, cli_digest, checks, toolchain):
+def inventory_results(output):
+    expected = [{"id": name, "status": "passed"} for name, _ in SCENARIOS]
+    try:
+        result = json.loads(output)
+    except ValueError:
+        raise SystemExit("The independent SDK consumer did not return the scenario receipt.") from None
+    if result != {"schema": SCENARIO_RESULT_SCHEMA, "scenarios": expected}:
+        raise SystemExit("The independent SDK consumer did not confirm all three expected scenarios.")
+    return result["scenarios"]
+
+
+def json_receipt(before, expected, sdk_name, sdk_digest, cli_digest, checks, toolchain, scenarios):
     head, clean = (None, False) if before is None else (before[0], not before[1])
     return {
         "schema": "moonipmi.offline-verification/v1",
@@ -89,6 +102,7 @@ def json_receipt(before, expected, sdk_name, sdk_digest, cli_digest, checks, too
         "sdk_archive": {"filename": sdk_name, "sha256": sdk_digest},
         "native_cli": {"sha256": cli_digest},
         "checks": [{"id": step, "status": "passed"} for step in checks],
+        "inventory_scenarios": scenarios,
         "scope": "offline_synthetic_only",
     }
 
@@ -132,11 +146,12 @@ def main():
         for key in ("IPMI_PASSWORD", "IPMITOOL_PASSWORD", "IPMI_PASSWORD_FILE", "IPMITOOL_PASSWORD_FILE"):
             env.pop(key, None)
 
-        def run(step, label, *command):
+        def run(step, label, *command, capture=False):
             report(label)
-            subprocess.run(command, cwd=ROOT, env=env, timeout=210, check=True,
-                           stdout=sys.stderr if args.json_receipt else None)
+            stdout = subprocess.PIPE if capture else sys.stderr if args.json_receipt else None
+            result = subprocess.run(command, cwd=ROOT, env=env, timeout=210, check=True, stdout=stdout)
             checks.append(step)
+            return result.stdout
 
         with tempfile.TemporaryDirectory(prefix="moonipmi-offline-check-") as work:
             target = Path(work) / "target"
@@ -148,8 +163,11 @@ def main():
             sdk = archives[0]
             sdk_digest = file_sha256(sdk)
             report("Local SDK ZIP SHA256: " + sdk_digest)
-            run("independent_sdk", "Exercise three saved inventory workflows in an independent SDK consumer.",
-                sys.executable, str(EXAMPLE / "replay_saved_inventory.py"), str(sdk))
+            scenario_args = ("--json-result",) if args.json_receipt else ()
+            observed = run("independent_sdk", "Exercise three saved inventory workflows in an independent SDK consumer.",
+                           sys.executable, str(EXAMPLE / "replay_saved_inventory.py"), str(sdk),
+                           *scenario_args, capture=args.json_receipt)
+            scenarios = inventory_results(observed) if args.json_receipt else None
             run("native_cli_build", "Build the normal native CLI.", "moon", "build", "cmd/moonipmi",
                 "--target", "native", "--deny-warn", "--frozen", "--target-dir", str(target))
             binary = target / "native/debug/build/cmd/moonipmi/moonipmi.exe"
@@ -160,7 +178,8 @@ def main():
                     run(step, label, sys.executable, str(ROOT / script), str(binary))
             if args.json_receipt:
                 receipt = json_receipt(
-                    before, expected, sdk.name, sdk_digest, file_sha256(binary), checks, toolchain_metadata(env)
+                    before, expected, sdk.name, sdk_digest, file_sha256(binary), checks,
+                    toolchain_metadata(env), scenarios,
                 )
 
         if source_state() != before:

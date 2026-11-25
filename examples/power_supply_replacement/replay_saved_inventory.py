@@ -8,6 +8,7 @@ import re
 import shutil
 import stat
 import subprocess
+import sys
 import tempfile
 from zipfile import ZipFile
 
@@ -15,6 +16,12 @@ from zipfile import ZipFile
 EXAMPLE = Path(__file__).resolve().parent
 ROOT = EXAMPLE.parents[1]
 ROLES = ("empty-slot", "original", "original-fru-unreadable", "replacement")
+SCENARIO_RESULT_SCHEMA = "moonipmi.saved-inventory-scenarios/v1"
+SCENARIOS = (
+    ("empty_slot_vs_present_unreadable", "empty slot differs from present with unreadable FRU; both identities remain unknown."),
+    ("one_local_fru_with_changed_identity", "two aliases resolve to one local FRU; same slot and ID, different serial and asset tag."),
+    ("no_backfill_for_earlier_sel", "independent saved SEL/SDR/FRU snapshots; missing earlier identity stays unknown."),
+)
 
 
 def unpack_matching_sdk(archive, sdk):
@@ -59,7 +66,7 @@ def unpack_matching_sdk(archive, sdk):
             dest.write_bytes(payload)
 
 
-def write_saved_inputs(root):
+def write_saved_inputs(root, *, create_root=False):
     inventory = json.loads((EXAMPLE / "snapshots.json").read_text())
     sel = json.loads((EXAMPLE / "saved_inventory_sel.json").read_text())
     if set(inventory["snapshots"]) != set(ROLES) or set(sel) != set(ROLES):
@@ -70,6 +77,7 @@ def write_saved_inputs(root):
                if record[3] in (1, 2) and record[12:14] == b"\x25\x6f"]
     if len(fru_ids) != 1 or len(sensors) != 1:
         raise SystemExit("The synthetic fixture must contain one local FRU and one presence sensor.")
+    replays = {}
     for role in ROLES:
         snapshot = inventory["snapshots"][role]
         readings = bytes.fromhex(snapshot["sensor_reading"])
@@ -91,13 +99,18 @@ def write_saved_inputs(root):
             files["fru-reply.bin"] += len(files["fru.bin"]).to_bytes(2, "little") + b"\x00"
         elif completion == 0 or snapshot["fru_image"] is not None:
             raise SystemExit(f"Inconsistent saved FRU status: {role}")
+        replays[role] = files
+    if create_root:
+        root.mkdir()
+    for role, files in replays.items():
         path = root / role
-        path.mkdir(parents=True)
+        path.mkdir()
         for name, data in files.items():
-            (path / name).write_bytes(data)
+            with (path / name).open("xb") as output:
+                output.write(data)
 
 
-def build_reader(workspace, sdk, cache, env):
+def build_reader(workspace, sdk, cache, env, *, build_output=None):
     module = (sdk / "moon.mod").read_text()
     sdk_version = re.search(r'^version\s*=\s*"([^"]+)"$', module, re.M)
     async_version = re.search(r'"moonbitlang/async@([^"]+)"', module)
@@ -128,7 +141,7 @@ def build_reader(workspace, sdk, cache, env):
     shutil.copyfile(EXAMPLE / "saved_inventory_reader.mbt.in", command / "main.mbt")
     subprocess.run(
         ["moon", "build", "cmd/main", "--target", "native", "--deny-warn", "--frozen"],
-        cwd=app, env=env, timeout=150, check=True,
+        cwd=app, env=env, timeout=150, check=True, stdout=build_output,
     )
     return workspace / "_build/native/debug/build/demo/saved-inventory/cmd/main/main.exe"
 
@@ -145,6 +158,10 @@ def observe(reader, captures, env, *roles):
 
 
 def verify(known, missing):
+    if set(known) != {"empty-slot", "original", "replacement"} or set(missing) != {
+        "original-fru-unreadable", "replacement",
+    }:
+        raise SystemExit("Unexpected saved inventory scenario roles.")
     if missing["replacement"] != known["replacement"]:
         raise SystemExit("The replacement changed when earlier inventory was missing.")
     rows = known | missing
@@ -175,17 +192,31 @@ def verify(known, missing):
             raise SystemExit(f"Unexpected or attributed SEL events: {role}")
     if rows["original"]["events"] != rows["original-fru-unreadable"]["events"]:
         raise SystemExit("The earlier events changed when the contemporaneous FRU was unreadable.")
-    print("PASS: empty slot differs from present with unreadable FRU; both identities remain unknown.")
-    print("PASS: two aliases resolve to one local FRU; same slot and ID, different serial and asset tag.")
-    print("PASS: independent saved SEL/SDR/FRU snapshots; missing earlier identity stays unknown.")
+    return [{"id": name, "status": "passed"} for name, _ in SCENARIOS]
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("sdk_zip", type=Path, help="SDK ZIP made with moon package from this checkout")
+    parser.add_argument("sdk_zip", type=Path, nargs="?", help="SDK ZIP made with moon package from this checkout")
     parser.add_argument("--dependency-cache", type=Path, default=ROOT / ".mooncakes",
                         help="preinstalled MoonBit dependencies (default: this checkout's .mooncakes)")
+    parser.add_argument("--json-result", action="store_true", help="write the three scenario results as JSON")
+    parser.add_argument("--write-fixtures", type=Path, metavar="NEW_DIR",
+                        help="write only the bundled synthetic snapshots without building anything")
     args = parser.parse_args()
+    if args.write_fixtures is not None:
+        if args.sdk_zip is not None or args.json_result:
+            parser.error("--write-fixtures does not take an SDK ZIP or --json-result")
+        try:
+            write_saved_inputs(args.write_fixtures, create_root=True)
+        except FileExistsError:
+            raise SystemExit("Choose a new fixture directory; existing paths will not be overwritten.") from None
+        except OSError as error:
+            raise SystemExit(f"Could not write the synthetic fixture files: {error}") from error
+        print("Wrote four bundled synthetic snapshots: " + ", ".join(ROLES))
+        return
+    if args.sdk_zip is None:
+        parser.error("provide an SDK ZIP or --write-fixtures NEW_DIR")
     build_variables = ("PATH", "HOME", "TMPDIR", "MOON_HOME", "PKG_CONFIG_PATH", "PKG_CONFIG_LIBDIR")
     env = {key: os.environ[key] for key in build_variables if key in os.environ}
     env.update(LC_ALL="C", TZ="UTC", RUST_LOG="error", HOMEBREW_NO_AUTO_UPDATE="1")
@@ -196,11 +227,16 @@ def main():
         sdk = workspace / "sdk"
         unpack_matching_sdk(args.sdk_zip, sdk)
         captures = workspace / "captures"
-        write_saved_inputs(captures)
-        reader = build_reader(workspace, sdk, args.dependency_cache, env)
+        write_saved_inputs(captures, create_root=True)
+        reader = build_reader(workspace, sdk, args.dependency_cache, env,
+                              build_output=sys.stderr if args.json_result else None)
         known = observe(reader, captures, env, "empty-slot", "original", "replacement")
         missing = observe(reader, captures, env, "original-fru-unreadable", "replacement")
-        verify(known, missing)
+        scenarios = verify(known, missing)
+    for _, description in SCENARIOS:
+        print("PASS: " + description, file=sys.stderr if args.json_result else sys.stdout)
+    if args.json_result:
+        print(json.dumps({"schema": SCENARIO_RESULT_SCHEMA, "scenarios": scenarios}))
 
 
 if __name__ == "__main__":
