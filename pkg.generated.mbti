@@ -17,6 +17,8 @@ pub fn decode_fru_inventory(Bytes) -> FruInventory raise ProtocolError
 
 pub fn decode_handshake(Bytes) -> HandshakePacket raise ProtocolError
 
+pub fn decode_host_interface_capabilities(HostInterfaceKind, Bytes) -> HostInterfaceCapabilities raise ProtocolError
+
 pub fn decode_open_session(Bytes, Int32, UInt32) -> OpenSession raise ProtocolError
 
 pub fn decode_rakp2(Bytes, Int32, UInt32) -> RakpChallenge raise ProtocolError
@@ -106,6 +108,18 @@ pub fn BootParameter::boot_mailbox_block(Self) -> BootMailboxBlock raise Protoco
 pub fn BootParameter::equal(Self, Self) -> Bool
 pub fn BootParameter::not_equal(Self, Self) -> Bool
 pub fn BootParameter::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct BtCapabilities {
+  outstanding : Byte
+  input_length_limit : Byte
+  output_length_limit : Byte
+  response_seconds : Byte
+  recommended_retries : Byte
+}
+pub fn BtCapabilities::equal(Self, Self) -> Bool
+pub fn BtCapabilities::not_equal(Self, Self) -> Bool
+pub fn BtCapabilities::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct ChannelAccess {
@@ -719,6 +733,37 @@ pub fn HandshakePacket::not_equal(Self, Self) -> Bool
 pub fn HandshakePacket::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
+pub struct HostInterfaceCapabilities {
+  kind : HostInterfaceKind
+  detail : HostInterfaceDetail
+  raw : Bytes
+}
+pub fn HostInterfaceCapabilities::equal(Self, Self) -> Bool
+pub fn HostInterfaceCapabilities::not_equal(Self, Self) -> Bool
+pub fn HostInterfaceCapabilities::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum HostInterfaceDetail {
+  SsifDetail(SsifCapabilities)
+  KcsSmicDetail(KcsSmicCapabilities)
+  BtDetail(BtCapabilities)
+}
+pub fn HostInterfaceDetail::equal(Self, Self) -> Bool
+pub fn HostInterfaceDetail::not_equal(Self, Self) -> Bool
+pub fn HostInterfaceDetail::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum HostInterfaceKind {
+  Ssif
+  Kcs
+  Smic
+  Bt
+}
+pub fn HostInterfaceKind::equal(Self, Self) -> Bool
+pub fn HostInterfaceKind::not_equal(Self, Self) -> Bool
+pub fn HostInterfaceKind::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
 pub(all) enum IdentifyRequest {
   Default
   Interval(Byte)
@@ -727,6 +772,16 @@ pub(all) enum IdentifyRequest {
 pub fn IdentifyRequest::equal(Self, Self) -> Bool
 pub fn IdentifyRequest::not_equal(Self, Self) -> Bool
 pub fn IdentifyRequest::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct KcsSmicCapabilities {
+  flags_raw : Byte
+  input_limit_raw : Byte
+}
+pub fn KcsSmicCapabilities::equal(Self, Self) -> Bool
+pub fn KcsSmicCapabilities::not_equal(Self, Self) -> Bool
+pub fn KcsSmicCapabilities::to_repr(Self) -> @debug.Repr
+pub fn KcsSmicCapabilities::version_code(Self) -> Byte
 
 #derive(Eq, @debug.Debug)
 pub struct LanAlertAddress {
@@ -1139,6 +1194,7 @@ pub fn Response::device_sdr_record(Self, Int32) -> DeviceSdrRecord raise Protoco
 pub fn Response::equal(Self, Self) -> Bool
 pub fn Response::fru_info(Self) -> FruInfo raise ProtocolError
 pub fn Response::global_enables(Self) -> GlobalEnables raise ProtocolError
+pub fn Response::host_interface_capabilities(Self, HostInterfaceKind) -> HostInterfaceCapabilities raise ProtocolError
 pub fn Response::lan_alert_address(Self) -> LanAlertAddress raise ProtocolError
 pub fn Response::lan_alert_count(Self) -> LanAlertCount raise ProtocolError
 pub fn Response::lan_alert_type(Self) -> LanAlertType raise ProtocolError
@@ -1929,6 +1985,19 @@ pub(all) enum SessionSelector {
 pub fn SessionSelector::equal(Self, Self) -> Bool
 pub fn SessionSelector::not_equal(Self, Self) -> Bool
 pub fn SessionSelector::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct SsifCapabilities {
+  flags_raw : Byte
+  input_bytes : Byte
+  output_bytes : Byte
+}
+pub fn SsifCapabilities::equal(Self, Self) -> Bool
+pub fn SsifCapabilities::not_equal(Self, Self) -> Bool
+pub fn SsifCapabilities::pec_advertised(Self) -> Bool
+pub fn SsifCapabilities::to_repr(Self) -> @debug.Repr
+pub fn SsifCapabilities::transaction_code(Self) -> Byte
+pub fn SsifCapabilities::version_code(Self) -> Byte
 
 #derive(Eq, @debug.Debug)
 pub(all) enum StandardPayload {

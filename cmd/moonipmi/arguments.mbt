@@ -23,6 +23,7 @@ enum Invocation {
   CompareSdrCaptures(String, String)
   ReadFruImage(String, FruImageView)
   CompareFruIdentity(String, String)
+  ReadHostCapabilities(@ipmi.HostInterfaceKind, String)
   Read(Options, ReadCommand)
 }
 
@@ -261,6 +262,22 @@ fn invocation(args : Array[String]) -> Invocation raise {
     }
   }
   let command = args[index:]
+  if command.length() >= 2 && command[0] == "host" && command[1] == "decode-capabilities" {
+    guard command.length() == 4 && !command[3].is_empty() else {
+      raise CliError("expected host decode-capabilities <ssif|kcs|smic|bt> <file>")
+    }
+    guard !remote_options && !csv else {
+      raise CliError("host decode-capabilities accepts no BMC or CSV options")
+    }
+    let kind : @ipmi.HostInterfaceKind = match command[2] {
+      "ssif" => Ssif
+      "kcs" => Kcs
+      "smic" => Smic
+      "bt" => Bt
+      _ => raise CliError("host capability kind must be ssif, kcs, smic or bt")
+    }
+    return ReadHostCapabilities(kind, command[3])
+  }
   if command.length() >= 2 &&
     (command[0] == "sel" || command[0] == "sdr") &&
     command[1] == "readraw" {

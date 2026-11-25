@@ -103,6 +103,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `sdr thresholds <name>` | Show six raw threshold fields from fixed SDR or one read, with absent fields explicit / 按声明来源查看六个原始阈值字段，保留缺失，不设置阈值 |
 | `sdr readraw <file>` | Offline 0x51 record framing and stored sensor/FRU locator metadata, text or raw CSV / 离线查看 0x51 记录原始数据及本地传感器/FRU 定位元数据 |
 | `sdr compare-captures <before-file> <after-file>` | Compare exact saved binary records and duplicate counts, not sensor or FRU identities / 离线逐字节核对快照与重复项，不关联传感器或 FRU 身份 |
+| `host decode-capabilities <kind> <file>` | [Offline host-interface reply decoder](HOST_INTERFACE.md) for SSIF, KCS, SMIC or BT; no driver or network / 离线解码主机接口响应，不打开驱动或网络 |
 | `sensor list` | Three-decimal analog values plus six threshold-setting columns from read-only `04/27`; unavailable settings remain `na`, threshold changes unsupported / 模拟量固定三位小数，通过只读 `04/27` 输出六项阈值设置值；不可用设置为 `na`，不支持写阈值 |
 | `sensor reading <id>...` | Case-sensitive named analog readings, one repository traversal and only selected reads; first matching metadata or unsupported route does not redirect to a duplicate / 大小写敏感且仅读取所选项，若首个同名项仅是元数据或路由不支持，不会转读后续同名项 |
 | `sensor get <name>` | Text detail for one exact, local Full analog threshold or Compact discrete sensor. Thresholds use only their advertised source / 仅对一个精确名称的本地 Full 模拟阈值或 Compact 离散传感器显示文本详情，阈值严格按声明来源 |

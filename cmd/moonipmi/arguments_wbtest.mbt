@@ -918,6 +918,23 @@ test "CLI compares two SDR captures without BMC options" {
 }
 
 ///|
+test "CLI decodes saved host interface capability files without a connection" {
+  let command = ["host", "decode-capabilities"]
+  guard invocation(command + ["ssif", "saved response.bin"])
+    is ReadHostCapabilities(Ssif, "saved response.bin") else {
+    fail("expected local SSIF reply payload")
+  }
+  for args in [
+    command, command + ["kcs"], command + ["bt", ""],
+    command + ["lan", "x"], command + ["ssif", "x", "read"],
+    ["-c"] + command + ["smic", "x"], ["-E"] + command + ["kcs", "x"],
+  ] {
+    let result = Ok(invocation(args)) catch { e => Err(e) }
+    guard result is Err(_) else { fail("invalid host capability file invocation accepted") }
+  }
+}
+
+///|
 test "CLI parses local SEL captures without BMC options" {
   guard invocation(["-c", "sel", "readraw", "some log.bin"])
     is ReadSelCapture(path, csv=true) else {
