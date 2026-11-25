@@ -68,7 +68,10 @@ MultiRecord areas are preserved raw; MultiRecord framing and both checksums
 are validated. `FruInventory::power_supplies()` separately decodes selected
 ratings from revision-2 Power Supply Information records (type `0x00`) using
 [FRU Information Storage Definition rev. 1.3, Table 18-1](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-platform-mgt-fru-info-storage-def-v1-0-rev-1-3-spec-update.pdf).
-Other record types stay opaque. No FRU editing or writing. A mutable FRU is not an atomic snapshot;
+`FruInventory::power_rails()` decodes nominal voltage, current, ripple and
+output identity from DC Output/DC Load records, including the extended variants
+defined in sections 18.2–18.3. Other record types stay opaque. No FRU editing
+or writing. A mutable FRU is not an atomic snapshot;
 checksums detect some inconsistent reads, not all concurrent changes.
 
 设备 ID 必须明确指定，不自动发现或桥接。默认最多 8192 字节、整体 10 秒；允许范围为
@@ -223,6 +226,12 @@ in on-device order. An absent record is not a zero-watt supply; malformed
 power records fail without partial output. Replay with
 `python3 tools/fru_power_check.py`.
 
+`fru rails <id>` lists DC output and load records in inventory order, with
+signed nominal millivolts and currents normalized to milliamps. Extended records
+specify 10 mA or 100 mA current steps. Output number zero is unspecified and
+only output records have a standby flag. Voltage-limit bytes remain raw in the
+SDK; this view does not make a compatibility decision or query live readings.
+
 `sel` and `sel info` print every base field, including computed percentage,
 capability timestamps and supported-command text. If allocation information is
 advertised, the CLI also issues read-only `0a/41` and prints all five allocation
@@ -279,6 +288,8 @@ type-0 二进制字段显示为小写十六进制。输出包括非空 Extra 字
 byte/word 访问沿用有界整仓读取；不支持的编码和畸形区域在 stdout 前失败。不支持 FRU 文件、
 内部区语义或任何写入。`fru power <id>` 仅用有界读取获取指定本地 FRU 的额定容量、可选峰值和热插拔标志。
 结果并非当前功耗或健康状态；没有该记录不会报告为 0 W，记录格式错误时不会输出部分结果。
+`fru rails <id>` 按库存顺序读取 DC 输出和负载的普通与扩展记录，输出标称电压（有符号 mV）、
+电流范围（mA）及纹波。输出编号为 0 时表示未知，仅输出记录有待机标志；不判断实时状态或兼容性。
 
 `sel` 与 `sel info` 输出全部基础字段，包括计算的百分比、能力时间和支持命令文本。
 声明分配能力时，还通过只读 `0a/41` 获取全部五个分配字段，然后才写 stdout；分配完成码失败时

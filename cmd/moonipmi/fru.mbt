@@ -170,6 +170,43 @@ async fn run_fru_power(client : @ipmi.Client, id : Byte) -> Unit {
 }
 
 ///|
+fn fru_rail_text(id : Byte, rails : Array[@ipmi.FruPowerRail]) -> Bytes {
+  let device_id = id.to_int()
+  guard !rails.is_empty() else {
+    return @utf8.encode("FRU ID \{device_id}: no DC rail records\n")
+  }
+  let output : Array[Byte] = []
+  for rail in rails {
+    let kind = match rail.kind {
+      DcOutput => "DC Output"
+      ExtendedDcOutput => "Extended DC Output"
+      DcLoad => "DC Load"
+      ExtendedDcLoad => "Extended DC Load"
+    }
+    let number = match rail.number {
+      Some(value) => value.to_string()
+      None => "Unspecified"
+    }
+    let lines = [
+      "FRU ID \{device_id} \{kind} (output \{number})",
+      "  Nominal voltage : \{rail.nominal_mv} mV",
+      "  Current range   : \{rail.min_current_ma}..\{rail.max_current_ma} mA",
+      "  Ripple rating   : \{rail.ripple_mv} mV",
+    ]
+    if rail.standby is Some(value) {
+      lines.push("  Standby output  : \{if value { "Yes" } else { "No" }}")
+    }
+    fru_append(output, @utf8.encode(lines.join("\n") + "\n"))
+  }
+  Bytes::from_array(output)
+}
+
+///|
+async fn run_fru_rails(client : @ipmi.Client, id : Byte) -> Unit {
+  @stdio.stdout.write(fru_rail_text(id, client.fru_inventory(id).power_rails()))
+}
+
+///|
 fn local_inventory_id(record : @ipmi.SdrRecord) -> Byte? raise {
   if record.record_type != 0x11 {
     return None

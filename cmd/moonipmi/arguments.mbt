@@ -69,6 +69,7 @@ enum ReadCommand {
   FruPrint(String)
   FruPrintAll
   FruPower(Byte)
+  FruRails(Byte)
   SelInfo
   SelList(SelSelection, extended~ : Bool)
   SelGet(Int32)
@@ -345,8 +346,9 @@ fn invocation(args : Array[String]) -> Invocation raise {
     SelInfo
   } else if command.length() == 3 &&
     command[0] == "fru" &&
-    command[1] == "power" {
-    FruPower(number(command[2], 0, 255).to_byte())
+    (command[1] == "power" || command[1] == "rails") {
+    let id = number(command[2], 0, 255).to_byte()
+    if command[1] == "power" { FruPower(id) } else { FruRails(id) }
   } else if command.length() >= 2 &&
     command[0] == "fru" &&
     (command[1] == "print" || command[1] == "list") {
@@ -517,6 +519,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | FruPrint(_)
     | FruPrintAll
     | FruPower(_)
+    | FruRails(_)
     | SelInfo
     | SelList(_, ..)
     | SelGet(_)

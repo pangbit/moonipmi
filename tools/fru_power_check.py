@@ -1,4 +1,4 @@
-"""Verify FRU PSU ratings in the native CLI using only synthetic read replies."""
+"""Verify FRU PSU and DC rail ratings in the CLI using synthetic read replies."""
 
 import importlib.util
 import os
@@ -9,6 +9,7 @@ import tempfile
 
 REPLAY = Path(__file__).resolve().parents[1] / "examples/power_supply_replacement/replay.py"
 COMMAND = "fru power 10"
+RAILS = "fru rails 10"
 
 
 def checksum(data):
@@ -28,6 +29,10 @@ def payload(capacity, peak_va, peak_watts, hot_swap):
     return bytes(data)
 
 
+def rail(flags, nominal, ripple, minimum, maximum):
+    return struct.pack("<BhhhHHH", flags, nominal, 0, 0, ripple, minimum, maximum)
+
+
 def image(*records):
     header = bytes((1, 0, 0, 0, 0, bool(records), 0))
     return header + bytes([checksum(header)]) + b"".join(records)
@@ -43,7 +48,16 @@ def main():
     bad_checksum = normal[:13] + b"\x02" + normal[14:]
     missing_end = image(record(0, rated, False))
     word = normal if len(normal) % 2 == 0 else normal + b"\0"
+    rails = image(record(1, rail(0x91, -1200, 32, 100, 150), False),
+                  record(0xc0, b"\x01", False),
+                  record(0x0a, rail(0x13, 500, 50, 100, 65535), False),
+                  record(9, rail(0x02, 330, 0, 110, 9000), False),
+                  record(2, rail(0x80, 0, 300, 0, 700), True))
+    rail_word = rails if len(rails) % 2 == 0 else rails + b"\0"
     states = {
+        "rails": (rails, 0, 0),
+        "rail-word": (rail_word, 1, 0),
+        "short-rail": (image(record(1, rail(0, 0, 0, 0, 0), False), record(9, b"", True)), 0, 0),
         "normal": (normal, 0, 0),
         "word": (word, 1, 0),
         "empty": (image(), 0, 0),
@@ -62,7 +76,7 @@ def main():
             request = struct.pack("<BHB", 10, start // (word_access + 1), len(data))
             yield 10, 0x11, request, 0, bytes([len(data) // (word_access + 1)]) + data
 
-    replay.COMMANDS = (COMMAND,)
+    replay.COMMANDS = (COMMAND, RAILS)
     replay.exchanges = exchanges
     fixture = {"snapshots": {s: {"state": s} for s in states}}
     with tempfile.TemporaryDirectory(prefix="moonipmi-fru-power-") as tmp:
@@ -101,7 +115,27 @@ def main():
             require(got.returncode == 1 and not got.stdout and expected in got.stderr, got)
         got = run(command="fru power 256")
         require(got.returncode == 1 and not got.stdout and "numeric argument out of supported range" in got.stderr, got)
-    print("Passed 9 in-memory native FRU power cases; no writes, discovery or live measurements.")
+        for state in ("rails", "rail-word"):
+            got = run(state, command=RAILS)
+            require((got.returncode, got.stderr) == (0, "") and got.stdout.splitlines() == [
+                "FRU ID 10 DC Output (output 1)",
+                "  Nominal voltage : -12000 mV", "  Current range   : 100..150 mA",
+                "  Ripple rating   : 32 mV", "  Standby output  : Yes",
+                "FRU ID 10 Extended DC Load (output 3)",
+                "  Nominal voltage : 5000 mV", "  Current range   : 10000..6553500 mA",
+                "  Ripple rating   : 50 mV",
+                "FRU ID 10 Extended DC Output (output 2)",
+                "  Nominal voltage : 3300 mV", "  Current range   : 1100..90000 mA",
+                "  Ripple rating   : 0 mV", "  Standby output  : No",
+                "FRU ID 10 DC Load (output Unspecified)",
+                "  Nominal voltage : 0 mV", "  Current range   : 0..700 mA", "  Ripple rating   : 300 mV",
+            ], got)
+        for state in ("empty", "normal"):
+            got = run(state, command=RAILS)
+            require((got.returncode, got.stderr, got.stdout) == (0, "", "FRU ID 10: no DC rail records\n"), got)
+        got = run("short-rail", command=RAILS)
+        require(got.returncode == 1 and not got.stdout and "invalid FRU DC rail record length" in got.stderr, got)
+    print("Passed 14 in-memory native FRU power and rail cases; no writes, discovery or live measurements.")
 
 
 if __name__ == "__main__":

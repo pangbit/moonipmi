@@ -292,6 +292,10 @@ test "CLI parses local FRU inventory and explicit reads" {
     fail("expected the explicit FRU power read")
   }
   assert_eq(options.channel, None)
+  guard invocation(prefix + ["fru", "rails", "0"]) is Read(options, FruRails(b'\x00')) else {
+    fail("expected the explicit FRU rails read")
+  }
+  assert_eq(options.channel, None)
   for
     args in [
       ["fru"],
@@ -299,6 +303,9 @@ test "CLI parses local FRU inventory and explicit reads" {
       ["fru", "power"],
       ["fru", "power", "256"],
       ["fru", "power", "0", "1"],
+      ["fru", "rails"],
+      ["fru", "rails", "-1"],
+      ["fru", "rails", "1", "2"],
       ["fru", "read", "0", "inventory.bin"],
       ["fru", "write", "0", "inventory.bin"],
       ["fru", "internaluse", "info", "0"],

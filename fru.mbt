@@ -251,6 +251,87 @@ pub fn FruInventory::power_supplies(
 }
 
 ///|
+#derive(Eq, @debug.Debug)
+pub(all) enum FruPowerRailKind {
+  DcOutput
+  ExtendedDcOutput
+  DcLoad
+  ExtendedDcLoad
+}
+
+///|
+pub extend FruPowerRailKind with Eq::{equal, not_equal}
+
+///|
+pub extend FruPowerRailKind with @debug.Debug::{to_repr}
+
+///|
+/// An advertised rail rating, not a sensor reading. Number zero in the FRU
+/// is unknown. A standby flag exists only for output records.
+#derive(Eq, @debug.Debug)
+pub struct FruPowerRail {
+  kind : FruPowerRailKind
+  number : Int32?
+  standby : Bool?
+  nominal_mv : Int32
+  ripple_mv : Int32
+  min_current_ma : Int32
+  max_current_ma : Int32
+}
+
+///|
+pub extend FruPowerRail with Eq::{equal, not_equal}
+
+///|
+pub extend FruPowerRail with @debug.Debug::{to_repr}
+
+///|
+/// Read DC Output, DC Load and extended variants in MultiRecord order.
+/// Current ranges use normalized milliamps and nominal voltages signed mV.
+/// The original voltage-limit data remains available in the raw MultiRecord.
+pub fn FruInventory::power_rails(
+  self : FruInventory,
+) -> Array[FruPowerRail] raise ProtocolError {
+  let result : Array[FruPowerRail] = []
+  guard self.multirecord is Some(data) else { return result }
+  fru_multirecord(data, 0, data.length(), fn(code, at, end) raise ProtocolError {
+    let kind : FruPowerRailKind = match code {
+      1 => DcOutput
+      2 => DcLoad
+      9 => ExtendedDcOutput
+      10 => ExtendedDcLoad
+      _ => return
+    }
+    // FRU Information Storage Definition rev. 1.3, sections 18.2 and 18.3.
+    guard end - at == 13 else {
+      raise invalid("invalid FRU DC rail record length")
+    }
+    let flags = data[at].to_int()
+    let number = flags & 15
+    let unit = if kind is ExtendedDcOutput || kind is ExtendedDcLoad {
+      if (flags & 16) == 0 { 10 } else { 100 }
+    } else {
+      1
+    }
+    let volts = u16(data, at + 1)
+    result.push({
+      kind,
+      number: if number == 0 { None } else { Some(number) },
+      standby: if kind is DcOutput || kind is ExtendedDcOutput {
+        Some((flags & 128) != 0)
+      } else {
+        None
+      },
+      nominal_mv: (if volts >= 0x8000 { volts - 0x10000 } else { volts }) * 10,
+      ripple_mv: u16(data, at + 7),
+      min_current_ma: u16(data, at + 9) * unit,
+      max_current_ma: u16(data, at + 11) * unit,
+    })
+  })
+  result
+}
+
+///|
 /// Decode a complete byte-addressed FRU image after validating its framing and
 /// checksums. Text is available for BCD Plus, packed 6-bit ASCII, and printable
 /// type-3 ASCII in chassis or language-code-zero areas.
