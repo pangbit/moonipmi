@@ -52,6 +52,7 @@ let usage : String =
   #|       moonipmi [options] sel time get
   #|       moonipmi [options] sel time utc-offset
   #|       moonipmi [options] sel aux-info mca|oem1|oem2
+  #|       moonipmi [options] sel receiver get
   #|       moonipmi [-c] sel readraw <file>
   #|       moonipmi sel compare-captures <before-file> <after-file>
   #|       moonipmi [options] user summary [channel]
@@ -238,6 +239,8 @@ async fn run_cli() -> Int32 {
         (SelTimeUtcOffset, _) => run_sel_time_utc_offset(client)
         (SelAuxiliaryInfo(log), _) =>
           @stdio.stdout.write(sel_auxiliary_status_text(client.sel_auxiliary_status(log)))
+        (SelEventReceiver, _) =>
+          @stdio.stdout.write(sel_event_receiver_text(client.reported_event_receiver()))
         (UserSummary(channel), _) =>
           run_user_summary(client, channel, options.csv)
         (UserList(channel), _) => run_user_list(client, channel, options.csv)

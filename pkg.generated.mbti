@@ -310,6 +310,7 @@ pub async fn Client::read_sensor_reading_factors(Self, SdrRecord, Byte) -> Senso
 pub async fn Client::read_sensor_thresholds(Self, SdrSensor) -> SensorThresholds
 pub async fn Client::read_sensor_type(Self, SdrRecord) -> SensorTypeInfo
 pub async fn Client::reported_acpi_power_state(Self) -> ReportedAcpiPowerState
+pub async fn Client::reported_event_receiver(Self) -> ReportedEventReceiver
 pub async fn Client::restart_cause(Self) -> RestartCause
 pub async fn Client::sdr_clock_time(Self) -> UInt32
 pub async fn Client::sdr_records(Self, max_records? : Int32) -> Array[SdrRecord]
@@ -504,6 +505,16 @@ pub(all) enum EntityPresence {
 pub fn EntityPresence::equal(Self, Self) -> Bool
 pub fn EntityPresence::not_equal(Self, Self) -> Bool
 pub fn EntityPresence::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum EventReceiverSetting {
+  GenerationDisabled
+  ReceiverDeclared(Byte, Byte)
+  ReceiverUnrecognized
+}
+pub fn EventReceiverSetting::equal(Self, Self) -> Bool
+pub fn EventReceiverSetting::not_equal(Self, Self) -> Bool
+pub fn EventReceiverSetting::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct FruArea {
@@ -1067,6 +1078,16 @@ pub fn ReportedAcpiPowerState::system_label(Self) -> String?
 pub fn ReportedAcpiPowerState::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
+pub struct ReportedEventReceiver {
+  address_raw : Byte
+  lun_raw : Byte
+}
+pub fn ReportedEventReceiver::equal(Self, Self) -> Bool
+pub fn ReportedEventReceiver::not_equal(Self, Self) -> Bool
+pub fn ReportedEventReceiver::setting(Self) -> EventReceiverSetting
+pub fn ReportedEventReceiver::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
 pub struct Response {
   completion_code : Int32
   data : Bytes
@@ -1097,6 +1118,7 @@ pub fn Response::not_equal(Self, Self) -> Bool
 pub fn Response::power_on_hours(Self) -> PowerOnHours raise ProtocolError
 pub fn Response::power_restore_policies(Self) -> PowerRestorePolicies raise ProtocolError
 pub fn Response::reported_acpi_power_state(Self) -> ReportedAcpiPowerState raise ProtocolError
+pub fn Response::reported_event_receiver(Self) -> ReportedEventReceiver raise ProtocolError
 pub fn Response::restart_cause(Self) -> RestartCause raise ProtocolError
 pub fn Response::sdr_allocation_info(Self) -> SdrAllocationInfo raise ProtocolError
 pub fn Response::sdr_clock_time(Self) -> UInt32 raise ProtocolError

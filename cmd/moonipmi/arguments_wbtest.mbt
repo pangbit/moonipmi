@@ -163,6 +163,21 @@ test "CLI auxiliary status requires one explicit standard selector" {
 }
 
 ///|
+test "CLI reported event receiver permits get without address or setter" {
+  let options = ["-E", "-Hfixture.invalid", "-Ufixture"]
+  guard invocation(options + ["sel", "receiver", "get"]) is Read(_, SelEventReceiver) else {
+    fail("expected one Event Receiver read")
+  }
+  for args in [
+    ["sel", "receiver"], ["sel", "receiver", "set"],
+    ["sel", "receiver", "get", "0x20"], ["sel", "receiver", "verify"],
+  ] {
+    let result = Ok(invocation(options + args)) catch { e => Err(e) }
+    guard result is Err(_) else { fail("unsupported receiver invocation accepted") }
+  }
+}
+
+///|
 test "CLI distinguishes MC and chassis stored self-test reads" {
   let prefix = ["-E", "-H127.0.0.1", "-Utester"]
   for name in ["mc", "bmc", "chassis"] {

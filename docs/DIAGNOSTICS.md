@@ -202,6 +202,17 @@ time. Unsupported selectors/replies are not treated as empty logs. SDK:
 `sel aux-info mca|oem1|oem2` 只读所选辅助日志元数据，不读取或消费日志条目、不回退到 SEL。
 MCA 计数保留无符号值并区分零与未指定；OEM 的企业 ID 与八字节状态原样展示，不解释厂商语义。
 
+`sel receiver get` reads the addressed controller's Event Receiver setting
+(`04/01`, §29.2) when supported by an IPMB event generator. It distinguishes
+the explicit `0xFF` generation-disabled code from a declared address/LUN and
+an unrecognized encoding. The original two bytes are always visible. The
+CLI does not contact any reported receiver, send an event, or change settings.
+SDK: `Client::reported_event_receiver()`; in-memory CLI:
+`python3 tools/sel_receiver_check.py`.
+
+`sel receiver get` 只读控制器报告的事件接收设置，区分 `0xFF` 禁用、声明的地址和 LUN、
+未识别编码，始终保留两个原始字节，不连接接收器、不发送事件或更改设置。
+
 Defaults are 256 records and a 10-second overall deadline; allowed limits are
 1..4096 records (16 bytes each) and 1..60000 ms. Repository count is checked before
 entries are read. Whole-record reads use reservation zero and do not reserve,
