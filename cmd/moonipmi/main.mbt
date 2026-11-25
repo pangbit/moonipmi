@@ -45,6 +45,7 @@ let usage : String =
   #|       moonipmi [options] sel list|elist [first|last <count>]
   #|       moonipmi [options] sel get <1..65534>
   #|       moonipmi [options] sel time get
+  #|       moonipmi [options] sel time utc-offset
   #|       moonipmi [-c] sel readraw <file>
   #|       moonipmi [options] user summary [channel]
   #|       moonipmi [options] user list [channel]
@@ -216,6 +217,7 @@ async fn run_cli() -> Int32 {
           @stdio.stdout.write(
             boot_timestamp(client.sel_clock_time(), context="SEL clock") + b"\n",
           )
+        (SelTimeUtcOffset, _) => run_sel_time_utc_offset(client)
         (UserSummary(channel), _) =>
           run_user_summary(client, channel, options.csv)
         (UserList(channel), _) => run_user_list(client, channel, options.csv)

@@ -95,6 +95,7 @@ enum ReadCommand {
   SelList(SelSelection, extended~ : Bool)
   SelGet(Int32)
   SelTimeGet
+  SelTimeUtcOffset
   UserSummary(Int32)
   UserList(Int32)
   ChannelGetAccess(Int32, Int32?)
@@ -413,11 +414,12 @@ fn invocation(args : Array[String]) -> Invocation raise {
     }
   } else if command.length() == 3 && command[0] == "sel" && command[1] == "get" {
     SelGet(number(command[2], 1, 65534))
-  } else if command.length() == 3 &&
-    command[0] == "sel" &&
-    command[1] == "time" &&
-    command[2] == "get" {
-    SelTimeGet
+  } else if command.length() == 3 && command[0] == "sel" && command[1] == "time" {
+    match command[2] {
+      "get" => SelTimeGet
+      "utc-offset" => SelTimeUtcOffset
+      _ => raise CliError("expected sel time get or sel time utc-offset")
+    }
   } else if command.length() >= 1 &&
     command[0] == "sel" &&
     (command.length() == 1 || command[1] == "info") {
@@ -635,6 +637,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | SelList(_, ..)
     | SelGet(_)
     | SelTimeGet
+    | SelTimeUtcOffset
     | UserSummary(_)
     | UserList(_)
     | ChannelGetAccess(_, _)

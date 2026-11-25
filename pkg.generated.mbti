@@ -311,6 +311,7 @@ pub async fn Client::sdr_repository_allocation(Self) -> SdrAllocationInfo?
 pub async fn Client::sdr_repository_info(Self) -> SdrRepositoryInfo
 pub async fn Client::sel_allocation_info(Self) -> SelAllocationInfo
 pub async fn Client::sel_clock_time(Self) -> UInt32
+pub async fn Client::sel_clock_utc_offset_minutes(Self) -> Int32?
 pub async fn Client::sel_first_records(Self, Int32, max_records? : Int32, timeout_ms? : Int32) -> Array[SelRecord]
 pub async fn Client::sel_info(Self) -> SelInfo
 pub async fn Client::sel_record(Self, Int32) -> SelRecord
@@ -987,6 +988,7 @@ pub fn Response::sdr_clock_time(Self) -> UInt32 raise ProtocolError
 pub fn Response::sdr_repository_info(Self) -> SdrRepositoryInfo raise ProtocolError
 pub fn Response::sel_allocation_info(Self) -> SelAllocationInfo raise ProtocolError
 pub fn Response::sel_clock_time(Self) -> UInt32 raise ProtocolError
+pub fn Response::sel_clock_utc_offset_minutes(Self) -> Int32? raise ProtocolError
 pub fn Response::sel_info(Self) -> SelInfo raise ProtocolError
 pub fn Response::self_test(Self) -> SelfTestResult raise ProtocolError
 pub fn Response::sensor_event_enables(Self) -> SensorEventEnables raise ProtocolError

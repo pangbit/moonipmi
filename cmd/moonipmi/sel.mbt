@@ -370,6 +370,15 @@ fn ipmi_timestamp_class(stamp : UInt32) -> String {
 }
 
 ///|
+async fn run_sel_time_utc_offset(client : @ipmi.Client) -> Unit {
+  let value = match client.sel_clock_utc_offset_minutes() {
+    Some(offset) => offset.to_string()
+    None => "unspecified"
+  }
+  @stdio.stdout.write("SEL clock UTC offset (minutes): \{value}\n")
+}
+
+///|
 fn sel_get_text(record : @ipmi.SelRecord, csv : Bool) -> Bytes raise {
   let id = "0x" + sensor_hex(record.record_id, 4)
   let kind = "0x" + sensor_hex(record.record_type, 2)

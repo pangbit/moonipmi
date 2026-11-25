@@ -350,11 +350,18 @@ test "CLI parses SEL reads and rejects mutations" {
     fail("expected SEL clock read")
   }
   assert_eq(options.channel, None)
+  guard invocation(prefix + ["sel", "time", "utc-offset"])
+    is Read(options, SelTimeUtcOffset) else {
+    fail("expected SEL clock UTC offset read")
+  }
+  assert_eq(options.channel, None)
   for
     args in [
       ["sel", "clear"],
       ["sel", "delete", "1"],
       ["sel", "time", "set", "01/01/24"],
+      ["sel", "time", "utc-offset", "60"],
+      ["sel", "time", "set-utc-offset", "60"],
       ["sel", "add", "events.txt"],
       ["sel", "writeraw", "records.bin"],
       ["sel", "list", "first"],

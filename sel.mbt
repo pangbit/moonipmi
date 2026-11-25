@@ -100,6 +100,26 @@ pub fn Response::sel_clock_time(self : Response) -> UInt32 raise ProtocolError {
 }
 
 ///|
+pub fn Response::sel_clock_utc_offset_minutes(
+  self : Response,
+) -> Int32? raise ProtocolError {
+  let data = command_data(self, "Get SEL Time UTC Offset")
+  guard data.length() == 2 else {
+    raise invalid("Get SEL Time UTC Offset payload must contain 2 bytes")
+  }
+  let value = u16(data, 0)
+  if value == 0x07ff {
+    None
+  } else {
+    let offset = signed_bits(value, 16)
+    guard offset >= -1440 && offset <= 1440 else {
+      raise invalid("SEL time UTC offset is outside -1440..1440 minutes")
+    }
+    Some(offset)
+  }
+}
+
+///|
 /// Every 16-byte record is retained verbatim, including OEM/unknown formats.
 #derive(Eq, @debug.Debug)
 pub struct SelRecord {
@@ -438,6 +458,13 @@ pub async fn Client::sel_allocation_info(self : Client) -> SelAllocationInfo {
 /// Read the raw 32-bit timestamp from the SEL clock.
 pub async fn Client::sel_clock_time(self : Client) -> UInt32 {
   self.exchange(0x0a, 0x48, b"").sel_clock_time()
+}
+
+///|
+/// Read the controller's current optional offset (§31.11a).
+/// Do not use this value to convert historical SEL entries.
+pub async fn Client::sel_clock_utc_offset_minutes(self : Client) -> Int32? {
+  self.exchange(0x0a, 0x5c, b"").sel_clock_utc_offset_minutes()
 }
 
 ///|

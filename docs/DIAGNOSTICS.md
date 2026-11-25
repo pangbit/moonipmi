@@ -141,6 +141,15 @@ with `sel_time`. The `sel time get` CLI uses the reference numeric format, inclu
 the process timezone for absolute times, `S+` for relative times and `Unspecified`
 for `0xffffffff`. A failed read produces a nonzero exit.
 
+`sel time utc-offset` separately reads the optional current SEL offset via
+`0A/5C` (IPMI v2.0 §31.11a). It prints the signed number of minutes to add to UTC
+to obtain the configured local time, or `unspecified`; zero means a known
+zero offset. Unsupported or invalid replies are reported. The value is not a
+time zone identifier or evidence of the offset when an older event was written.
+It is never applied to captured or listed SEL entries. SDK:
+`client.sel_clock_utc_offset_minutes()`; synthetic CLI:
+`python3 tools/sel_record_check.py`.
+
 Defaults are 256 records and a 10-second overall deadline; allowed limits are
 1..4096 records (16 bytes each) and 1..60000 ms. Repository count is checked before
 entries are read. Whole-record reads use reservation zero and do not reserve,
@@ -171,6 +180,10 @@ SEL 信息在完整 14 字节布局中保留任意版本字节，与参考接受
 `client.sel_clock_time()` 通过单次 `0a/48` 读取当前 SEL 时钟，校验四字节响应后返回
 原始 `UInt32`，可用 `sel_time` 分类。`sel time get` 按参考格式显示进程时区下的绝对时间、
 `S+` 相对时间和 `Unspecified`（`0xffffffff`）。读取失败时退出码非零。
+
+`sel time utc-offset` 单独读取当前配置的 UTC 偏移，显示加到 UTC 的带符号分钟数或
+`unspecified`；零表示确实配置了零偏移。不支持或回包无效时报告错误，不据此推断任何
+历史条目的偏移或时区，不改变既有时间显示。
 
 默认最多 256 条、整体 10 秒；范围为 1..4096 条（每条 16 字节）与 1..60000 毫秒。
 读取前先检查记录数。完整记录使用零预留 ID，不执行预留、清除、删除、添加、修复或改时间。

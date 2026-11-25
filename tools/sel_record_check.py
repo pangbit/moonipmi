@@ -1,14 +1,16 @@
-"""Exercise the single read-only SEL entry CLI with no BMC transport."""
+"""Exercise one SEL entry or the clock's current offset with no BMC transport."""
 
 import importlib.util
 import json
 import os
 from pathlib import Path
+import struct
 import subprocess
 import tempfile
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples/power_supply_replacement"
 COMMANDS = ("sel get 33", "sel get 0x21")
+CLOCK_OFFSET = "sel time utc-offset"
 
 
 def main():
@@ -36,14 +38,38 @@ def main():
         "long": (0, raw + b"\x00"),
     }
 
-    def exchanges(_fixture, snapshot, _command):
-        code, body = variants[snapshot["state"]]
+    offsets = {
+        "offset-negative": (0, struct.pack("<h", -480), "-480"),
+        "offset-positive": (0, struct.pack("<h", 330), "330"),
+        "offset-minimum": (0, struct.pack("<h", -1440), "-1440"),
+        "offset-maximum": (0, struct.pack("<h", 1440), "1440"),
+        "offset-zero": (0, b"\x00\x00", "0"),
+        "offset-unspecified": (0, b"\xff\x07", "unspecified"),
+    }
+    offset_errors = {
+        "offset-below-minimum": (0, struct.pack("<h", -1441),
+                                 "SEL time UTC offset is outside -1440..1440 minutes"),
+        "offset-above-maximum": (0, struct.pack("<h", 1441),
+                                 "SEL time UTC offset is outside -1440..1440 minutes"),
+        "offset-short": (0, b"\x01", "Get SEL Time UTC Offset payload must contain 2 bytes"),
+        "offset-long": (0, b"\x01\x00\x00", "Get SEL Time UTC Offset payload must contain 2 bytes"),
+        "offset-unavailable": (0xc1, b"", "Get SEL Time UTC Offset failed (completion code 193)"),
+    }
+    all_offsets = offsets | offset_errors
+
+    def exchanges(_fixture, snapshot, command):
+        state = snapshot["state"]
+        if command == CLOCK_OFFSET:
+            code, data, _message = all_offsets.get(state, offsets["offset-zero"])
+            yield 10, 0x5c, b"", code, data
+            return
+        code, body = variants.get(state, variants["normal"])
         # The deliberately unrelated next record ID is not followed.
         yield 10, 0x43, b"\0\0\x21\0\0\xff", code, b"\x02\x00" + body if not code else body
 
-    replay.COMMANDS = COMMANDS
+    replay.COMMANDS = (*COMMANDS, CLOCK_OFFSET)
     replay.exchanges = exchanges
-    fixture = {"snapshots": {name: {"state": name} for name in variants}}
+    fixture = {"snapshots": {name: {"state": name} for name in variants | all_offsets}}
     with tempfile.TemporaryDirectory(prefix="moonipmi-one-sel-") as tmp:
         executable = replay.build_replay(Path(tmp), fixture)
 
@@ -99,7 +125,15 @@ def main():
         for command in ("sel get 0", "sel get 0xffff", "sel get -1", "sel get 65536"):
             bad = run(command)
             check(bad.returncode == 1 and not bad.stdout and "numeric argument out of supported range" in bad.stderr, bad)
+        for state, (_code, _data, want) in offsets.items():
+            result = run(CLOCK_OFFSET, state)
+            check((result.returncode, result.stderr, result.stdout) ==
+                  (0, "", f"SEL clock UTC offset (minutes): {want}\n"), result)
+        for state, (_code, _data, message) in offset_errors.items():
+            result = run(CLOCK_OFFSET, state)
+            check(result.returncode == 1 and not result.stdout and message in result.stderr, result)
     print("Passed 15 in-memory native single-SEL cases; exactly one read and no asset lookup.")
+    print("Passed 11 in-memory native SEL UTC-offset cases; no clock fallback or writes.")
 
 
 if __name__ == "__main__":
