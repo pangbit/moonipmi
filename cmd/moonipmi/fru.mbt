@@ -51,6 +51,7 @@ fn fru_field_line(
 ) -> Unit raise {
   let text = match field.text {
     Some(text) => text
+    None if field.raw.is_empty() => return
     None if field.encoding == 0 =>
       [ for byte in field.raw => byte.to_hex() ].join("")
     None => raise CliError("unsupported FRU field encoding")

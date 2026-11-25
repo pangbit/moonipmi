@@ -205,7 +205,9 @@ need to continue through a list.
 `fru print/list <id>` requires an explicit local FRU ID and never performs SDR
 locator discovery or bridging. It prints BCD Plus and ASCII fields as text and
 type-0 binary fields as lowercase hex. This applies to the named and nonempty
-Extra fields in validated Chassis, Board and Product areas. The CLI also prints
+Extra fields in validated Chassis, Board and Product areas. A zero-length field
+produces no line regardless of the area's language. Other fields and subsequent
+local locators still appear. The CLI also prints
 the standard chassis type and reference manufacturing time. Byte and word access use the existing bounded
 whole-inventory reader. Unsupported encodings and malformed areas fail before
 stdout. FRU files, internal-use/multirecord semantics and all writes remain absent.
@@ -239,7 +241,8 @@ FRU 区域信息命令返回非零完成码时，在对应标题下显示参考�
 如果该条目是 ID 0 的定位记录，则按成功处理。仓库、传输或库存数据错误会终止整次操作，报告错误且不输出部分清单。
 
 `fru print/list <id>` 必须显式指定本地 FRU ID，不执行 SDR Locator 发现或桥接。
-已校验的 Chassis/Board/Product 区域中，BCD Plus、可打印 ASCII 和压缩 6 位 ASCII 显示为文本，
+已校验的 Chassis/Board/Product 区域省略零长度字段，不因区域语言中断其余字段或后续定位记录。
+BCD Plus、可打印 ASCII 和压缩 6 位 ASCII 显示为文本，
 type-0 二进制字段显示为小写十六进制。输出包括非空 Extra 字段、标准机箱类型和参考制造时间。
 byte/word 访问沿用有界整仓读取；不支持的编码和畸形区域在 stdout 前失败。不支持 FRU 文件、
 内部区/多记录语义或任何写入。

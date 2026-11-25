@@ -7,6 +7,7 @@ fn asset_test_locator(
   channel~ : Byte = 0,
   kind~ : Byte = 0x10,
   modifier~ : Byte = 0,
+  instance~ : Byte = 1,
 ) -> @ipmi.SdrRecord raise {
   let data : Array[Byte] = [
     1,
@@ -22,7 +23,7 @@ fn asset_test_locator(
     kind,
     modifier,
     10,
-    1,
+    instance,
     0,
     (0xc0 + name.length()).to_byte(),
   ]
@@ -117,4 +118,63 @@ async test "FRU print retains locator names and continues after an absent local 
     assert_eq(exit, status)
     assert_eq(calls, order)
   }
+}
+
+///|
+async test "FRU inventory keeps both local assets when a language-dependent field is empty" {
+  let header = b"\x01\x00\x00\x00\x01\x00\x00\xfe"
+  let first = @ipmi.decode_fru_inventory(
+    header +
+    b"\x01\x05\x00\xc5LabCo\xc8Supply A\xc0\xc0\xc7SN-A010\xc7AT-A010\xc0\xc1\x00\xfb",
+  )
+  // Language code 1, packed manufacturer/name/serial, and empty type-3 fields.
+  let second = @ipmi.decode_fru_inventory(
+    header +
+    b"\x01\x04\x01\x83\x6c\x28\xce\x86\x73\x0d\xc3\x6c\x0e\x88\xc0\xc0\x86\xb3\xdb\x88\x10\x14\x45\xc0\xc0\xc1\x00\x00\x00\x00\x00\x84",
+  )
+  let records = [
+    asset_test_locator(10, b"Power Bay A"),
+    asset_test_locator(11, b"Power Bay B", instance=2),
+    asset_test_locator(10, b"Bay A Alias"),
+  ]
+  let ids = []
+  let (output, status) = fru_asset_inventory(builtin=false, () => records, id => {
+    ids.push(id.to_int())
+    match id {
+      10 => Ok(first)
+      11 => Ok(second)
+      _ => fail("unexpected FRU ID")
+    }
+  })
+  let first_fields = " Product Manufacturer  : LabCo\n Product Name          : Supply A\n" +
+    " Product Serial        : SN-A010\n Product Asset Tag     : AT-A010\n\n"
+  let second_fields = " Product Manufacturer  : LABS\n Product Name          : SUPPLY B\n" +
+    " Product Serial        : SN-B0011\n\n"
+  assert_eq(status, 0)
+  assert_eq(ids, [10, 11, 10])
+  assert_eq(
+    @utf8.decode(output),
+    "FRU Device Description : Builtin FRU Device (ID 0)\n" +
+    "FRU Device Description : Power Bay A (ID 10)\n" +
+    first_fields +
+    "FRU Device Description : Power Bay B (ID 11)\n" +
+    second_fields +
+    "FRU Device Description : Bay A Alias (ID 10)\n" +
+    first_fields,
+  )
+}
+
+///|
+test "FRU inventory reports nonempty unsupported language-dependent text" {
+  let inventory = @ipmi.decode_fru_inventory(
+    b"\x01\x00\x00\x00\x01\x00\x00\xfe\x01\x02\x01\xc4A\x00B\x00\xc0\xc0\xc0\xc0\xc0\xc0\xc1\x74",
+  )
+  let error = try {
+    ignore(fru_print_text(inventory))
+    None
+  } catch {
+    CliError(message) => Some(message)
+    other => raise other
+  }
+  assert_eq(error, Some("unsupported FRU field encoding"))
 }
