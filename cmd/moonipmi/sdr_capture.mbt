@@ -12,6 +12,38 @@ fn sdr_capture_name(record : @ipmi.SdrRecord) -> String? {
 }
 
 ///|
+fn sdr_stored_entity(entity_id : Byte, instance : Byte) -> String {
+  let suffix = if (instance & 0x80) != 0 { " (logical)" } else { "" }
+  "\{entity_id.to_int()}.\{instance.to_int() & 0x7f}\{suffix}"
+}
+
+///|
+fn sdr_association_lines(
+  association : @ipmi.SdrEntityAssociation,
+) -> Array[String] {
+  let container = sdr_stored_entity(
+    association.container_id,
+    association.container_instance,
+  )
+  let lines = [
+    "SDR Group Container : \{container}\n",
+    "Record Link Flag    : \{association.linked}\n",
+    "Presence Policy Flag: \{association.presence_sensor_required}\n",
+  ]
+  for item in association.members {
+    let first = sdr_stored_entity(item.entity_id, item.first_instance)
+    match item.last_instance {
+      None => lines.push("Stored Member      : \{first}\n")
+      Some(last) => {
+        let end = sdr_stored_entity(item.entity_id, last)
+        lines.push("Stored Range       : \{first} .. \{end}\n")
+      }
+    }
+  }
+  lines
+}
+
+///|
 fn sdr_capture_bytes(records : Array[@ipmi.SdrRecord], csv : Bool) -> Bytes {
   let output : Array[String] = []
   for i, record in records {
@@ -41,6 +73,10 @@ fn sdr_capture_bytes(records : Array[@ipmi.SdrRecord], csv : Bool) -> Bytes {
         if locator.local_standard_id() is Some(id) {
           output.push("Local FRU ID     : 0x\{id.to_hex()}\n")
         }
+      }
+      let association = record.system_entity_association() catch { _ => None }
+      if association is Some(association) {
+        output.append(sdr_association_lines(association))
       }
     }
   }

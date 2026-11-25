@@ -114,6 +114,29 @@ def main():
                  for r in (template, *probes)],
                 "raw CSV no longer preserves invalid/routed locator bytes")
 
+        def framed_sdr(record_id, kind, body):
+            return record_id.to_bytes(2, "little") + bytes([0x51, kind, len(body)]) + body
+
+        groups = (
+            framed_sdr(20, 0x08, bytes.fromhex("2581600a01081a00000000")),
+            framed_sdr(21, 0x08, bytes.fromhex("1301800a070a081d001d00")),
+            framed_sdr(22, 0x08, bytes.fromhex("2501800a010b0200000000")),
+            framed_sdr(23, 0x09, bytes.fromhex("2501800a010a0200000000")),
+        )
+        group_file = base / "entity groups.bin"
+        group_file.write_bytes(b"".join(groups))
+        view = run("sdr", "readraw", group_file)
+        require(required_rows(view, "SDR Group Container") == ["37.1 (logical)", "19.1"] and
+                required_rows(view, "Stored Member") == ["10.1", "8.26"] and
+                required_rows(view, "Stored Range") == ["10.7 .. 10.8", "29.0 .. 29.0"] and
+                required_rows(view, "Record Link Flag") == ["true", "false"] and
+                required_rows(view, "Presence Policy Flag") == ["true", "false"],
+                "system group viewer inferred an invalid/device-relative group or lost a recorded flag")
+        raw_groups = run("-c", "sdr", "readraw", group_file)
+        require(raw_groups.splitlines() ==
+                [f"0x{int.from_bytes(r[:2], 'little'):04x},0x{r[3]:02x},{r[5:].hex()}" for r in groups],
+                "group annotations altered raw CSV")
+
         before_log = base / "before log.bin"
         after_log = base / "after log.bin"
         a = bytes.fromhex(sel_snapshots["original"][0])
@@ -190,6 +213,7 @@ def main():
     print("PASS: seven saved FRU identity comparison cases; no inferred location or replacement.")
     print("PASS: five saved FRU locator cases; raw CSV and conservative local ID labels.")
     print("PASS: five saved SEL capture comparison cases; no inferred event or asset identity.")
+    print("PASS: four saved SDR association records; only system-relative metadata was interpreted.")
 
 
 if __name__ == "__main__":
