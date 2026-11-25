@@ -461,6 +461,25 @@ fn sel_power_supply_description(offset : Int32) -> String? {
 }
 
 ///|
+fn memory_state_description(offset : Int32) -> String? {
+  // IPMI v2.0 rev. 1.1 Sensor Type Codes, type 0x0C.
+  match offset {
+    0 => Some("Correctable memory error (ECC or other)")
+    1 => Some("Uncorrectable memory error (ECC or other)")
+    2 => Some("Memory parity error")
+    3 => Some("Memory scrub failed (stuck bit)")
+    4 => Some("Memory device disabled")
+    5 => Some("Correctable memory error logging limit reached")
+    6 => Some("Memory presence detected")
+    7 => Some("Memory configuration error")
+    8 => Some("Spare memory")
+    9 => Some("Memory automatically throttled")
+    10 => Some("Memory critical overtemperature")
+    _ => None
+  }
+}
+
+///|
 /// Describe standard generic discrete states and selected sensor-specific events.
 /// Direction and any optional Event Data 2/3 are separate from the base state.
 pub fn SelEvent::discrete_description(self : SelEvent) -> String? {
@@ -476,6 +495,9 @@ pub fn SelEvent::discrete_description(self : SelEvent) -> String? {
   }
   if self.sensor_type == 0x08 {
     return sel_power_supply_description(offset)
+  }
+  if self.sensor_type == 0x0c {
+    return memory_state_description(offset)
   }
   guard self.sensor_type == 5 else { return None }
   let names = [

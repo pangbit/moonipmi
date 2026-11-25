@@ -81,12 +81,16 @@ fn sensor_event_labels(
               name
             },
           )
-        // A partial Processor or Drive Slot label can hide an asserted state.
+        // A partial Processor, Memory or Drive Slot label can hide an asserted state.
         None if preserve_unknown ||
           (
             sensor.record_type == 2 &&
             sensor.event_type == 0x6f &&
-            (sensor.sensor_type == 0x07 || sensor.sensor_type == 0x0d)
+            (
+              sensor.sensor_type == 0x07 ||
+              sensor.sensor_type == 0x0c ||
+              sensor.sensor_type == 0x0d
+            )
           ) => return ["0x" + sensor_hex(mask, 1)]
         None => ()
       }

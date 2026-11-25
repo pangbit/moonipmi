@@ -240,6 +240,15 @@ formatting are unchanged.
 `sel readraw` 的离线文本仅解封装标准 OEM 外层：`C0h–DFh` 显示记录的原始时间和厂商字段；
 `E0h–FFh` 不含这些字段，不将载荷误读为时间，也不查询控制器补厂商。CSV 和实时输出不变。
 
+Revision-4 Memory sensor-specific events (`0x0C/0x6F`) share the same
+standard 0–10 labels as Memory SDR states, including correctable/uncorrectable
+errors, parity, scrub failure and throttling. Unknown offsets and all
+additional bytes remain raw; the standard category does not identify an ECC
+algorithm, a physical DIMM or current health.
+
+标准 revision-4 内存事件与 SDR 共用 0–10 的离散类别，如可纠正/不可纠正错误、奇偶校验、巡检
+失败与节流。保留额外字节和未知 offset，不据此认定具体 DIMM、ECC 算法或当前健康。
+
 默认最多 256 条、整体 10 秒；范围为 1..4096 条（每条 16 字节）与 1..60000 毫秒。
 读取前先检查记录数。完整记录使用零预留 ID，不执行预留、清除、删除、添加、修复或改时间。
 空仓库返回空数组。检查记录身份、重复 ID、长度、数量，以及结束时的信息计数/添加/删除时间。

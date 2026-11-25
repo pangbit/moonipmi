@@ -125,6 +125,18 @@ def main():
         unknown = run(make("not-oem.bin", unknown_type))
         check((unknown.returncode, unknown.stderr) == (0, "") and
               unknown_type.hex() in unknown.stdout and "OEM " not in unknown.stdout, unknown)
+        memory_error = raw[:10] + b"\x0c\x36\x6f\xc0\x12\x34"
+        memory_temp = raw[:10] + b"\x0c\x36\xef\xca\xff\x00"
+        memory_reserved = raw[:10] + b"\x0c\x36\x6f\xcb\x12\x34"
+        memory_result = run(make("memory-state.bin", memory_error + memory_temp + memory_reserved))
+        check((memory_result.returncode, memory_result.stderr) == (0, "") and
+              [line for line in memory_result.stdout.splitlines() if line.startswith("Description")] ==
+              ["Description      : Correctable memory error (ECC or other)",
+               "Description      : Memory critical overtemperature"] and
+              "Event Direction  : Deasserted" in memory_result.stdout and
+              "Event Data       : c01234" in memory_result.stdout and
+              memory_reserved.hex() in memory_result.stdout and
+              "DIMM" not in memory_result.stdout, memory_result)
         empty = run(make("empty.bin", b""))
         check((empty.returncode, empty.stdout, empty.stderr) == (0, "", "SEL capture is empty\n"), empty)
         limit = run(make("maximum.bin", raw * 4096), "-c")
@@ -146,7 +158,7 @@ def main():
             result = run(path, *options)
             check(result.returncode == 1 and not result.stdout and expected in result.stderr, result)
         assert capture.read_bytes() == raw + opaque
-    print("Passed 21 native SEL file cases; no credentials, BMC connection, or file modification.")
+    print("Passed 22 native SEL file cases; no credentials, BMC connection, or file modification.")
 
 
 if __name__ == "__main__":
