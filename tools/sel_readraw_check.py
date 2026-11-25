@@ -198,13 +198,18 @@ def main():
         boot_records = [raw[:10] + body for body in (
             b"\x1d\x36\x6f\xf7\x14\x05", b"\x1e\x36\xef\xc4\x28\x91",
             b"\x1f\x36\x6f\xc8\x28\x91", b"\x1d\x36\x6f\xf8\x14\x05",
+            b"\x20\x36\x6f\x02\x28\x91", b"\x20\x36\xef\x03\x28\x91",
+            b"\x20\x36\x6f\x05\x28\x91", b"\x20\x36\x6f\x06\x28\x91",
         )]
         boot = run(make("boot-lifecycle.bin", b"".join(boot_records)))
         check((boot.returncode, boot.stderr) == (0, "") and
               [line for line in boot.stdout.splitlines() if line.startswith("Description")] ==
               ["Description      : System restart reported",
                "Description      : Boot-source selection timed out",
-               "Description      : Base OS or hypervisor installation completed"] and
+               "Description      : Base OS or hypervisor installation completed",
+               "Description      : Graceful OS stop; system stayed powered",
+               "Description      : Graceful shutdown by the OS",
+               "Description      : Local agent did not complete the graceful shutdown request"] and
               "Event Data       : f71405" in boot.stdout and
               all(row.hex() in boot.stdout for row in boot_records) and "Restart Cause" not in boot.stdout,
               boot)

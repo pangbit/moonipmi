@@ -1,6 +1,6 @@
 ///|
-/// Standard boot and base OS installation categories. Auxiliary boot
-/// source or restart data is not inferred from the category.
+/// Standard boot, base OS installation and OS stop categories. No present
+/// condition or auxiliary boot source or restart data is inferred.
 fn boot_event_description(sensor_type : Int32, offset : Int32) -> String? {
   let labels = match sensor_type {
     0x1d => [
@@ -32,6 +32,14 @@ fn boot_event_description(sensor_type : Int32, offset : Int32) -> String? {
       "Base OS or hypervisor installation completed",
       "Base OS or hypervisor installation abandoned",
       "Base OS or hypervisor installation failed",
+    ]
+    0x20 => [
+      "Critical OS stop during startup",
+      "Critical OS stop during runtime",
+      "Graceful OS stop; system stayed powered",
+      "Graceful shutdown by the OS",
+      "Soft shutdown initiated by platform event filtering",
+      "Local agent did not complete the graceful shutdown request",
     ]
     _ => return None
   }

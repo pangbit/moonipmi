@@ -93,7 +93,7 @@ fn sensor_event_labels(
               sensor.sensor_type == 0x0d ||
               sensor.sensor_type == 0x0f ||
               sensor.sensor_type == 0x10 ||
-              (sensor.sensor_type >= 0x1d && sensor.sensor_type <= 0x1f) ||
+              (sensor.sensor_type >= 0x1d && sensor.sensor_type <= 0x20) ||
               sensor.sensor_type == 0x23
             )
           ) => return ["0x" + sensor_hex(mask, 1)]

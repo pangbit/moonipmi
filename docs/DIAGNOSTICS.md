@@ -302,13 +302,17 @@ differ. This decoder never modifies the log.
 Event Data 3，不补猜数值、不表示当前容量或两个快照差异的原因，也不修改日志。
 
 Boot/restart initiation, boot errors and base OS or hypervisor installation
-status (`0x1D–0x1F/0x6F`) use separate standard offset tables. Only the
-reported category is decoded. Auxiliary restart bytes remain raw, and a
-stored boot event does not verify the current boot source, restart cause,
-or installation of a guest virtual machine.
+status (`0x1D–0x1F/0x6F`) and OS stop or shutdown (`0x20/0x6F`) use separate
+standard offset tables. Only the reported category is decoded. Auxiliary
+restart bytes remain raw, and a stored boot event does not verify the
+current boot source, restart cause,
+or installation of a guest virtual machine. An OS stop with power maintained,
+a graceful OS power-down and a local agent that did not complete a request
+remain distinct historical labels. None reports the current power state.
 
 启动/重启开始、引导错误、宿主 OS 或虚拟化管理程序安装的类别表独立，只解释已记录类别。
 附加重启字节保留原样，不能据此确认当前启动介质、当前重启原因或虚拟机来宾安装。
+主机仍通电的 OS 停止、OS 正常关机以及本地代理未完成关机请求是不同的历史记录，不表示当前电源状态。
 
 Watchdog 2 (`0x23/0x6F`) decodes recorded expiry, action and interrupt
 categories. A standard, explicitly tagged Event Data 2 field supplies

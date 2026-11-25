@@ -44,6 +44,8 @@ def main():
     log_record = named_compact(0x21, 0x10, log_name)
     boot_name = b"Boot Status"
     boot_record = named_compact(7, 0x1d, boot_name)
+    os_stop_name = b"OS Stop"
+    os_stop_record = named_compact(7, 0x20, os_stop_name)
     watchdog_name = b"Watchdog Status"
     watchdog_record = named_compact(7, 0x23, watchdog_name)
     leading_metadata = [bytes.fromhex(row) for row in fixtures["named-metadata-first"]["sdr_records"]]
@@ -96,6 +98,8 @@ def main():
         "compact-event-log": ([log_record], (0, b"\x00\xc0\x04"), None, log_name.decode()),
         "compact-boot-status": ([boot_record], (0, b"\x00\xc0\x08"), None, boot_name.decode()),
         "compact-boot-status-reserved": ([boot_record], (0, b"\x00\xc0\x08\x01"), None, boot_name.decode()),
+        "compact-os-stop": ([os_stop_record], (0, b"\x00\xc0\x0c"), None, os_stop_name.decode()),
+        "compact-os-stop-reserved": ([os_stop_record], (0, b"\x00\xc0\x44"), None, os_stop_name.decode()),
         "compact-watchdog": ([watchdog_record], (0, b"\x00\xc0\x02\x01"), None, watchdog_name.decode()),
     }
 
@@ -196,13 +200,15 @@ def main():
             ("compact-event-log", ("[Event log reset or cleared]",)),
             ("compact-boot-status", ("[User requested network boot (PXE)]",)),
             ("compact-boot-status-reserved", ("[0x108]",)),
+            ("compact-os-stop", ("[Graceful OS stop; system stayed powered]", "[Graceful shutdown by the OS]")),
+            ("compact-os-stop-reserved", ("[0x44]",)),
             ("compact-watchdog", ("[Watchdog hard reset reported]", "[Watchdog timer interrupt reported]")),
         ):
             result = run(state)
             labels = tuple(line.strip() for line in result.stdout.splitlines() if line.strip().startswith("["))
             if (result.returncode, result.stderr, labels) != (0, "", expected) or "Entity Presence:" in result.stdout:
                 raise SystemExit(str(result))
-    print("Passed 36 in-memory native sensor get cases; no new route or writes.")
+    print("Passed 38 in-memory native sensor get cases; no new route or writes.")
 
 
 if __name__ == "__main__":

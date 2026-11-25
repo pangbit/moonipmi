@@ -529,7 +529,7 @@ pub fn SdrSensor::discrete_state_name(
     log_status_description(offset)
   } else if self.event_type == 0x6f &&
     self.sensor_type >= 0x1d &&
-    self.sensor_type <= 0x1f {
+    self.sensor_type <= 0x20 {
     boot_event_description(self.sensor_type, offset)
   } else if self.event_type == 0x6f && self.sensor_type == 0x23 {
     watchdog2_event_description(offset)
