@@ -58,6 +58,25 @@ def main():
         absent = run(data)
         require((absent.returncode, absent.stderr, absent.stdout) ==
                 (0, "", "FRU image: no formatted chassis, board or product fields\n"), absent)
+        guid = bytes.fromhex("33221100554477668899aabbccddeeff")
+        usable = record(3, b"\x07" + guid, False)
+        guid_image = image(usable, record(3, b"\x01https://not-a-target.invalid", False),
+                           record(3, b"\x07" + bytes(16), False),
+                           record(3, b"\x07" + b"\xff" * 16, False),
+                           record(3, b"\x05NOT AN ASSET LABEL", False),
+                           record(3, b"\x07" + guid, True))
+        guid_path = make("system guid.bin", guid_image)
+        guid_out = run(guid_path, "system-guid")
+        require((guid_out.returncode, guid_out.stderr) == (0, "") and
+                guid_out.stdout.splitlines() ==
+                ["FRU image: SMBIOS System Unique ID declarations (not asset identity)",
+                 f"  1: declared value (raw {guid.hex()})",
+                 f"  2: not present placeholder (raw {'00' * 16})",
+                 f"  3: unset placeholder (raw {'ff' * 16})",
+                 f"  4: declared value (raw {guid.hex()})"], guid_out)
+        no_guid = run(old_path, "system-guid")
+        require((no_guid.returncode, no_guid.stderr, no_guid.stdout) ==
+                (0, "", "FRU image: no SMBIOS System Unique ID records\n"), no_guid)
         for path, views, options, error in (
             (make("short.bin", original[:7]), (), (), "truncated FRU common header"),
             (make("checksum.bin", original[:7] + bytes([original[7] ^ 1]) + original[8:]),
@@ -66,11 +85,18 @@ def main():
             (tmp, (), (), "FRU image must be a regular file"),
             (data, ("power",), ("-E",), "fru decode accepts no BMC or CSV options"),
             (data, ("typo",), (), "expected fru decode"),
+            (make("guid-short.bin", image(usable, record(3, b"\x07" + guid[:-1], True))),
+             ("system-guid",), (), "FRU System Unique ID must contain exactly 16 bytes"),
+            (make("guid-long.bin", image(record(3, b"\x07" + guid + b"\x00", True))),
+             ("system-guid",), (), "FRU System Unique ID must contain exactly 16 bytes"),
+            (make("missing-subtype.bin", image(record(3, b"", True))),
+             ("system-guid",), (), "missing FRU Management Access subrecord type"),
         ):
             got = run(path, *views, options=options)
             require(got.returncode == 1 and not got.stdout and error in got.stderr, got)
         assert old_path.read_bytes() == original and new_path.read_bytes() == replacement and data.read_bytes() == ratings
-    print("Passed 11 native FRU file cases; no credentials, device, or input file modifications.")
+        assert guid_path.read_bytes() == guid_image
+    print("Passed 16 native FRU file cases; no credentials, device, or input file modifications.")
 
 
 if __name__ == "__main__":

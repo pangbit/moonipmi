@@ -837,12 +837,17 @@ test "CLI parses local FRU images without BMC options" {
     is ReadFruImage(_, RailVoltage) else {
     fail("expected local FRU rail voltage fields")
   }
+  guard invocation(["fru", "decode", "image.bin", "system-guid"])
+    is ReadFruImage(_, SystemGuid) else {
+    fail("expected stored FRU System Unique ID metadata")
+  }
   for
     args in [
       ["fru", "decode"],
       ["fru", "decode", "x", "unknown"],
       ["-c", "fru", "decode", "x"],
       ["-Hfixture.invalid", "fru", "decode", "x"],
+      ["-Hfixture.invalid", "fru", "decode", "x", "system-guid"],
     ] {
     let result = Ok(invocation(args)) catch { error => Err(error) }
     guard result is Err(_) else {

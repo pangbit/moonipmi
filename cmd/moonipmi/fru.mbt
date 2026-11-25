@@ -294,6 +294,7 @@ async fn run_fru_decode(path : String, view : FruImageView) -> Unit {
     PowerInput => fru_power_input_text(inventory.power_input_specs())
     DcRails => fru_rail_text("FRU image", inventory.power_rails())
     RailVoltage => fru_rail_voltage_text(inventory.rail_voltage_specs())
+    SystemGuid => fru_system_guid_text(inventory.recorded_system_guids())
   }
   @stdio.stdout.write(output)
 }

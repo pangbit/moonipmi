@@ -163,6 +163,20 @@ fn main raise {
 }
 ```
 
+### Recorded system GUID / 已记录的系统 GUID
+
+`fru decode <file> system-guid` reads only explicit System Unique ID fields
+in a saved image (FRU §18.4, type `0x03`, subrecord `0x07`). These are raw
+16-byte SMBIOS GUID copies. All-zero and all-`FF` are distinct absent and
+unset placeholders; byte order is not normalized. Duplicates remain in file
+order. The view does not interpret URLs or addresses, query any system,
+replace Product Area serial/asset tags or equate a system GUID with a
+management controller GUID. SDK: `FruInventory::recorded_system_guids()`.
+
+`fru decode <file> system-guid` 只查看明确记录的 SMBIOS GUID 原始 16 字节，不交换字节序。
+区分全零未提供和全 FF 未设置，保留重复记录与顺序。不会解释或访问地址，也不替换产品序列号、资产标签，
+或将系统 GUID 当成管理控制器的标识。
+
 ### FRU area metadata / FRU 区信息
 
 `fru info <id>` sends a single Get FRU Inventory Area Info request (`0A/10`,

@@ -619,6 +619,7 @@ pub fn FruInventory::power_rails(Self) -> Array[FruPowerRail] raise ProtocolErro
 pub fn FruInventory::power_supplies(Self) -> Array[FruPowerSupply] raise ProtocolError
 pub fn FruInventory::product_identity(Self) -> FruProductIdentity
 pub fn FruInventory::rail_voltage_specs(Self) -> Array[FruRailVoltageSpec] raise ProtocolError
+pub fn FruInventory::recorded_system_guids(Self) -> Array[FruSystemGuid] raise ProtocolError
 pub fn FruInventory::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
@@ -700,6 +701,25 @@ pub struct FruRailVoltageSpec {
 pub fn FruRailVoltageSpec::equal(Self, Self) -> Bool
 pub fn FruRailVoltageSpec::not_equal(Self, Self) -> Bool
 pub fn FruRailVoltageSpec::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct FruSystemGuid {
+  raw : Bytes
+}
+pub fn FruSystemGuid::equal(Self, Self) -> Bool
+pub fn FruSystemGuid::not_equal(Self, Self) -> Bool
+pub fn FruSystemGuid::status(Self) -> FruSystemGuidStatus
+pub fn FruSystemGuid::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum FruSystemGuidStatus {
+  FruGuidDeclared
+  FruGuidNotPresent
+  FruGuidUnset
+}
+pub fn FruSystemGuidStatus::equal(Self, Self) -> Bool
+pub fn FruSystemGuidStatus::not_equal(Self, Self) -> Bool
+pub fn FruSystemGuidStatus::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct GlobalEnables {
