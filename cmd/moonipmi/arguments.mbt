@@ -71,6 +71,7 @@ enum ReadCommand {
   SdrAllocation
   SdrTimeGet
   SdrDeviceInfo(@ipmi.DeviceSdrCount)
+  SdrDeviceRecord(Int32)
   SdrType(String?)
   SdrEntity(SdrEntitySelector)
   SdrGet(String)
@@ -457,6 +458,12 @@ fn invocation(args : Array[String]) -> Invocation raise {
       ["records"] => SdrDeviceInfo(DeviceRecords)
       _ => raise CliError("sdr device-info accepts only sensors or records")
     }
+  } else if command.length() == 3 &&
+    command[0] == "sdr" &&
+    command[1] == "device-record" {
+    SdrDeviceRecord(
+      if command[2] == "first" { 0 } else { number(command[2], 1, 65534) },
+    )
   } else if command.length() >= 2 &&
     command[0] == "sensor" &&
     command[1] == "reading" {
@@ -604,6 +611,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | SdrAllocation
     | SdrTimeGet
     | SdrDeviceInfo(_)
+    | SdrDeviceRecord(_)
     | SdrType(_)
     | SdrEntity(_)
     | SdrGet(_)

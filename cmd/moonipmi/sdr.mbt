@@ -423,6 +423,23 @@ async fn run_device_sdr_info(
 }
 
 ///|
+async fn run_device_sdr_record(client : @ipmi.Client, id : Int32) -> Unit {
+  let entry = client.device_sdr_record(id)
+  let record = entry.record
+  let next = match entry.next_record_id {
+    Some(next) => "0x" + sensor_hex(next, 4)
+    None => "none"
+  }
+  let body = record.data.to_array().map(b => b.to_hex()).join("")
+  @stdio.stdout.write(
+    "Device SDR record ID: 0x\{sensor_hex(record.record_id, 4)}\n" +
+    "Next record ID: \{next}\n" +
+    "Record type: 0x\{sensor_hex(record.record_type, 2)}\n" +
+    "Record body (hex): \{body}\n",
+  )
+}
+
+///|
 async fn run_sdr_list(
   client : @ipmi.Client,
   filter : SdrFilter,

@@ -537,6 +537,21 @@ test "CLI parses Device SDR count scopes without accepting target LUNs" {
 }
 
 ///|
+test "CLI parses a single Device SDR record selector without routing" {
+  let prefix = ["-E", "-Hfixture.invalid", "-Ufixture", "sdr", "device-record"]
+  guard invocation(prefix + ["first"]) is Read(_, SdrDeviceRecord(0)) else {
+    fail("expected explicit first record")
+  }
+  guard invocation(prefix + ["0x1234"]) is Read(_, SdrDeviceRecord(0x1234)) else {
+    fail("expected a concrete record ID")
+  }
+  for args in [[], ["0"], ["0xffff"], ["65536"], ["first", "2"], ["all"]] {
+    let result = Ok(invocation(prefix + args)) catch { error => Err(error) }
+    guard result is Err(_) else { fail("unsupported Device SDR selector accepted") }
+  }
+}
+
+///|
 test "CLI parses local SDR captures without BMC options" {
   guard invocation(["-c", "sdr", "readraw", "some sdr.bin"])
     is ReadSdrCapture(path, csv=true) else {

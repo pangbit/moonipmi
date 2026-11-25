@@ -184,6 +184,46 @@ pub async fn Client::device_sdr_info(
 }
 
 ///|
+/// One complete Device SDR. The next ID is information only, not a traversal.
+#derive(Eq, @debug.Debug)
+pub struct DeviceSdrRecord {
+  record : SdrRecord
+  next_record_id : Int32?
+}
+
+///|
+pub extend DeviceSdrRecord with Eq::{equal, not_equal}
+
+///|
+pub extend DeviceSdrRecord with @debug.Debug::{to_repr}
+
+///|
+fn check_device_sdr_id(id : Int32) -> Unit raise ProtocolError {
+  guard id >= 0 && id < 0xffff else {
+    raise invalid("expected Device SDR record ID in 0..65534 (0 selects first)")
+  }
+}
+
+///|
+pub fn Response::device_sdr_record(
+  self : Response,
+  requested_id : Int32,
+) -> DeviceSdrRecord raise ProtocolError {
+  check_device_sdr_id(requested_id)
+  let data = command_data(self, "Get Device SDR")
+  guard data.length() >= 2 else {
+    raise invalid("Get Device SDR payload is missing the next-record ID")
+  }
+  let next = u16(data, 0)
+  let record = decode_sdr_record(slice(data, 2, data.length()))
+  guard record.record_id != 0xffff &&
+    (requested_id == 0 || requested_id == record.record_id) else {
+    raise invalid("Device SDR record identity mismatch")
+  }
+  { record, next_record_id: if next == 0xffff { None } else { Some(next) } }
+}
+
+///|
 fn sdr_request(
   reservation : Int32,
   id : Int32,
@@ -198,6 +238,14 @@ fn sdr_request(
     byte(offset),
     byte(count),
   ])
+}
+
+///|
+/// Get exactly one complete Device SDR (§35.3) from the addressed device.
+/// No reservation, partial reads, measurement, discovery, or fallback.
+pub async fn Client::device_sdr_record(self : Client, id : Int32) -> DeviceSdrRecord {
+  check_device_sdr_id(id)
+  self.exchange(0x04, 0x21, sdr_request(0, id, 0, 0xff)).device_sdr_record(id)
 }
 
 ///|

@@ -267,6 +267,20 @@ SDK: `Client::device_sdr_info(scope)`; synthetic CLI:
 的传感器数，`records` 请求设备 SDR 记录总数。列出的 LUN 不再逐个查询；动态传感器
 群的变更标记保留原值，不猜测是计数还是时间。不会发现设备、桥接或读取 Device SDR 记录。
 
+`sdr device-record <first|1..65534>` sends one direct Get Device SDR
+(`04/21`, §35.3) for the chosen entire record, without a reservation. It
+shows the returned ID, next-ID marker, type, and raw record body. A concrete
+selector must match the returned ID. Unsupported whole reads, changed records
+and invalid replies fail without partial output; there is no retry, automatic
+traversal, fragmented read, measurement, or alternative route.
+SDK: `Client::device_sdr_record(id)` (use 0 for first);
+synthetic CLI: `python3 tools/device_sdr_record_check.py`.
+
+`sdr device-record` 只向当前设备读取明确指定的一条完整记录，可用 `first` 选首条。
+显示返回 ID、下一条标记、记录类型和原始记录体，指定 ID 时校验相符。
+不支持整条读取、记录变化或回包无效时不输出半条记录，不重试、不遍历、不分片、
+不预留、不读传感器，也不改用其他路径。
+
 ## Restricted SDR and sensor CLI / 受限 SDR 与传感器 CLI
 
 `cmd/moonipmi` supports `sdr info`, `sdr list [all|full|compact|event]`,
