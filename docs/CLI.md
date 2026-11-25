@@ -112,6 +112,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `sdr decode-legacy-channel <file>` | Decode one saved version-01h/type-14h channel record, not present configuration or a route / 离线解码一条旧通道声明，不确认当前配置或选路 |
 | `host decode-capabilities <kind> <file>` | [Offline host-interface reply decoder](HOST_INTERFACE.md) for SSIF, KCS, SMIC or BT; no driver or network / 离线解码主机接口响应，不打开驱动或网络 |
 | `host decode-spmi <file>` | Inspect a saved revision-5 ACPI SPMI table without accessing described resources / 查看已保存的 ACPI SPMI 表，不访问表内地址或中断资源 |
+| `host decode-smbios-ipmi <file>` | Inspect one saved SMBIOS Type 38 formatted record, not current host resources / 查看一条已保存的 SMBIOS Type 38，不验证当前主机资源 |
 | `host decode-device-id <kind> <request-file> <reply-file>` | Validate saved KCS/SMIC/BT or single-part SSIF Get Device ID framing and display its reported result / 核对已保存的 KCS、SMIC、BT 或单段 SSIF 设备标识帧并显示声明 |
 | `host decode-message-flags <file>` | Offline standard message flag metadata; does not read or clear queues / 离线解码消息标志，不读取或清除队列 |
 | `host decode-event-buffer <file>` | Decode one saved event without inferring an SEL entry from reserved IDs or accessing a queue / 离线解码已存事件，保留占位记录号，不关联仓库或访问队列 |

@@ -41,6 +41,21 @@ methods, opens a device or accesses a reported register. SDK: `decode_host_spmi(
 不声称 ACPI 完整符合性。仅报告启动时声明的接口/中断，并保留 GAS 和 PCI/UID 原字节，不选路、不访问
 固件或 ACPI 方法，也不打开设备或寄存器。操作系统分配后，表中资源可能不再有效。
 
+## Saved SMBIOS Type 38 / 已保存的 SMBIOS Type 38
+
+`moonipmi host decode-smbios-ipmi <file>` expects one Type 38 formatted
+area, optionally followed by the empty double-NUL string section. It does
+not read an SMBIOS table from a host or accept concatenated records.
+[DSP0134 v3.9.0 §7.39](https://www.dmtf.org/sites/default/files/standards/documents/DSP0134_3.9.0.pdf)
+defines the interface, revision, target/storage bytes and optional modifier
+and interrupt fields. This view retains the raw base address and extensions,
+does not reconstruct or use addresses, and does not interpret register or
+interrupt settings for SSIF or unknown interfaces. SDK:
+`decode_host_smbios_ipmi(bytes)`.
+
+该命令只查看一条明确保存的 Type 38 格式区，可有空的双 NUL 字符串尾。区分省略的可选字段与
+实际零字节，保留原始基址和扩展字节；不读固件，不重建或访问地址，也不将声明当成当前资源。
+
 ## Saved host Device ID frames / 已保存的主机设备标识帧
 
 `moonipmi host decode-device-id <kcs|smic|bt|ssif> <request-file> <reply-file>`

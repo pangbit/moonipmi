@@ -25,6 +25,8 @@ def main():
                 action = ("host", "decode-event-buffer")
             elif kind == "spmi":
                 action = ("host", "decode-spmi")
+            elif kind == "smbios":
+                action = ("host", "decode-smbios-ipmi")
             else:
                 action = (*command, kind)
             result = subprocess.run([str(cli), *options, *action, str(fixture)],
@@ -209,11 +211,63 @@ def main():
             result = run_device_id(kind, query, reply, *options)
             if result.returncode != 1 or result.stdout or message not in result.stderr:
                 raise SystemExit(str(result))
+
+        def type38(interface, revision, optional=b"", *, terminator=False, type_=38, length=None):
+            header = struct.pack("<BBHBBBB", type_, 16 + len(optional) if length is None else length,
+                                 0x1234, interface, revision, 0x42, 0xff)
+            return header + bytes.fromhex("011032547698badc") + optional + (b"\x00\x00" if terminator else b"")
+
+        base = type38(1, 0x20)
+        for raw, lines in (
+            (base, (
+                "Handle             : 0x1234", "Interface          : KCS (raw 0x01)", "IPMI Revision      : 2.0 (raw 0x20)",
+                "NV Storage         : none indicated (raw 0xff)", "Base Address Space : I/O",
+                "Modifier (raw)     : not in formatted area",
+            )),
+            (type38(2, 0x15, b"\x89", terminator=True), (
+                "Register Spacing   : 2 byte(s)", "Interrupt Flags    : level, active low",
+                "Interrupt Number   : not specified or not interpreted (raw not in formatted area)",
+            )),
+            (type38(3, 0x21, b"\x4b\x0e\xde\xad", terminator=True), (
+                "Interface          : BT (raw 0x03)", "Register Spacing   : 4 byte(s)",
+                "Interrupt Flags    : level, active high", "Interrupt Number   : 14 (raw 0x0e)",
+                "Extension (raw)    : dead",
+            )),
+            (type38(4, 0x20, b"\x4b\x00"), (
+                "Interface          : SSIF (raw 0x04)", "Base Address Space : not interpreted",
+                "Modifier (raw)     : 0x4b", "Register Spacing   : not interpreted",
+                "Interrupt Number   : not specified or not interpreted (raw 0x00)",
+            )),
+            (type38(0xff, 0xa5, b"\x00\x07"), (
+                "Interface          : unrecognized (raw 0xff)", "IPMI Revision      : unrecognized (raw 0xa5)",
+                "Base Address (raw) : 011032547698badc", "Interrupt Number   : not specified or not interpreted (raw 0x07)",
+            )),
+        ):
+            result = run("smbios", raw)
+            if (result.returncode, result.stderr) != (0, "") or not (
+                set(lines) <= {line.strip() for line in result.stdout.splitlines()} and
+                "not current resources" in result.stdout
+            ):
+                raise SystemExit(str(result))
+        for raw, message, options in (
+            (base[:-1], "SMBIOS IPMI record must contain 16..257 bytes", ()),
+            (type38(1, 0x20, type_=42), "expected SMBIOS IPMI Device Information type 38", ()),
+            (type38(1, 0x20, length=15), "invalid SMBIOS IPMI formatted length", ()),
+            (type38(1, 0x20, length=18), "invalid SMBIOS IPMI formatted length", ()),
+            (base + b"\x00", "unexpected data after the SMBIOS IPMI formatted area", ()),
+            (base + b"\x00\x01", "unexpected data after the SMBIOS IPMI formatted area", ()),
+            (base + b"\x00\x00" + base, "unexpected data after the SMBIOS IPMI formatted area", ()),
+            (base, "host decode-smbios-ipmi accepts no BMC or CSV options", ("-Hfixture.invalid",)),
+        ):
+            result = run("smbios", raw, *options)
+            if result.returncode != 1 or result.stdout or message not in result.stderr:
+                raise SystemExit(str(result))
     print("Passed 10 native host capability file cases; no host interface or network was opened.")
     print("Passed 6 native host message flags file cases; no queue was read or changed.")
     print("Passed 6 native saved host event buffer cases; no log or queue was contacted.")
     print("Passed 12 native saved ACPI SPMI cases; no firmware, host interface, or route was accessed.")
     print("Passed 16 native saved host Device ID frame and block cases; no driver, queue, or device was opened.")
+    print("Passed 13 native saved SMBIOS IPMI cases; no firmware or address was accessed.")
 
 
 if __name__ == "__main__":

@@ -1001,6 +1001,22 @@ test "CLI parses only supported framing for a saved host Device ID exchange" {
 }
 
 ///|
+test "CLI decodes only a specified saved SMBIOS IPMI record" {
+  let command = ["host", "decode-smbios-ipmi"]
+  guard invocation(command + ["stored Type 38.bin"])
+    is ReadHostSmbiosIpmi("stored Type 38.bin") else {
+    fail("expected an explicitly saved Type 38 record")
+  }
+  for args in [
+    command, command + [""], command + ["x", "extra"],
+    ["-E"] + command + ["x"], ["-c"] + command + ["x"],
+  ] {
+    let result = Ok(invocation(args)) catch { error => Err(error) }
+    assert_true(result is Err(_))
+  }
+}
+
+///|
 test "CLI decodes saved SPMI tables without a connection" {
   let command = ["host", "decode-spmi"]
   guard invocation(command + ["saved SPMI.bin"])

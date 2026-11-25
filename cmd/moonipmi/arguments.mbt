@@ -27,6 +27,7 @@ enum Invocation {
   CompareFruIdentity(String, String)
   ReadHostCapabilities(@ipmi.HostInterfaceKind, String)
   ReadHostSpmi(String)
+  ReadHostSmbiosIpmi(String)
   ReadHostDeviceId(@ipmi.HostInterfaceKind, String, String)
   ReadHostMessageFlags(String)
   ReadHostEventBuffer(String)
@@ -312,6 +313,17 @@ fn invocation(args : Array[String]) -> Invocation raise {
       raise CliError("host decode-spmi accepts no BMC or CSV options")
     }
     return ReadHostSpmi(command[2])
+  }
+  if command.length() >= 2 &&
+    command[0] == "host" &&
+    command[1] == "decode-smbios-ipmi" {
+    guard command.length() == 3 && !command[2].is_empty() else {
+      raise CliError("expected host decode-smbios-ipmi <file>")
+    }
+    guard !remote_options && !csv else {
+      raise CliError("host decode-smbios-ipmi accepts no BMC or CSV options")
+    }
+    return ReadHostSmbiosIpmi(command[2])
   }
   if command.length() >= 2 && command[0] == "host" && command[1] == "decode-capabilities" {
     guard command.length() == 4 && !command[3].is_empty() else {

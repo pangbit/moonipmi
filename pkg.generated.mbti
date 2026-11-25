@@ -25,6 +25,8 @@ pub fn decode_host_interface_capabilities(HostInterfaceKind, Bytes) -> HostInter
 
 pub fn decode_host_message_flags(Bytes) -> HostMessageFlags raise ProtocolError
 
+pub fn decode_host_smbios_ipmi(Bytes) -> HostSmbiosIpmiDescription raise ProtocolError
+
 pub fn decode_host_spmi(Bytes) -> HostSpmiDescription raise ProtocolError
 
 pub fn decode_open_session(Bytes, Int32, UInt32) -> OpenSession raise ProtocolError
@@ -907,6 +909,39 @@ pub fn HostMessageFlags::not_equal(Self, Self) -> Bool
 pub fn HostMessageFlags::receive_available(Self) -> Bool
 pub fn HostMessageFlags::to_repr(Self) -> @debug.Repr
 pub fn HostMessageFlags::watchdog_pre_timeout(Self) -> Bool
+
+#derive(Eq, @debug.Debug)
+pub struct HostSmbiosIpmiDescription {
+  handle : Int32
+  interface_raw : Byte
+  specification_raw : Byte
+  i2c_target_raw : Byte
+  nv_storage_raw : Byte
+  base_address_raw : Bytes
+  modifier_raw : Byte?
+  interrupt_raw : Byte?
+  extension_raw : Bytes
+  string_terminator_present : Bool
+  raw : Bytes
+}
+pub fn HostSmbiosIpmiDescription::equal(Self, Self) -> Bool
+pub fn HostSmbiosIpmiDescription::interface_kind(Self) -> HostInterfaceKind?
+pub fn HostSmbiosIpmiDescription::interrupt_flags(Self) -> HostSmbiosIrqFlags?
+pub fn HostSmbiosIpmiDescription::interrupt_number(Self) -> Byte?
+pub fn HostSmbiosIpmiDescription::io_space_declared(Self) -> Bool?
+pub fn HostSmbiosIpmiDescription::not_equal(Self, Self) -> Bool
+pub fn HostSmbiosIpmiDescription::register_spacing_bytes(Self) -> Int32?
+pub fn HostSmbiosIpmiDescription::specification_revision(Self) -> (Int32, Int32)?
+pub fn HostSmbiosIpmiDescription::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct HostSmbiosIrqFlags {
+  active_high : Bool
+  level_triggered : Bool
+}
+pub fn HostSmbiosIrqFlags::equal(Self, Self) -> Bool
+pub fn HostSmbiosIrqFlags::not_equal(Self, Self) -> Bool
+pub fn HostSmbiosIrqFlags::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct HostSpmiDescription {

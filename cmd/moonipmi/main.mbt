@@ -50,6 +50,7 @@ let usage : String =
   #|       moonipmi sdr decode-legacy-channel <file>
   #|       moonipmi host decode-capabilities <ssif|kcs|smic|bt> <file>
   #|       moonipmi host decode-spmi <file>
+  #|       moonipmi host decode-smbios-ipmi <file>
   #|       moonipmi host decode-device-id <kcs|smic|bt|ssif> <request-file> <reply-file>
   #|       moonipmi host decode-message-flags <file>
   #|       moonipmi host decode-event-buffer <file>
@@ -175,6 +176,10 @@ async fn run_cli() -> Int32 {
     }
     ReadHostSpmi(path) => {
       run_host_spmi_decode(path)
+      0
+    }
+    ReadHostSmbiosIpmi(path) => {
+      run_host_smbios_ipmi_decode(path)
       0
     }
     ReadHostDeviceId(kind, request_path, reply_path) => {
