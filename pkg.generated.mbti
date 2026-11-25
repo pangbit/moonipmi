@@ -294,6 +294,7 @@ pub async fn Client::power_on_hours_response(Self) -> Response
 pub async fn Client::power_restore_policies(Self) -> PowerRestorePolicies
 pub async fn Client::read(Self, ReadCommand) -> Response
 pub async fn Client::read_sensor(Self, SdrSensor) -> SensorReading
+pub async fn Client::read_sensor_event_enables(Self, SdrRecord) -> SensorEventEnables
 pub async fn Client::read_sensor_hysteresis(Self, SdrRecord) -> SensorHysteresisSource
 pub async fn Client::read_sensor_thresholds(Self, SdrSensor) -> SensorThresholds
 pub async fn Client::restart_cause(Self) -> RestartCause
@@ -936,6 +937,7 @@ pub fn Response::sel_allocation_info(Self) -> SelAllocationInfo raise ProtocolEr
 pub fn Response::sel_clock_time(Self) -> UInt32 raise ProtocolError
 pub fn Response::sel_info(Self) -> SelInfo raise ProtocolError
 pub fn Response::self_test(Self) -> SelfTestResult raise ProtocolError
+pub fn Response::sensor_event_enables(Self) -> SensorEventEnables raise ProtocolError
 pub fn Response::sensor_hysteresis(Self) -> SensorHysteresis raise ProtocolError
 pub fn Response::sensor_reading(Self) -> SensorReading raise ProtocolError
 pub fn Response::sensor_thresholds(Self) -> SensorThresholds raise ProtocolError
@@ -1145,6 +1147,17 @@ pub struct SensorConversion {
 pub fn SensorConversion::equal(Self, Self) -> Bool
 pub fn SensorConversion::not_equal(Self, Self) -> Bool
 pub fn SensorConversion::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct SensorEventEnables {
+  messages_enabled : Bool
+  scanning_enabled : Bool
+  assertion_raw : Bytes
+  deassertion_raw : Bytes
+}
+pub fn SensorEventEnables::equal(Self, Self) -> Bool
+pub fn SensorEventEnables::not_equal(Self, Self) -> Bool
+pub fn SensorEventEnables::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct SensorHysteresis {

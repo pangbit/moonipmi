@@ -165,6 +165,18 @@ SDK entry: `Client::read_sensor_hysteresis(record)`. Synthetic CLI:
 固定值来自 SDR；未声明不猜测；声明可读才发一次 Get，不读取测量值或改变设置。
 结果为正向和负向原始计数，零按协议表示无或不适用。
 
+`sdr event-enables <name>` sends one read-only Get Sensor Event Enable
+(`04/29`) after selecting the first exact local unshared Full/Compact sensor
+record. It displays the event-message and sensor-scanning flags independently,
+then the received assertion/deassertion bytes from low to high. Short valid
+replies keep absent bytes missing instead of supplying zero. These are
+enable settings, not live event assertions or health. No setter or event
+re-arm is invoked. SDK entry: `Client::read_sensor_event_enables(record)`.
+Use `python3 tools/sensor_event_enables_check.py` for a synthetic CLI replay.
+
+`sdr event-enables <name>` 只读事件发送、测量扫描开关和实际返回的掩码字节。
+未返回的字节不填零，也不会把设置当成已发生的事件、健康状态或修改任何开关。
+
 ## Restricted SDR and sensor CLI / 受限 SDR 与传感器 CLI
 
 `cmd/moonipmi` supports `sdr info`, `sdr list [all|full|compact|event]`,

@@ -229,13 +229,21 @@ async fn run_sdr_get(client : @ipmi.Client, name : String, csv~ : Bool) -> Unit 
 }
 
 ///|
+async fn named_sdr_read_record(
+  client : @ipmi.Client,
+  name : String,
+) -> @ipmi.SdrRecord {
+  let records = client.sdr_records(max_records=64)
+  guard named_sdr_record(records, name) is Some(record) else {
+    raise CliError("Unable to find sensor id '\{name}'")
+  }
+  record
+}
+
+///|
 async fn run_sdr_hysteresis(client : @ipmi.Client, name : String) -> Unit {
   let result = @async.with_timeout(10000, async fn() {
-    let records = client.sdr_records(max_records=64)
-    guard named_sdr_record(records, name) is Some(record) else {
-      raise CliError("Unable to find sensor id '\{name}'")
-    }
-    client.read_sensor_hysteresis(record)
+    client.read_sensor_hysteresis(named_sdr_read_record(client, name))
   })
   let output = match result {
     NotAdvertised => "Sensor \{name}: hysteresis not advertised\n"
@@ -247,4 +255,31 @@ async fn run_sdr_hysteresis(client : @ipmi.Client, name : String) -> Unit {
     }
   }
   @stdio.stdout.write(output)
+}
+
+///|
+fn sdr_optional_mask_bytes(raw : Bytes) -> String {
+  if raw.is_empty() {
+    "not reported"
+  } else {
+    [ for value in raw => "0x" + value.to_hex() ].join(" ")
+  }
+}
+
+///|
+async fn run_sdr_event_enables(client : @ipmi.Client, name : String) -> Unit {
+  let result = @async.with_timeout(10000, async fn() {
+    client.read_sensor_event_enables(named_sdr_read_record(client, name))
+  })
+  let messages = if result.messages_enabled { "enabled" } else { "disabled" }
+  let scanning = if result.scanning_enabled { "enabled" } else { "disabled" }
+  let assertion = sdr_optional_mask_bytes(result.assertion_raw)
+  let deassertion = sdr_optional_mask_bytes(result.deassertion_raw)
+  @stdio.stdout.write(
+    "Sensor \{name}: event enables\n" +
+    "  Event messages    : \{messages}\n" +
+    "  Sensor scanning   : \{scanning}\n" +
+    "  Assertion bytes   : \{assertion}\n" +
+    "  Deassertion bytes : \{deassertion}\n",
+  )
 }

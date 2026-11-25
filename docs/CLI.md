@@ -87,6 +87,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `sdr entity <id>[.<instance>]` | Selects one decimal SDR entity or slot before acquiring matching local sensor readings; text or CSV, locator aliases retained / 先按十进制 SDR 实体或槽位筛选，再读匹配的本地传感器；文本或 CSV 保留别名 |
 | `sdr get <name>` | Reads one exact-name local Compact discrete or Full analog threshold sensor with fixed conversion; only linear tolerance is shown / 按完整名称读取本地 Compact 离散或支持固定换算的 Full 模拟阈值传感器，仅显示线性容差 |
 | `sdr hysteresis <name>` | Read raw hysteresis for the first exact name only if it is a local unshared threshold sensor; uses fixed SDR values or one Get command / 读取首个同名的本地非共享阈值传感器，固定值来自 SDR，其余仅在声明可读时发一次 Get |
+| `sdr event-enables <name>` | Read event-message/scanning flags and raw optional masks for the selected local sensor; no setter / 只读所选本地传感器的事件发送、测量扫描标志和原始可选掩码，不修改状态 |
 | `sdr readraw <file>` | Offline 0x51 record framing and stored sensor/FRU locator metadata, text or raw CSV / 离线查看 0x51 记录原始数据及本地传感器/FRU 定位元数据 |
 | `sensor list` | Three-decimal analog values plus six threshold-setting columns from read-only `04/27`; unavailable settings remain `na`, `get`/`thresh` unsupported / 模拟量固定三位小数，通过只读 `04/27` 输出六项阈值设置值；不可用设置为 `na`，不支持 `get`/`thresh` |
 | `sensor reading <id>...` | Case-sensitive named analog readings, one repository traversal and only selected reads; first matching metadata or unsupported route does not redirect to a duplicate / 大小写敏感且仅读取所选项，若首个同名项仅是元数据或路由不支持，不会转读后续同名项 |

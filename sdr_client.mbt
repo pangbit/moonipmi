@@ -241,6 +241,60 @@ pub async fn Client::read_sensor_hysteresis(
 }
 
 ///|
+/// Global flags and exactly the per-event mask bytes that were returned.
+/// An absent byte is not an explicitly disabled event or a zero mask.
+#derive(Eq, @debug.Debug)
+pub struct SensorEventEnables {
+  messages_enabled : Bool
+  scanning_enabled : Bool
+  assertion_raw : Bytes
+  deassertion_raw : Bytes
+}
+
+///|
+pub extend SensorEventEnables with Eq::{equal, not_equal}
+
+///|
+pub extend SensorEventEnables with @debug.Debug::{to_repr}
+
+///|
+pub fn Response::sensor_event_enables(
+  self : Response,
+) -> SensorEventEnables raise ProtocolError {
+  let data = command_data(self, "Get Sensor Event Enable")
+  guard data.length() >= 1 && data.length() <= 5 else {
+    raise invalid("Get Sensor Event Enable payload must contain 1..5 bytes")
+  }
+  // IPMI v2.0 rev. 1.1 Table 35-11. Keep optional bytes instead of padding them.
+  {
+    messages_enabled: (data[0] & 0x80) != 0,
+    scanning_enabled: (data[0] & 0x40) != 0,
+    assertion_raw: slice(data, 1, data.length().min(3)),
+    deassertion_raw: if data.length() > 3 {
+      slice(data, 3, data.length())
+    } else {
+      b""
+    },
+  }
+}
+
+///|
+/// Query one local unshared Full/Compact sensor without changing state.
+pub async fn Client::read_sensor_event_enables(
+  self : Client,
+  record : SdrRecord,
+) -> SensorEventEnables {
+  guard record.sensor() is Some(sensor) else {
+    raise invalid("event enables require a Full or Compact sensor")
+  }
+  if sensor.read_support() is Some(reason) {
+    raise invalid(reason)
+  }
+  guard sensor.number != 0xff else { raise invalid("reserved sensor number") }
+  self.exchange(4, 0x29, Bytes::from_array([sensor.number])).sensor_event_enables()
+}
+
+///|
 pub fn Response::sensor_thresholds(
   self : Response,
 ) -> SensorThresholds raise ProtocolError {
