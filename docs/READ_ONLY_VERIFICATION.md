@@ -29,6 +29,14 @@ publication or a real replacement test.
 此入口严格校验所选清洁提交，临时打包 SDK，再用独立消费者和正常原生 CLI 验证合成历史捕获。
 三项分别覆盖空位与不可读、同本地 ID/别名而资产变更，以及旧新快照不倒填身份。
 
+To also replay the six standalone saved FRU (including input and voltage),
+SDR, SEL and host-reply suites, add `--capture-regressions`. They use the same
+native binary without rebuilding it. These are additional offline checks, not
+new required inventory workflows or tests of a live host.
+
+加 `--capture-regressions` 可共用同一原生二进制多跑六个保存文件检查，包括 FRU 输入/电压、SDR、SEL
+和主机响应。不增加三项清单验收范围，不开设备或主机接口。
+
 ## Targeted checks / 单项复现
 
 Build once when a check takes a CLI path:

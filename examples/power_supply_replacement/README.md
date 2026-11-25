@@ -50,9 +50,14 @@ uses temporary build targets and local synthetic captures, and never connects
 to a device or publishes an archive. The separate commands below are useful
 when you want to keep the built files.
 
+Add `--capture-regressions` to reuse that CLI binary for the standalone saved
+FRU, SDR, SEL and host-reply regression suites. The three inventory workflows
+above are the same with or without this option.
+
 已安装本地构建依赖时，可用这一条命令复跑独立 SDK 应用和正常 CLI。可选参数要求
 开始和结束均为该精确干净提交；普通本地实验可省略。脚本输出本次 ZIP 摘要，
 只用临时目录和本地合成文件，不发布或连接设备。要保留产物，使用下面分步命令。
+加 `--capture-regressions` 可用同一 CLI 二进制执行 FRU、SDR、SEL 和主机响应的文件回归；三项清单流程不变。
 
 The saved replay uses only the synthetic fixtures in this checkout. With MoonBit
 native, OpenSSL development files and the project's dependencies already
