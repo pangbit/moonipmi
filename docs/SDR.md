@@ -296,6 +296,20 @@ fallback or snapshot consistency is implied. SDK:
 
 ## Restricted SDR and sensor CLI / 受限 SDR 与传感器 CLI
 
+`SdrRecord::fru_locator()` decodes stored type `0x11` FRU Device Locator data
+(IPMI v2.0 §43.8). It distinguishes a logical ID from a physical address,
+keeps unreadable names raw, and does not turn addresses into requests.
+In `sdr readraw` the text view labels a local FRU ID only for the strict
+standard direct/local subset (zero bus, LUN and recorded channel fields).
+Physical, routed, legacy device types, and malformed locators remain visible
+as raw data, never as inferred local IDs. The raw CSV and live inventory are
+unchanged.
+
+`SdrRecord::fru_locator()` 解析保存的标准 `0x11` 定位记录，区分逻辑 ID 和物理地址，
+不可读名称保留原始数据，不根据地址发请求。`sdr readraw` 的文本仅在明确匹配标准直连
+范围时标注本地 FRU ID；物理地址、带路由或旧式设备类型、结构异常的记录仍保留原始内容，
+不据此推断本地设备。原始 CSV 和实时清单行为不变。
+
 `cmd/moonipmi` supports `sdr info`, `sdr list [all|full|compact|event]`,
 `sdr elist [all|full|compact|event|fru]`, `sdr type [name]`, `sdr entity <id>[.<instance>]`, `sdr get <name>`, `sensor list` and `sensor reading <id>...`. `sdr info` uses one repository-info request and
 prints all reference fields, including free-space sentinels, operation flags and

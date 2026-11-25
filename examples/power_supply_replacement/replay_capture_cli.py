@@ -95,6 +95,25 @@ def main():
             verdicts.append(f"{name}: recorded SEL {', '.join(descriptions)}; separately saved FRU {identity}")
 
         base = Path(temp)
+        template = next(record for record in sdr_records if record[3] == 0x11)
+        probes = []
+        for index, (at, value) in enumerate(((7, 0), (8, 0x10), (9, 0x80), (15, 0xff)), start=10):
+            data = bytearray(template)
+            data[:2] = index.to_bytes(2, "little")
+            data[at] = value
+            probes.append(bytes(data))
+        locator_cases = base / "locator probes.bin"
+        locator_cases.write_bytes(template + b"".join(probes))
+        rows = run("sdr", "readraw", locator_cases)
+        require(required_rows(rows, "Local FRU ID") == ["0x0a"] and
+                required_rows(rows, "FRU Entity") == ["10.1"] * 4,
+                "raw locator view mislabeled a physical, routed or malformed ID as local")
+        raw_rows = run("-c", "sdr", "readraw", locator_cases)
+        require(raw_rows.splitlines() ==
+                [f"0x{int.from_bytes(r[:2], 'little'):04x},0x11,{r[5:].hex()}"
+                 for r in (template, *probes)],
+                "raw CSV no longer preserves invalid/routed locator bytes")
+
         original = base / "original/fru.bin"
         replacement = base / "replacement/fru.bin"
         absent_area = base / "no-product.bin"
@@ -137,6 +156,7 @@ def main():
         print(text)
     print("PASS: four synthetic snapshots, three local capture readers, no identity inferred from SEL.")
     print("PASS: seven saved FRU identity comparison cases; no inferred location or replacement.")
+    print("PASS: five saved FRU locator cases; raw CSV and conservative local ID labels.")
 
 
 if __name__ == "__main__":

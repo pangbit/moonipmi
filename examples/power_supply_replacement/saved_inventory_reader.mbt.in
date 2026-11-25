@@ -70,21 +70,19 @@ async fn read_capture(path : String) -> InventoryRow {
   let completion = fru_status[1].to_int()
   let aliases_by_id : Map[(String, Int32), Array[String]] = Map([])
   for record in locators {
-    let d = record.data
-    guard d.length() >= 11 &&
-      d[0] == 0x20 &&
-      d[2] == 0x80 &&
-      d[7].to_int() == sensor.entity_id &&
-      (d[8].to_int() & 127) == sensor.entity_instance else {
+    guard record.fru_locator() is Some(locator) &&
+      !locator.logical_entity &&
+      locator.entity_id == sensor.entity_id &&
+      locator.entity_instance == sensor.entity_instance &&
+      locator.local_standard_id() is Some(id) else {
       continue
     }
-    let id = d[1].to_int()
-    guard d[10].to_int() == 192 + d.length() - 11 else {
+    guard locator.name is Some(name) else {
       fail("expected saved ASCII locator")
     }
-    let key = (controller, id)
+    let key = (controller, id.to_int())
     let names = aliases_by_id.get(key).unwrap_or([])
-    names.push(@utf8.decode(d[11:]))
+    names.push(name)
     aliases_by_id[key] = names
   }
   guard aliases_by_id.get((controller, fru_id)) is Some(aliases) else {

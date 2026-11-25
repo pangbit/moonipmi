@@ -506,6 +506,15 @@ pub fn FruInventory::product_identity(Self) -> FruProductIdentity
 pub fn FruInventory::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
+pub(all) enum FruLocatorDevice {
+  LogicalId(Byte)
+  PhysicalAddress(Byte)
+}
+pub fn FruLocatorDevice::equal(Self, Self) -> Bool
+pub fn FruLocatorDevice::not_equal(Self, Self) -> Bool
+pub fn FruLocatorDevice::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
 pub struct FruPowerRail {
   kind : FruPowerRailKind
   number : Int32?
@@ -1040,12 +1049,36 @@ pub fn SdrAllocationInfo::not_equal(Self, Self) -> Bool
 pub fn SdrAllocationInfo::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
+pub struct SdrFruLocator {
+  access_address : Byte
+  device : FruLocatorDevice
+  access_lun : Int32
+  private_bus : Int32
+  channel_byte : Byte
+  routing_extension : Byte
+  device_type : Byte
+  device_modifier : Byte
+  entity_id : Int32
+  entity_instance : Int32
+  logical_entity : Bool
+  oem : Byte
+  id_type_length : Byte
+  raw_name : Bytes
+  name : String?
+}
+pub fn SdrFruLocator::equal(Self, Self) -> Bool
+pub fn SdrFruLocator::local_standard_id(Self) -> Byte?
+pub fn SdrFruLocator::not_equal(Self, Self) -> Bool
+pub fn SdrFruLocator::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
 pub struct SdrRecord {
   record_id : Int32
   record_type : Int32
   data : Bytes
 }
 pub fn SdrRecord::equal(Self, Self) -> Bool
+pub fn SdrRecord::fru_locator(Self) -> SdrFruLocator? raise ProtocolError
 pub fn SdrRecord::not_equal(Self, Self) -> Bool
 pub fn SdrRecord::sensor(Self) -> SdrSensor? raise ProtocolError
 pub fn SdrRecord::sensor_type(Self) -> Int32? raise ProtocolError
