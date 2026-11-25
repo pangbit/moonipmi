@@ -426,6 +426,23 @@ test "CLI parses read-only SDR event status without re-arming" {
 }
 
 ///|
+test "CLI parses read-only SDR sensor type without changing it" {
+  let prefix = ["-E", "-Hfixture.invalid", "-Ufixture"]
+  guard invocation(prefix + ["sdr", "sensor-type", "Outlet Temp"])
+    is Read(_, SdrReportedType("Outlet Temp")) else {
+    fail("expected one explicit sensor")
+  }
+  for args in [
+    ["sdr", "sensor-type"],
+    ["sdr", "sensor-type", "sensor", "0x01"],
+    ["sdr", "set-sensor-type", "sensor", "0x01"],
+  ] {
+    let rejected = Ok(invocation(prefix + args)) catch { e => Err(e) }
+    guard rejected is Err(_) else { fail("invalid sensor type invocation accepted") }
+  }
+}
+
+///|
 test "CLI parses local SDR captures without BMC options" {
   guard invocation(["-c", "sdr", "readraw", "some sdr.bin"])
     is ReadSdrCapture(path, csv=true) else {

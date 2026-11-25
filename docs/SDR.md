@@ -187,6 +187,16 @@ events. Replay via `python3 tools/sensor_event_status_check.py`.
 `sdr event-status <name>` 只读事件状态。SDR 的重置方式区分当前和闩锁状态；
 控制器报告状态不可用时，CLI 不解释掩码，SDK 则保留原始字节及可用标志。不清除或重置事件。
 
+`sdr sensor-type <name>` uses the optional Get Sensor Type (`04/2F`)
+for the first exact local unshared sensor. It compares the controller-reported
+sensor and event types with the stored SDR values. Raw reserved bits remain
+available; they are not mixed into the event type code. Unsupported reads
+do not fall back to a guessed live type. SDK: `Client::read_sensor_type(record)`.
+Synthetic CLI: `python3 tools/sensor_type_check.py`.
+
+`sdr sensor-type <name>` 可分别查看控制器报告和 SDR 保存的类型，报告差异，
+不覆盖任何一方，也不把未支持的读取当成现场类型。
+
 ## Restricted SDR and sensor CLI / 受限 SDR 与传感器 CLI
 
 `cmd/moonipmi` supports `sdr info`, `sdr list [all|full|compact|event]`,

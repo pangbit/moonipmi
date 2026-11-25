@@ -316,3 +316,23 @@ async fn run_sdr_event_status(client : @ipmi.Client, name : String) -> Unit {
     "  Deassertion bytes : \{render(result.deassertion_raw)}\n",
   )
 }
+
+///|
+async fn run_sdr_reported_type(client : @ipmi.Client, name : String) -> Unit {
+  let (declared, actual) = @async.with_timeout(10000, async fn() {
+    let record = named_sdr_read_record(client, name)
+    let actual = client.read_sensor_type(record)
+    // The read above validates that the matching record is Full or Compact.
+    (record.sensor().unwrap(), actual)
+  })
+  let same = actual.sensor_type.to_int() == declared.sensor_type &&
+    actual.event_type.to_int() == declared.event_type
+  @stdio.stdout.write(
+    "Sensor \{name}: reported type\n" +
+    "  Sensor type      : 0x\{actual.sensor_type.to_hex()}\n" +
+    "  Event type       : 0x\{actual.event_type.to_hex()}\n" +
+    "  Raw event byte   : 0x\{actual.raw_event_type.to_hex()}\n" +
+    "  SDR sensor/event : 0x\{sensor_hex(declared.sensor_type, 2)}/0x\{sensor_hex(declared.event_type, 2)}\n" +
+    "  Matches SDR      : \{if same { "yes" } else { "no" }}\n",
+  )
+}

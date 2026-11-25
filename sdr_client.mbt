@@ -284,7 +284,7 @@ pub fn Response::sensor_event_enables(
 }
 
 ///|
-fn local_sensor_event_number(record : SdrRecord, layout_error : String) -> Byte raise ProtocolError {
+fn local_sensor_number(record : SdrRecord, layout_error : String) -> Byte raise ProtocolError {
   guard record.sensor() is Some(sensor) else { raise invalid(layout_error) }
   if sensor.read_support() is Some(reason) {
     raise invalid(reason)
@@ -299,7 +299,7 @@ pub async fn Client::read_sensor_event_enables(
   self : Client,
   record : SdrRecord,
 ) -> SensorEventEnables {
-  let number = local_sensor_event_number(record, "event enables require a Full or Compact sensor")
+  let number = local_sensor_number(record, "event enables require a Full or Compact sensor")
   self.exchange(4, 0x29, Bytes::from_array([number])).sensor_event_enables()
 }
 
@@ -346,8 +346,43 @@ pub async fn Client::read_sensor_event_status(
   self : Client,
   record : SdrRecord,
 ) -> SensorEventStatus {
-  let number = local_sensor_event_number(record, "event status requires a Full or Compact sensor")
+  let number = local_sensor_number(record, "event status requires a Full or Compact sensor")
   self.exchange(4, 0x2b, Bytes::from_array([number])).sensor_event_status()
+}
+
+///|
+/// Sensor classification returned by the controller, not the SDR declaration.
+#derive(Eq, @debug.Debug)
+pub struct SensorTypeInfo {
+  sensor_type : Byte
+  event_type : Byte
+  raw_event_type : Byte
+}
+
+///|
+pub extend SensorTypeInfo with Eq::{equal, not_equal}
+
+///|
+pub extend SensorTypeInfo with @debug.Debug::{to_repr}
+
+///|
+pub fn Response::sensor_type_info(self : Response) -> SensorTypeInfo raise ProtocolError {
+  let data = command_data(self, "Get Sensor Type")
+  guard data.length() == 2 else {
+    raise invalid("Get Sensor Type payload must contain 2 bytes")
+  }
+  // Table 35-17: bit 7 is reserved; retain it separately from the event code.
+  { sensor_type: data[0], event_type: data[1] & 0x7f, raw_event_type: data[1] }
+}
+
+///|
+/// Query the actual type codes without changing the SDR interpretation.
+pub async fn Client::read_sensor_type(
+  self : Client,
+  record : SdrRecord,
+) -> SensorTypeInfo {
+  let number = local_sensor_number(record, "sensor type requires a Full or Compact sensor")
+  self.exchange(4, 0x2f, Bytes::from_array([number])).sensor_type_info()
 }
 
 ///|
