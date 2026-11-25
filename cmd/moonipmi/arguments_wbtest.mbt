@@ -178,6 +178,22 @@ test "CLI reported event receiver permits get without address or setter" {
 }
 
 ///|
+test "CLI FRU busy restart requires one explicit nonreserved device ID" {
+  let opts = ["-E", "-Hfixture.invalid", "-Ufixture"]
+  guard invocation(opts + ["fru", "retry-busy", "0x0a"])
+    is Read(_, FruRetryBusy(10)) else {
+    fail("expected one explicit FRU ID")
+  }
+  for args in [
+    ["fru", "retry-busy"], ["fru", "retry-busy", "0xff"],
+    ["fru", "retry-busy", "all"], ["fru", "retry-busy", "0", "extra"],
+  ] {
+    let result = Ok(invocation(opts + args)) catch { e => Err(e) }
+    guard result is Err(_) else { fail("invalid FRU restart arguments accepted") }
+  }
+}
+
+///|
 test "CLI distinguishes MC and chassis stored self-test reads" {
   let prefix = ["-E", "-H127.0.0.1", "-Utester"]
   for name in ["mc", "bmc", "chassis"] {

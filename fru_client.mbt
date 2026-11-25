@@ -47,7 +47,32 @@ pub async fn Client::fru_inventory(
   max_bytes~ : Int32 = 8192,
   timeout_ms~ : Int32 = 10000,
 ) -> FruInventory {
-  match self.fru_inventory_result(device_id, max_bytes~, timeout_ms~) {
+  self.fru_inventory_required(device_id, max_bytes, timeout_ms, restart_busy=false)
+}
+
+///|
+/// Opt in to one complete restart after a Read FRU Data 81h Device Busy
+/// completion. The original deadline still applies. The incomplete bytes
+/// are discarded before re-reading area info and starting again at offset 0.
+/// Other errors, including Area Info errors, do not retry.
+pub async fn Client::fru_inventory_with_busy_retry(
+  self : Client,
+  device_id : Byte,
+  max_bytes~ : Int32 = 8192,
+  timeout_ms~ : Int32 = 10000,
+) -> FruInventory {
+  self.fru_inventory_required(device_id, max_bytes, timeout_ms, restart_busy=true)
+}
+
+///|
+async fn Client::fru_inventory_required(
+  self : Client,
+  device_id : Byte,
+  max_bytes : Int32,
+  timeout_ms : Int32,
+  restart_busy~ : Bool,
+) -> FruInventory {
+  match self.read_fru_inventory(device_id, max_bytes, timeout_ms, restart_busy~) {
     Ok(inventory) => inventory
     Err(code) => {
       self.abort()
@@ -68,6 +93,23 @@ pub async fn Client::fru_inventory_result(
   max_bytes~ : Int32 = 8192,
   timeout_ms~ : Int32 = 10000,
 ) -> Result[FruInventory, Int32] {
+  self.read_fru_inventory(device_id, max_bytes, timeout_ms, restart_busy=false)
+}
+
+///|
+priv enum FruReadAttempt {
+  ReadBusy
+  ReadFinished(Result[FruInventory, Int32])
+}
+
+///|
+async fn Client::read_fru_inventory(
+  self : Client,
+  device_id : Byte,
+  max_bytes : Int32,
+  timeout_ms : Int32,
+  restart_busy~ : Bool,
+) -> Result[FruInventory, Int32] {
   check_fru_device_id(device_id)
   guard max_bytes >= 8 && max_bytes <= 65535 else {
     raise invalid("FRU byte limit must be in 8..65535")
@@ -77,45 +119,67 @@ pub async fn Client::fru_inventory_result(
   }
   errdefer self.abort()
   @async.with_timeout(timeout_ms, async fn() {
-    let response = self.fru_info_response(device_id)
-    if response.completion_code != 0 {
-      return Err(response.completion_code)
-    }
-    let info = response.fru_info()
-    guard info.size_bytes >= 8 && info.size_bytes <= max_bytes else {
-      raise invalid("FRU inventory exceeds byte limit or is too small")
-    }
-    guard !info.word_access || info.size_bytes % 2 == 0 else {
-      raise invalid("word-access FRU size must be even")
-    }
-    let data : Array[Byte] = []
-    while data.length() < info.size_bytes {
-      let count = (info.size_bytes - data.length()).min(16)
-      let offset = if info.word_access {
-        data.length() / 2
-      } else {
-        data.length()
+    match self.fru_read_attempt(device_id, max_bytes, pause_at_busy=restart_busy) {
+      ReadFinished(result) => result
+      ReadBusy => {
+        // §34.2: wait at least 30 ms before another attempt. A new attempt
+        // cannot accidentally keep an old prefix after a replacement.
+        @async.sleep(30)
+        match self.fru_read_attempt(device_id, max_bytes, pause_at_busy=false) {
+          ReadFinished(result) => result
+          ReadBusy => raise invalid("Read FRU Data failed (completion code 129)")
+        }
       }
-      let request = Bytes::from_array([
-        device_id,
-        byte(offset),
-        byte(offset >> 8),
-        byte(count),
-      ])
-      let chunk = command_data(
-        self.exchange(0x0a, 0x11, request),
-        "Read FRU Data",
-      )
-      guard chunk.length() >= 1 else {
-        raise invalid("missing FRU returned count")
-      }
-      // Response count is access units; request count above is always bytes.
-      let returned = chunk[0].to_int() * (if info.word_access { 2 } else { 1 })
-      guard returned > 0 && returned <= count && chunk.length() == returned + 1 else {
-        raise invalid("FRU returned count or length mismatch")
-      }
-      append(data, slice(chunk, 1, chunk.length()))
     }
-    Ok(decode_fru_inventory(Bytes::from_array(data)))
   })
+}
+
+///|
+async fn Client::fru_read_attempt(
+  self : Client,
+  device_id : Byte,
+  max_bytes : Int32,
+  pause_at_busy~ : Bool,
+) -> FruReadAttempt {
+  let response = self.fru_info_response(device_id)
+  if response.completion_code != 0 {
+    return ReadFinished(Err(response.completion_code))
+  }
+  let info = response.fru_info()
+  guard info.size_bytes >= 8 && info.size_bytes <= max_bytes else {
+    raise invalid("FRU inventory exceeds byte limit or is too small")
+  }
+  guard !info.word_access || info.size_bytes % 2 == 0 else {
+    raise invalid("word-access FRU size must be even")
+  }
+  let data : Array[Byte] = []
+  while data.length() < info.size_bytes {
+    let count = (info.size_bytes - data.length()).min(16)
+    let offset = if info.word_access {
+      data.length() / 2
+    } else {
+      data.length()
+    }
+    let request = Bytes::from_array([
+      device_id,
+      byte(offset),
+      byte(offset >> 8),
+      byte(count),
+    ])
+    let response = self.exchange(0x0a, 0x11, request)
+    if pause_at_busy && response.completion_code == 0x81 {
+      return ReadBusy
+    }
+    let chunk = command_data(response, "Read FRU Data")
+    guard chunk.length() >= 1 else {
+      raise invalid("missing FRU returned count")
+    }
+    // Response count is access units; request count above is always bytes.
+    let returned = chunk[0].to_int() * (if info.word_access { 2 } else { 1 })
+    guard returned > 0 && returned <= count && chunk.length() == returned + 1 else {
+      raise invalid("FRU returned count or length mismatch")
+    }
+    append(data, slice(chunk, 1, chunk.length()))
+  }
+  ReadFinished(Ok(decode_fru_inventory(Bytes::from_array(data))))
 }

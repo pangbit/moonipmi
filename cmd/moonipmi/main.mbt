@@ -46,6 +46,7 @@ let usage : String =
   #|       moonipmi [options] fru power <id> | fru rails <id>
   #|       moonipmi fru decode <file> [inventory|power|input|rails|rail-voltage]
   #|       moonipmi fru compare-identity <before-file> <after-file>
+  #|       moonipmi [options] fru retry-busy <0..254>
   #|       moonipmi [options] sel [info]
   #|       moonipmi [options] sel list|elist [first|last <count>]
   #|       moonipmi [options] sel get <1..65534>
@@ -209,7 +210,8 @@ async fn run_cli() -> Int32 {
         (SdrReportedType(name), _) => run_sdr_reported_type(client, name)
         (SdrFactors(name, value), _) => run_sdr_factors(client, name, value)
         (SdrDynamicValue(name), _) => run_sdr_dynamic_value(client, name)
-        (SdrDynamicThresholds(name), _) => run_sdr_dynamic_thresholds(client, name)
+        (SdrDynamicThresholds(name), _) =>
+          run_sdr_dynamic_thresholds(client, name)
         (SdrThresholds(name), _) => run_sdr_thresholds(client, name)
         (SdrMetadataList(filter), _) =>
           run_sdr_metadata_list(client, filter, csv=options.csv)
@@ -225,6 +227,10 @@ async fn run_cli() -> Int32 {
         (SensorGet(name), _) => run_sensor_get(client, name)
         (FruPrint(argument), _) => exit_code = run_fru_print(client, argument)
         (FruPrintAll, _) => exit_code = run_fru_print_all(client)
+        (FruRetryBusy(id), _) =>
+          @stdio.stdout.write(
+            fru_print_text(client.fru_inventory_with_busy_retry(id)),
+          )
         (FruPower(id), _) => run_fru_power(client, id)
         (FruRails(id), _) => run_fru_rails(client, id)
         (SelInfo, _) => run_sel_info(client)
@@ -238,9 +244,13 @@ async fn run_cli() -> Int32 {
           )
         (SelTimeUtcOffset, _) => run_sel_time_utc_offset(client)
         (SelAuxiliaryInfo(log), _) =>
-          @stdio.stdout.write(sel_auxiliary_status_text(client.sel_auxiliary_status(log)))
+          @stdio.stdout.write(
+            sel_auxiliary_status_text(client.sel_auxiliary_status(log)),
+          )
         (SelEventReceiver, _) =>
-          @stdio.stdout.write(sel_event_receiver_text(client.reported_event_receiver()))
+          @stdio.stdout.write(
+            sel_event_receiver_text(client.reported_event_receiver()),
+          )
         (UserSummary(channel), _) =>
           run_user_summary(client, channel, options.csv)
         (UserList(channel), _) => run_user_list(client, channel, options.csv)
@@ -285,7 +295,9 @@ async fn run_cli() -> Int32 {
         (Watchdog, _) =>
           @stdio.stdout.write(watchdog_text(client.watchdog_timer()))
         (ReportedAcpiPowerState, _) =>
-          @stdio.stdout.write(mc_acpi_state_text(client.reported_acpi_power_state()))
+          @stdio.stdout.write(
+            mc_acpi_state_text(client.reported_acpi_power_state()),
+          )
         (Statistics, Some(channel)) =>
           @stdio.stdout.write(statistics_text(client.lan_statistics(channel)))
         (Statistics, None) => {

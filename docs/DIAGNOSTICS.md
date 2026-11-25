@@ -153,6 +153,22 @@ fn main raise {
 }
 ```
 
+### Optional FRU busy restart / 可选 FRU 暂忙重读
+
+`fru retry-busy <id>` opts into one restart after the Read FRU Data command
+reports `81h` Device Busy (§34.2). It waits 30 ms, discards the incomplete
+inventory, then re-reads area information and starts at offset zero for the
+same local ID. Both attempts use one overall deadline and the same size
+limit. Other completion codes, malformed data and busy metadata reads do
+not trigger a retry. No discovery, write, stale-prefix merge or partial
+display is performed; a successful read is still not an atomic snapshot.
+Default reads are unchanged. SDK: `Client::fru_inventory_with_busy_retry()`;
+in-memory native check: `python3 tools/fru_busy_check.py`.
+
+`fru retry-busy <id>` 仅在读取数据返回规范的 `81h` 暂忙时等待 30 毫秒，并在同一整体截止时间内
+丢弃半成品、重新取得区信息、从同一 ID 的零偏移尝试一次。其他完成码、畸形报文及区信息暂忙
+不重试。不会拼接旧片段、显示部分结果、搜索或写入；成功也不是原子快照，原先命令行为不变。
+
 ## SEL enumeration / SEL 枚举
 
 ```moonbit
