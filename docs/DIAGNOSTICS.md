@@ -413,15 +413,16 @@ Other extension data remain raw.
 
 Boot/restart initiation, boot errors and base OS or hypervisor installation
 status (`0x1D–0x1F/0x6F`) and OS stop or shutdown (`0x20/0x6F`) use separate
-standard offset tables. Only the reported category is decoded. Auxiliary
-restart bytes remain raw, and a stored boot event does not verify the
-current boot source, restart cause,
-or installation of a guest virtual machine. An OS stop with power maintained,
-a graceful OS power-down and a local agent that did not complete a request
+standard offset tables. A System Restart event can separately report the
+cause code and a raw channel byte, each only with its own standard tag.
+Unknown or reserved values remain raw. A stored boot event does not verify
+the current boot source, restart cause or installation of a guest virtual
+machine, and the reported channel does not direct a request. An OS stop with
+power maintained, a graceful OS power-down and a local agent that did not complete a request
 remain distinct historical labels. None reports the current power state.
 
-启动/重启开始、引导错误、宿主 OS 或虚拟化管理程序安装的类别表独立，只解释已记录类别。
-附加重启字节保留原样，不能据此确认当前启动介质、当前重启原因或虚拟机来宾安装。
+启动/重启开始、引导错误、宿主 OS 或虚拟化管理程序安装的类别表独立。系统重启事件按各自标准标签
+展示原因与原始通道，不处理保留字段，不确认当前启动介质、原因或虚拟机来宾安装，也不选路。
 主机仍通电的 OS 停止、OS 正常关机以及本地代理未完成关机请求是不同的历史记录，不表示当前电源状态。
 
 Standard Slot/Connector events (`0x21/0x6F`) are separate from Drive Slot

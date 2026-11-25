@@ -208,6 +208,8 @@ def main():
         boot_records = [raw[:10] + body for body in (
             b"\x1d\x36\x6f\xf7\x14\x05", b"\x1e\x36\xef\xc4\x28\x91",
             b"\x1f\x36\x6f\xc8\x28\x91", b"\x1d\x36\x6f\xf8\x14\x05",
+            b"\x1d\x36\xef\xc7\x04\xaa", b"\x1d\x36\x6f\x37\xff\x21",
+            b"\x1d\x36\x6f\x87\x04\x05", b"\x1d\x36\x6f\xf6\x04\x05",
             b"\x20\x36\x6f\x02\x28\x91", b"\x20\x36\xef\x03\x28\x91",
             b"\x20\x36\x6f\x05\x28\x91", b"\x20\x36\x6f\x06\x28\x91",
         )]
@@ -217,11 +219,18 @@ def main():
               ["Description      : System restart reported",
                "Description      : Boot-source selection timed out",
                "Description      : Base OS or hypervisor installation completed",
+               "Description      : System restart reported", "Description      : System restart reported",
+               "Description      : System restart reported",
+               "Description      : Warm reset initiated by OS or runtime software",
                "Description      : Graceful OS stop; system stayed powered",
                "Description      : Graceful shutdown by the OS",
                "Description      : Local agent did not complete the graceful shutdown request"] and
               "Event Data       : f71405" in boot.stdout and
-              all(row.hex() in boot.stdout for row in boot_records) and "Restart Cause" not in boot.stdout,
+              [line for line in boot.stdout.splitlines() if line.startswith("Restart Cause Code")] ==
+              ["Restart Cause Code: unrecognized (raw 0x14)", "Restart Cause Code: watchdog expired (raw 0x04)"] and
+              [line for line in boot.stdout.splitlines() if line.startswith("Restart Channel Raw")] ==
+              ["Restart Channel Raw: 0x05 (reported)", "Restart Channel Raw: 0x21 (reported)"] and
+              all(row.hex() in boot.stdout for row in boot_records),
               boot)
         connector = raw[:10] + b"\x21\x36\x6f"
         connector_reports = [connector + payload for payload in (

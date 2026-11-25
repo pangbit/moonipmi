@@ -65,7 +65,12 @@ pub fn Response::restart_cause(
 ///|
 /// Unknown and OEM-defined causes remain numeric rather than guessed.
 pub fn RestartCause::description(self : RestartCause) -> String? {
-  match self.cause {
+  restart_cause_description(self.cause)
+}
+
+///|
+fn restart_cause_description(cause : Int32) -> String? {
+  match cause {
     0 => Some("unknown")
     1 => Some("chassis power control command")
     2 => Some("reset via pushbutton")

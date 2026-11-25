@@ -463,6 +463,18 @@ fn sel_get_text(record : @ipmi.SelRecord, csv : Bool) -> Bytes raise {
     if event.logged_sel_fill_percent() is Some(percent) {
       sel_text(output, "Logged SEL fill  : \{percent.to_int()}%\n")
     }
+    if event.restart_context() is Some(context) {
+      if context.cause_raw is Some(code) {
+        let label = context.cause_label().unwrap_or("unrecognized")
+        sel_text(
+          output,
+          "Restart Cause Code: \{label} (raw 0x\{code.to_hex()})\n",
+        )
+      }
+      if context.channel_raw is Some(code) {
+        sel_text(output, "Restart Channel Raw: 0x\{code.to_hex()} (reported)\n")
+      }
+    }
     if event.reported_clock_sync_marker() is Some(marker) {
       let clock = match marker.clock {
         SelLogClock => "SEL"
