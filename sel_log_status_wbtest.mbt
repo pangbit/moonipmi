@@ -43,3 +43,31 @@ test "logged SEL fill does not infer percentage from OEM flags or other event ty
     assert_eq(source.discrete_state_name(offset), labels.get(offset))
   }
 }
+
+///|
+test "machine-check logging scope distinguishes standard, absent and opaque qualifiers" {
+  let number : Byte = 0xab
+  let cases : Array[(Byte, Byte, SelMachineCheckLoggingScope?)] = [
+    (0x06, 0x81, Some(AllProcessorSensors)),
+    (0xc6, 0x80, Some(ProcessorEntityInstance(number))),
+    (0xf6, 0, Some(ProcessorEntityInstance(number))),
+    (0xf6, 0x80, Some(VendorProcessorNumber(number))),
+    (0xf6, 0x81, Some(UnclassifiedProcessor(number~, qualifier_raw=0x81))),
+    (0xe6, 0x80, Some(UnclassifiedProcessor(number~, qualifier_raw=0x80))),
+    (0xd6, 0, Some(UnclassifiedProcessor(number~, qualifier_raw=0))),
+    (0x86, 0x80, None),
+    (0x46, 0, None),
+    (0x36, 0x80, None),
+    (0xf5, 0x80, None),
+    (0xf7, 0, None),
+  ]
+  for (tag, raw, expected) in cases {
+    let event = logged_fill_event(0x10, 4, 0xef, tag, raw)
+    assert_eq(event.machine_check_logging_scope(), expected)
+    assert_true(event.deassertion)
+    assert_eq(event.event_data, Bytes::from_array([tag, number, raw]))
+  }
+  assert_eq(logged_fill_event(0x10, 3, 0x6f, 0xf6, 0).machine_check_logging_scope(), None)
+  assert_eq(logged_fill_event(0x10, 4, 0x06, 0xf6, 0).machine_check_logging_scope(), None)
+  assert_eq(logged_fill_event(0x07, 4, 0x6f, 0xf6, 0).machine_check_logging_scope(), None)
+}

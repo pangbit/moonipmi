@@ -196,14 +196,24 @@ def main():
             b"\x02\x12\x34", b"\x34\x12\x64", b"\x35\x12\x4b",
             b"\x35\x12\x00", b"\x35\x12\x64", b"\x25\x12\x5f",
             b"\x05\x12\x64", b"\x35\x12\x65",
+            b"\x06\xab\x34", b"\xc6\x12\xab", b"\xf6\x20\x00", b"\xf6\x04\x80",
+            b"\xf6\x04\x81", b"\xe6\x04\x80", b"\x86\x04\x80", b"\x36\x04\x80",
         )]
         logging = run(make("logged-fill-status.bin", b"".join(log_records)))
         check((logging.returncode, logging.stderr) == (0, "") and
               [line for line in logging.stdout.splitlines() if line.startswith("Logged SEL fill")] ==
               ["Logged SEL fill  : 75%", "Logged SEL fill  : 0%", "Logged SEL fill  : 100%"] and
+              [line for line in logging.stdout.splitlines() if line.startswith("MCE Scope")] ==
+              ["MCE Scope (reported): all processor sensors (no processor field)",
+               "MCE Scope (reported): processor entity instance 0x12",
+               "MCE Scope (reported): processor entity instance 0x20",
+               "MCE Scope (reported): vendor processor number 0x04",
+               "MCE Scope (reported): raw processor code 0x04, qualifier 0x81 (uninterpreted)",
+               "MCE Scope (reported): raw processor code 0x04, qualifier 0x80 (uninterpreted)"] and
               "Description      : Event log reset or cleared" in logging.stdout and
               "Description      : Event log full" in logging.stdout and
               logging.stdout.count("Description      : Event log almost full") == 6 and
+              logging.stdout.count("Description      : Correctable machine-check logging disabled") == 8 and
               all(row.hex() in logging.stdout for row in log_records), logging)
         boot_records = [raw[:10] + body for body in (
             b"\x1d\x36\x6f\xf7\x14\x05", b"\x1e\x36\xef\xc4\x28\x91",

@@ -1969,6 +1969,7 @@ pub fn SelEvent::firmware_detail(Self) -> String?
 pub fn SelEvent::fru_state_context(Self) -> SelFruStateContext?
 pub fn SelEvent::generic_context(Self) -> SelGenericEventContext?
 pub fn SelEvent::logged_sel_fill_percent(Self) -> Byte?
+pub fn SelEvent::machine_check_logging_scope(Self) -> SelMachineCheckLoggingScope?
 pub fn SelEvent::not_equal(Self, Self) -> Bool
 pub fn SelEvent::prepared_pef_actions(Self) -> SelPefActionMask?
 pub fn SelEvent::psu_configuration_issue(Self) -> SelPsuConfigurationIssue?
@@ -2027,6 +2028,17 @@ pub struct SelLogicalFruFailure {
 pub fn SelLogicalFruFailure::equal(Self, Self) -> Bool
 pub fn SelLogicalFruFailure::not_equal(Self, Self) -> Bool
 pub fn SelLogicalFruFailure::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SelMachineCheckLoggingScope {
+  AllProcessorSensors
+  ProcessorEntityInstance(Byte)
+  VendorProcessorNumber(Byte)
+  UnclassifiedProcessor(number~ : Byte, qualifier_raw~ : Byte)
+}
+pub fn SelMachineCheckLoggingScope::equal(Self, Self) -> Bool
+pub fn SelMachineCheckLoggingScope::not_equal(Self, Self) -> Bool
+pub fn SelMachineCheckLoggingScope::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub(all) enum SelOemBody {

@@ -424,6 +424,16 @@ differ. This decoder never modifies the log.
 日志状态历史事件可区分记录的重置/清除、已满等。近满的百分比只来自明确标记且位于 0–100 的
 Event Data 3，不补猜数值、不表示当前容量或两个快照差异的原因，也不修改日志。
 
+For a recorded correctable machine-check logging event (offset `06h`),
+the standardized omitted fields can indicate all processor sensors, or a
+tagged processor code can be an entity instance or a vendor number.
+OEM or reserved qualifiers remain opaque rather than selecting a known
+namespace. This is historical scope, not a processor identity or current
+logging policy. SDK: `SelEvent::machine_check_logging_scope()`.
+
+可纠正机器检查日志的历史记录按标准区分所有处理器传感器、某实体实例或厂商编号。OEM 或保留
+限定字节保持原值，不猜物理处理器编号、不读取或更改当前日志策略。
+
 System Event (`0x12/0x6F`) separates an undetermined failure, an auxiliary log
 event, a pending platform event filtering action (not its completion) and a
 clock marker. An explicitly tagged standard clock extension reports SEL or

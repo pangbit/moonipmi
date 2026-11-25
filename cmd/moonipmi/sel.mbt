@@ -463,6 +463,16 @@ fn sel_get_text(record : @ipmi.SelRecord, csv : Bool) -> Bytes raise {
     if event.logged_sel_fill_percent() is Some(percent) {
       sel_text(output, "Logged SEL fill  : \{percent.to_int()}%\n")
     }
+    if event.machine_check_logging_scope() is Some(scope) {
+      let description = match scope {
+        AllProcessorSensors => "all processor sensors (no processor field)"
+        ProcessorEntityInstance(number) => "processor entity instance 0x\{number.to_hex()}"
+        VendorProcessorNumber(number) => "vendor processor number 0x\{number.to_hex()}"
+        UnclassifiedProcessor(number~, qualifier_raw~) =>
+          "raw processor code 0x\{number.to_hex()}, qualifier 0x\{qualifier_raw.to_hex()} (uninterpreted)"
+      }
+      sel_text(output, "MCE Scope (reported): \{description}\n")
+    }
     if event.auxiliary_log_event() is Some(history) {
       let log = history.log_kind().map(sel_auxiliary_log_name).unwrap_or("unrecognized")
       let action = history.action_label().unwrap_or("unrecognized")
