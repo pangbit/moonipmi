@@ -568,6 +568,9 @@ pub fn SelEvent::discrete_description(self : SelEvent) -> String? {
   if self.sensor_type == 0x10 {
     return log_status_description(offset)
   }
+  if self.sensor_type >= 0x1d && self.sensor_type <= 0x1f {
+    return boot_event_description(self.sensor_type, offset)
+  }
   guard self.sensor_type == 5 else { return None }
   let names = [
     "General Chassis intrusion", "Drive Bay intrusion", "I/O Card area intrusion",

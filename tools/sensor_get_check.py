@@ -42,6 +42,8 @@ def main():
     firmware_record = named_compact(7, 0x0f, firmware_name)
     log_name = b"Event Log"
     log_record = named_compact(0x21, 0x10, log_name)
+    boot_name = b"Boot Status"
+    boot_record = named_compact(7, 0x1d, boot_name)
     leading_metadata = [bytes.fromhex(row) for row in fixtures["named-metadata-first"]["sdr_records"]]
 
     def declared(access, *, owner=0x20, record_id=None, number=0x42):
@@ -90,6 +92,8 @@ def main():
         "compact-firmware": ([firmware_record], (0, b"\x00\xc0\x04"), None, firmware_name.decode()),
         "compact-firmware-reserved": ([firmware_record], (0, b"\x00\xc0\x0c"), None, firmware_name.decode()),
         "compact-event-log": ([log_record], (0, b"\x00\xc0\x04"), None, log_name.decode()),
+        "compact-boot-status": ([boot_record], (0, b"\x00\xc0\x08"), None, boot_name.decode()),
+        "compact-boot-status-reserved": ([boot_record], (0, b"\x00\xc0\x08\x01"), None, boot_name.decode()),
     }
 
     def exchanges(_fixture, snapshot, _command):
@@ -187,12 +191,14 @@ def main():
             ("compact-firmware", ("[Firmware progress]",)),
             ("compact-firmware-reserved", ("[0xc]",)),
             ("compact-event-log", ("[Event log reset or cleared]",)),
+            ("compact-boot-status", ("[User requested network boot (PXE)]",)),
+            ("compact-boot-status-reserved", ("[0x108]",)),
         ):
             result = run(state)
             labels = tuple(line.strip() for line in result.stdout.splitlines() if line.strip().startswith("["))
             if (result.returncode, result.stderr, labels) != (0, "", expected) or "Entity Presence:" in result.stdout:
                 raise SystemExit(str(result))
-    print("Passed 33 in-memory native sensor get cases; no new route or writes.")
+    print("Passed 35 in-memory native sensor get cases; no new route or writes.")
 
 
 if __name__ == "__main__":

@@ -294,6 +294,15 @@ differ. This decoder never modifies the log.
 日志状态历史事件可区分记录的重置/清除、已满等。近满的百分比只来自明确标记且位于 0–100 的
 Event Data 3，不补猜数值、不表示当前容量或两个快照差异的原因，也不修改日志。
 
+Boot/restart initiation, boot errors and base OS or hypervisor installation
+status (`0x1D–0x1F/0x6F`) use separate standard offset tables. Only the
+reported category is decoded. Auxiliary restart bytes remain raw, and a
+stored boot event does not verify the current boot source, restart cause,
+or installation of a guest virtual machine.
+
+启动/重启开始、引导错误、宿主 OS 或虚拟化管理程序安装的类别表独立，只解释已记录类别。
+附加重启字节保留原样，不能据此确认当前启动介质、当前重启原因或虚拟机来宾安装。
+
 默认最多 256 条、整体 10 秒；范围为 1..4096 条（每条 16 字节）与 1..60000 毫秒。
 读取前先检查记录数。完整记录使用零预留 ID，不执行预留、清除、删除、添加、修复或改时间。
 空仓库返回空数组。检查记录身份、重复 ID、长度、数量，以及结束时的信息计数/添加/删除时间。

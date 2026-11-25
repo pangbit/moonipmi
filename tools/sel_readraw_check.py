@@ -195,6 +195,19 @@ def main():
               "Description      : Event log full" in logging.stdout and
               logging.stdout.count("Description      : Event log almost full") == 6 and
               all(row.hex() in logging.stdout for row in log_records), logging)
+        boot_records = [raw[:10] + body for body in (
+            b"\x1d\x36\x6f\xf7\x14\x05", b"\x1e\x36\xef\xc4\x28\x91",
+            b"\x1f\x36\x6f\xc8\x28\x91", b"\x1d\x36\x6f\xf8\x14\x05",
+        )]
+        boot = run(make("boot-lifecycle.bin", b"".join(boot_records)))
+        check((boot.returncode, boot.stderr) == (0, "") and
+              [line for line in boot.stdout.splitlines() if line.startswith("Description")] ==
+              ["Description      : System restart reported",
+               "Description      : Boot-source selection timed out",
+               "Description      : Base OS or hypervisor installation completed"] and
+              "Event Data       : f71405" in boot.stdout and
+              all(row.hex() in boot.stdout for row in boot_records) and "Restart Cause" not in boot.stdout,
+              boot)
         empty = run(make("empty.bin", b""))
         check((empty.returncode, empty.stdout, empty.stderr) == (0, "", "SEL capture is empty\n"), empty)
         limit = run(make("maximum.bin", raw * 4096), "-c")
@@ -216,7 +229,7 @@ def main():
             result = run(path, *options)
             check(result.returncode == 1 and not result.stdout and expected in result.stderr, result)
         assert capture.read_bytes() == raw + opaque
-    print("Passed 27 native SEL file cases; no credentials, BMC connection, or file modification.")
+    print("Passed 28 native SEL file cases; no credentials, BMC connection, or file modification.")
 
 
 if __name__ == "__main__":
