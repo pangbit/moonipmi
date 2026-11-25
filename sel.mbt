@@ -193,21 +193,33 @@ fn threshold_event_description(offset : Int32) -> String? {
 }
 
 ///|
-/// Describe defined Physical Security generic-discrete offsets. Other sensor
-/// types, revisions, event types and offsets remain uninterpreted.
+fn entity_presence_description(offset : Int32) -> String? {
+  match offset {
+    0 => Some("Present")
+    1 => Some("Absent")
+    2 => Some("Disabled")
+    _ => None
+  }
+}
+
+///|
+/// Describe supported Physical Security and Entity Presence sensor-specific events.
 pub fn SelEvent::discrete_description(self : SelEvent) -> String? {
   if self.revision != 4 ||
     self.event_type != 0x6f ||
-    self.sensor_type != 5 ||
     self.event_data.length() != 3 {
     return None
   }
+  let offset = self.event_data[0].to_int() & 15
+  if self.sensor_type == 0x25 {
+    return entity_presence_description(offset)
+  }
+  guard self.sensor_type == 5 else { return None }
   let names = [
     "General Chassis intrusion", "Drive Bay intrusion", "I/O Card area intrusion",
     "Processor area intrusion", "System unplugged from LAN", "Unauthorized dock",
     "FAN area intrusion",
   ]
-  let offset = self.event_data[0].to_int() & 15
   if offset < names.length() {
     Some(names[offset])
   } else {

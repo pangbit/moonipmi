@@ -230,8 +230,17 @@ repository order; zero requests all entries. The 256-entry limit on the
 advertised size and final consistency check still apply. The SDK prefix API is
 `Client::sel_first_records`. Reproduce in memory with `python3 tools/sel_selection_check.py`.
 
-The CLI does not implement cross-device FRU discovery or bridging, SEL `elist/get` or arbitrary filters,
-SDR-based event-name lookup, full vendor event tables, time changes, clear/delete/
+`sel elist` can add a `current SDR` label to a selected event, only when its
+local generator, sensor number, sensor and event types match one unshared
+current SDR. With no unambiguous match the numeric identity remains. This is
+current metadata, not a historical part identity; there are no live sensor
+values or FRU reads. Incomplete SDR acquisition (including more than 64 SDRs)
+is an error, not a partial selection. Basic `sel list` does not query SDR. Standard Entity
+Presence events are described in either mode. Replay the labels in memory:
+`python3 tools/sel_label_check.py`.
+
+The CLI does not implement cross-device FRU discovery or bridging, SEL `get` or arbitrary filters,
+full vendor event tables, time changes, clear/delete/
 add, file export or any mutation. Acquisition differences are explicit: FRU uses
 whole-inventory reads rather than the reference's per-area reads, and valid short
 FRU progress can succeed here while the reference reports an offset error and
@@ -264,7 +273,11 @@ byte/word 访问沿用有界整仓读取；不支持的编码和畸形区域在 
 均按仓库顺序输出，零表示全部。继续检查仓库一致性，仓库声明的记录数上限仍为 256。
 无需连接设备，`python3 tools/sel_selection_check.py` 可用进程内合成响应复验。
 
-本 CLI 不支持跨设备 FRU 发现或桥接、SEL `elist/get` 或任意筛选、SDR 事件名称联查、完整厂商事件表、
+`sel elist` 仅为生成器、传感器编号和类型均可唯一匹配的本地事件追加当前 SDR 名称，保留原数字编号。
+不读取当前传感器值或 FRU，也不据此判断历史部件身份。SDR 读取失败（包括超过 64 条）不输出部分结果。
+普通 `sel list` 不查询 SDR；两者都解释标准实体在位事件。
+
+本 CLI 不支持跨设备 FRU 发现或桥接、SEL `get` 或任意筛选、完整厂商事件表、
 时间修改、clear/delete/add、文件导出或任何修改。采集差异明确保留：FRU 使用整仓读取而非参考按区域读取，
 有效短读在本库可成功，而参考报告 offset 错误并保留部分输出；输出一致不标记为请求流程一致。
 

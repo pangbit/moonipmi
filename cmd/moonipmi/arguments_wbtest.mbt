@@ -312,17 +312,17 @@ test "CLI parses SEL reads and rejects mutations" {
     assert_eq(options.channel, None)
   }
   guard invocation(prefix + ["-c", "sel", "list"])
-    is Read(options, SelList(All)) else {
+    is Read(options, SelList(All, extended=false)) else {
     fail("expected SEL list")
   }
   assert_eq(options.channel, None)
   assert_eq(options.csv, true)
   guard invocation(prefix + ["sel", "list", "first", "2"])
-    is Read(_, SelList(First(2))) else {
+    is Read(_, SelList(First(2), extended=false)) else {
     fail("expected SEL prefix")
   }
-  guard invocation(prefix + ["sel", "list", "last", "0"])
-    is Read(_, SelList(Last(0))) else {
+  guard invocation(prefix + ["sel", "elist", "last", "0"])
+    is Read(_, SelList(Last(0), extended=true)) else {
     fail("expected SEL tail")
   }
   guard invocation(prefix + ["sel", "time", "get"]) is Read(options, SelTimeGet) else {
@@ -340,7 +340,7 @@ test "CLI parses SEL reads and rejects mutations" {
       ["sel", "list", "last", "-1"],
       ["sel", "list", "first", "2147483648"],
       ["sel", "list", "last", "1", "2"],
-      ["sel", "elist"],
+      ["sel", "elist", "last"],
       ["sel", "get", "1"],
     ] {
     let result = Ok(invocation(prefix + args)) catch { error => Err(error) }

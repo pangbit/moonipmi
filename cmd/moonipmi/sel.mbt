@@ -179,7 +179,83 @@ fn sel_raw_hex(raw : Bytes, start : Int32, end : Int32) -> String {
 }
 
 ///|
-fn sel_record_text(record : @ipmi.SelRecord, csv : Bool) -> Bytes raise {
+fn sel_current_sdr_label(
+  event : @ipmi.SelEvent,
+  sdrs : Array[@ipmi.SdrRecord],
+) -> String? raise {
+  guard event.revision == 4 && event.generator_id == 0x20 else { return None }
+  let mut found = None
+  for record in sdrs {
+    let (type_at, event_at, id_at, sharing_at) = match record.record_type {
+      1 => (7, 8, 42, None)
+      2 => (7, 8, 26, Some(18))
+      3 => (5, 6, 11, Some(7))
+      _ => continue
+    }
+    let data = record.data
+    if data.length() <= event_at ||
+      data[0] != 0x20 ||
+      (data[1] & 0xf3) != 0 ||
+      data[type_at].to_int() != event.sensor_type ||
+      data[event_at].to_int() != event.event_type {
+      continue
+    }
+    let offset = event.sensor_number - data[2].to_int()
+    // A potentially overlapping shared record makes the label ambiguous.
+    if sharing_at is Some(i) && data.length() > i {
+      let count = data[i].to_int() & 15
+      if count > 1 && offset >= 0 && offset < count {
+        return None
+      }
+    }
+    if offset != 0 {
+      continue
+    }
+    if found is Some(_) || data.length() <= id_at {
+      return None
+    }
+    let code = data[id_at].to_int()
+    let length = code & 31
+    if code >> 6 != 3 ||
+      length == 0 ||
+      length > 16 ||
+      data.length() != id_at + 1 + length {
+      return None
+    }
+    let name = data[id_at + 1:]
+    let printable = for i in 0..<name.length() {
+      if name[i] < 0x20 || name[i] > 0x7e {
+        break false
+      }
+    } nobreak {
+      true
+    }
+    if !printable {
+      return None
+    }
+    found = Some(@utf8.decode(name))
+  }
+  found
+}
+
+///|
+fn sel_csv_sensor_cell(value : String) -> String {
+  if !value.contains(",") && !value.contains("\"") {
+    return value
+  }
+  let pieces = []
+  for c in value {
+    pieces.push(if c == '"' { "\"\"" } else { c.to_string() })
+  }
+  "\"" + pieces.join("") + "\""
+}
+
+///|
+fn sel_record_text(
+  record : @ipmi.SelRecord,
+  csv : Bool,
+  sdrs~ : Array[@ipmi.SdrRecord] = [],
+) -> Bytes raise {
   let output : Array[Byte] = []
   let separator = if csv { "," } else { " | " }
   let id = record.record_id.to_string(radix=16)
@@ -252,7 +328,17 @@ fn sel_record_text(record : @ipmi.SelRecord, csv : Bool) -> Bytes raise {
     } else {
       " #0x" + sensor_hex(event.sensor_number, 2)
     })
-  sel_text(output, sensor + separator + description + separator)
+  let sensor = match sel_current_sdr_label(event, sdrs) {
+    Some(name) => sensor + " (current SDR: " + name + ")"
+    None => sensor
+  }
+  sel_text(
+    output,
+    (if csv { sel_csv_sensor_cell(sensor) } else { sensor }) +
+    separator +
+    description +
+    separator,
+  )
   sel_text(
     output,
     (if event.deassertion { "Deasserted" } else { "Asserted" }) + "\n",
@@ -264,10 +350,11 @@ fn sel_record_text(record : @ipmi.SelRecord, csv : Bool) -> Bytes raise {
 fn sel_list_text(
   records : ArrayView[@ipmi.SelRecord],
   csv : Bool,
+  sdrs~ : Array[@ipmi.SdrRecord] = [],
 ) -> Bytes raise {
   let output : Array[Byte] = []
   for record in records {
-    sel_append(output, sel_record_text(record, csv))
+    sel_append(output, sel_record_text(record, csv, sdrs~))
   }
   Bytes::from_array(output)
 }
@@ -277,19 +364,37 @@ async fn run_sel_list(
   client : @ipmi.Client,
   selection : SelSelection,
   csv : Bool,
+  extended~ : Bool,
 ) -> Unit {
-  let records = match selection {
-    First(count) =>
-      client.sel_first_records(count, max_records=256, timeout_ms=10000)
-    _ => client.sel_records(max_records=256, timeout_ms=10000)
+  let output : Bytes? = @async.with_timeout(10000, async fn() {
+    let records = match selection {
+      First(count) =>
+        client.sel_first_records(count, max_records=256, timeout_ms=10000)
+      _ => client.sel_records(max_records=256, timeout_ms=10000)
+    }
+    if records.is_empty() {
+      return None
+    }
+    let start = match selection {
+      Last(count) if count > 0 => records.length() - count.min(records.length())
+      _ => 0
+    }
+    let selected = records[start:]
+    let mut sdrs = []
+    if extended {
+      for record in selected {
+        if record.event() is Some(event) &&
+          event.revision == 4 &&
+          event.generator_id == 0x20 {
+          sdrs = client.sdr_records(max_records=64)
+          break
+        }
+      }
+    }
+    Some(sel_list_text(selected, csv, sdrs~))
+  })
+  match output {
+    Some(rows) => @stdio.stdout.write(rows)
+    None => @stdio.stderr.write("SEL has no entries\n")
   }
-  if records.is_empty() {
-    @stdio.stderr.write("SEL has no entries\n")
-    return
-  }
-  let start = match selection {
-    Last(count) if count > 0 => records.length() - count.min(records.length())
-    _ => 0
-  }
-  @stdio.stdout.write(sel_list_text(records[start:], csv))
 }

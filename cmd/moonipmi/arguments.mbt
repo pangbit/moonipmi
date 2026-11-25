@@ -69,7 +69,7 @@ enum ReadCommand {
   FruPrint(String)
   FruPrintAll
   SelInfo
-  SelList(SelSelection)
+  SelList(SelSelection, extended~ : Bool)
   SelTimeGet
   UserSummary(Int32)
   UserList(Int32)
@@ -317,12 +317,16 @@ fn invocation(args : Array[String]) -> Invocation raise {
         14
       },
     )
-  } else if command.length() >= 2 && command[0] == "sel" && command[1] == "list" {
+  } else if command.length() >= 2 &&
+    command[0] == "sel" &&
+    (command[1] == "list" || command[1] == "elist") {
+    let extended = command[1] == "elist"
     match command[2:] {
-      [] => SelList(All)
-      ["first", count] => SelList(First(number(count, 0, 2147483647)))
-      ["last", count] => SelList(Last(number(count, 0, 2147483647)))
-      _ => raise CliError("expected sel list [first|last <count>]")
+      [] => SelList(All, extended~)
+      ["first", count] =>
+        SelList(First(number(count, 0, 2147483647)), extended~)
+      ["last", count] => SelList(Last(number(count, 0, 2147483647)), extended~)
+      _ => raise CliError("expected sel list|elist [first|last <count>]")
     }
   } else if command.length() == 3 &&
     command[0] == "sel" &&
@@ -503,7 +507,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | FruPrint(_)
     | FruPrintAll
     | SelInfo
-    | SelList(_)
+    | SelList(_, ..)
     | SelTimeGet
     | UserSummary(_)
     | UserList(_)
