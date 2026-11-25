@@ -111,3 +111,33 @@ test "Compact Processor retains the whole mask for unnamed offsets" {
   assert_eq(sensor_event_text(sensor, b"\x00\x20"), "0x2000")
   assert_eq(sensor_event_text(sensor, b"\x01\x40"), "0x4001")
 }
+
+///|
+test "Named analog lookup validates records after the requested sensor" {
+  let record = type_test_record(1, 1, 0x42, b"Outlet Temp")
+  let locator = asset_test_locator(10, b"Outlet Temp")
+  let sensor = record.sensor().unwrap()
+  assert_eq(
+    sensor_reading_index([record, locator]).get("Outlet Temp"),
+    Some(Some(sensor)),
+  )
+  assert_eq(
+    sensor_reading_index([locator, record]).get("Outlet Temp"),
+    Some(None),
+  )
+  assert_eq(sensor_reading_index([locator]).get("Missing"), None)
+  // Each header is complete. Its body still has to pass the relevant parser.
+  for
+    other in [
+      @ipmi.decode_sdr_record(b"\x02\x00\x51\x11\x01\x20"),
+      @ipmi.decode_sdr_record(b"\x02\x00\x51\x01\x01\x20"),
+      asset_test_locator(11, b"\x80"),
+    ] {
+    let result = Ok(sensor_reading_index([record, other])) catch {
+      error => Err(error)
+    }
+    guard result is Err(_) else {
+      fail("accepted an invalid record following the target")
+    }
+  }
+}

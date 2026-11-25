@@ -1,0 +1,180 @@
+{
+  "mixed-analog": {
+    "sdr_records": [
+      "01 00 51 11 14 20 0a 80 00 00 10 00 0a 01 00 c9 53 68 65 6c 66 20 46 52 55",
+      "02 00 51 02 29 20 00 31 0a 01 63 40 25 6f 07 00 07 00 07 00 c0 00 00 00 00 00 00 00 00 00 00 ce 50 53 55 20 31 20 70 72 65 73 65 6e 63 65",
+      "03 00 51 01 36 20 00 42 0a 01 67 68 01 01 ff 7f ff 7f 3f 00 00 01 00 00 01 00 00 00 00 f0 00 00 00 00 ff 00 00 00 00 00 00 00 00 00 00 00 00 cb 4f 75 74 6c 65 74 20 54 65 6d 70",
+      "04 00 51 01 36 20 00 43 0a 01 67 68 01 01 ff 7f ff 7f 3f 00 00 01 00 00 01 00 00 00 00 00 00 00 00 00 ff 00 00 00 00 00 00 00 00 00 00 00 00 cb 4f 75 74 6c 65 74 20 54 65 6d 70",
+      "05 00 51 11 16 20 0a 80 00 00 10 00 0a 01 00 cb 4f 75 74 6c 65 74 20 54 65 6d 70",
+      "06 00 51 01 34 20 00 44 0a 01 67 68 01 01 ff 7f ff 7f 3f 00 00 01 00 00 01 00 00 00 00 00 00 00 00 00 ff 00 00 00 00 00 00 00 00 00 00 00 00 c9 53 68 65 6c 66 20 46 52 55",
+      "07 00 51 11 18 20 0a 80 00 00 10 00 0a 01 00 cd 50 53 55 20 69 6e 76 65 6e 74 6f 72 79",
+      "08 00 51 01 35 20 00 48 0a 01 67 68 02 01 ff 7f ff 7f 3f 00 00 04 00 00 02 00 00 00 00 e0 00 00 00 00 ff 00 00 00 00 00 00 00 00 00 00 00 00 ca 52 61 69 6c 20 56 6f 6c 74 73"
+    ],
+    "commands": {
+      "sensor reading \"Outlet Temp\"": {
+        "stdout": [
+          "Outlet Temp      | 12.500\n"
+        ],
+        "exit": 0,
+        "reads": [
+          [
+            66,
+            "7d c0 00 00"
+          ]
+        ]
+      },
+      "-c sensor reading \"Outlet Temp\"": {
+        "stdout": [
+          "Outlet Temp,12.500\n"
+        ],
+        "exit": 0,
+        "reads": [
+          [
+            66,
+            "7d c0 00 00"
+          ]
+        ]
+      },
+      "sensor reading \"outlet temp\"": {
+        "stdout": [],
+        "exit": 1,
+        "stderr": [
+          "Sensor \"outlet temp\" not found!\n"
+        ],
+        "reads": []
+      },
+      "-c sensor reading \"outlet temp\"": {
+        "stdout": [],
+        "exit": 1,
+        "stderr": [
+          "Sensor \"outlet temp\" not found!\n"
+        ],
+        "reads": []
+      },
+      "sensor reading \"Outlet\"": {
+        "stdout": [],
+        "exit": 1,
+        "stderr": [
+          "Sensor \"Outlet\" not found!\n"
+        ],
+        "reads": []
+      },
+      "-c sensor reading \"Outlet\"": {
+        "stdout": [],
+        "exit": 1,
+        "stderr": [
+          "Sensor \"Outlet\" not found!\n"
+        ],
+        "reads": []
+      },
+      "sensor reading \"Shelf FRU\"": {
+        "stdout": [],
+        "exit": 0,
+        "reads": []
+      },
+      "-c sensor reading \"Shelf FRU\"": {
+        "stdout": [],
+        "exit": 0,
+        "reads": []
+      },
+      "sensor reading \"Outlet Temp\" \"Outlet Temp\"": {
+        "stdout": [
+          "Outlet Temp      | 12.500\n",
+          "Outlet Temp      | 12.500\n"
+        ],
+        "exit": 0,
+        "reads": [
+          [
+            66,
+            "7d c0 00 00"
+          ],
+          [
+            66,
+            "7d c0 00 00"
+          ]
+        ]
+      },
+      "-c sensor reading \"Outlet Temp\" \"Outlet Temp\"": {
+        "stdout": [
+          "Outlet Temp,12.500\n",
+          "Outlet Temp,12.500\n"
+        ],
+        "exit": 0,
+        "reads": [
+          [
+            66,
+            "7d c0 00 00"
+          ],
+          [
+            66,
+            "7d c0 00 00"
+          ]
+        ]
+      },
+      "sensor reading \"Missing\" \"Outlet Temp\"": {
+        "stdout": [
+          "Outlet Temp      | 12.500\n"
+        ],
+        "exit": 1,
+        "stderr": [
+          "Sensor \"Missing\" not found!\n"
+        ],
+        "reads": [
+          [
+            66,
+            "7d c0 00 00"
+          ]
+        ]
+      },
+      "-c sensor reading \"Missing\" \"Outlet Temp\"": {
+        "stdout": [
+          "Outlet Temp,12.500\n"
+        ],
+        "exit": 1,
+        "stderr": [
+          "Sensor \"Missing\" not found!\n"
+        ],
+        "reads": [
+          [
+            66,
+            "7d c0 00 00"
+          ]
+        ]
+      },
+      "sensor reading \"Rail Volts\" \"Outlet Temp\"": {
+        "stdout": [
+          "Rail Volts       | 2.500\n",
+          "Outlet Temp      | 12.500\n"
+        ],
+        "exit": 0,
+        "reads": [
+          [
+            72,
+            "7d c0 00 00"
+          ],
+          [
+            66,
+            "7d c0 00 00"
+          ]
+        ]
+      },
+      "-c sensor reading \"Rail Volts\" \"Outlet Temp\"": {
+        "stdout": [
+          "Rail Volts,2.500\n",
+          "Outlet Temp,12.500\n"
+        ],
+        "exit": 0,
+        "reads": [
+          [
+            72,
+            "7d c0 00 00"
+          ],
+          [
+            66,
+            "7d c0 00 00"
+          ]
+        ]
+      }
+    }
+  }
+}

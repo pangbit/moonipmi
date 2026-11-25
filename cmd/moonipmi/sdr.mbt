@@ -458,16 +458,25 @@ async fn run_sensor_list(client : @ipmi.Client) -> Unit {
 }
 
 ///|
-fn find_named_sensor(
-  sensors : Array[@ipmi.SdrSensor],
-  name : String,
-) -> @ipmi.SdrSensor? {
-  for sensor in sensors {
-    if sensor.name == Some(name) {
-      return Some(sensor)
+fn sensor_reading_index(
+  records : Array[@ipmi.SdrRecord],
+) -> Map[String, @ipmi.SdrSensor?] raise {
+  let index = Map([])
+  for record in records {
+    let (name, sensor) = match record.record_type {
+      1 | 2 => {
+        let sensor = checked_sdr_sensor(record)
+        (sensor.name.unwrap(), Some(sensor))
+      }
+      // A matching locator takes the name in repository order but has no reading.
+      0x11 => (sdr_metadata_name(record.data, 10, "locator", "device"), None)
+      _ => raise CliError("unsupported SDR record type \{record.record_type}")
+    }
+    if !index.contains(name) {
+      index[name] = sensor
     }
   }
-  None
+  index
 }
 
 ///|
@@ -483,13 +492,17 @@ async fn run_sensor_reading(
     return 1
   }
   @async.with_timeout(10000, async fn() {
-    let sensors = read_sdr_sensors(client)
+    let sensors = sensor_reading_index(client.sdr_records(max_records=64))
     let mut exit_code = 0
     for name in names {
-      guard find_named_sensor(sensors, name) is Some(sensor) else {
-        @stdio.stderr.write("Sensor \"\{name}\" not found!\n")
-        exit_code = 1
-        continue
+      let sensor = match sensors.get(name) {
+        Some(Some(sensor)) => sensor
+        Some(None) => continue
+        None => {
+          @stdio.stderr.write("Sensor \"\{name}\" not found!\n")
+          exit_code = 1
+          continue
+        }
       }
       let response = client.read(@ipmi.GetSensorReading(sensor.number))
       if response.completion_code != 0 || response.data.length() < 2 {
