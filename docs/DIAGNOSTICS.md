@@ -285,7 +285,10 @@ supported standard fields, without SDR/FRU reads or asset attribution. For
 a defined threshold event, `threshold_samples()` and detailed text show the
 explicitly tagged trigger reading and optional threshold as raw bytes only.
 An untagged or OEM byte is not interpreted; current SDR calibration is not
-applied to an old event. `-c` prints one ID/type/raw-bytes row; unrecognized record types remain raw. Reproduce
+applied to an old event. The detailed text and `generic_context()` also show
+defined previous-state and severity offsets when a generic discrete event
+explicitly tags that context. These do not identify current health; unknown,
+reserved and OEM bytes remain raw. `-c` prints one ID/type/raw-bytes row; unrecognized record types remain raw. Reproduce
 in memory with `python3 tools/sel_record_check.py`.
 
 `moonipmi [-c] sel readraw <file>` opens a local regular file, not a BMC
@@ -346,6 +349,7 @@ byte/word 访问沿用有界整仓读取；不支持的编码和畸形区域在 
 输出完整的 16 字节原始记录和能识别的标准字段，不查询 SDR/FRU 或推断资产归属。CSV 只输出 ID、类型和原始字节。
 电源配置事件的详细文本只在第三事件数据字节被标记为标准扩展时显示已定义原因；厂商或保留编码保持原样。
 阈值事件只显示明确标记的原始触发读数和可选原始阈值，不用当前 SDR 换算历史记录。
+通用离散事件也只在标准标记录入时显示已定义的历史前状态和严重度，不推断现在的健康状态。
 
 `moonipmi [-c] sel readraw <file>` 不建立会话、不要凭据，只接受本地普通文件。最多读取 4096 条
 连续的 16 字节记录，按文件顺序保留重复 ID 和无法识别的原始字节；末尾短记录导致整个操作失败。

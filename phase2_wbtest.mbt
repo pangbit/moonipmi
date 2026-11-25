@@ -379,3 +379,47 @@ test "SEL threshold samples require both standard tags in the right order" {
   assert_eq(SelEvent::{ ..event, event_type: 2, }.threshold_samples(), None)
   assert_eq(SelEvent::{ ..event, deassertion: true, }.threshold_samples(), event.threshold_samples())
 }
+
+///|
+test "SEL generic context needs explicit tags and defined offsets" {
+  let event : SelEvent = {
+    timestamp: 0,
+    generator_id: 0x20,
+    revision: 4,
+    sensor_type: 8,
+    sensor_number: 0x31,
+    event_type: 0x0b,
+    deassertion: true,
+    event_data: b"\x46\x20\xa5",
+  }
+  assert_eq(
+    event.generic_context(),
+    Some(SelGenericEventContext::{
+      severity: Some("Severity: rose to critical"),
+      previous_state: Some("Redundancy: full"),
+    }),
+  )
+  assert_eq(
+    SelEvent::{ ..event, event_data: b"\x46\xf2\xff", }.generic_context(),
+    Some(SelGenericEventContext::{ severity: None, previous_state: Some("Redundancy: partial"), }),
+  )
+  assert_eq(
+    SelEvent::{ ..event, event_data: b"\x46\x7f\xff", }.generic_context(),
+    Some(SelGenericEventContext::{ severity: Some("Severity: monitor"), previous_state: None, }),
+  )
+  for data in [
+    b"\x06\x20\xff", // unspecified
+    b"\x86\x20\xff", // OEM context
+    b"\xc6\x20\xff", // not the standard context
+    b"\x46\x9e\xff", // both offsets reserved
+    b"\x46\xff\xff", // both unspecified
+    b"\x48\x20\xff", // undefined current state
+    b"\x46\x20",     // malformed
+  ] {
+    assert_eq(SelEvent::{ ..event, event_data: data, }.generic_context(), None)
+  }
+  for event_type in [1, 0x0d, 0x6f, 0x70] {
+    assert_eq(SelEvent::{ ..event, event_type, }.generic_context(), None)
+  }
+  assert_eq(SelEvent::{ ..event, revision: 3, }.generic_context(), None)
+}

@@ -1037,11 +1037,21 @@ pub struct SelEvent {
 }
 pub fn SelEvent::discrete_description(Self) -> String?
 pub fn SelEvent::equal(Self, Self) -> Bool
+pub fn SelEvent::generic_context(Self) -> SelGenericEventContext?
 pub fn SelEvent::not_equal(Self, Self) -> Bool
 pub fn SelEvent::psu_configuration_issue(Self) -> SelPsuConfigurationIssue?
 pub fn SelEvent::threshold_description(Self) -> String?
 pub fn SelEvent::threshold_samples(Self) -> SelThresholdSamples?
 pub fn SelEvent::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct SelGenericEventContext {
+  severity : String?
+  previous_state : String?
+}
+pub fn SelGenericEventContext::equal(Self, Self) -> Bool
+pub fn SelGenericEventContext::not_equal(Self, Self) -> Bool
+pub fn SelGenericEventContext::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct SelInfo {

@@ -290,6 +290,43 @@ fn generic_discrete_description(event_type : Int32, offset : Int32) -> String? {
 }
 
 ///|
+/// Optional context carried by a historical generic discrete event.
+/// These are recorded labels, not a present device status.
+#derive(Eq, @debug.Debug)
+pub struct SelGenericEventContext {
+  severity : String?
+  previous_state : String?
+}
+
+///|
+pub extend SelGenericEventContext with Eq::{equal, not_equal}
+
+///|
+pub extend SelGenericEventContext with @debug.Debug::{to_repr}
+
+///|
+/// Read context only from a standard, defined generic discrete event with an
+/// explicitly tagged previous state/severity byte. Reserved and OEM codes stay raw.
+pub fn SelEvent::generic_context(self : SelEvent) -> SelGenericEventContext? {
+  guard self.revision == 4 && self.event_data.length() == 3 else { return None }
+  let first = self.event_data[0].to_int()
+  guard (first & 0xc0) == 0x40 &&
+    generic_discrete_description(self.event_type, first & 15) is Some(_) else {
+    return None
+  }
+  // IPMI v2.0 rev. 1.1 section 29.7: the upper nibble is a Severity offset;
+  // the lower one is an offset in the event's own generic state table.
+  let context = self.event_data[1].to_int()
+  let severity = generic_discrete_description(7, context >> 4)
+  let previous_state = generic_discrete_description(self.event_type, context & 15)
+  if severity is None && previous_state is None {
+    None
+  } else {
+    Some({ severity, previous_state, })
+  }
+}
+
+///|
 fn entity_presence_description(offset : Int32) -> String? {
   match offset {
     0 => Some("Present")

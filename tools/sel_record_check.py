@@ -20,12 +20,14 @@ def main():
     opaque = raw[:2] + b"\xf0" + raw[3:]
     qualified = raw[:10] + b"\x08\x31\x6f\x36\xff\x04"
     raw_threshold = raw[:10] + b"\x01\x31\x01\x59\x00\xff"
+    raw_context = raw[:10] + b"\x08\x31\x8b\x46\x20\xa5"
     assert len(raw) == 16 and raw[2] == 2
     variants = {
         "normal": (0, raw),
         "raw-only": (0, opaque),
         "qualified": (0, qualified),
         "threshold": (0, raw_threshold),
+        "context": (0, raw_context),
         "missing": (0xcb, b""),
         "wrong-id": (0, b"\x22\x00" + raw[2:]),
         "short": (0, raw[:-1]),
@@ -75,6 +77,10 @@ def main():
         check((threshold.returncode, threshold.stderr) == (0, "") and raw_threshold.hex() in threshold.stdout and
               "Trigger Reading Raw   : 0x00" in threshold.stdout and
               "Trigger Threshold Raw : 0xff" in threshold.stdout, threshold)
+        context = run(COMMANDS[0], "context")
+        check((context.returncode, context.stderr) == (0, "") and raw_context.hex() in context.stdout and
+              "Previous State   : Redundancy: full" in context.stdout and
+              "Event Severity   : Severity: rose to critical" in context.stdout, context)
         for state, expected in (
             ("missing", "Get SEL Entry failed (completion code 203)"),
             ("wrong-id", "SEL record identity mismatch"),
@@ -86,7 +92,7 @@ def main():
         for command in ("sel get 0", "sel get 0xffff", "sel get -1", "sel get 65536"):
             bad = run(command)
             check(bad.returncode == 1 and not bad.stdout and "numeric argument out of supported range" in bad.stderr, bad)
-    print("Passed 13 in-memory native single-SEL cases; exactly one read and no asset lookup.")
+    print("Passed 14 in-memory native single-SEL cases; exactly one read and no asset lookup.")
 
 
 if __name__ == "__main__":

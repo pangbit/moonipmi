@@ -410,6 +410,14 @@ fn sel_get_text(record : @ipmi.SelRecord, csv : Bool) -> Bytes raise {
         )
       }
     }
+    if event.generic_context() is Some(context) {
+      if context.severity is Some(severity) {
+        sel_text(output, "Event Severity   : \{severity}\n")
+      }
+      if context.previous_state is Some(previous) {
+        sel_text(output, "Previous State   : \{previous}\n")
+      }
+    }
     if event.psu_configuration_issue() is Some(issue) {
       let detail = match issue {
         VendorMismatch => "Vendor compatibility mismatch"
