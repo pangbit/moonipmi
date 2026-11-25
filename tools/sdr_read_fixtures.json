@@ -996,5 +996,77 @@
         ]
       }
     }
+  },
+  "fixed-detail": {
+    "sdr_records": [
+      "03 00 51 01 36 20 00 42 0a 01 67 68 01 01 ff 7f ff 7f 2b 00 00 01 00 02 01 00 00 00 00 00 07 64 fa 01 64 00 00 0a 64 0a 01 00 00 00 00 00 00 cb 4f 75 74 6c 65 74 20 54 65 6d 70"
+    ],
+    "commands": {
+      "sdr get \"Outlet Temp\"": {
+        "reads": [
+          [
+            66,
+            "64 c0 00 00"
+          ]
+        ],
+        "exit": 0,
+        "stdout": [
+          "Sensor ID              : Outlet Temp (0x42)\n",
+          " Entity ID             : 10.1 (Power Supply)\n",
+          " Sensor Type (Threshold)  : Temperature (0x01)\n",
+          " Sensor Reading        : 2 degrees C (fixed-conversion tolerance not shown)\n",
+          " Status                : ok\n",
+          "\n"
+        ]
+      },
+      "-c sdr get \"Outlet Temp\"": {
+        "reads": [
+          [
+            66,
+            "64 c0 00 00"
+          ]
+        ],
+        "exit": 0,
+        "stdout": [
+          "Outlet Temp,2,degrees C,ok,10.1,Power Supply,Temperature,2.000,0.000,2.398,na,,2.000,,0.000,na,na,2.000\n"
+        ]
+      }
+    }
+  },
+  "fixed-detail-undefined": {
+    "sdr_records": [
+      "03 00 51 01 36 20 00 42 0a 01 67 68 01 01 ff 7f ff 7f 2b 00 00 01 00 02 01 00 00 00 00 00 07 64 fa 01 64 00 00 0a 64 0a 01 00 00 00 00 00 00 cb 4f 75 74 6c 65 74 20 54 65 6d 70"
+    ],
+    "commands": {
+      "sdr get \"Outlet Temp\"": {
+        "reads": [
+          [
+            66,
+            "00 c0 00 00"
+          ]
+        ],
+        "exit": 0,
+        "stdout": [
+          "Sensor ID              : Outlet Temp (0x42)\n",
+          " Entity ID             : 10.1 (Power Supply)\n",
+          " Sensor Type (Threshold)  : Temperature (0x01)\n",
+          " Sensor Reading        : No Reading\n",
+          " Status                : Not Available\n",
+          "\n"
+        ]
+      },
+      "-c sdr get \"Outlet Temp\"": {
+        "reads": [
+          [
+            66,
+            "00 c0 00 00"
+          ]
+        ],
+        "exit": 0,
+        "stdout": [
+          "Outlet Temp,,,ns,10.1,Power Supply,Temperature,2.000,0.000,2.398,na,,2.000,,0.000,na,na,2.000\n"
+        ]
+      }
+    }
   }
 }

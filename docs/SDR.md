@@ -139,14 +139,17 @@ Reproduce the synthetic cases with `python3 tools/sdr_read_check.py`.
 停采、无有效读数或缺少状态字节时，不沿用旧状态。无法解释的断言偏移保留完整掩码。
 无同名项时输出诊断并退出 0；不查询事件使能或推断部件身份。
 
-For a local, linear Full threshold sensor, `sdr get "Outlet Temp"` prints the converted
-reading, nonnegative tolerance and threshold status. CSV also uses the SDR's
-static normal range, readable thresholds and sensor range. This adds no live
+For a local Full analog threshold sensor, `sdr get "Outlet Temp"` prints the
+converted reading and its threshold status. Text prints a nonnegative tolerance
+only for linear records; fixed formulas do not reuse the linear tolerance.
+CSV also uses the SDR's static normal range, readable thresholds and sensor
+range. A present metadata value whose formula is undefined prints `na`;
+an unavailable or invalid reading is not a healthy status. This adds no live
 threshold query: only one Get Sensor Reading is sent. Unsupported routing or
 conversion remains an error. Unavailable or disabled values stay empty in
 CSV, and a missing comparison byte does not imply `ok`.
 
-同一命令亦支持本地 Full 线性模拟阈值传感器。详细文本输出换算读数、容差与阈值状态；CSV 的范围与阈值来自 SDR，只发送一次读数，不额外查询当前阈值。缺失阈值比较字节不记为正常。
+同一命令也支持本地 Full 模拟阈值传感器；详细文本只显示线性容差。CSV 的范围与阈值从 SDR 换算，只发一次读数，不另查询当前阈值。缺失比较字节或无法换算读数均不记为正常。
 
 ## Restricted SDR and sensor CLI / 受限 SDR 与传感器 CLI
 
@@ -243,7 +246,8 @@ reads also support the fixed formulas with the same Get Sensor Reading request.
 Undefined or unrepresentable values produce a diagnostic and failing exit,
 not zero, NaN or infinity. The `sdr list`, `sdr elist`, `sdr type/entity`
 and `sensor list` views use the same fixed conversion. Undefined readings
-do not report a healthy status. The detailed `sdr get` remains linear-only.
+do not report a healthy status. `sdr get` uses the same fixed conversion
+for readings and static SDR fields without adding a live threshold query.
 
 `cmd/moonipmi` 支持 `sdr info`、`sdr list [all|full|compact|event]`、`sdr elist [all|full|compact|event|fru]`、`sdr type [name]`、`sdr entity <id>[.<instance>]`、`sdr get <name>`、`sensor list` 与
 `sensor reading <id>...`。`sdr info` 单次读取并输出全部参考字段，包括空间特殊值、操作位和
@@ -299,7 +303,7 @@ Full 或 Compact 传感器读一次，Event-Only 行只取元数据。默认输�
 跳过；传输错误仍中止，多余读数字节为严格本地边界。空仓库不输出记录且绝不重建，有意不执行
 ipmitool 1.8.19 的重建路径。按名读取的固定函数使用同一个只读请求；
 无法表示的值报错退出，不显示为零、NaN 或无穷。`sdr list/elist/type/entity` 和 `sensor list`
-也使用同一固定换算，读数无定义时不显示正常状态。详细 `sdr get` 仍限线性换算。
+也使用同一固定换算，读数无定义时不显示正常状态。详细 `sdr get` 的读数、静态范围和可读阈值也采用固定换算，不增加实时阈值请求；非线性公式不套用线性容差。
 
 Reproduce the entity-selection checks on synthetic records, without a BMC: 用合成记录复验实体筛选，无需连接 BMC：
 

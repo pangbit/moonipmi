@@ -109,12 +109,12 @@ fn full_sdr_get_text(
   let label = sdr_get_entity_label(sensor.entity_id)
   let kind = sel_sensor_type(sensor.sensor_type)
   let unit = sdr_display_unit(sensor)
-  let status = match sensor.state(reading) {
-    Threshold(mask) => Some(sdr_threshold_labels(mask).1)
+  let value = match sensor.value(reading) {
+    Numeric(value) => Some(sensor_engineering_number(sensor, value, false))
     _ => None
   }
-  let value = match sensor.value(reading) {
-    Numeric(value) => Some(sensor_number(value, false))
+  let status = match (value, sensor.state(reading)) {
+    (Some(_), Threshold(mask)) => Some(sdr_threshold_labels(mask).1)
     _ => None
   }
   let data = record.data
@@ -164,12 +164,16 @@ fn full_sdr_get_text(
     "Disabled"
   } else if value is Some(number) {
     let factors = sensor.conversion.unwrap()
-    // The six tolerance bits encode half raw units; the additive offset is irrelevant.
-    let raw_tolerance = data[20].to_int() & 63
-    let tolerance = (factors.m.abs() * raw_tolerance).to_double() /
-      2.0 *
-      @math.pow(10.0, factors.result_exponent.to_double())
-    "\{number} (+/- \{sensor_number(tolerance, false)}) \{unit}"
+    if factors.linearization == 0 {
+      // The six tolerance bits encode half raw units; the additive offset is irrelevant.
+      let raw_tolerance = data[20].to_int() & 63
+      let tolerance = (factors.m.abs() * raw_tolerance).to_double() /
+        2.0 *
+        @math.pow(10.0, factors.result_exponent.to_double())
+      "\{number} (+/- \{sensor_number(tolerance, false)}) \{unit}"
+    } else {
+      "\{number} \{unit} (fixed-conversion tolerance not shown)"
+    }
   } else {
     "No Reading"
   }
@@ -193,13 +197,13 @@ async fn run_sdr_get(client : @ipmi.Client, name : String, csv~ : Bool) -> Unit 
       return
     }
     if record.record_type == 1 {
-      let sensor = checked_sdr_sensor(record, allow_fixed=false)
+      let sensor = checked_sdr_sensor(record)
       guard sensor.event_type == 1 &&
         sensor.analog_format != 3 &&
         sensor.sensor_type > 0 &&
         sensor.sensor_type < sensor_type_names.length() else {
         raise CliError(
-          "sdr get requires a standard linear Full analog threshold sensor",
+          "sdr get requires a standard Full analog threshold sensor",
         )
       }
       let reading = client.read_sensor(sensor)

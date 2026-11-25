@@ -117,10 +117,7 @@ fn discrete_reading_hex(reading : @ipmi.SensorReading) -> String {
 }
 
 ///|
-fn checked_sdr_sensor(
-  record : @ipmi.SdrRecord,
-  allow_fixed~ : Bool = true,
-) -> @ipmi.SdrSensor raise {
+fn checked_sdr_sensor(record : @ipmi.SdrRecord) -> @ipmi.SdrSensor raise {
   guard record.sensor() is Some(sensor) else {
     raise CliError("unsupported SDR sensor layout")
   }
@@ -131,12 +128,7 @@ fn checked_sdr_sensor(
     raise CliError("unsupported sensor ID encoding")
   }
   if sensor.conversion is Some(conversion) &&
-    conversion.linearization != 0 &&
-    (
-      !allow_fixed ||
-      conversion.linearization < 0 ||
-      conversion.linearization > 11
-    ) {
+    (conversion.linearization < 0 || conversion.linearization > 11) {
     raise CliError("nonlinear/OEM sensor conversion is not implemented")
   }
   if sensor.unit() is None {

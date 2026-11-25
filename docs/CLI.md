@@ -77,7 +77,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `chassis poh` | Reference single-precision POH text; exact SDK counter retained / 参考单精度通电计数文本，SDK 仍保留精确计数 |
 | `chassis identify [interval|force]` | Default 15s, timed/off and force via `00/04`, including force warning and reference help/exit behavior / 默认 15 秒、定时关闭及强制识别，保留 force 警告和参考帮助/退出行为 |
 | `sdr info` | One repository-info read; complete reference fields, free-space sentinels, operation flags and timestamps / 单次仓库信息读取，输出完整参考字段、空间特殊值、操作位和时间 |
-| `sdr list [all]` | Complete validated traversal, then reference CSV for local unshared linear Full/Compact sensors; no partial output or empty-repository rebuild / 完整验证遍历后输出本地非共享线性 Full/Compact 传感器的参考 CSV，不输出部分结果或重建空仓库 |
+| `sdr list [all]` | Complete validated traversal, then CSV for local unshared Full/Compact sensors with supported fixed formulas; no partial output or empty-repository rebuild / 完整验证遍历后输出本地非共享 Full/Compact 传感器的 CSV，支持固定换算，不输出部分结果或重建空仓库 |
 | `sdr list full` / `sdr list compact` | Read only the selected sensor type in repository order and display the reference short table or `-c` CSV / 按仓库顺序仅读取选定类型的传感器并输出参考简表或 `-c` CSV |
 | `sdr elist [full\|compact]` | Extended Full/Compact table with sensor number, status, entity and readings or events, or `-c` CSV / 显示编号、状态、实体和读数或事件的 Full/Compact 扩展表，支持 `-c` CSV |
 | `sdr elist fru` | Only FRU locator metadata, including duplicate aliases, in repository order / 仅读取 FRU 定位元数据，按仓库顺序保留别名 |
@@ -85,7 +85,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `sdr list event` / `sdr elist event` | Event-Only record metadata in short text, extended text or CSV. No reading or threshold queries / 以短表、扩展表或 CSV 显示 Event-Only 元数据，读数和阈值查询均为零 |
 | `sdr type [name]` | Lists type names when omitted. A name such as `Fan` selects matching Full, Compact and Event-Only records in repository order, with extended text or `-c` CSV. / 省略名称时显示类型目录。按名称筛选三类记录，按仓库顺序输出扩展文本或 CSV。 |
 | `sdr entity <id>[.<instance>]` | Selects one decimal SDR entity or slot before acquiring matching local sensor readings; text or CSV, locator aliases retained / 先按十进制 SDR 实体或槽位筛选，再读匹配的本地传感器；文本或 CSV 保留别名 |
-| `sdr get <name>` | Reads one exact-name local Compact discrete or linear Full analog threshold sensor / 按完整名称读取本地 Compact 离散或线性 Full 模拟阈值传感器 |
+| `sdr get <name>` | Reads one exact-name local Compact discrete or Full analog threshold sensor with fixed conversion; only linear tolerance is shown / 按完整名称读取本地 Compact 离散或支持固定换算的 Full 模拟阈值传感器，仅显示线性容差 |
 | `sdr readraw <file>` | Offline 0x51 record framing and stored sensor/FRU locator metadata, text or raw CSV / 离线查看 0x51 记录原始数据及本地传感器/FRU 定位元数据 |
 | `sensor list` | Three-decimal analog values plus six threshold-setting columns from read-only `04/27`; unavailable settings remain `na`, `get`/`thresh` unsupported / 模拟量固定三位小数，通过只读 `04/27` 输出六项阈值设置值；不可用设置为 `na`，不支持 `get`/`thresh` |
 | `sensor reading <id>...` | Case-sensitive named analog readings, one repository traversal and only selected reads; reference text/CSV, multiple-name continuation and exits / 大小写敏感的命名模拟读数，一次仓库遍历且仅读取所选项，保留参考文本/CSV、多名称继续处理和退出行为 |
