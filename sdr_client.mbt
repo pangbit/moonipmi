@@ -718,14 +718,10 @@ pub extend DynamicSensorSample with Eq::{equal, not_equal}
 pub extend DynamicSensorSample with @debug.Debug::{to_repr}
 
 ///|
-/// Read a local Full analog threshold sensor whose standard 0x70 conversion
-/// needs per-reading factors. Unavailable or disabled readings stop before the
-/// factors request. No iteration, OEM factors or state change is performed.
-pub async fn Client::read_dynamic_sensor_value(
-  self : Client,
+fn dynamic_sensor_for_read(
   record : SdrRecord,
-) -> DynamicSensorSample {
-  let error = "dynamic value requires a standard 0x70 Full analog threshold sensor"
+  error : String,
+) -> SdrSensor raise ProtocolError {
   let sensor = local_sensor_for_read(record, error)
   guard sensor.record_type == 1 &&
     sensor.event_type == 1 &&
@@ -734,15 +730,16 @@ pub async fn Client::read_dynamic_sensor_value(
     conversion.linearization == 0x70 else {
     raise invalid(error)
   }
-  let reading = self.read(GetSensorReading(sensor.number)).sensor_reading()
-  if !reading.reading_available {
-    return { reading, value: Unavailable, factors: None }
-  }
-  if !reading.scanning_enabled {
-    return { reading, value: ScanningDisabled, factors: None }
-  }
-  let factors = self.read_sensor_reading_factors(record, reading.raw_reading.to_byte())
-  // Per IPMI v2.0 rev. 1.1 §36.2, apply the returned linear factors without L().
+  sensor
+}
+
+///|
+fn value_with_reading_factors(
+  sensor : SdrSensor,
+  factors : SensorReadingFactors,
+  raw : Byte,
+) -> Double {
+  // IPMI v2.0 rev. 1.1 §36.2: apply the reported factors without L().
   let scale : SensorConversion = {
     linearization: 0,
     m: factors.m,
@@ -750,10 +747,36 @@ pub async fn Client::read_dynamic_sensor_value(
     b_exponent: factors.b_exponent,
     result_exponent: factors.result_exponent,
   }
-  let value = convert_linear_raw(sensor.analog_format, scale, reading.raw_reading)
+  convert_linear_raw(sensor.analog_format, scale, raw.to_int())
+}
+
+///|
+/// Read a local Full analog threshold sensor whose standard 0x70 conversion
+/// needs per-reading factors. Unavailable or disabled readings stop before the
+/// factors request. No iteration, OEM factors or state change is performed.
+pub async fn Client::read_dynamic_sensor_value(
+  self : Client,
+  record : SdrRecord,
+) -> DynamicSensorSample {
+  let error = "dynamic value requires a standard 0x70 Full analog threshold sensor"
+  let sensor = dynamic_sensor_for_read(record, error)
+  let reading = self.read(GetSensorReading(sensor.number)).sensor_reading()
+  if !reading.reading_available {
+    return { reading, value: Unavailable, factors: None, }
+  }
+  if !reading.scanning_enabled {
+    return { reading, value: ScanningDisabled, factors: None, }
+  }
+  let raw = reading.raw_reading.to_byte()
+  let factors = self.read_sensor_reading_factors(record, raw)
+  let value = value_with_reading_factors(sensor, factors, raw)
   {
     reading,
-    value: if value.is_finite() { Numeric(value) } else { Unsupported("dynamic sensor value is out of range") },
+    value: if value.is_finite() {
+      Numeric(value)
+    } else {
+      Unsupported("dynamic sensor value is out of range")
+    },
     factors: Some(factors),
   }
 }
@@ -831,5 +854,95 @@ pub async fn Client::read_advertised_sensor_thresholds(
       })
     }
     _ => DeviceRead(self.read_sensor_thresholds(sensor))
+  }
+}
+
+///|
+/// A reported threshold and the factors requested for this exact raw byte.
+/// It is not a measured reading.
+#derive(Eq, @debug.Debug)
+pub struct DynamicSensorThreshold {
+  raw : Byte
+  value : Double
+  factors : SensorReadingFactors
+}
+
+///|
+pub extend DynamicSensorThreshold with Eq::{equal, not_equal}
+
+///|
+pub extend DynamicSensorThreshold with @debug.Debug::{to_repr}
+
+///|
+/// Converted thresholds from one source. Unreported positions remain None.
+#derive(Eq, @debug.Debug)
+pub struct DynamicSensorThresholds {
+  source : SensorThresholdSource
+  lower_noncritical : DynamicSensorThreshold?
+  lower_critical : DynamicSensorThreshold?
+  lower_nonrecoverable : DynamicSensorThreshold?
+  upper_noncritical : DynamicSensorThreshold?
+  upper_critical : DynamicSensorThreshold?
+  upper_nonrecoverable : DynamicSensorThreshold?
+}
+
+///|
+pub extend DynamicSensorThresholds with Eq::{equal, not_equal}
+
+///|
+pub extend DynamicSensorThresholds with @debug.Debug::{to_repr}
+
+///|
+/// Opt in to conversion of the reported thresholds of one local standard
+/// 0x70 Full analog threshold sensor. At most one threshold read and six
+/// factor reads; equal raw values share a factor response within this call.
+/// Never measures the sensor, follows the next-reading byte or writes.
+pub async fn Client::read_dynamic_sensor_thresholds(
+  self : Client,
+  record : SdrRecord,
+) -> DynamicSensorThresholds {
+  let error = "dynamic thresholds require a standard 0x70 Full analog threshold sensor"
+  let sensor = dynamic_sensor_for_read(record, error)
+  let source = self.read_advertised_sensor_thresholds(record)
+  let samples : Array[DynamicSensorThreshold?] = Array::make(6, None)
+  let reported = match source {
+    SdrFixed(settings) | DeviceRead(settings) => Some(settings)
+    NoThresholds => None
+  }
+  if reported is Some(settings) {
+    let seen : Map[Byte, DynamicSensorThreshold] = Map([])
+    for
+      index, raw in [
+        settings.lower_noncritical,
+        settings.lower_critical,
+        settings.lower_nonrecoverable,
+        settings.upper_noncritical,
+        settings.upper_critical,
+        settings.upper_nonrecoverable,
+      ] {
+      if (settings.readable_mask & (1 << index)) != 0 {
+        if seen.get(raw) is Some(previous) {
+          samples[index] = Some(previous)
+        } else {
+          let factors = self.read_sensor_reading_factors(record, raw)
+          let value = value_with_reading_factors(sensor, factors, raw)
+          guard value.is_finite() else {
+            raise invalid("dynamic sensor threshold is out of range")
+          }
+          let converted = { raw, value, factors, }
+          seen[raw] = converted
+          samples[index] = Some(converted)
+        }
+      }
+    }
+  }
+  {
+    source,
+    lower_noncritical: samples[0],
+    lower_critical: samples[1],
+    lower_nonrecoverable: samples[2],
+    upper_noncritical: samples[3],
+    upper_critical: samples[4],
+    upper_nonrecoverable: samples[5],
   }
 }

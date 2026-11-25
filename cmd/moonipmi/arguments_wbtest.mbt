@@ -505,6 +505,25 @@ test "CLI parses read-only SDR dynamic value as an explicit sensor read" {
 }
 
 ///|
+test "CLI parses SDR dynamic thresholds without measurement or mutation options" {
+  let prefix = ["-E", "-Hfixture.invalid", "-Ufixture"]
+  guard invocation(prefix + ["sdr", "dynamic-thresholds", "Outlet Temp"])
+    is Read(_, SdrDynamicThresholds("Outlet Temp")) else {
+    fail("expected one explicit standard dynamic threshold sensor")
+  }
+  for args in [
+    ["sdr", "dynamic-thresholds"],
+    ["sdr", "dynamic-thresholds", ""],
+    ["sdr", "dynamic-thresholds", "sensor", "set"],
+  ] {
+    let rejected = Ok(invocation(prefix + args)) catch { e => Err(e) }
+    guard rejected is Err(_) else {
+      fail("invalid dynamic-thresholds invocation accepted")
+    }
+  }
+}
+
+///|
 test "CLI parses read-only SDR thresholds without accepting changes" {
   let prefix = ["-E", "-Hfixture.invalid", "-Ufixture"]
   guard invocation(prefix + ["sdr", "thresholds", "Outlet Temp"])

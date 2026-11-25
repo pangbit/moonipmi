@@ -221,6 +221,21 @@ synthetic CLI: `python3 tools/sensor_dynamic_check.py`.
 只有得到可用读数才请求对应的系数，不扫描系数表、不套用 SDR 的标称系数。
 现有 read/list/get 命令不偷偷增加请求，OEM 换算未实现。
 
+`sdr dynamic-thresholds <name>` shows thresholds in engineering units for a
+standard local Full analog `0x70` sensor. Fixed values come from the SDR;
+readable values use one `04/27` response. Unreported settings stay absent.
+The CLI requests `04/23` once per distinct reported raw byte (at most six),
+does not follow the next-reading byte, and shows the original raw byte beside
+the converted setting. It does not take a live sensor measurement, switch to
+another source or write thresholds. Malformed responses and completion errors
+fail before output rather than silently mixing sources. SDK:
+`Client::read_dynamic_sensor_thresholds(record)`; in-memory verification:
+`python3 tools/sensor_dynamic_thresholds_check.py`.
+
+`sdr dynamic-thresholds <name>` 用于显示标准本地 Full 模拟 `0x70` 传感器的阈值工程量。
+固定阈值从 SDR 取，可读阈值最多查询一次 `04/27`；只为报告的不同原始字节查询系数，最多六次。
+不跟随 next-reading，不读取实时测量值，不写入，不切换阈值来源；同时显示原始字节与工程量。
+
 `sdr thresholds <name>` explicitly reports the six raw threshold fields of
 one local Full sensor. Fixed thresholds come from the SDR according to its
 mask. Readable thresholds come from exactly one `04/27` query and its returned

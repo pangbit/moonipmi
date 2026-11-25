@@ -384,6 +384,49 @@ async fn run_sdr_dynamic_value(client : @ipmi.Client, name : String) -> Unit {
 }
 
 ///|
+async fn run_sdr_dynamic_thresholds(
+  client : @ipmi.Client,
+  name : String,
+) -> Unit {
+  let (thresholds, unit) = @async.with_timeout(10000, async fn() {
+    let record = named_sdr_read_record(client, name)
+    let thresholds = client.read_dynamic_sensor_thresholds(record)
+    (
+      thresholds,
+      record.sensor().unwrap().unit().unwrap_or("(unit not reported)"),
+    )
+  })
+  let source = match thresholds.source {
+    NoThresholds => {
+      @stdio.stdout.write("Sensor \{name}: dynamic thresholds not advertised\n")
+      return
+    }
+    SdrFixed(_) => "fixed SDR"
+    DeviceRead(_) => "sensor read"
+  }
+  let fields = ["Sensor \{name}: dynamic thresholds (raw bytes from \{source})"]
+  for
+    (label, threshold) in [
+      ("Lower noncritical", thresholds.lower_noncritical),
+      ("Lower critical", thresholds.lower_critical),
+      ("Lower nonrecoverable", thresholds.lower_nonrecoverable),
+      ("Upper noncritical", thresholds.upper_noncritical),
+      ("Upper critical", thresholds.upper_critical),
+      ("Upper nonrecoverable", thresholds.upper_nonrecoverable),
+    ] {
+    let text = match threshold {
+      Some(sample) => {
+        let value = sensor_engineering_number_for_dynamic(sample.value)
+        "\{value} \{unit} (raw 0x\{sample.raw.to_hex()})"
+      }
+      None => "not reported"
+    }
+    fields.push("  \{label.pad_end(21, ' ')}: \{text}")
+  }
+  @stdio.stdout.write(fields.join("\n") + "\n")
+}
+
+///|
 fn sensor_engineering_number_for_dynamic(value : Double) -> String raise {
   let magnitude = value.abs()
   if magnitude >= 1.0e15 || (magnitude > 0.0 && magnitude < 0.0005) {

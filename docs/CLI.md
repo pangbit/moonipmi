@@ -97,6 +97,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `sdr sensor-type <name>` | Read controller-reported type codes and compare them against the SDR without replacing either / 读取控制器报告的类型并与 SDR 核对，不覆盖任何一方 |
 | `sdr factors <name> <0..255>` | Read device-reported calibration factors for one explicit raw byte, with no actual measurement or table scan / 只读指定原始字节对应的校准系数，不测量传感器或扫描系数表 |
 | `sdr dynamic-value <name>` | Explicitly read a local standard 0x70 analog threshold sensor, then apply the factors for its actual raw reading / 显式读取一个本地标准 0x70 模拟阈值传感器，并使用该次原始读数对应的系数 |
+| `sdr dynamic-thresholds <name>` | Convert only reported settings of one standard `0x70` sensor using per-byte factors; no measurement or writes / 只用各原始字节的系数换算标准 `0x70` 传感器已报告阈值，不读取实时测量值、不写入 |
 | `sdr thresholds <name>` | Show six raw threshold fields from fixed SDR or one read, with absent fields explicit / 按声明来源查看六个原始阈值字段，保留缺失，不设置阈值 |
 | `sdr readraw <file>` | Offline 0x51 record framing and stored sensor/FRU locator metadata, text or raw CSV / 离线查看 0x51 记录原始数据及本地传感器/FRU 定位元数据 |
 | `sensor list` | Three-decimal analog values plus six threshold-setting columns from read-only `04/27`; unavailable settings remain `na`, threshold changes unsupported / 模拟量固定三位小数，通过只读 `04/27` 输出六项阈值设置值；不可用设置为 `na`，不支持写阈值 |
@@ -461,11 +462,14 @@ and close behavior for normal and failure cases.
   reported events apart.
 - To compare classification, use `sdr sensor-type <name>`. To inspect one
   calibration row, use `sdr factors <name> <byte>`; `sdr dynamic-value <name>`
-  opts into the standard two-step reading. These named diagnostics do no writes.
+  opts into the standard two-step reading. `sdr dynamic-thresholds <name>`
+  converts reported settings without a new measurement. These named diagnostics
+  do no writes.
 
 已经保存的证据用三种本地文件入口分别查看，无需设备或凭据。
 显示当前阈值/滞回设置、事件开关和事件状态时分别使用对应的只读命令，不把设置当成已发生的事件。
 对于存在标准动态系数的传感器，只有显式 `sdr dynamic-value` 才会在可用读数后查询该样本的系数。
+`sdr dynamic-thresholds` 则明确选择换算已报告阈值，不读取实时测量值。
 
 ## SDR info and sensor reads / SDR 信息与传感器读取
 

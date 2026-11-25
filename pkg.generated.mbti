@@ -300,6 +300,7 @@ pub async fn Client::power_on_hours_response(Self) -> Response
 pub async fn Client::power_restore_policies(Self) -> PowerRestorePolicies
 pub async fn Client::read(Self, ReadCommand) -> Response
 pub async fn Client::read_advertised_sensor_thresholds(Self, SdrRecord) -> SensorThresholdSource
+pub async fn Client::read_dynamic_sensor_thresholds(Self, SdrRecord) -> DynamicSensorThresholds
 pub async fn Client::read_dynamic_sensor_value(Self, SdrRecord) -> DynamicSensorSample
 pub async fn Client::read_sensor(Self, SdrSensor) -> SensorReading
 pub async fn Client::read_sensor_event_enables(Self, SdrRecord) -> SensorEventEnables
@@ -461,6 +462,30 @@ pub struct DynamicSensorSample {
 pub fn DynamicSensorSample::equal(Self, Self) -> Bool
 pub fn DynamicSensorSample::not_equal(Self, Self) -> Bool
 pub fn DynamicSensorSample::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct DynamicSensorThreshold {
+  raw : Byte
+  value : Double
+  factors : SensorReadingFactors
+}
+pub fn DynamicSensorThreshold::equal(Self, Self) -> Bool
+pub fn DynamicSensorThreshold::not_equal(Self, Self) -> Bool
+pub fn DynamicSensorThreshold::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct DynamicSensorThresholds {
+  source : SensorThresholdSource
+  lower_noncritical : DynamicSensorThreshold?
+  lower_critical : DynamicSensorThreshold?
+  lower_nonrecoverable : DynamicSensorThreshold?
+  upper_noncritical : DynamicSensorThreshold?
+  upper_critical : DynamicSensorThreshold?
+  upper_nonrecoverable : DynamicSensorThreshold?
+}
+pub fn DynamicSensorThresholds::equal(Self, Self) -> Bool
+pub fn DynamicSensorThresholds::not_equal(Self, Self) -> Bool
+pub fn DynamicSensorThresholds::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub(all) enum EntityPresence {

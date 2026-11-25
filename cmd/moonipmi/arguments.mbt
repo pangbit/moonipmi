@@ -86,6 +86,7 @@ enum ReadCommand {
   SdrReportedType(String)
   SdrFactors(String, Byte)
   SdrDynamicValue(String)
+  SdrDynamicThresholds(String)
   SdrThresholds(String)
   SdrMetadataList(SdrMetadataFilter)
   SdrList(SdrFilter)
@@ -157,6 +158,7 @@ fn sdr_diagnostic_command(command : ArrayView[String]) -> ReadCommand? raise {
         "event-status" => Some(SdrEventStatus(name))
         "sensor-type" => Some(SdrReportedType(name))
         "dynamic-value" => Some(SdrDynamicValue(name))
+        "dynamic-thresholds" => Some(SdrDynamicThresholds(name))
         "thresholds" => Some(SdrThresholds(name))
         _ => None
       }
@@ -675,6 +677,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | SdrReportedType(_)
     | SdrFactors(_, _)
     | SdrDynamicValue(_)
+    | SdrDynamicThresholds(_)
     | SdrThresholds(_)
     | SdrMetadataList(_)
     | SdrList(_)
