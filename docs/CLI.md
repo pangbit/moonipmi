@@ -115,6 +115,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `sdr decode-thresholds <record-file> <request-file> <reply-file>` | Distinguish the saved reply's readable mask from the record's access declaration / 离线区别回复标示可读项与记录的访问声明 |
 | `sdr decode-event-status <record-file> <request-file> <reply-file>` | Inspect saved flags and optional raw masks, distinguishing latched from present-status format / 离线查看标志及实际掩码字节，区分闩锁与当前状态格式 |
 | `sdr reassemble-device-record <file>` | Reconstruct one saved Device SDR from consistent request/reply fragments / 从一致的已保存请求和回复分段重组一条 Device SDR |
+| `sdr decode-device-info <info-request> <info-reply>` | Inspect one saved Device SDR count, LUN mask and raw change indicator / 离线查看一份设备 SDR 报告的计数口径、LUN 掩码与原始变更标记。 [Example / 示例](SDR.md#inspect-one-saved-device-sdr-info-report) |
 | `sdr compare-device-info --same-device-and-lun <before-request> <before-reply> <after-request> <after-reply>` | Compare counts and raw change indicators from two saved direct LUN-0 exchanges / 比较两次保存的计数与原始变动指标。[Example / 示例](SDR.md#compare-saved-device-sdr-info) |
 | `sdr compare-device-count --same-device-and-batch <info-request> <info-reply> <file> [<file> ...]` | Compare the reported Device SDR record count with a complete saved MDS1 chain / 对照设备报告的记录数与完整保存链条数。 [Example / 示例](SDR.md#saved-device-sdr-count) |
 | `sdr reassemble-device-chain --same-device-and-batch <file> [<file> ...]` | Check saved Device SDR links in acquisition order. The caller declares a common device and batch / 按采集顺序核对保存的 Device SDR 记录链，调用者须声明同一设备、同一批次 |

@@ -214,6 +214,22 @@ CLI 与 SDK 均要求调用者明确声明 MDS1 文件来自同一设备、同�
 `0`，后续请求和返回的记录号须匹配上一条的 next-ID，末条须报告 `0xffff`。缺少后继、重复记录或多余文件均报错。
 每条原始记录按顺序保留。设备归属和采集时间仍由调用者提供。
 
+### Inspect one saved Device SDR Info report
+
+From the SDK root, read one saved direct LUN-0 §35.2 request and its reply:
+
+```sh
+d=examples/device_sdr_count
+moonipmi sdr decode-device-info "$d/records.req" "$d/two-zero-indicator.rsp"
+```
+
+The example reports 2 device SDR records, a sensor LUN mask of `0x01` and a
+raw population change indicator of `0`. With `two.rsp` the indicator reads
+`not reported`. Selector `1` counts records across the device. Selector `0`
+or an omitted selector counts sensors on the addressed LUN. In either case,
+mask bit *n* reports sensors on LUN *n*. The indicator is opaque. The files
+alone cannot establish a time, device identity or inventory completeness.
+
 <a id="compare-saved-device-sdr-info"></a>
 
 ### Compare two saved Device SDR Info reports

@@ -39,6 +39,31 @@ async fn read_saved_device_sdr_info(
 }
 
 ///|
+fn device_sdr_count_scope(scope : @ipmi.DeviceSdrCount) -> String {
+  match scope {
+    DeviceRecords => "device SDR records"
+    LocalLunSensors => "sensors on LUN 0"
+  }
+}
+
+///|
+fn device_sdr_change_indicator(value : UInt32?) -> String {
+  value.map(raw => raw.to_string()).unwrap_or("not reported")
+}
+
+///|
+async fn run_saved_device_sdr_info(request : String, reply : String) -> Unit {
+  let info = read_saved_device_sdr_info(request, reply)
+  @stdio.stdout.write(
+    "Saved Device SDR Info\n" +
+    "  Count scope: \{device_sdr_count_scope(info.scope)}\n" +
+    "  Reported count: \{info.count.to_int()}\n" +
+    "  LUNs with sensors (mask): 0x\{info.lun_mask.to_hex()}\n" +
+    "  Population change indicator (raw): \{device_sdr_change_indicator(info.change_indicator)}\n",
+  )
+}
+
+///|
 async fn run_device_sdr_info_comparison(
   before_request : String,
   before_reply : String,
@@ -48,25 +73,18 @@ async fn run_device_sdr_info_comparison(
   let before = read_saved_device_sdr_info(before_request, before_reply)
   let after = read_saved_device_sdr_info(after_request, after_reply)
   let result = before.compare(after, same_device_and_lun=true)
-  let scope = match result.scope {
-    DeviceRecords => "device SDR records"
-    LocalLunSensors => "sensors on LUN 0"
-  }
   let (prior, current, verdict) = match result.indicator {
     Same(raw) => (Some(raw), Some(raw), "equal")
     Different(before~, after~) => (Some(before), Some(after), "different")
     Missing(before~, after~) => (before, after, "not comparable")
   }
-  let show = fn(value : UInt32?) {
-    value.map(raw => raw.to_string()).unwrap_or("not reported")
-  }
   @stdio.stdout.write(
     "Saved Device SDR Info (same device and LUN declared by caller)\n" +
-    "  Count scope: \{scope}\n" +
+    "  Count scope: \{device_sdr_count_scope(result.scope)}\n" +
     "  Before count: \{result.before_count.to_int()}\n" +
     "  After count: \{result.after_count.to_int()}\n" +
-    "  Before change indicator (raw): \{show(prior)}\n" +
-    "  After change indicator (raw): \{show(current)}\n" +
+    "  Before change indicator (raw): \{device_sdr_change_indicator(prior)}\n" +
+    "  After change indicator (raw): \{device_sdr_change_indicator(current)}\n" +
     "  Indicator comparison: \{verdict}\n",
   )
 }

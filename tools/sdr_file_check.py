@@ -139,6 +139,31 @@ def check_device_sdr_chain(cli, first, last):
             raise SystemExit(str(result))
 
 
+def check_saved_device_sdr_info(cli, fixtures, work):
+    records = fixtures / "records.req"
+    zero = fixtures / "two-zero-indicator.rsp"
+    sensors = work / "sensors-default.req"
+    sensors.write_bytes(bytes.fromhex("10 20"))
+    explicit = work / "sensors-explicit.req"
+    explicit.write_bytes(bytes.fromhex("10 20 00"))
+    dynamic = work / "sensors-multiple-luns.rsp"
+    dynamic.write_bytes(bytes.fromhex("14 20 00 03 8b 04 03 02 01"))
+    for req, rsp, scope, count, mask, indicator in (
+        (records, zero, "device SDR records", 2, "0x01", "0"),
+        (records, fixtures / "two.rsp", "device SDR records", 2, "0x01", "not reported"),
+        (sensors, zero, "sensors on LUN 0", 2, "0x01", "0"),
+        (explicit, dynamic, "sensors on LUN 0", 3, "0x0b", "16909060"),
+    ):
+        expected = ("Saved Device SDR Info\n"
+                    f"  Count scope: {scope}\n  Reported count: {count}\n"
+                    f"  LUNs with sensors (mask): {mask}\n"
+                    f"  Population change indicator (raw): {indicator}\n")
+        result = subprocess.run([cli, "sdr", "decode-device-info", req, rsp],
+                                capture_output=True, text=True, timeout=10)
+        if (result.returncode, result.stdout, result.stderr) != (0, expected, ""):
+            raise SystemExit(str(result))
+
+
 def check_device_sdr_info_comparison(cli, fixtures, work):
     command = [str(cli), "sdr", "compare-device-info"]
     declared = "--same-device-and-lun"
@@ -657,6 +682,7 @@ def main():
         last = make("last sensor.mds1", b"MDS1" + pair(0, 2, 0, 255, b"\x00\xff\xff" + compact))
         check_device_sdr_chain(cli, first, last)
         check_device_sdr_count(cli, EXAMPLE.parent / "device_sdr_count", work)
+        check_saved_device_sdr_info(cli, EXAMPLE.parent / "device_sdr_count", work)
         check_device_sdr_info_comparison(cli, EXAMPLE.parent / "device_sdr_count", work)
         check_bcd_name(cli, EXAMPLE.parent / "sdr" / "bcd-plus-name.sdr")
         check_compact_sharing(cli, EXAMPLE.parent / "sdr" / "shared-presence.sdr")
