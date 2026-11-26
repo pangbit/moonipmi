@@ -9,6 +9,8 @@ import {
 // Values
 pub fn compare_saved_host_declarations(Bytes, Bytes) -> HostDeclarationComparison raise ProtocolError
 
+pub fn compare_saved_sdr_repository_count(Bytes, ArrayView[Bytes], same_repository_and_batch~ : Bool) -> SdrRepositoryChainCount raise ProtocolError
+
 pub fn compare_sdr_captures(Bytes, Bytes, max_records? : Int32) -> SdrCaptureDiff raise ProtocolError
 
 pub fn compare_sel_captures(Bytes, Bytes, max_records? : Int32) -> SelCaptureDiff raise ProtocolError
@@ -2092,6 +2094,11 @@ pub fn SdrRecord::stored_packed_ascii_name(Self) -> String?
 pub fn SdrRecord::stored_threshold_declarations(Self) -> SdrThresholdDeclarations? raise ProtocolError
 pub fn SdrRecord::system_entity_association(Self) -> SdrEntityAssociation? raise ProtocolError
 pub fn SdrRecord::to_repr(Self) -> @debug.Repr
+
+pub struct SdrRepositoryChainCount {
+  reported_count : Int32
+  saved_count : Int32
+}
 
 #derive(Eq, @debug.Debug)
 pub struct SdrRepositoryHeader {

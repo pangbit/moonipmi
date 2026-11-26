@@ -52,6 +52,40 @@ def check_repository_sdr_chain(cli, fixtures, rows, work):
         check([*command, *args], 1, error=f"moonipmi: {reason}\n".encode())
 
 
+def check_repository_sdr_count(cli, fixtures, work):
+    command = [str(cli), "sdr", "compare-repository-count"]
+    scope = "--same-repository-and-batch"
+    reply = fixtures / "info.rsp"
+    chain = [fixtures / name for name in ("first.mrs1", "second.mrs1", "last.mrs1")]
+    usage = "expected sdr compare-repository-count --same-repository-and-batch <info-reply> <file> [<file> ...]"
+
+    def check(args, code, output="", error=""):
+        result = subprocess.run([*command, *args], capture_output=True, text=True, timeout=10)
+        if (result.returncode, result.stdout, result.stderr) != (code, output, error):
+            raise SystemExit(str(result))
+
+    for count, verdict in ((3, "equal"), (259, "different"), (0, "different")):
+        report = reply
+        if count != 3:
+            report = work / f"repository-{count}.rsp"
+            report.write_bytes(b"\x2c\x20\x00" + struct.pack("<BHHIIB", 0x51, count, 0xffff, 0, 0, 2))
+        expected = ("Saved SDR repository counts (same repository and batch declared by caller)\n"
+                    f"  Reported records: {count}\n  Saved chain records: 3\n  Count comparison: {verdict}\n")
+        check([scope, report, *chain], 0, expected)
+
+    failed = work / "repository-unavailable.rsp"
+    failed.write_bytes(b"\x2c\x20\xc1")
+    device_reply = fixtures.parent / "device_sdr_count/three.rsp"
+    for args, reason in (
+        ([scope, failed, *chain], "Get SDR Repository Info failed (completion code 193)"),
+        ([scope, device_reply, *chain], "expected a saved direct LUN-0 Get SDR Repository Info reply"),
+        ([scope, reply, *chain[:-1]], "missing saved SDR repository record for next ID 2"),
+        ([scope, work / "repository-0.rsp"], usage),
+        ([reply, *chain], usage),
+    ):
+        check(args, 1, error=f"moonipmi: {reason}\n")
+
+
 def check_device_sdr_chain(cli, first, last):
     chain = [str(cli), "sdr", "reassemble-device-chain"]
     scope = "--same-device-and-batch"
@@ -588,6 +622,7 @@ def main():
         check_device_sdr_count(cli, EXAMPLE.parent / "device_sdr_count", work)
         check_device_sdr_info_comparison(cli, EXAMPLE.parent / "device_sdr_count", work)
         check_repository_sdr_chain(cli, EXAMPLE.parent / "sdr_repository_chain", records, work)
+        check_repository_sdr_count(cli, EXAMPLE.parent / "sdr_repository_chain", work)
 
         reported_next = b"\x00\x43\x21"
         repo_head = pair(0, 0, 0, 5, reported_next + device_record[:5])

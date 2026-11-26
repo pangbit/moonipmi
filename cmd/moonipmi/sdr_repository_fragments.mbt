@@ -10,11 +10,33 @@ async fn run_sdr_repository_fragment_decode(path : String, raw~ : Bool) -> Unit 
 }
 
 ///|
-async fn run_sdr_repository_chain(paths : Array[String], raw~ : Bool) -> Unit {
+async fn read_repository_sdr_files(paths : Array[String]) -> Array[Bytes] {
   let captures = []
   for path in paths {
     captures.push(read_local_capture(path, 3124L, "saved SDR repository capture"))
   }
+  captures
+}
+
+///|
+async fn run_sdr_repository_count(reply : String, paths : Array[String]) -> Unit {
+  let info = read_local_capture(reply, 17L, "saved SDR Repository Info reply")
+  let captures = read_repository_sdr_files(paths)
+  let counts = @ipmi.compare_saved_sdr_repository_count(
+    info, captures[:], same_repository_and_batch=true,
+  )
+  let verdict = if counts.reported_count == counts.saved_count { "equal" } else { "different" }
+  @stdio.stdout.write(
+    "Saved SDR repository counts (same repository and batch declared by caller)\n" +
+    "  Reported records: \{counts.reported_count}\n" +
+    "  Saved chain records: \{counts.saved_count}\n" +
+    "  Count comparison: \{verdict}\n",
+  )
+}
+
+///|
+async fn run_sdr_repository_chain(paths : Array[String], raw~ : Bool) -> Unit {
+  let captures = read_repository_sdr_files(paths)
   let records = @ipmi.decode_sdr_repository_capture_chain(
     captures[:],
     same_repository_and_batch=true,

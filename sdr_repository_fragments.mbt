@@ -16,6 +16,33 @@ pub extend SavedSdrRepositoryRecord with Eq::{equal, not_equal}
 pub extend SavedSdrRepositoryRecord with @debug.Debug::{to_repr}
 
 ///|
+/// The count reported by §33.9 and the number of records in a complete MRS1 chain.
+pub struct SdrRepositoryChainCount {
+  reported_count : Int32
+  saved_count : Int32
+}
+
+///|
+/// Compare a saved direct LUN-0 Get SDR Repository Info reply with a §33.12
+/// chain. The caller declares that all inputs refer to one repository and batch.
+pub fn compare_saved_sdr_repository_count(
+  info_reply : Bytes,
+  captures : ArrayView[Bytes],
+  same_repository_and_batch~ : Bool,
+) -> SdrRepositoryChainCount raise ProtocolError {
+  guard info_reply.length() >= 3 && info_reply.length() <= 17 &&
+    info_reply[0] == 0x2c && info_reply[1] == 0x20 else {
+    raise invalid("expected a saved direct LUN-0 Get SDR Repository Info reply")
+  }
+  let info = Response::{
+    completion_code: info_reply[2].to_int(),
+    data: slice(info_reply, 3, info_reply.length()),
+  }.sdr_repository_info()
+  let records = decode_sdr_repository_capture_chain(captures, same_repository_and_batch~)
+  { reported_count: info.record_count, saved_count: records.length() }
+}
+
+///|
 /// Check an ordered, nonempty chain of saved central repository Get SDR reads (§33.12).
 /// The caller supplies the repository and batch association. Results retain each
 /// selector, record and next ID; matching links do not establish an atomic snapshot.

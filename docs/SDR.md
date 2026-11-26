@@ -291,6 +291,32 @@ The SDK returns the validated entries from
 `decode_sdr_repository_capture_chain(captures, same_repository_and_batch=true)`.
 Each entry retains its initial selector, next ID and `record.captured_bytes()`.
 
+### Compare the central repository count with a saved chain
+
+From the SDK root, compare the packaged repository info reply with the three
+MRS1 files in acquisition order:
+
+```sh
+d=examples/sdr_repository_chain
+moonipmi sdr compare-repository-count --same-repository-and-batch \
+  "$d/info.rsp" "$d/first.mrs1" "$d/second.mrs1" "$d/last.mrs1"
+```
+
+The example prints 3 reported records, 3 saved chain records and `equal`.
+[IPMI §33.9, Table 33-3](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=468)
+defines the repository count as a 16-bit little-endian field. The input is
+a direct LUN-0 binary reply beginning with `2c 20`, followed by the completion
+code and command data. The request has no selector, so no request file is needed.
+
+A complete chain with a different count prints both numbers and `different`;
+both comparison outcomes exit 0. A failed info reply reports its completion
+code. A missing end record, an empty list or an omitted declaration leaves
+stdout empty and exits 1. An empty list supplies no evidence of an end marker,
+even if the report says zero. The caller supplies the repository and batch
+association. Count equality proves neither common origin nor an atomic snapshot.
+The SDK exposes the same two counts through
+`compare_saved_sdr_repository_count(info_reply, captures, same_repository_and_batch=true)`.
+
 `sdr decode-legacy-channel <file>` inspects one explicitly selected 16-byte
 IPMI 1.0 BMC Message Channel Info record (version `0x01`, type `0x14`,
 Table 43-10). This deprecated layout is not accepted by the normal `0x51`

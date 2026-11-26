@@ -24,6 +24,21 @@ test "saved SDR repository fragments bind first and last selectors to concrete r
 }
 
 ///|
+test "saved central repository count requires a common batch" {
+  let record = b"\x07\x00\x51\xc1\x02\x33\x44"
+  let single = b"MRS1" + saved_sdr_pair(0, 0, 0, 255, b"\x00\xff\xff" + record)
+  let reply = b"\x2c\x20\x00\x51\x01\x00\xff\xff" + Bytes::make(9, 0)
+  let result = compare_saved_sdr_repository_count(reply, [single], same_repository_and_batch=true)
+  assert_eq(result.reported_count, 1)
+  assert_eq(result.saved_count, 1)
+  try compare_saved_sdr_repository_count(reply, [single], same_repository_and_batch=false) catch {
+    ProtocolError(message) => assert_eq(message, "declare that the SDR captures come from the same repository and batch")
+  } noraise {
+    _ => fail("expected the comparison to require an explicit common batch")
+  }
+}
+
+///|
 test "saved central repository chain requires a declared batch and a reported end" {
   let first_row = b"\x31\x00\x51\xc1\x02\x11\x22"
   let last_row = b"\x07\x00\x51\xc1\x02\x33\x44"

@@ -33,6 +33,7 @@ enum Invocation {
   CompareDeviceSdrCount(String, String, Array[String])
   ReadRepositorySdrFragments(String, raw~ : Bool)
   ReadRepositorySdrChain(Array[String], raw~ : Bool)
+  CompareRepositorySdrCount(String, Array[String])
   ReadLegacySdrChannel(String)
   CompareSdrCaptures(String, String, as_json~ : Bool)
   ReadFruImage(String, FruImageView)
@@ -525,6 +526,20 @@ fn invocation(args : Array[String]) -> Invocation raise {
       return CompareDeviceSdrCount(command[3], command[4], paths.to_owned())
     }
     return ReadDeviceSdrChain(paths.to_owned())
+  }
+  if command.length() >= 2 && command[0] == "sdr" && command[1] == "compare-repository-count" {
+    guard command.length() >= 5 && command[2] == "--same-repository-and-batch" &&
+      command[3:].all(path => !path.is_empty()) else {
+      raise CliError("expected sdr compare-repository-count --same-repository-and-batch <info-reply> <file> [<file> ...]")
+    }
+    guard !remote_options && !csv else {
+      raise CliError("sdr compare-repository-count accepts no BMC or CSV options")
+    }
+    let paths = command[4:]
+    guard paths.length() <= 4096 else {
+      raise CliError("expected 1..4096 saved SDR repository records")
+    }
+    return CompareRepositorySdrCount(command[3], paths.to_owned())
   }
   if command.length() >= 2 && command[0] == "sdr" && command[1] == "reassemble-repository-chain" {
     let raw = command.length() > 3 && command[3] == "--raw"
