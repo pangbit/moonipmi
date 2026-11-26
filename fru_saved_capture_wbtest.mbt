@@ -13,6 +13,20 @@ fn saved_fru_read_pair(
 }
 
 ///|
+test "saved FRU Area Info keeps byte size independent of access mode" {
+  let bytes = decode_saved_fru_area_info(b"\x2c\x10\x00\x34\x12\x00")
+  let words = decode_saved_fru_area_info(b"\x2c\x10\x00\x34\x12\x01")
+  assert_eq((bytes.size_bytes, bytes.word_access), (4660, false))
+  assert_eq((words.size_bytes, words.word_access), (4660, true))
+}
+
+///|
+test "saved FRU Area Info preserves a reported zero size" {
+  let info = decode_saved_fru_area_info(b"\x2c\x10\x00\x00\x00\x01")
+  assert_eq((info.size_bytes, info.word_access), (0, true))
+}
+
+///|
 test "saved FRU captures use actual short progress in bytes and words" {
   let image = b"\x01\x00\x00\x00\x00\x00\x00\xff"
   let byte_info = b"MFI1\x0a\x04\x00\x00\x08\x00\x00"

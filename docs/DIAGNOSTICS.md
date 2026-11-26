@@ -261,6 +261,24 @@ in-memory CLI: `python3 tools/fru_reserved_check.py`.
 `fru info <id>` 只读指定 ID 的库存区字节数和 byte/word 访问方式，保留已报告的零。
 不读库存内容，不把成功当成资产识别，也不把读取失败当成空槽。
 
+#### Inspect a saved FRU Area Info reply
+
+Run these commands from the SDK root to compare two synthetic direct LUN-0 replies.
+
+```sh
+moonipmi fru decode-info examples/fru_area_info/byte.rsp
+moonipmi fru decode-info examples/fru_area_info/word.rsp
+```
+
+Both report 4660 bytes. The access mode changes from `byte` to `word`. The
+size field is always measured in bytes. Pass one logical reply beginning with
+`2c 10` and its completion code. On success the payload holds a little-endian
+16-bit byte count and the access flag. The reply alone gives no FRU device ID,
+asset identity or evidence of a complete inventory image. A saved nonzero
+completion reports the error and leaves stdout empty.
+In the SDK, `decode_saved_fru_area_info(reply)` returns `FruInfo`.
+[IPMI §34.1, Table 34-2](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=476) · [ipmitool 1.8.19](https://github.com/ipmitool/ipmitool/blob/19d78782d795d0cf4ceefe655f616210c9143e62/lib/ipmi_fru.c#L3272-L3276)
+
 ### Optional FRU busy restart / 可选 FRU 暂忙重读
 
 `fru retry-busy <id>` opts into one restart after the Read FRU Data command

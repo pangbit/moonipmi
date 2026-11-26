@@ -25,6 +25,28 @@ def localized_product(language, manufacturer, serial, asset):
     return b"\x01\x00\x00\x00\x01\x00\x00\xfe" + area
 
 
+def check_saved_fru_area_info(cli, fixtures, work):
+    zero = work / "zero-size.rsp"
+    zero.write_bytes(bytes.fromhex("2c 10 00 00 00 01"))
+    for path, size, mode in ((fixtures / "byte.rsp", 4660, "byte"),
+                             (fixtures / "word.rsp", 4660, "word"),
+                             (zero, 0, "word")):
+        result = subprocess.run([cli, "fru", "decode-info", path],
+                                capture_output=True, text=True, timeout=10, check=True)
+        expected = (f"Saved Get FRU Inventory Area Info\n  Size in bytes : {size}\n"
+                    f"  Access mode   : {mode}\n")
+        if result.stdout != expected or result.stderr:
+            raise SystemExit(f"Unexpected saved FRU area information: {result!r}")
+
+    unavailable = work / "area-unavailable.rsp"
+    unavailable.write_bytes(bytes.fromhex("2c 10 cb"))
+    result = subprocess.run([cli, "fru", "decode-info", unavailable],
+                            capture_output=True, text=True, timeout=10)
+    expected = "moonipmi: Get FRU Inventory Area Info failed (completion code 203)\n"
+    if (result.returncode, result.stdout, result.stderr) != (1, "", expected):
+        raise SystemExit(f"Unexpected saved FRU completion: {result!r}")
+
+
 def check_internal_use(cli, fixture, absent, work):
     # The next MultiRecord header starts at byte 16 in the packaged image.
     middle = bytes.fromhex("01 ab 00 00 00 00 00 00")
@@ -78,6 +100,7 @@ def main():
                 raise SystemExit(str(result))
 
         old_path = make("original inventory.bin", original)
+        check_saved_fru_area_info(cli, EXAMPLE.parent / "fru_area_info", tmp)
         check_internal_use(cli, EXAMPLE.parent / "fru_internal_use/with-multirecord.fru", old_path, tmp)
         new_path = make("replacement inventory.bin", replacement)
         for path, state in ((old_path, "original"), (new_path, "replacement")):

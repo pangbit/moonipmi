@@ -16,6 +16,13 @@ pub extend SavedFruInventory with Eq::{equal, not_equal}
 pub extend SavedFruInventory with @debug.Debug::{to_repr}
 
 ///|
+/// Decode one saved direct LUN-0 Get FRU Inventory Area Info reply (§34.1).
+/// The reported size is in bytes for either access mode.
+pub fn decode_saved_fru_area_info(reply : Bytes) -> FruInfo raise ProtocolError {
+  saved_storage_response(reply, 0x10, "Get FRU Inventory Area Info", max_size=6).fru_info()
+}
+
+///|
 /// Reassemble one local MFI1 capture of Get FRU Inventory Area Info then
 /// Read FRU Data (§§34.1–2). Only saved request data and completion/data
 /// replies belong in each pair; no transport wrappers, retries or writes.

@@ -48,6 +48,7 @@ enum Invocation {
   ReadLegacySdrChannel(String)
   CompareSdrCaptures(String, String, as_json~ : Bool)
   ReadFruImage(String, FruImageView)
+  ReadSavedFruAreaInfo(String)
   ReadSavedFruCapture(String, raw~ : Bool)
   CompareFruIdentity(String, String, as_json~ : Bool)
   InspectSavedFruSlot(String, String, String, String, String, String?, as_json~ : Bool)
@@ -754,6 +755,15 @@ fn invocation(args : Array[String]) -> Invocation raise {
       Some(_) => raise CliError(usage)
     }
     return ReadFruImage(command[2], view)
+  }
+  if command.length() >= 2 && command[0] == "fru" && command[1] == "decode-info" {
+    guard command.length() == 3 && !command[2].is_empty() else {
+      raise CliError("expected fru decode-info <info-reply>")
+    }
+    guard !remote_options && !csv else {
+      raise CliError("fru decode-info accepts no BMC or CSV options")
+    }
+    return ReadSavedFruAreaInfo(command[2])
   }
   if command.length() >= 2 && command[0] == "fru" && command[1] == "reassemble" {
     let raw = command.length() == 4 && command[3] == "raw"
