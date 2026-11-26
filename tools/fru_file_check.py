@@ -25,6 +25,23 @@ def localized_product(language, manufacturer, serial, asset):
     return b"\x01\x00\x00\x00\x01\x00\x00\xfe" + area
 
 
+def check_internal_use(cli, fixture, absent, work):
+    # The next MultiRecord header starts at byte 16 in the packaged image.
+    middle = bytes.fromhex("01 ab 00 00 00 00 00 00")
+    tail = bytes.fromhex("01 01 03 05 07 09 00 00 0b 0d 0f 00 00 00 00 00")
+    last = work / "internal-last.fru"
+    last.write_bytes(bytes.fromhex("01 01 00 00 00 00 00 fe") + tail)
+    for source, code, output, error in (
+        (fixture, 0, middle, b""),
+        (last, 0, tail, b""),
+        (absent, 1, b"", b"moonipmi: FRU image has no Internal Use Area\n"),
+    ):
+        result = subprocess.run([str(cli), "fru", "decode", source, "internal-use", "raw"],
+                                capture_output=True, timeout=10)
+        if (result.returncode, result.stdout, result.stderr) != (code, output, error):
+            raise SystemExit(str(result))
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: python3 tools/fru_file_check.py <native-moonipmi-executable>")
@@ -61,6 +78,7 @@ def main():
                 raise SystemExit(str(result))
 
         old_path = make("original inventory.bin", original)
+        check_internal_use(cli, EXAMPLE.parent / "fru_internal_use/with-multirecord.fru", old_path, tmp)
         new_path = make("replacement inventory.bin", replacement)
         for path, state in ((old_path, "original"), (new_path, "replacement")):
             expected = snapshots[state]["expected"]["fru print"]["stdout"]

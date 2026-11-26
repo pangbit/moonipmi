@@ -191,6 +191,27 @@ fn main raise {
 }
 ```
 
+### Extract the Internal Use Area from a saved FRU image
+
+To compare just this area between two archived FRU images, extract it from each
+image and compare the resulting bytes. Other inventory areas may change
+independently. From the SDK root, inspect the bundled synthetic example:
+
+```sh
+moonipmi fru decode examples/fru_internal_use/with-multirecord.fru internal-use raw | od -An -tx1
+```
+
+This prints `01 ab 00 00 00 00 00 00`. The binary output includes the format
+byte and trailing zeros, up to the next area or the end of the saved image.
+The decoder validates the image before emitting bytes. If the common header
+declares no Internal Use Area, the command exits 1 with empty stdout. Check
+the extraction exit status before comparing files. The SDK exposes the same
+optional bytes as `decode_fru_inventory(image).internal_use`.
+
+The area’s contents are implementation-specific. The reference comparison
+covers the bytes exported by ipmitool 1.8.19 on synthetic byte-access images.
+[FRU Information Storage Definition §9](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-platform-mgt-fru-info-storage-def-v1-0-rev-1-3-spec-update.pdf#page=11) · [ipmitool Internal Use Area reader](https://github.com/ipmitool/ipmitool/blob/19d78782d795d0cf4ceefe655f616210c9143e62/lib/ipmi_fru.c#L4268)
+
 ### Recorded system GUID / 已记录的系统 GUID
 
 `fru decode <file> system-guid` reads only explicit System Unique ID fields

@@ -365,6 +365,11 @@ async fn run_fru_decode(path : String, view : FruImageView) -> Unit {
         fields
       }
     }
+    InternalUseRaw =>
+      match inventory.internal_use {
+        Some(area) => area
+        None => raise CliError("FRU image has no Internal Use Area")
+      }
     PowerSupplies => fru_power_text("FRU image", inventory.power_supplies())
     PowerInput => fru_power_input_text(inventory.power_input_specs())
     PowerSignals => fru_power_signal_text(inventory.power_signals())
