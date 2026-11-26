@@ -15,6 +15,8 @@ struct InventoryRow {
   slot : String
   sensor : String
   presence : String?
+  presence_completion_code : Int32
+  presence_assumption : String?
   fru_id : Int32
   completion : Int32
   aliases : Array[String]
@@ -49,10 +51,19 @@ async fn read_capture(path : String) -> InventoryRow {
   guard sensor.name is Some(name) else {
     fail("expected a named local presence sensor")
   }
-  let presence = match inventory.presence {
-    Reported(Present) => Some("Present")
-    Reported(Absent) => Some("Absent")
-    _ => None
+  let (presence, presence_completion_code, presence_assumption) = match inventory.presence {
+    Reported(Present) => (Some("Present"), 0, None)
+    Reported(Absent) => (Some("Absent"), 0, None)
+    Reported(_) => (None, 0, None)
+    PresenceReadFailed(code) => {
+      // IPMI §40.2 applies to an inaccessible Entity Presence sensor.
+      let assumption = if sensor.sensor_type == 0x25 && code == 0xcb {
+        Some("Absent")
+      } else {
+        None
+      }
+      (None, code.to_int(), assumption)
+    }
   }
   let fru_id = inventory.local_fru_id.to_int()
   let aliases = []
@@ -98,6 +109,8 @@ async fn read_capture(path : String) -> InventoryRow {
     slot: "\{sensor.entity_id}.\{sensor.entity_instance}",
     sensor: name,
     presence,
+    presence_completion_code,
+    presence_assumption,
     fru_id,
     completion,
     aliases,

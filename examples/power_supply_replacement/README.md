@@ -81,6 +81,19 @@ is required.
 资产标签核对换件。SEL 事件和同期身份信息供人工对照；旧快照缺 FRU 时身份保持未知，
 不会以更换后身份倒推旧事件，也不会自动关联事件与部件。
 
+The SDK example's inventory row keeps the sensor's `presence_completion_code`
+separate from the FRU's `completion`. Only an explicit sensor reading supplies
+`presence`. A saved Get Sensor Reading completion of `0xcb` for the selected
+Entity Presence sensor (type `0x25`) supplies `presence_assumption: "Absent"`.
+A busy response or an unavailable reading supplies no assumption. The reader
+requires a saved sensor request and reply. Missing or empty files produce an
+input error before that snapshot yields a row. [IPMI v2.0 E7 §40.2](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=524).
+
+SDK 示例的库存行分别保留传感器的 `presence_completion_code` 和 FRU 的 `completion`。
+只有明确读到在位或缺席时才输出 `presence`。所选 Entity Presence 传感器（类型 `0x25`）
+的读取回复为 `0xcb` 时，另列 `presence_assumption: "Absent"`。忙碌回复或读数不可用时
+不作推定。传感器请求或回复文件缺失、为空均会报输入错误，该快照不产生库存行。
+
 ## Inspect the saved binary files with the CLI / 用 CLI 查看已保存的二进制文件
 
 Build the native CLI and point the synthetic replay at that executable:

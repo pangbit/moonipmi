@@ -166,6 +166,35 @@ def observe(reader, captures, env, *roles):
     return dict(zip(roles, rows))
 
 
+def verify_presence_replies(reader, captures, env, original):
+    # Keep the same FRU image and SEL history while varying only the sensor evidence.
+    capture = captures / "presence-reply-check"
+    source = captures / "original"
+    shutil.copytree(source, capture, ignore=shutil.ignore_patterns("sensor-request.bin", "sensor-reply.bin"))
+    reply = capture / "sensor-reply.bin"
+    for case in ("no saved exchange", "empty saved reply"):
+        if case == "empty saved reply":
+            shutil.copyfile(source / "sensor-request.bin", capture / "sensor-request.bin")
+            reply.write_bytes(b"")
+        result = subprocess.run([str(reader), str(capture)], env=env, capture_output=True, timeout=15)
+        if result.returncode == 0 or result.stdout:
+            raise SystemExit(f"An incomplete input produced an inventory observation: {case}")
+
+    for payload, code, assumption in (
+        ("14 2d cb", 0xCB, "Absent"),          # Requested sensor not present
+        ("14 2d c0", 0xC0, None),              # Busy
+        ("14 2d 00 00 e0 01 00", 0, None),     # Success, reading unavailable
+    ):
+        reply.write_bytes(bytes.fromhex(payload))
+        row = observe(reader, captures, env, capture.name)[capture.name]
+        expected = dict(original, presence_completion_code=code)
+        del expected["presence"]
+        if assumption is not None:
+            expected["presence_assumption"] = assumption
+        if row != expected:
+            raise SystemExit(f"Saved sensor reply changed the wrong inventory fields: {payload}")
+
+
 def verify(known, missing):
     if set(known) != {"empty-slot", "original", "replacement"} or set(missing) != {
         "original-fru-unreadable", "replacement",
@@ -189,7 +218,8 @@ def verify(known, missing):
     for role, row in rows.items():
         want = expected[role]
         values = tuple(row.get(k) for k in ("presence", "completion", "serial", "tag"))
-        if (values != want[:4] or (row["controller"], row["slot"], row["sensor"]) !=
+        if (values != want[:4] or row["presence_completion_code"] != 0 or "presence_assumption" in row
+                or (row["controller"], row["slot"], row["sensor"]) !=
                 ("fixture-controller", "10.1", "PSU 1 presence")
                 or (row["fru_id"], row["locator_keys"], row["aliases"]) !=
                 (10, 1, ["PSU inventory", "PSU slot alias"])):
@@ -242,6 +272,9 @@ def main():
         known = observe(reader, captures, env, "empty-slot", "original", "replacement")
         missing = observe(reader, captures, env, "original-fru-unreadable", "replacement")
         scenarios = verify(known, missing)
+        verify_presence_replies(reader, captures, env, known["original"])
+    print("PASS: saved sensor completions distinguish an inaccessible presence sensor from missing evidence.",
+          file=sys.stderr if args.json_result else sys.stdout)
     for _, description in SCENARIOS:
         print("PASS: " + description, file=sys.stderr if args.json_result else sys.stdout)
     if args.json_result:
