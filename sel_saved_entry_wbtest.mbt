@@ -25,6 +25,27 @@ test "saved SEL entry separates selectors, request identity and reported next ID
 }
 
 ///|
+test "saved SEL count keeps a zero report without a chain separate" {
+  let zero = b"\x2c\x40\x00\x51\x00\x00\xff\xff" + Bytes::make(9, 0)
+  guard compare_saved_sel_entry_count(zero, [], same_log_and_batch=true) is ReportedZeroOnly else {
+    fail("expected only the reported zero")
+  }
+  let whole = (
+    b"\x28\x43\x00\x00\x00\x00\x00\xff",
+    b"\x2c\x43\x00\xff\xff\x17\x00\xf0" + Bytes::make(13, 0xa5),
+  )
+  guard compare_saved_sel_entry_count(zero, [whole], same_log_and_batch=true)
+    is Compared(reported=0, saved=1) else {
+    fail("expected both counts from the zero report and the supplied chain")
+  }
+  try compare_saved_sel_entry_count(zero, [], same_log_and_batch=false) catch {
+    ProtocolError(message) => assert_eq(message, "declare that the SEL report and entries come from the same log and batch")
+  } noraise {
+    _ => fail("expected an explicit common log and batch declaration")
+  }
+}
+
+///|
 test "saved SEL entry chain requires a bounded declared traversal" {
   let first_request = b"\x28\x43\x00\x00\x00\x00\x00\xff"
   let next_request = b"\x28\x43\x00\x00\x17\x00\x00\xff"

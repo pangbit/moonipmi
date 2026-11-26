@@ -793,6 +793,35 @@ The command validates the entire chain before writing any rows. Its raw output
 can be read by `sel readraw`. In the SDK, pass the ordered byte pairs to
 `decode_saved_sel_entry_chain(exchanges, same_log_and_batch=true)`.
 
+#### Compare the reported SEL count with saved entries
+
+From the SDK root, compare a saved Get SEL Info reply with the whole-entry
+pairs in acquisition order. The caller declares that all files refer to one
+log and one acquisition batch.
+
+```sh
+d=examples/sel_entry_chain
+moonipmi sel compare-entry-count --same-log-and-batch \
+  "$d/info.rsp" "$d/first.req" "$d/first.rsp" "$d/last.req" "$d/last.rsp"
+moonipmi sel compare-entry-count --same-log-and-batch "$d/zero-info.rsp"
+```
+
+The first command prints 2 reported entries, 2 saved entries and `equal`.
+The second prints the reported zero and identifies the missing attachment.
+It produces no saved count or comparison. If pairs are supplied, every pair
+must belong to a complete chain, including when the reported count is zero.
+An unequal comparison prints both counts and exits 0. A nonzero report without
+a chain, an incomplete chain, or a failed Get SEL Info reply exits 1 with
+empty stdout. A failed reply retains its completion code.
+
+Use a direct LUN-0 binary reply beginning with `2c 40`, followed by its
+completion code and command data. The request has no selector. The SDK reads
+the 16-bit little-endian count and returns `ReportedZeroOnly` or
+`Compared(reported~, saved~)` from
+`compare_saved_sel_entry_count(info_reply, exchanges, same_log_and_batch=true)`.
+Count equality alone cannot establish origin, clock continuity or an atomic
+snapshot. [IPMI §31.2, Table 31-2](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=450)
+
 The CLI does not implement cross-device FRU discovery or bridging or arbitrary SEL filters,
 full vendor event tables, time changes, clear/delete/
 add, file export or any mutation. Acquisition differences are explicit: FRU uses

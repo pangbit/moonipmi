@@ -48,6 +48,40 @@ def check_saved_sel_chain(executable, fixtures, rows, work):
         check([*command, *args], 1, error=f"moonipmi: {reason}\n".encode())
 
 
+def check_saved_sel_count(executable, fixtures, work):
+    command = [str(executable), "sel", "compare-entry-count"]
+    scope = "--same-log-and-batch"
+    chain = [fixtures / name for name in ("first.req", "first.rsp", "last.req", "last.rsp")]
+    two, zero = fixtures / "info.rsp", fixtures / "zero-info.rsp"
+    high = work / "many-entries.rsp"
+    high.write_bytes(bytes.fromhex("2c 40 00 51 02 81 ff ff") + bytes(9))
+    failed = work / "unavailable-info.rsp"
+    failed.write_bytes(bytes.fromhex("2c 40 81"))
+    header = "Saved SEL counts (same log and batch declared by caller)\n"
+
+    def check(args, code, output="", error=""):
+        result = subprocess.run([*command, *args], text=True, capture_output=True, timeout=10)
+        if (result.returncode, result.stdout, result.stderr) != (code, output, error):
+            raise SystemExit(str(result))
+
+    for report, count, verdict in ((two, 2, "equal"), (high, 33026, "different"), (zero, 0, "different")):
+        check([scope, report, *chain], 0, header + f"Reported entries: {count}\n"
+              f"Saved chain entries: 2\nCount comparison: {verdict}\n")
+    check([scope, zero], 0, header + "Reported entries: 0\nSaved entry chain: not supplied\n")
+
+    usage = "expected sel compare-entry-count --same-log-and-batch <info-reply> [<request> <reply> ...]"
+    for args, reason in (
+        ([scope, two], "Get SEL Info reports 2 entries but no saved entry chain was supplied"),
+        ([scope, zero, *chain[:2]], "missing saved SEL entry for next ID 23"),
+        ([scope, two, *chain[:-1]], "expected 1..4096 saved SEL request/reply pairs"),
+        ([scope, failed, *chain], "Get SEL Info failed (completion code 129)"),
+        ([scope, fixtures.parent / "sdr_repository_chain/info.rsp", *chain], "expected a saved direct LUN-0 Get SEL Info reply"),
+        ([two, *chain], usage),
+        ([zero], usage),
+    ):
+        check(args, 1, error=f"moonipmi: {reason}\n")
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: python3 tools/sel_readraw_check.py <native-moonipmi-executable>")
@@ -69,6 +103,7 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix="moonipmi-sel-readraw-") as tmp:
         tmp = Path(tmp)
+        check_saved_sel_count(executable, EXAMPLE.parent / "sel_entry_chain", tmp)
         check_saved_sel_chain(executable, EXAMPLE.parent / "sel_entry_chain",
                               [bytes.fromhex(row) for row in snapshots["empty-slot"]], tmp)
 

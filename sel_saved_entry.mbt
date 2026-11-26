@@ -15,6 +15,42 @@ pub extend SavedSelEntry with Eq::{equal, not_equal}
 pub extend SavedSelEntry with @debug.Debug::{to_repr}
 
 ///|
+/// Outcomes for a saved Get SEL Info reply (§31.2) and optional whole-entry pairs.
+pub(all) enum SavedSelEntryCount {
+  ReportedZeroOnly
+  Compared(reported~ : Int32, saved~ : Int32)
+}
+
+///|
+/// Compare the 16-bit report with a validated chain from a caller-declared
+/// common log and batch. A zero report alone has no observed chain count.
+pub fn compare_saved_sel_entry_count(
+  info_reply : Bytes,
+  exchanges : ArrayView[(Bytes, Bytes)],
+  same_log_and_batch~ : Bool,
+) -> SavedSelEntryCount raise ProtocolError {
+  guard same_log_and_batch else {
+    raise invalid("declare that the SEL report and entries come from the same log and batch")
+  }
+  guard info_reply.length() >= 3 && info_reply.length() <= 17 &&
+    info_reply[0] == 0x2c && info_reply[1] == 0x40 else {
+    raise invalid("expected a saved direct LUN-0 Get SEL Info reply")
+  }
+  let info = Response::{
+    completion_code: info_reply[2].to_int(),
+    data: slice(info_reply, 3, info_reply.length()),
+  }.sel_info()
+  if exchanges.is_empty() {
+    guard info.entries == 0 else {
+      raise invalid("Get SEL Info reports \{info.entries} entries but no saved entry chain was supplied")
+    }
+    return ReportedZeroOnly
+  }
+  let entries = decode_saved_sel_entry_chain(exchanges, same_log_and_batch~)
+  Compared(reported=info.entries, saved=entries.length())
+}
+
+///|
 /// Validate 1..4096 saved whole-entry exchanges from one caller-declared SEL
 /// and batch. Entries retain their supplied order, raw rows and reported links.
 pub fn decode_saved_sel_entry_chain(

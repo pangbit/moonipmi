@@ -11,6 +11,8 @@ pub fn compare_saved_host_declarations(Bytes, Bytes) -> HostDeclarationCompariso
 
 pub fn compare_saved_sdr_repository_count(Bytes, ArrayView[Bytes], same_repository_and_batch~ : Bool) -> SdrRepositoryChainCount raise ProtocolError
 
+pub fn compare_saved_sel_entry_count(Bytes, ArrayView[(Bytes, Bytes)], same_log_and_batch~ : Bool) -> SavedSelEntryCount raise ProtocolError
+
 pub fn compare_sdr_captures(Bytes, Bytes, max_records? : Int32) -> SdrCaptureDiff raise ProtocolError
 
 pub fn compare_sel_captures(Bytes, Bytes, max_records? : Int32) -> SelCaptureDiff raise ProtocolError
@@ -1718,6 +1720,11 @@ pub struct SavedSelEntry {
 pub fn SavedSelEntry::equal(Self, Self) -> Bool
 pub fn SavedSelEntry::not_equal(Self, Self) -> Bool
 pub fn SavedSelEntry::to_repr(Self) -> @debug.Repr
+
+pub(all) enum SavedSelEntryCount {
+  ReportedZeroOnly
+  Compared(reported~ : Int32, saved~ : Int32)
+}
 
 #derive(Eq, @debug.Debug)
 pub struct SavedSensorDynamicValue {

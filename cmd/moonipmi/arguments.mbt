@@ -20,6 +20,7 @@ enum Invocation {
   ReadSelCapture(String, csv~ : Bool, as_json~ : Bool)
   ReadSavedSelEntry(String, String, raw~ : Bool)
   ReadSavedSelChain(Array[(String, String)], raw~ : Bool)
+  CompareSavedSelCount(String, Array[(String, String)])
   CompareSelCaptures(String, String, as_json~ : Bool)
   ReadSdrCapture(String, csv~ : Bool)
   ReadSdrCalibration(String)
@@ -223,6 +224,15 @@ fn sdr_diagnostic_command(command : ArrayView[String]) -> ReadCommand? raise {
       Some(SdrFactors(name, number(raw, 0, 255).to_byte()))
     _ => None
   }
+}
+
+///|
+fn saved_sel_pair_paths(paths : ArrayView[String]) -> Array[(String, String)] raise CliError {
+  guard paths.length() % 2 == 0 && paths.length() / 2 <= 4096 &&
+    paths.all(path => !path.is_empty()) else {
+    raise CliError("expected 1..4096 saved SEL request/reply pairs")
+  }
+  [ for i in 0..<(paths.length() / 2) => (paths[2 * i], paths[2 * i + 1]) ]
 }
 
 ///|
@@ -589,6 +599,15 @@ fn invocation(args : Array[String]) -> Invocation raise {
     }
     return ReadSdrCapture(command[2], csv~)
   }
+  if command.length() >= 2 && command[0] == "sel" && command[1] == "compare-entry-count" {
+    guard command.length() >= 4 && command[2] == "--same-log-and-batch" && !command[3].is_empty() else {
+      raise CliError("expected sel compare-entry-count --same-log-and-batch <info-reply> [<request> <reply> ...]")
+    }
+    guard !remote_options && !csv else {
+      raise CliError("sel compare-entry-count accepts no BMC or CSV options")
+    }
+    return CompareSavedSelCount(command[3], saved_sel_pair_paths(command[4:]))
+  }
   if command.length() >= 2 && command[0] == "sel" && command[1] == "decode-entry-chain" {
     let raw = command.length() > 3 && command[3] == "--raw"
     let start = if raw { 4 } else { 3 }
@@ -598,13 +617,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     guard !remote_options && !csv else {
       raise CliError("sel decode-entry-chain accepts no BMC or CSV options")
     }
-    let paths = command[start:]
-    guard paths.length() % 2 == 0 && paths.length() / 2 <= 4096 &&
-      paths.all(path => !path.is_empty()) else {
-      raise CliError("expected 1..4096 saved SEL request/reply pairs")
-    }
-    let pairs = [ for i in 0..<(paths.length() / 2) => (paths[2 * i], paths[2 * i + 1]) ]
-    return ReadSavedSelChain(pairs, raw~)
+    return ReadSavedSelChain(saved_sel_pair_paths(command[start:]), raw~)
   }
   if command.length() >= 2 && command[0] == "sel" && command[1] == "decode-entry" {
     let raw = command.length() == 5 && command[4] == "raw"

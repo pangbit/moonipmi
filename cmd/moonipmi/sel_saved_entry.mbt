@@ -7,11 +7,32 @@ async fn read_saved_sel_pair(request : String, reply : String) -> (Bytes, Bytes)
 }
 
 ///|
-async fn run_saved_sel_chain(paths : Array[(String, String)], raw~ : Bool) -> Unit {
+async fn read_saved_sel_exchanges(paths : Array[(String, String)]) -> Array[(Bytes, Bytes)] {
   let exchanges = []
   for (request, reply) in paths {
     exchanges.push(read_saved_sel_pair(request, reply))
   }
+  exchanges
+}
+
+///|
+async fn run_saved_sel_count(reply : String, paths : Array[(String, String)]) -> Unit {
+  let info = read_local_capture(reply, 17L, "saved Get SEL Info reply")
+  let exchanges = read_saved_sel_exchanges(paths)
+  let counts = @ipmi.compare_saved_sel_entry_count(info, exchanges[:], same_log_and_batch=true)
+  let text = match counts {
+    ReportedZeroOnly => "Reported entries: 0\nSaved entry chain: not supplied\n"
+    Compared(reported~, saved~) => {
+      let verdict = if reported == saved { "equal" } else { "different" }
+      "Reported entries: \{reported}\nSaved chain entries: \{saved}\nCount comparison: \{verdict}\n"
+    }
+  }
+  @stdio.stdout.write("Saved SEL counts (same log and batch declared by caller)\n" + text)
+}
+
+///|
+async fn run_saved_sel_chain(paths : Array[(String, String)], raw~ : Bool) -> Unit {
+  let exchanges = read_saved_sel_exchanges(paths)
   let entries = @ipmi.decode_saved_sel_entry_chain(exchanges[:], same_log_and_batch=true)
   if raw {
     for entry in entries {
