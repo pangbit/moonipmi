@@ -1,8 +1,38 @@
 ///|
-async fn run_saved_firmware_comparison(before_path : String, after_path : String) -> Unit {
+fn saved_firmware_comparison_json(comparison : @ipmi.SavedFirmwareComparison) -> Json {
+  let report = fn(revision : @ipmi.ReportedFirmwareRevision) -> Json {
+    {
+      "major": revision.major,
+      "minor_bcd_hex": revision.minor_bcd.to_hex(),
+      "auxiliary": capture_json_nullable(revision.auxiliary.map(bytes => [ for b in bytes => b.to_int() ])),
+    }
+  }
+  let auxiliary_status = match (comparison.before.auxiliary, comparison.after.auxiliary) {
+    (Some(_), Some(_)) => if comparison.auxiliary_report_differs() { "changed" } else { "unchanged" }
+    _ => "not_comparable"
+  }
+  {
+    "schema": "moonipmi.saved-firmware-diff/v1",
+    "before": report(comparison.before),
+    "after": report(comparison.after),
+    "revision_changed": comparison.revision_differs(),
+    "auxiliary_status": auxiliary_status,
+  }
+}
+
+///|
+async fn run_saved_firmware_comparison(
+  before_path : String,
+  after_path : String,
+  as_json~ : Bool,
+) -> Unit {
   let before = read_local_capture(before_path, 18L, "first saved Get Device ID reply")
   let after = read_local_capture(after_path, 18L, "second saved Get Device ID reply")
   let comparison = @ipmi.compare_saved_device_firmware(before, after, same_device=true)
+  if as_json {
+    @stdio.stdout.write(saved_firmware_comparison_json(comparison).stringify() + "\n")
+    return
+  }
   let lines : Array[String] = []
   if comparison.revision_differs() {
     let a = comparison.before

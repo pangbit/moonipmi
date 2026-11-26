@@ -45,6 +45,30 @@ displayed in wire order. A missing auxiliary field and four reported zero bytes
 are distinct. The SDK exposes both reports through
 `compare_saved_device_firmware(before, after, same_device=true)`.
 
+Use `--json` to write one comparison object to stdout.
+
+```sh
+moonipmi mc compare-firmware --same-device --json \
+  examples/device_firmware/before.rsp examples/device_firmware/after.rsp
+```
+
+```json
+{
+  "schema": "moonipmi.saved-firmware-diff/v1",
+  "before": {"major": 2, "minor_bcd_hex": "07", "auxiliary": null},
+  "after": {"major": 2, "minor_bcd_hex": "10", "auxiliary": [0, 1, 35, 69]},
+  "revision_changed": true,
+  "auxiliary_status": "not_comparable"
+}
+```
+
+`minor_bcd_hex` is the raw minor byte in two lowercase hexadecimal digits.
+`revision_changed` compares only the major and minor revisions. Each
+`auxiliary` is either four byte values in wire order or an explicit `null`.
+When either report omits the field, `auxiliary_status` is `not_comparable`.
+When both report it, the status is `changed` or `unchanged`. Four reported
+zeros are a value. A missing same-device declaration fails with empty stdout.
+
 Supply the same-device declaration from your inventory records. Device,
 manufacturer and product IDs do not uniquely identify a unit. The comparison
 describes only what the two files report. It cannot establish the outcome or

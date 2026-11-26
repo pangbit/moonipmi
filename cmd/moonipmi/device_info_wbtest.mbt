@@ -1,4 +1,19 @@
 ///|
+test "saved firmware JSON distinguishes absent auxiliary bytes from reported zeros" {
+  let before = b"\x1c\x01\x00\x20\x81\x02\x07\x02\x00\x57\x01\x00\x34\x12"
+  let zeros = before + b"\x00\x00\x00\x00"
+  let result = @ipmi.compare_saved_device_firmware(before, zeros, same_device=true)
+  let expected : Json = {
+    "schema": "moonipmi.saved-firmware-diff/v1",
+    "before": { "major": 2, "minor_bcd_hex": "07", "auxiliary": Json::null() },
+    "after": { "major": 2, "minor_bcd_hex": "07", "auxiliary": [0, 0, 0, 0] },
+    "revision_changed": false,
+    "auxiliary_status": "not_comparable",
+  }
+  assert_true(saved_firmware_comparison_json(result) == expected)
+}
+
+///|
 test "OEM products preserve vendor identity, duplicate order and unknown formatting" {
   assert_eq(oem_products.length(), 831)
   assert_eq(product_name(343U, 0x000c), "TSRLT2")

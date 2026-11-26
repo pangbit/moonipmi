@@ -1018,6 +1018,24 @@ test "CLI parses local FRU images without BMC options" {
 }
 
 ///|
+test "saved firmware JSON requires the same-device declaration" {
+  let command = ["mc", "compare-firmware"]
+  let paths = ["before.rsp", "after.rsp"]
+  for flags in [["--same-device", "--json"], ["--json", "--same-device"]] {
+    guard invocation(command + flags + paths)
+      is CompareSavedFirmware("before.rsp", "after.rsp", as_json=true) else {
+      fail("expected a saved firmware JSON comparison")
+    }
+  }
+  guard invocation(command + ["--same-device"] + paths)
+    is CompareSavedFirmware("before.rsp", "after.rsp", as_json=false) else {
+    fail("expected default text")
+  }
+  let result = Ok(invocation(command + ["--json"] + paths)) catch { e => Err(e) }
+  guard result is Err(_) else { fail("accepted a comparison without a declaration") }
+}
+
+///|
 test "CLI compares two saved FRU identities without BMC options" {
   let command = ["fru", "compare-identity"]
   guard invocation(command + ["before .bin", "after.bin"])
