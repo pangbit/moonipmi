@@ -28,6 +28,26 @@ fn saved_sel_info_timestamp(raw : UInt32) -> String {
 }
 
 ///|
+async fn run_saved_sel_time(clock_path : String, offset_path : String) -> Unit {
+  let clock = @ipmi.decode_saved_sel_time(read_local_capture(clock_path, 7L, "saved Get SEL Time reply"))
+  let reply = read_local_capture(offset_path, 5L, "saved Get SEL Time UTC Offset reply")
+  let offset = @ipmi.decode_saved_sel_time_utc_offset_minutes(reply)
+  let declared = match offset {
+    Some(minutes) if minutes > 0 => "+\{minutes} minutes"
+    Some(minutes) => "\{minutes} minutes"
+    None => "unspecified"
+  }
+  let raw_clock = clock.to_string(radix=16).pad_start(8, '0')
+  let raw_offset = reply[4].to_hex() + reply[3].to_hex()
+  @stdio.stdout.write([
+    "Saved SEL clock and UTC offset",
+    "Clock reading (raw): 0x\{raw_clock}",
+    "Clock interpretation: \{saved_sel_info_timestamp(clock)}",
+    "Declared offset from UTC to SEL time: \{declared} (raw 0x\{raw_offset})",
+  ].join("\n") + "\n")
+}
+
+///|
 async fn run_saved_sel_info(reply : String) -> Unit {
   let stored = read_local_capture(reply, 17L, "saved Get SEL Info reply")
   let info = @ipmi.decode_saved_sel_info(stored)

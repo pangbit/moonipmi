@@ -157,6 +157,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `sel decode-entry <request-file> <reply-file> [raw]` | Validate one saved whole entry exchange; `raw` writes exactly one 16-byte record / 核对一对已保存整条读取报文；`raw` 仅输出一条 16 字节记录 |
 | `sel decode-entry-chain --same-log-and-batch [--raw] <request> <reply> [<request> <reply> ...]` | Check a saved SEL chain and list its links or emit its original rows / 核对保存的 SEL 整条记录链，可输出原始记录。[Example / 示例](DIAGNOSTICS.md#check-a-saved-sel-entry-chain) |
 | `sel decode-allocation <reply-file>` | Inspect one saved SEL allocation report / 查看一份已保存的 SEL 分配报告。 [Example / 示例](#saved-allocation-reports) |
+| `sel decode-time <time-reply> <utc-offset-reply>` | Inspect the saved clock and declared signed offset / 离线查看 SEL 时钟读数、时间类别及声明偏移。 [Example / 示例](DIAGNOSTICS.md#inspect-a-saved-sel-clock-and-utc-offset) |
 | `sel decode-info <info-reply>` | Summarize one saved Get SEL Info reply, including overflow at zero entries / 离线查看单份 SEL 报告的计数、溢出标志、可用空间和时间。 [Example / 示例](DIAGNOSTICS.md#inspect-a-saved-sel-info-reply) |
 | `sel compare-entry-count --same-log-and-batch <info-reply> [<request> <reply> ...]` | Compare a saved Get SEL Info count with an entry chain, or show a reported zero alone / 核对 SEL 报告数与完整保存链，单独区分零报告。[Example / 示例](DIAGNOSTICS.md#compare-the-reported-sel-count-with-saved-entries) |
 | `sel compare-captures [--json] <before-file> <after-file>` | Compare exact 16-byte rows one-for-one; duplicate counts are kept and IDs alone are not matched / 离线逐条核对完全相同的 16 字节记录，保留重复次数，不仅凭 ID 关联 |

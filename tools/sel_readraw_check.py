@@ -48,6 +48,31 @@ def check_saved_sel_chain(executable, fixtures, rows, work):
         check([*command, *args], 1, error=f"moonipmi: {reason}\n".encode())
 
 
+def check_saved_sel_clock(cli, fixtures, work):
+    def check(clock, offset, raw_clock, interpretation, declared):
+        result = subprocess.run([cli, "sel", "decode-time", clock, offset],
+                                capture_output=True, text=True, timeout=10, check=True)
+        expected = ("Saved SEL clock and UTC offset\n"
+                    f"Clock reading (raw): 0x{raw_clock:08x}\n"
+                    f"Clock interpretation: {interpretation}\n"
+                    f"Declared offset from UTC to SEL time: {declared}\n")
+        if result.stdout != expected or result.stderr:
+            raise SystemExit(f"Unexpected saved SEL clock summary: {result!r}")
+
+    check(fixtures / "time.rsp", fixtures / "utc-offset.rsp", 1700000000,
+          "1700000000 seconds since 1970-01-01 (SEL local time)", "-330 minutes (raw 0xfeb6)")
+    clock, offset = work / "clock.rsp", work / "offset.rsp"
+    for raw, minutes, interpretation, declared in (
+        (0, 0, "0 seconds since SEL initialization", "0 minutes (raw 0x0000)"),
+        (0x20000000, 330, "536870912 seconds since SEL initialization", "+330 minutes (raw 0x014a)"),
+        (0x20000001, 0, "536870913 seconds since 1970-01-01 (SEL local time)", "0 minutes (raw 0x0000)"),
+        (0xffffffff, 0x07ff, "invalid or unspecified (0xffffffff)", "unspecified (raw 0x07ff)"),
+    ):
+        clock.write_bytes(b"\x2c\x48\x00" + raw.to_bytes(4, "little"))
+        offset.write_bytes(b"\x2c\x5c\x00" + minutes.to_bytes(2, "little"))
+        check(clock, offset, raw, interpretation, declared)
+
+
 def check_saved_sel_allocation(cli, fixtures):
     result = subprocess.run([cli, "sel", "decode-allocation", fixtures / "allocation.rsp"],
                             capture_output=True, text=True, timeout=10, check=True)
@@ -137,6 +162,7 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix="moonipmi-sel-readraw-") as tmp:
         tmp = Path(tmp)
+        check_saved_sel_clock(executable, EXAMPLE.parent / "sel_entry_chain", tmp)
         check_saved_sel_allocation(executable, EXAMPLE.parent / "sel_entry_chain")
         check_saved_sel_info(executable, EXAMPLE.parent / "sel_entry_chain", tmp)
         check_saved_sel_count(executable, EXAMPLE.parent / "sel_entry_chain", tmp)

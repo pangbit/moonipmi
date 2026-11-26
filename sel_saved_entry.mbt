@@ -22,6 +22,19 @@ pub(all) enum SavedSelEntryCount {
 }
 
 ///|
+/// Read the raw 32-bit SEL clock from a saved direct LUN-0 reply (§31.10).
+pub fn decode_saved_sel_time(reply : Bytes) -> UInt32 raise ProtocolError {
+  saved_storage_response(reply, 0x48, "Get SEL Time", max_size=7).sel_clock_time()
+}
+
+///|
+/// Decode the declared offset in minutes from UTC to SEL time (§31.11a).
+/// An explicit zero is present. Only 07ffh is unspecified.
+pub fn decode_saved_sel_time_utc_offset_minutes(reply : Bytes) -> Int32? raise ProtocolError {
+  saved_storage_response(reply, 0x5c, "Get SEL Time UTC Offset", max_size=5).sel_clock_utc_offset_minutes()
+}
+
+///|
 /// Decode one saved direct LUN-0 Get SEL Info reply (IPMI §31.2).
 pub fn decode_saved_sel_info(info_reply : Bytes) -> SelInfo raise ProtocolError {
   guard info_reply.length() >= 3 && info_reply.length() <= 17 &&

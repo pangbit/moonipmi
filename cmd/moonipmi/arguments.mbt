@@ -19,6 +19,7 @@ enum Invocation {
   Version
   ReadSelCapture(String, csv~ : Bool, as_json~ : Bool)
   ReadSavedSelInfo(String)
+  ReadSavedSelTime(String, String)
   ReadSavedSelAllocation(String)
   ReadSavedSdrAllocation(String)
   ReadSavedSelEntry(String, String, raw~ : Bool)
@@ -656,6 +657,15 @@ fn invocation(args : Array[String]) -> Invocation raise {
       return ReadSelCapture(command[path_index], csv~, as_json~)
     }
     return ReadSdrCapture(command[2], csv~)
+  }
+  if command.length() >= 2 && command[0] == "sel" && command[1] == "decode-time" {
+    guard command.length() == 4 && command[2:].all(path => !path.is_empty()) else {
+      raise CliError("expected sel decode-time <time-reply> <utc-offset-reply>")
+    }
+    guard !remote_options && !csv else {
+      raise CliError("sel decode-time accepts no BMC or CSV options")
+    }
+    return ReadSavedSelTime(command[2], command[3])
   }
   if command.length() >= 2 && command[0] == "sel" && command[1] == "decode-info" {
     guard command.length() == 3 && !command[2].is_empty() else {

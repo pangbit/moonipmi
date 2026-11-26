@@ -25,6 +25,19 @@ test "saved SEL entry separates selectors, request identity and reported next ID
 }
 
 ///|
+test "saved SEL clock preserves the unsigned timestamp" {
+  assert_eq(decode_saved_sel_time(b"\x2c\x48\x00\x00\xf1\x53\x65"), 1700000000U)
+  assert_eq(decode_saved_sel_time(b"\x2c\x48\x00\xff\xff\xff\xff"), 0xffffffffU)
+}
+
+///|
+test "saved SEL offset distinguishes a signed value and zero from unspecified" {
+  assert_eq(decode_saved_sel_time_utc_offset_minutes(b"\x2c\x5c\x00\xb6\xfe"), Some(-330))
+  assert_eq(decode_saved_sel_time_utc_offset_minutes(b"\x2c\x5c\x00\x00\x00"), Some(0))
+  assert_eq(decode_saved_sel_time_utc_offset_minutes(b"\x2c\x5c\x00\xff\x07"), None)
+}
+
+///|
 test "saved SEL info preserves overflow independently of count and space" {
   let zero = decode_saved_sel_info(
     b"\x2c\x40\x00\x51\x00\x00\xff\xff" + Bytes::make(8, 0xff) + b"\x80",

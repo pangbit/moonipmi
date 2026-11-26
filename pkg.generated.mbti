@@ -65,6 +65,10 @@ pub fn decode_saved_sel_entry_chain(ArrayView[(Bytes, Bytes)], same_log_and_batc
 
 pub fn decode_saved_sel_info(Bytes) -> SelInfo raise ProtocolError
 
+pub fn decode_saved_sel_time(Bytes) -> UInt32 raise ProtocolError
+
+pub fn decode_saved_sel_time_utc_offset_minutes(Bytes) -> Int32? raise ProtocolError
+
 pub fn decode_saved_self_test(Bytes, Bytes) -> SelfTestResult raise ProtocolError
 
 pub fn decode_saved_sensor_event_status(Bytes, Bytes, Bytes) -> SavedSensorEventStatus raise ProtocolError

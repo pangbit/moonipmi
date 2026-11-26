@@ -814,6 +814,24 @@ The command validates the entire chain before writing any rows. Its raw output
 can be read by `sel readraw`. In the SDK, pass the ordered byte pairs to
 `decode_saved_sel_entry_chain(exchanges, same_log_and_batch=true)`.
 
+#### Inspect a saved SEL clock and UTC offset
+
+From the SDK root, pass the two saved direct LUN-0 logical replies in command
+order. Each starts with the response NetFn/LUN and command (`2c 48` for the
+clock, `2c 5c` for the offset), then the completion code and command data.
+
+```sh
+moonipmi sel decode-time examples/sel_entry_chain/time.rsp examples/sel_entry_chain/utc-offset.rsp
+```
+
+The example reports raw clock `0x6553f100` (1700000000 seconds since
+1970-01-01 in SEL local time) and a declared UTC-to-SEL offset of −330 minutes
+(`0xfeb6`). The clock range `0x00000000` through `0x20000000` is relative
+to SEL device initialization. Clock value `0xffffffff` is invalid or
+unspecified. A zero offset explicitly reports zero minutes, while `0x07ff`
+means unspecified. Each reading describes its own saved reply. A historical
+event's offset and time zone require separate evidence.
+
 #### Inspect a saved SEL Info reply
 
 ```sh

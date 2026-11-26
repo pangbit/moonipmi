@@ -98,6 +98,7 @@ let usage : String =
   #|       moonipmi sel decode-entry <request-file> <reply-file> [raw]
   #|       moonipmi sel decode-entry-chain --same-log-and-batch [--raw] <request> <reply> [<request> <reply> ...]
   #|       moonipmi sel decode-info <info-reply>
+  #|       moonipmi sel decode-time <time-reply> <utc-offset-reply>
   #|       moonipmi sel decode-allocation <reply-file>
   #|       moonipmi sel compare-entry-count --same-log-and-batch <info-reply> [<request> <reply> ...]
   #|       moonipmi [options] user summary [channel]
@@ -178,6 +179,10 @@ async fn run_cli() -> Int32 {
     }
     ReadSavedSdrAllocation(reply) => {
       run_saved_sdr_allocation(reply)
+      0
+    }
+    ReadSavedSelTime(clock, offset) => {
+      run_saved_sel_time(clock, offset)
       0
     }
     ReadSavedSelInfo(reply) => {
