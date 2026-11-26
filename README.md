@@ -88,8 +88,9 @@ Use only on explicitly authorised systems and isolated management networks.
   commands and matching per-value factors.
   See [SDR support](docs/SDR.md).
 - Separate `sdr device-info` and `sdr device-record` reads for one addressed
-  device's count or one complete record. For saved files from one device and batch, the SDK can
-  [validate a complete Device SDR record chain offline](docs/SDR.md#saved-device-sdr-chain).
+  device's count or one complete record. For saved files from one device and batch,
+  use [`sdr reassemble-device-chain --same-device-and-batch` or the SDK](docs/SDR.md#saved-device-sdr-chain)
+  to check the record links offline.
   Selected `sol status` and `sol config` reads report declarations
   without starting a serial session. See the [read-only checks](docs/READ_ONLY_VERIFICATION.md).
 

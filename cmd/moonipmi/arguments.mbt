@@ -28,6 +28,7 @@ enum Invocation {
   ReadSavedSensorEventStatus(String, String, String)
   ReadSavedSensorReadingWithFactors(String, String, String, String, String)
   ReadDeviceSdrFragments(String)
+  ReadDeviceSdrChain(Array[String])
   ReadRepositorySdrFragments(String, raw~ : Bool)
   ReadLegacySdrChannel(String)
   CompareSdrCaptures(String, String, as_json~ : Bool)
@@ -490,6 +491,20 @@ fn invocation(args : Array[String]) -> Invocation raise {
       raise CliError("sdr reassemble-device-record accepts no BMC or CSV options")
     }
     return ReadDeviceSdrFragments(command[2])
+  }
+  if command.length() >= 2 && command[0] == "sdr" && command[1] == "reassemble-device-chain" {
+    guard command.length() >= 4 && command[2] == "--same-device-and-batch" &&
+      command[3:].all(path => !path.is_empty()) else {
+      raise CliError("expected sdr reassemble-device-chain --same-device-and-batch <file> [<file> ...]")
+    }
+    guard !remote_options && !csv else {
+      raise CliError("sdr reassemble-device-chain accepts no BMC or CSV options")
+    }
+    let paths = command[3:]
+    guard paths.length() <= 4096 else {
+      raise CliError("expected 1..4096 saved Device SDR records")
+    }
+    return ReadDeviceSdrChain(paths.to_owned())
   }
   if command.length() >= 2 && command[0] == "sdr" && command[1] == "reassemble-repository-record" {
     let raw = command.length() == 4 && command[3] == "raw"

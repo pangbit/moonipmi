@@ -113,6 +113,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `sdr decode-thresholds <record-file> <request-file> <reply-file>` | Distinguish the saved reply's readable mask from the record's access declaration / 离线区别回复标示可读项与记录的访问声明 |
 | `sdr decode-event-status <record-file> <request-file> <reply-file>` | Inspect saved flags and optional raw masks, distinguishing latched from present-status format / 离线查看标志及实际掩码字节，区分闩锁与当前状态格式 |
 | `sdr reassemble-device-record <file>` | Reconstruct one saved Device SDR from consistent request/reply fragments / 从一致的已保存请求和回复分段重组一条 Device SDR |
+| `sdr reassemble-device-chain --same-device-and-batch <file> [<file> ...]` | Check saved Device SDR links in acquisition order. The caller declares a common device and batch / 按采集顺序核对保存的 Device SDR 记录链，调用者须声明同一设备、同一批次 |
 | `sdr reassemble-repository-record <file> [raw]` | Reconstruct one saved central repository record without a new reservation or traversal; `raw` writes only the record bytes / 离线重组一条已保存的中心仓库记录，不预留或遍历；`raw` 仅输出记录字节 |
 | `sdr compare-captures [--json] <before-file> <after-file>` | Compare exact saved binary records and duplicate counts, not sensor or FRU identities / 离线逐字节核对快照与重复项，不关联传感器或 FRU 身份 |
 | `sdr decode-legacy-channel <file>` | Decode one saved version-01h/type-14h channel record, not present configuration or a route / 离线解码一条旧通道声明，不确认当前配置或选路 |

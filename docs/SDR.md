@@ -155,8 +155,15 @@ that a live repository is unchanged. SDK: `decode_device_sdr_fragment_capture(by
 <a id="saved-device-sdr-chain"></a>
 
 For a saved Device SDR inventory, supply 1–4096 MDS1 files in acquisition order.
-The SDK requires the caller to declare that they came from the same device
-and batch. For example, with two files already read into `Bytes`:
+Declare that the files came from the same device and batch when invoking the CLI:
+
+```sh
+moonipmi sdr reassemble-device-chain --same-device-and-batch first.mds1 second.mds1
+```
+
+After validating the entire chain, the command lists each record ID, next ID
+and record type in order. A missing successor produces an error and leaves
+stdout empty. The SDK takes the same declaration and files as `Bytes`:
 
 ```moonbit
 let records = @ipmi.decode_device_sdr_capture_chain(
@@ -175,7 +182,7 @@ or extra file raises an error before any records are returned. Results retain
 the original record bytes and order. MDS1 carries no device or batch identity.
 Successful decoding establishes only these links in the supplied files.
 
-SDK 可按采集顺序读取调用者明确声明来自同一设备、同一批次的 MDS1 文件组。首个请求须使用首条选择器
+CLI 与 SDK 均要求调用者明确声明 MDS1 文件来自同一设备、同一批次，并按采集顺序提供文件。首个请求须使用首条选择器
 `0`，后续请求和返回的记录号须匹配上一条的 next-ID，末条须报告 `0xffff`。缺少后继、重复记录或多余文件均报错。
 每条原始记录按顺序保留。设备归属和采集时间仍由调用者提供。
 

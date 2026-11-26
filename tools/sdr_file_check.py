@@ -11,6 +11,22 @@ import tempfile
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples/power_supply_replacement"
 
 
+def check_device_sdr_chain(cli, first, last):
+    chain = [str(cli), "sdr", "reassemble-device-chain"]
+    scope = "--same-device-and-batch"
+    expected = ("Saved Device SDR chain (same device and batch declared by caller)\n"
+                "Record ID  Next ID  Type\n0x0001     0x0002   0x11\n0x0002     0xffff   0x02\n")
+    for args, code, output, error in (
+        ([scope, first, last], 0, expected, ""),
+        ([scope, first], 1, "", "moonipmi: missing saved Device SDR for next record ID 2\n"),
+        ([first, last], 1, "", "moonipmi: expected sdr reassemble-device-chain "
+                               "--same-device-and-batch <file> [<file> ...]\n"),
+    ):
+        result = subprocess.run([*chain, *args], capture_output=True, text=True, timeout=10)
+        if (result.returncode, result.stdout, result.stderr) != (code, output, error):
+            raise SystemExit(str(result))
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: python3 tools/sdr_file_check.py <native-moonipmi-executable>")
@@ -449,6 +465,10 @@ def main():
             result = run(make("bad Device SDR pairs.bin", data), *options, view="reassemble-device-record")
             require(result.returncode == 1 and not result.stdout and message in result.stderr, result)
         assert fragments_path.read_bytes() == capture and entire_path.read_bytes() == entire
+
+        first = make("first locator.mds1", b"MDS1" + pair(0, 0, 0, 255, b"\x00\x02\x00" + locator))
+        last = make("last sensor.mds1", b"MDS1" + pair(0, 2, 0, 255, b"\x00\xff\xff" + compact))
+        check_device_sdr_chain(cli, first, last)
 
         reported_next = b"\x00\x43\x21"
         repo_head = pair(0, 0, 0, 5, reported_next + device_record[:5])

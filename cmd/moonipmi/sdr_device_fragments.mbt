@@ -17,3 +17,19 @@ async fn run_device_sdr_fragment_decode(path : String) -> Unit {
   ]
   @stdio.stdout.write(lines.join("\n") + "\n")
 }
+
+///|
+async fn run_device_sdr_chain(paths : Array[String]) -> Unit {
+  let captures = []
+  for path in paths {
+    captures.push(read_local_capture(path, 3124L, "saved Device SDR capture"))
+  }
+  let records = @ipmi.decode_device_sdr_capture_chain(captures[:], same_device_and_batch=true)
+  @stdio.stdout.write("Saved Device SDR chain (same device and batch declared by caller)\nRecord ID  Next ID  Type\n")
+  for entry in records {
+    let id = sensor_hex(entry.record.record_id, 4)
+    let next = sensor_hex(entry.next_record_id.unwrap_or(0xffff), 4)
+    let kind = sensor_hex(entry.record.record_type, 2)
+    @stdio.stdout.write("0x\{id}     0x\{next}   0x\{kind}\n")
+  }
+}
