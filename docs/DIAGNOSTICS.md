@@ -600,7 +600,7 @@ FRU 标识和 SEL 数据可能敏感，默认勿记录原始内容。
 `fru print` collects the assets of one controller. It prints the built-in heading
 and reads ID 0 if Get Device ID advertises FRU inventory support. It then walks
 up to 64 SDR records in order. Each local logical inventory locator contributes
-its printable ASCII name, ID and decoded fields, including product name, serial number and asset
+its ID, printable ASCII or Latin-1 name and decoded fields, including product name, serial number and asset
 tag when supplied. A locator for ID 0 is already covered. Two locators with the
 same nonzero ID each get their own heading and read.
 
@@ -775,7 +775,7 @@ FRU progress can succeed here while the reference reports an offset error and
 retains partial output. Output matches are not marked as identical request flows.
 
 `fru print` 输出当前控制器的资产清单。命令先显示内建 FRU 标题，设备声明支持 FRU 时读取 ID 0，
-再按仓库顺序处理最多 64 条 SDR 记录。每个本地逻辑 FRU 显示可打印 ASCII 定位名称、ID 和实际提供的产品名、
+再按仓库顺序处理最多 64 条 SDR 记录。每个本地逻辑 FRU 显示可打印的 ASCII 或 Latin-1 定位名称、ID 和实际提供的产品名、
 序列号及资产标签。重复的非零 ID 按各自的名称分别读取，ID 0 的定位记录不重复读取。
 清单只访问地址 `20h`、通道/LUN/总线均为零、类型和修饰符符合上述条件的逻辑 FRU。
 整次操作限时 10 秒，每个 FRU 最多 8192 字节。没有任何符合条件的 FRU 时，仅显示内建标题，退出成功。

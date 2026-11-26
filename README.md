@@ -176,6 +176,7 @@ shows one supported local, unshared Full analog threshold or Compact discrete
 sensor, with named threshold sources where applicable. Threshold writes
 are not supported. `fru print` lists the built-in FRU when supported and local logical FRUs
 named in the SDR repository, including their product serial numbers and asset tags.
+Locator headings support printable ASCII and Latin-1.
 `fru print/list <id>` renders BCD Plus, printable and packed 6-bit ASCII fields,
 and shows binary fields in hexadecimal. `sel info` and `sel list` provide allocation metadata and
 restricted threshold/discrete/OEM output. In saved logs, `sel readraw <file>` shows the

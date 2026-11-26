@@ -465,7 +465,11 @@ async fn fru_asset_inventory(
       status = 0
       continue
     }
-    let name = sdr_metadata_name(record.data, 10, "locator", "device")
+    let data = record.data
+    let name = match @ipmi.decode_sdr_latin1_name(data[10], data[11:].to_owned()) {
+      Some(name) => name
+      None => sdr_metadata_name(data, 10, "locator", "device")
+    }
     fru_append(
       output,
       @utf8.encode("FRU Device Description : \{name} (ID \{id.to_int()})\n"),

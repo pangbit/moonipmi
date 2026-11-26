@@ -122,7 +122,7 @@ async test "FRU print retains locator names and continues after an absent local 
 }
 
 ///|
-async test "FRU inventory keeps both local assets when a language-dependent field is empty" {
+fn asset_test_supplies() -> (@ipmi.FruInventory, @ipmi.FruInventory) raise {
   let header = b"\x01\x00\x00\x00\x01\x00\x00\xfe"
   let first = @ipmi.decode_fru_inventory(
     header +
@@ -133,6 +133,48 @@ async test "FRU inventory keeps both local assets when a language-dependent fiel
     header +
     b"\x01\x04\x01\x83\x6c\x28\xce\x86\x73\x0d\xc3\x6c\x0e\x88\xc0\xc0\x86\xb3\xdb\x88\x10\x14\x45\xc0\xc0\xc1\x00\x00\x00\x00\x00\x84",
   )
+  (first, second)
+}
+
+///|
+async test "FRU print keeps both assets with a Latin-1 locator heading" {
+  let (first, second) = asset_test_supplies()
+  let records = [
+    asset_test_locator(10, b"Power Bay A"),
+    asset_test_locator(11, b"Pi\xe8ce ", instance=2),
+  ]
+  let ids = []
+  let (output, status) = fru_asset_inventory(builtin=false, () => records, id => {
+    ids.push(id.to_int())
+    match id {
+      10 => Ok(first)
+      11 => Ok(second)
+      _ => fail("unexpected FRU ID")
+    }
+  }) catch {
+    CliError(message) => {
+      let visited = ids.map(id => id.to_string()).join(", ")
+      fail("FRU listing failed after reading IDs [\{visited}]: \{message}")
+    }
+    other => raise other
+  }
+  assert_eq(status, 0)
+  assert_eq(ids, [10, 11])
+  assert_eq(
+    @utf8.decode(output),
+    "FRU Device Description : Builtin FRU Device (ID 0)\n" +
+    "FRU Device Description : Power Bay A (ID 10)\n" +
+    " Product Manufacturer  : LabCo\n Product Name          : Supply A\n" +
+    " Product Serial        : SN-A010\n Product Asset Tag     : AT-A010\n\n" +
+    "FRU Device Description : Pièce  (ID 11)\n" +
+    " Product Manufacturer  : LABS\n Product Name          : SUPPLY B\n" +
+    " Product Serial        : SN-B0011\n\n",
+  )
+}
+
+///|
+async test "FRU inventory keeps both local assets when a language-dependent field is empty" {
+  let (first, second) = asset_test_supplies()
   let records = [
     asset_test_locator(10, b"Power Bay A"),
     asset_test_locator(11, b"Power Bay B", instance=2),
