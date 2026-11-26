@@ -1,4 +1,13 @@
 ///|
+async fn run_sdr_bcd_name(path : String) -> Unit {
+  let record = @ipmi.decode_sdr_record(read_local_capture(path, 260L, "saved SDR"))
+  guard record.stored_bcd_plus_name() is Some(name) else {
+    raise CliError("expected a saved SDR with a BCD Plus identifier")
+  }
+  @stdio.stdout.write(name + "\n")
+}
+
+///|
 fn sdr_capture_name(record : @ipmi.SdrRecord) -> String? {
   try {
     match record.record_type {

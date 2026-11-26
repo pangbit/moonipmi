@@ -45,6 +45,7 @@ let usage : String =
   #|       moonipmi [options] sdr dynamic-thresholds <name>
   #|       moonipmi [options] sdr thresholds <name>
   #|       moonipmi [-c] sdr readraw <file>
+  #|       moonipmi sdr decode-bcd-name <record-file>
   #|       moonipmi sdr compact-sharing <record-file>
   #|       moonipmi sdr decode-calibration <file>
   #|       moonipmi sdr threshold-metadata <file>
@@ -184,6 +185,10 @@ async fn run_cli() -> Int32 {
     }
     ReadSdrCapture(path, csv~) => {
       run_sdr_readraw(path, csv)
+      0
+    }
+    ReadSdrBcdName(path) => {
+      run_sdr_bcd_name(path)
       0
     }
     ReadSdrCompactSharing(path) => {

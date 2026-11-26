@@ -44,6 +44,21 @@ fn sdr_packed_name_record(
 }
 
 ///|
+test "saved SDR BCD Plus names follow the recorded character count" {
+  // OpenIPMI 2.0.36 independently encoded these names from plain text.
+  let kinds : Array[Byte] = [1, 2, 3, 0x10, 0x11, 0x12]
+  for kind in kinds {
+    let odd = sdr_packed_name_record(kind, 0x45, b"\x21\x0d\x03")
+    assert_eq(odd.stored_bcd_plus_name(), Some("12:03"))
+    assert_eq(odd.stored_packed_ascii_name(), None)
+    let even = sdr_packed_name_record(kind, 0x46, b"\xb1\xfe\xca")
+    assert_eq(even.stored_bcd_plus_name(), Some("1-,_ ."))
+  }
+  assert_eq(sdr_packed_name_record(2, 0x40, b"").stored_bcd_plus_name(), None)
+  assert_eq(sdr_packed_name_record(2, 0xc3, b"PSU").stored_bcd_plus_name(), None)
+}
+
+///|
 test "saved packed SDR names use declared characters and the published byte order" {
   let supported : Array[Byte] = [1, 2, 3, 0x10, 0x11, 0x12]
   for kind in supported {

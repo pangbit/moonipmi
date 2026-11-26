@@ -35,7 +35,32 @@ pub fn SdrRecord::stored_packed_ascii_name(self : SdrRecord) -> String? {
 }
 
 ///|
-fn SdrRecord::packed_name_field(self : SdrRecord) -> (Int32, Bytes)? {
+/// Decode the declared characters of a stored BCD Plus ID (IPMI §43.15).
+pub fn SdrRecord::stored_bcd_plus_name(self : SdrRecord) -> String? {
+  guard self.packed_name_field(format=BcdPlus) is Some((characters, raw)) else {
+    return None
+  }
+  let alphabet = b"0123456789 -.:,_"
+  let result : Array[Char] = []
+  for i in 0..<characters {
+    let byte = raw[i / 2].to_int()
+    let nibble = if i % 2 == 0 { byte & 15 } else { byte >> 4 }
+    result.push(alphabet[nibble].to_int().unsafe_to_char())
+  }
+  Some(String::from_array(result))
+}
+
+///|
+priv enum SdrPackedNameFormat {
+  Ascii6
+  BcdPlus
+}
+
+///|
+fn SdrRecord::packed_name_field(
+  self : SdrRecord,
+  format~ : SdrPackedNameFormat = Ascii6,
+) -> (Int32, Bytes)? {
   let at = match self.record_type {
     0x01 => 42
     0x02 => 26
@@ -46,9 +71,13 @@ fn SdrRecord::packed_name_field(self : SdrRecord) -> (Int32, Bytes)? {
   let data = self.data
   guard data.length() > at else { return None }
   let code = data[at]
-  guard (code & 0xe0) == 0x80 else { return None }
+  let (tag, width) : (Byte, Int32) = match format {
+    Ascii6 => (0x80, 6)
+    BcdPlus => (0x40, 4)
+  }
+  guard (code & 0xe0) == tag else { return None }
   let characters = (code & 31).to_int()
-  let bytes = (characters * 6 + 7) / 8
+  let bytes = (characters * width + 7) / 8
   guard characters != 0 && characters != 31 && bytes <= 16 else { return None }
   let size = data.length() - at - 1
   if size != bytes {

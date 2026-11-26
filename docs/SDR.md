@@ -33,6 +33,20 @@ and reserved or ambiguous encodings remain raw. SDK:
 `decode_sdr_latin1_name(type_length, raw)` and
 `SdrRecord::stored_packed_ascii_name()`.
 
+To print just the BCD Plus identifier from one saved sensor or locator SDR, run
+`moonipmi sdr decode-bcd-name examples/sdr/bcd-plus-name.sdr`. The synthetic
+sample prints `12:03`. Its ID field `45 21 0d 03` declares five characters in three
+data bytes, starting with the low nibble. Decoding stops after the low nibble
+of the final byte. The SDK entry is `SdrRecord::stored_bcd_plus_name()`.
+For a record without a BCD Plus name the SDK returns `None` and the
+command exits with status 1. The standard defines the character count and alphabet. OpenIPMI 2.0.36's
+encoder and decoder provide the independent packing example.
+[IPMI §43.15](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=582)
+· [OpenIPMI string codec](https://github.com/cminyard/openipmi/blob/v2.0.36/utils/string.c#L70-L111)
+
+`sdr decode-bcd-name <record-file>` 显示一条已保存 SDR 的 BCD Plus 名称。
+长度按字符计，每字节从低半字节开始；奇数长度的末字节只贡献一个字符。
+
 For a well-framed `0xC0` OEM record (Table 43-11), the text view separates
 the recorded manufacturer field from opaque vendor bytes. Zero is reported
 as unspecified; reserved high bits, the reserved ID and invalid sizes are

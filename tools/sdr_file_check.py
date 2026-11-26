@@ -11,6 +11,13 @@ import tempfile
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples/power_supply_replacement"
 
 
+def check_bcd_name(cli, record):
+    result = subprocess.run([cli, "sdr", "decode-bcd-name", record],
+                            capture_output=True, check=True, timeout=10)
+    if result.stdout != b"12:03\n" or result.stderr:
+        raise SystemExit(f"Unexpected BCD Plus identifier: {result!r}")
+
+
 def check_compact_sharing(cli, record):
     result = subprocess.run([cli, "sdr", "compact-sharing", record],
                             capture_output=True, check=True, timeout=10)
@@ -631,6 +638,7 @@ def main():
         check_device_sdr_chain(cli, first, last)
         check_device_sdr_count(cli, EXAMPLE.parent / "device_sdr_count", work)
         check_device_sdr_info_comparison(cli, EXAMPLE.parent / "device_sdr_count", work)
+        check_bcd_name(cli, EXAMPLE.parent / "sdr" / "bcd-plus-name.sdr")
         check_compact_sharing(cli, EXAMPLE.parent / "sdr" / "shared-presence.sdr")
         check_repository_sdr_chain(cli, EXAMPLE.parent / "sdr_repository_chain", records, work)
         check_repository_sdr_count(cli, EXAMPLE.parent / "sdr_repository_chain", work)

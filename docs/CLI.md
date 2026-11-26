@@ -107,6 +107,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `sdr dynamic-thresholds <name>` | Convert only reported settings of one standard `0x70` sensor using per-byte factors; no measurement or writes / 只用各原始字节的系数换算标准 `0x70` 传感器已报告阈值，不读取实时测量值、不写入 |
 | `sdr thresholds <name>` | Show six raw threshold fields from fixed SDR or one read, with absent fields explicit / 按声明来源查看六个原始阈值字段，保留缺失，不设置阈值 |
 | `sdr readraw <file>` | Offline 0x51 record framing and stored sensor/FRU locator metadata, text or raw CSV / 离线查看 0x51 记录原始数据及本地传感器/FRU 定位元数据 |
+| `sdr decode-bcd-name <record-file>` | Print the BCD Plus identifier from one saved sensor or locator SDR / 显示单条已保存传感器或定位记录的 BCD Plus 标识 |
 | `sdr compact-sharing <record-file>` | Show the stored sharing declaration for one Compact SDR / 查看单条 Compact SDR 的共享字段 |
 | `sdr decode-calibration <file>` | Inspect Full analog calibration declarations, not a measurement or validation / 离线查看 Full 模拟校准声明，不测量或验证实际精度 |
 | `sdr threshold-metadata <file>` | Separate saved Full threshold access, comparison-field and initialization declarations / 离线区分阈值访问、比较字段与初始化声明 |
