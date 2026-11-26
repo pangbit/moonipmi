@@ -814,6 +814,32 @@ The command validates the entire chain before writing any rows. Its raw output
 can be read by `sel readraw`. In the SDK, pass the ordered byte pairs to
 `decode_saved_sel_entry_chain(exchanges, same_log_and_batch=true)`.
 
+#### Inspect a saved SEL Info reply
+
+```sh
+moonipmi sel decode-info examples/sel_entry_chain/zero-overflow.rsp
+```
+
+The example reports zero entries and a set overflow flag. The device reports
+that events were dropped for lack of space. Counts and flags alone cannot
+establish whether a saved log is complete. The input is one direct LUN-0
+logical reply beginning with `2c 40`, followed by its completion code and
+command data. A failed reply reports its completion code and produces no
+summary. SDK consumers can use `decode_saved_sel_info(bytes)` and
+`SelInfo::overflow_reported()`.
+
+Free space is an exact byte count through 65534. The value `0xffff` reports
+at least 65535 bytes. For the most recent addition, `0xffffffff` means
+either no entry was ever added or the retained time was lost. For the most
+recent erase it means an invalid or unspecified time. Both fields preserve
+seconds relative to SEL initialization from zero through `0x20000000`
+inclusive. Later valid timestamps are shown as local epoch seconds with no
+assumed UTC offset. ipmitool 1.8.19 displays an all-zero add or erase time as
+unavailable. This saved view reports the recorded zero in the relative range.
+[Get SEL Info, §31.2](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=450)
+· [Timestamp format, §37](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=518)
+· [ipmitool 1.8.19](https://github.com/ipmitool/ipmitool/blob/19d78782d795d0cf4ceefe655f616210c9143e62/lib/ipmi_sel.c#L1546-L1581)
+
 #### Compare the reported SEL count with saved entries
 
 From the SDK root, compare a saved Get SEL Info reply with the whole-entry

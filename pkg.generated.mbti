@@ -57,6 +57,8 @@ pub fn decode_saved_sel_entry(Bytes, Bytes) -> SavedSelEntry raise ProtocolError
 
 pub fn decode_saved_sel_entry_chain(ArrayView[(Bytes, Bytes)], same_log_and_batch~ : Bool) -> Array[SavedSelEntry] raise ProtocolError
 
+pub fn decode_saved_sel_info(Bytes) -> SelInfo raise ProtocolError
+
 pub fn decode_saved_self_test(Bytes, Bytes) -> SelfTestResult raise ProtocolError
 
 pub fn decode_saved_sensor_event_status(Bytes, Bytes, Bytes) -> SavedSensorEventStatus raise ProtocolError
@@ -2404,6 +2406,7 @@ pub struct SelInfo {
 }
 pub fn SelInfo::equal(Self, Self) -> Bool
 pub fn SelInfo::not_equal(Self, Self) -> Bool
+pub fn SelInfo::overflow_reported(Self) -> Bool
 pub fn SelInfo::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)

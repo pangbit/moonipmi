@@ -22,6 +22,19 @@ pub(all) enum SavedSelEntryCount {
 }
 
 ///|
+/// Decode one saved direct LUN-0 Get SEL Info reply (IPMI §31.2).
+pub fn decode_saved_sel_info(info_reply : Bytes) -> SelInfo raise ProtocolError {
+  guard info_reply.length() >= 3 && info_reply.length() <= 17 &&
+    info_reply[0] == 0x2c && info_reply[1] == 0x40 else {
+    raise invalid("expected a saved direct LUN-0 Get SEL Info reply")
+  }
+  Response::{
+    completion_code: info_reply[2].to_int(),
+    data: slice(info_reply, 3, info_reply.length()),
+  }.sel_info()
+}
+
+///|
 /// Compare the 16-bit report with a validated chain from a caller-declared
 /// common log and batch. A zero report alone has no observed chain count.
 pub fn compare_saved_sel_entry_count(
@@ -32,14 +45,7 @@ pub fn compare_saved_sel_entry_count(
   guard same_log_and_batch else {
     raise invalid("declare that the SEL report and entries come from the same log and batch")
   }
-  guard info_reply.length() >= 3 && info_reply.length() <= 17 &&
-    info_reply[0] == 0x2c && info_reply[1] == 0x40 else {
-    raise invalid("expected a saved direct LUN-0 Get SEL Info reply")
-  }
-  let info = Response::{
-    completion_code: info_reply[2].to_int(),
-    data: slice(info_reply, 3, info_reply.length()),
-  }.sel_info()
+  let info = decode_saved_sel_info(info_reply)
   if exchanges.is_empty() {
     guard info.entries == 0 else {
       raise invalid("Get SEL Info reports \{info.entries} entries but no saved entry chain was supplied")

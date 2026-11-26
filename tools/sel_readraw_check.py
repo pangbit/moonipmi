@@ -48,6 +48,27 @@ def check_saved_sel_chain(executable, fixtures, rows, work):
         check([*command, *args], 1, error=f"moonipmi: {reason}\n".encode())
 
 
+def check_saved_sel_info(executable, fixtures, work):
+    def summary(path, entries, overflow, space, addition, erase):
+        result = subprocess.run([executable, "sel", "decode-info", path],
+                                capture_output=True, text=True, timeout=10, check=True)
+        expected = (f"Saved Get SEL Info\nReported entries: {entries}\nDevice overflow flag: {overflow}\n"
+                    f"Reported free space: {space}\nMost recent addition: {addition}\nMost recent erase: {erase}\n")
+        if (result.stdout, result.stderr) != (expected, ""):
+            raise SystemExit(f"Unexpected saved SEL Info summary: {result!r}")
+
+    summary(fixtures / "zero-overflow.rsp", 0, "set (events dropped for lack of space)", "at least 65535 bytes",
+            "unavailable (0xffffffff, no entries ever added or retained time lost)", "invalid or unspecified (0xffffffff)")
+    report = work / "ordinary-info.rsp"
+    report.write_bytes(bytes.fromhex("2c 40 00 51 02 01 fe ff 00 f1 53 65 00 00 00 00 08"))
+    summary(report, 258, "not set", "65534 bytes", "1700000000 seconds since 1970-01-01 (SEL local time)",
+            "0 seconds since SEL initialization")
+    full = work / "full-info.rsp"
+    full.write_bytes(bytes.fromhex("2c 40 00 51 10 00 00 00 00 00 00 20 01 00 00 20 80"))
+    summary(full, 16, "set (events dropped for lack of space)", "0 bytes", "536870912 seconds since SEL initialization",
+            "536870913 seconds since 1970-01-01 (SEL local time)")
+
+
 def check_saved_sel_count(executable, fixtures, work):
     command = [str(executable), "sel", "compare-entry-count"]
     scope = "--same-log-and-batch"
@@ -103,6 +124,7 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix="moonipmi-sel-readraw-") as tmp:
         tmp = Path(tmp)
+        check_saved_sel_info(executable, EXAMPLE.parent / "sel_entry_chain", tmp)
         check_saved_sel_count(executable, EXAMPLE.parent / "sel_entry_chain", tmp)
         check_saved_sel_chain(executable, EXAMPLE.parent / "sel_entry_chain",
                               [bytes.fromhex(row) for row in snapshots["empty-slot"]], tmp)

@@ -18,6 +18,7 @@ enum Invocation {
   Help
   Version
   ReadSelCapture(String, csv~ : Bool, as_json~ : Bool)
+  ReadSavedSelInfo(String)
   ReadSavedSelEntry(String, String, raw~ : Bool)
   ReadSavedSelChain(Array[(String, String)], raw~ : Bool)
   CompareSavedSelCount(String, Array[(String, String)])
@@ -619,6 +620,15 @@ fn invocation(args : Array[String]) -> Invocation raise {
       return ReadSelCapture(command[path_index], csv~, as_json~)
     }
     return ReadSdrCapture(command[2], csv~)
+  }
+  if command.length() >= 2 && command[0] == "sel" && command[1] == "decode-info" {
+    guard command.length() == 3 && !command[2].is_empty() else {
+      raise CliError("expected sel decode-info <info-reply>")
+    }
+    guard !remote_options && !csv else {
+      raise CliError("sel decode-info accepts no BMC or CSV options")
+    }
+    return ReadSavedSelInfo(command[2])
   }
   if command.length() >= 2 && command[0] == "sel" && command[1] == "compare-entry-count" {
     guard command.length() >= 4 && command[2] == "--same-log-and-batch" && !command[3].is_empty() else {

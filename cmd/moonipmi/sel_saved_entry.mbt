@@ -16,6 +16,47 @@ async fn read_saved_sel_exchanges(paths : Array[(String, String)]) -> Array[(Byt
 }
 
 ///|
+fn saved_sel_info_timestamp(raw : UInt32) -> String {
+  if raw == 0xffffffffU {
+    "invalid or unspecified (0xffffffff)"
+  } else if raw <= 0x20000000U {
+    // §37.1 includes both endpoints of the initialization-relative range.
+    "\{raw} seconds since SEL initialization"
+  } else {
+    "\{raw} seconds since 1970-01-01 (SEL local time)"
+  }
+}
+
+///|
+async fn run_saved_sel_info(reply : String) -> Unit {
+  let stored = read_local_capture(reply, 17L, "saved Get SEL Info reply")
+  let info = @ipmi.decode_saved_sel_info(stored)
+  let overflow = if info.overflow_reported() {
+    "set (events dropped for lack of space)"
+  } else {
+    "not set"
+  }
+  let free = if info.free_space == 0xffff {
+    "at least 65535 bytes"
+  } else {
+    "\{info.free_space} bytes"
+  }
+  let addition = if info.last_addition == 0xffffffffU {
+    "unavailable (0xffffffff, no entries ever added or retained time lost)"
+  } else {
+    saved_sel_info_timestamp(info.last_addition)
+  }
+  @stdio.stdout.write([
+    "Saved Get SEL Info",
+    "Reported entries: \{info.entries}",
+    "Device overflow flag: \{overflow}",
+    "Reported free space: \{free}",
+    "Most recent addition: \{addition}",
+    "Most recent erase: \{saved_sel_info_timestamp(info.last_erase)}",
+  ].join("\n") + "\n")
+}
+
+///|
 async fn run_saved_sel_count(reply : String, paths : Array[(String, String)]) -> Unit {
   let info = read_local_capture(reply, 17L, "saved Get SEL Info reply")
   let exchanges = read_saved_sel_exchanges(paths)

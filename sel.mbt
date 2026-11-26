@@ -42,6 +42,12 @@ pub extend SelInfo with Eq::{equal, not_equal}
 pub extend SelInfo with @debug.Debug::{to_repr}
 
 ///|
+/// Bit 7 reports events dropped because the SEL lacked space (§31.2).
+pub fn SelInfo::overflow_reported(self : SelInfo) -> Bool {
+  (self.operations & 0x80) != 0
+}
+
+///|
 #derive(Eq, @debug.Debug)
 pub struct SelAllocationInfo {
   alloc_units : Int32

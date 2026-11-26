@@ -25,6 +25,24 @@ test "saved SEL entry separates selectors, request identity and reported next ID
 }
 
 ///|
+test "saved SEL info preserves overflow independently of count and space" {
+  let zero = decode_saved_sel_info(
+    b"\x2c\x40\x00\x51\x00\x00\xff\xff" + Bytes::make(8, 0xff) + b"\x80",
+  )
+  assert_eq(zero.entries, 0)
+  assert_true(zero.overflow_reported())
+  assert_eq(zero.free_space, 0xffff)
+  assert_eq((zero.last_addition, zero.last_erase), (0xffffffffU, 0xffffffffU))
+  let report = decode_saved_sel_info(
+    b"\x2c\x40\x00\x51\x02\x01\xfe\xff\x00\xf1\x53\x65\x00\x00\x00\x00\x08",
+  )
+  assert_eq(report.entries, 258)
+  assert_false(report.overflow_reported())
+  assert_eq(report.free_space, 65534)
+  assert_eq((report.last_addition, report.last_erase), (1700000000U, 0U))
+}
+
+///|
 test "saved SEL count keeps a zero report without a chain separate" {
   let zero = b"\x2c\x40\x00\x51\x00\x00\xff\xff" + Bytes::make(9, 0)
   guard compare_saved_sel_entry_count(zero, [], same_log_and_batch=true) is ReportedZeroOnly else {
