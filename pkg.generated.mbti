@@ -532,6 +532,16 @@ pub fn DeviceId::not_equal(Self, Self) -> Bool
 pub fn DeviceId::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
+pub struct DeviceSdrChainCount {
+  reported_count : Byte
+  saved_count : Int32
+}
+pub fn DeviceSdrChainCount::equal(Self, Self) -> Bool
+pub fn DeviceSdrChainCount::matches(Self) -> Bool
+pub fn DeviceSdrChainCount::not_equal(Self, Self) -> Bool
+pub fn DeviceSdrChainCount::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
 pub(all) enum DeviceSdrCount {
   LocalLunSensors
   DeviceRecords
@@ -558,6 +568,7 @@ pub struct DeviceSdrInfo {
   change_indicator : UInt32?
 }
 pub fn DeviceSdrInfo::compare(Self, Self, same_device_and_lun~ : Bool) -> DeviceSdrInfoComparison raise ProtocolError
+pub fn DeviceSdrInfo::compare_chain_count(Self, ArrayView[Bytes], same_device_and_batch~ : Bool) -> DeviceSdrChainCount raise ProtocolError
 pub fn DeviceSdrInfo::equal(Self, Self) -> Bool
 pub fn DeviceSdrInfo::not_equal(Self, Self) -> Bool
 pub fn DeviceSdrInfo::to_repr(Self) -> @debug.Repr

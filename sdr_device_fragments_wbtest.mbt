@@ -33,14 +33,20 @@ test "saved Device SDR fragments assemble complete records through header splits
 }
 
 ///|
-test "an explicitly scoped saved Device SDR chain follows recorded selectors" {
+fn saved_device_sdr_inventory_fixture() -> (Bytes, Bytes, Array[Bytes]) {
   let locator = b"\x01\x00\x51\x11\x18\x20\x0a\x80\x00\x00\x10\x00\x0a\x01\x00\xcdPSU inventory"
   let sensor = b"\x02\x00\x51\x02\x29\x20\x00\x31\x0a\x01\x63\x40\x25\x6f\x07\x00\x07\x00\x07\x00\xc0" +
     Bytes::make(10, 0) + b"\xcePSU 1 presence"
   let first = b"MDS1" + saved_sdr_pair(0, 0, 0, 255, b"\x00\x02\x00" + locator)
   let last = b"MDS1" + saved_sdr_pair(0, 2, 0, 255, b"\x00\xff\xff" + sensor)
+  (first, last, [locator, sensor])
+}
+
+///|
+test "an explicitly scoped saved Device SDR chain follows recorded selectors" {
+  let (first, last, originals) = saved_device_sdr_inventory_fixture()
   let chain = decode_device_sdr_capture_chain([first, last], same_device_and_batch=true)
-  assert_eq(chain.map(entry => entry.record.captured_bytes()), [locator, sensor])
+  assert_eq(chain.map(entry => entry.record.captured_bytes()), originals)
   assert_eq(chain.map(entry => entry.next_record_id), [Some(2), None])
   for (files, declared, message) in [
     ([first, last], false, "declare that the Device SDR captures come from the same device and batch"),
@@ -52,6 +58,57 @@ test "an explicitly scoped saved Device SDR chain follows recorded selectors" {
       ProtocolError(reason) => assert_eq(reason, message)
     } noraise {
       _ => fail("expected an error for the supplied capture set")
+    }
+  }
+}
+
+///|
+test "saved Device SDR chain counts use complete records and a declared batch" {
+  let (first, last, _) = saved_device_sdr_inventory_fixture()
+  let two = Response::{ completion_code: 0, data: b"\x02\x01", }
+  let three = Response::{ completion_code: 0, data: b"\x03\x01", }
+  for
+    (response, expected_count, expected_match) in [
+      (two, 2, true),
+      (three, 3, false),
+    ] {
+    let info = response.device_sdr_info(DeviceRecords)
+    let result = info.compare_chain_count(
+      [first, last],
+      same_device_and_batch=true,
+    )
+    assert_eq(result.reported_count.to_int(), expected_count)
+    assert_eq(result.saved_count, 2)
+    assert_eq(result.matches(), expected_match)
+  }
+  let one = Response::{ completion_code: 0, data: b"\x01\x01", }
+  for
+    (info, files, declared, reason) in [
+      (
+        two.device_sdr_info(LocalLunSensors),
+        [first, last],
+        true,
+        "Device SDR chain count comparison requires a device record count",
+      ),
+      (
+        two.device_sdr_info(DeviceRecords),
+        [first, last],
+        false,
+        "declare that the Device SDR captures come from the same device and batch",
+      ),
+      (
+        one.device_sdr_info(DeviceRecords),
+        [first],
+        true,
+        "missing saved Device SDR for next record ID 2",
+      ),
+    ] {
+    try
+      info.compare_chain_count(files[:], same_device_and_batch=declared)
+    catch {
+      ProtocolError(message) => assert_eq(message, reason)
+    } noraise {
+      _ => fail("unexpected comparison for the supplied report and captures")
     }
   }
 }

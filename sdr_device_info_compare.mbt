@@ -59,3 +59,43 @@ pub fn DeviceSdrInfo::compare(
     indicator,
   }
 }
+
+///|
+/// Counts from a DeviceRecords report and a complete saved MDS1 chain.
+#derive(Eq, @debug.Debug)
+pub struct DeviceSdrChainCount {
+  reported_count : Byte
+  saved_count : Int32
+}
+
+///|
+pub extend DeviceSdrChainCount with Eq::{equal, not_equal}
+
+///|
+pub extend DeviceSdrChainCount with @debug.Debug::{to_repr}
+
+///|
+pub fn DeviceSdrChainCount::matches(self : DeviceSdrChainCount) -> Bool {
+  self.reported_count.to_int() == self.saved_count
+}
+
+///|
+/// The caller declares that the report and every capture belong to one device
+/// and acquisition batch. Count the records only after validating the chain
+/// through its end marker. A difference alone does not establish its cause.
+pub fn DeviceSdrInfo::compare_chain_count(
+  self : DeviceSdrInfo,
+  captures : ArrayView[Bytes],
+  same_device_and_batch~ : Bool,
+) -> DeviceSdrChainCount raise ProtocolError {
+  guard self.scope == DeviceRecords else {
+    raise invalid(
+      "Device SDR chain count comparison requires a device record count",
+    )
+  }
+  let records = decode_device_sdr_capture_chain(
+    captures,
+    same_device_and_batch~,
+  )
+  { reported_count: self.count, saved_count: records.length(), }
+}
