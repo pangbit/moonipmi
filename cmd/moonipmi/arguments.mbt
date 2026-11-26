@@ -21,6 +21,7 @@ enum Invocation {
   ReadSavedChassisPowerStatus(String)
   ReadSavedRestartCause(String)
   ReadSavedPohCounter(String)
+  CompareSavedPohCounters(String, String, same_device_in_order~ : Bool)
   ReadSavedSelInfo(String)
   ReadSavedSelTime(String, String)
   ReadSavedSelAllocation(String)
@@ -339,6 +340,17 @@ fn invocation(args : Array[String]) -> Invocation raise {
     }
   }
   let command = args[index:]
+  if command.length() >= 2 && command[0] == "chassis" && command[1] == "compare-poh" {
+    let declared = command.length() > 2 && command[2] == "--same-device-in-order"
+    let first = if declared { 3 } else { 2 }
+    guard command.length() == first + 2 && command[first:].all(path => !path.is_empty()) else {
+      raise CliError("expected chassis compare-poh [--same-device-in-order] <first-reply> <second-reply>")
+    }
+    guard !remote_options && !csv else {
+      raise CliError("chassis compare-poh accepts no BMC or CSV options")
+    }
+    return CompareSavedPohCounters(command[first], command[first + 1], same_device_in_order=declared)
+  }
   if command.length() >= 2 && command[0] == "chassis" &&
     (command[1] == "decode-restart-cause" || command[1] == "decode-poh") {
     guard command.length() == 3 && !command[2].is_empty() else {

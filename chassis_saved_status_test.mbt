@@ -1,4 +1,34 @@
 ///|
+test "saved POH differences preserve wide and equal counts" {
+  let first = b"\x04\x0f\x00\x03\x01\x00\x00\x00"
+  let second = b"\x04\x0f\x00\x03\x02\x00\x00\x80"
+  let wide = @moonipmi.compare_saved_poh_counters(first, second, same_device_in_order=true)
+  assert_eq(wide.first.count, 1U)
+  assert_eq(wide.second.count, 0x80000002U)
+  assert_eq(wide.outcome, Difference(counts=0x80000001U, counted_minutes=6442450947UL))
+  let equal = @moonipmi.compare_saved_poh_counters(first, first, same_device_in_order=true)
+  assert_eq(equal.outcome, Difference(counts=0U, counted_minutes=0UL))
+}
+
+///|
+test "saved POH comparisons keep both readings when differences are unavailable" {
+  let first = b"\x04\x0f\x00\x0f\x02\x01\x00\x00"
+  let zero = b"\x04\x0f\x00\x00\x06\x01\x00\x00"
+  for (a, b, declared, reason) in [
+    (first, first, false, @moonipmi.PohComparisonOutcome::DeviceOrOrderUndeclared),
+    (first, zero, true, ZeroMinutesPerCount),
+    (zero, first, true, ZeroMinutesPerCount),
+    (first, b"\x04\x0f\x00\x1e\x06\x01\x00\x00", true, DifferentMinutesPerCount),
+    (first, b"\x04\x0f\x00\x0f\x01\x01\x00\x00", true, CountDecreased),
+  ] {
+    let pair = @moonipmi.compare_saved_poh_counters(a, b, same_device_in_order=declared)
+    assert_eq(pair.first, @moonipmi.decode_saved_poh_counter(a))
+    assert_eq(pair.second, @moonipmi.decode_saved_poh_counter(b))
+    assert_eq(pair.outcome, reason)
+  }
+}
+
+///|
 test "saved restart causes preserve the code even without a standard description" {
   let watchdog = @moonipmi.decode_saved_restart_cause(b"\x04\x07\x00\x04\x00")
   assert_eq(watchdog.cause, 4)

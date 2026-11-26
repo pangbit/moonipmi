@@ -80,6 +80,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `mc selftest` / `bmc selftest` | One empty-payload `06/04` stored-result read; reference text and exit 1 for result codes `56/57/58/ff`, exit 0 otherwise / 无参数读取已有自检结果；结果码 `56/57/58/ff` 退出 1，其余退出 0 |
 | `chassis selftest` | The same read with chassis-specific text and exit 0 for every complete valid result / 同一读取采用机箱专用文本，完整合法结果均退出 0 |
 | `chassis decode-restart-cause <reply-file>` | Read the reported restart cause and its four-bit code / 离线查看自报重启原因和四位原码。 [Example / 示例](CHASSIS_CLI.md#read-a-saved-restart-cause-or-power-on-counter) |
+| `chassis compare-poh [--same-device-in-order] <first-reply> <second-reply>` | Compare two saved POH counts and their counted minutes / 对照两份保存的 POH 计数和计入分钟数。 [Example / 示例](CHASSIS_CLI.md#compare-two-saved-power-on-counters) |
 | `chassis decode-poh <reply-file>` | Read the cumulative power-on count, minutes per count and exact product / 离线查看累计通电计数、单位与精确分钟数。 [Example / 示例](CHASSIS_CLI.md#read-a-saved-restart-cause-or-power-on-counter) |
 | `chassis decode-status <status-reply>` | Inspect power when captured, last power events and the reported restore policy / 离线区分采集时电源、历史电源事件与自报恢复策略。 [Example / 示例](CHASSIS_CLI.md#inspect-a-saved-chassis-power-report) |
 | `chassis status` | One empty-payload `00/01` read; complete status text including optional front-panel controls / 一次无参数读取，输出完整状态文本及可选前面板控制状态 |

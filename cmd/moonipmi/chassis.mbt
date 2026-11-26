@@ -33,6 +33,34 @@ async fn run_saved_poh_counter(path : String) -> Unit {
 }
 
 ///|
+async fn run_saved_poh_comparison(
+  first_path : String,
+  second_path : String,
+  same_device_in_order~ : Bool,
+) -> Unit {
+  let first = read_local_capture(first_path, 8L, "first saved Get POH Counter reply")
+  let second = read_local_capture(second_path, 8L, "second saved Get POH Counter reply")
+  let pair = @ipmi.compare_saved_poh_counters(first, second, same_device_in_order~)
+  let summary = fn(report : @ipmi.PowerOnHours) {
+    "\{report.count} counts, \{report.minutes_per_count} minutes per count"
+  }
+  let verdict = match pair.outcome {
+    Difference(counts~, counted_minutes~) =>
+      "Count difference: \{counts}\nCounted minute difference: \{counted_minutes}"
+    DeviceOrOrderUndeclared => "Not comparable: common device and acquisition order not declared"
+    ZeroMinutesPerCount => "Not comparable: zero minutes per count"
+    DifferentMinutesPerCount => "Not comparable: minutes per count differ"
+    CountDecreased => "Not comparable: second count is lower"
+  }
+  @stdio.stdout.write([
+    "Saved POH counter comparison",
+    "First supplied report: \{summary(pair.first)}",
+    "Second supplied report: \{summary(pair.second)}",
+    verdict,
+  ].join("\n") + "\n")
+}
+
+///|
 async fn run_saved_chassis_power_status(path : String) -> Unit {
   let reply = read_local_capture(path, 7L, "saved Get Chassis Status reply")
   let status = @ipmi.decode_saved_chassis_power_status(reply)

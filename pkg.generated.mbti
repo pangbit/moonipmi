@@ -9,6 +9,8 @@ import {
 // Values
 pub fn compare_saved_host_declarations(Bytes, Bytes) -> HostDeclarationComparison raise ProtocolError
 
+pub fn compare_saved_poh_counters(Bytes, Bytes, same_device_in_order~ : Bool) -> SavedPohComparison raise ProtocolError
+
 pub fn compare_saved_sdr_repository_count(Bytes, ArrayView[Bytes], same_repository_and_batch~ : Bool) -> SdrRepositoryChainCount raise ProtocolError
 
 pub fn compare_saved_sel_entry_count(Bytes, ArrayView[(Bytes, Bytes)], same_log_and_batch~ : Bool) -> SavedSelEntryCount raise ProtocolError
@@ -1519,6 +1521,18 @@ pub fn OpenSession::not_equal(Self, Self) -> Bool
 pub fn OpenSession::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
+pub(all) enum PohComparisonOutcome {
+  Difference(counts~ : UInt32, counted_minutes~ : UInt64)
+  DeviceOrOrderUndeclared
+  ZeroMinutesPerCount
+  DifferentMinutesPerCount
+  CountDecreased
+}
+pub fn PohComparisonOutcome::equal(Self, Self) -> Bool
+pub fn PohComparisonOutcome::not_equal(Self, Self) -> Bool
+pub fn PohComparisonOutcome::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
 pub(all) enum PowerControlAction {
   PowerDown
   PowerUp
@@ -1750,6 +1764,12 @@ pub struct SavedKcsStatus {
 pub fn SavedKcsStatus::equal(Self, Self) -> Bool
 pub fn SavedKcsStatus::not_equal(Self, Self) -> Bool
 pub fn SavedKcsStatus::to_repr(Self) -> @debug.Repr
+
+pub struct SavedPohComparison {
+  first : PowerOnHours
+  second : PowerOnHours
+  outcome : PohComparisonOutcome
+}
 
 #derive(Eq, @debug.Debug)
 pub struct SavedSdrRepositoryRecord {

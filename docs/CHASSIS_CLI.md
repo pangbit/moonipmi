@@ -61,6 +61,27 @@ The SDK exposes `decode_saved_restart_cause(reply)` and
 `decode_saved_poh_counter(reply)`. Use `PowerOnHours::total_minutes()` for the
 exact count × unit calculation. [IPMI §28.11](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=421) · [§28.14](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=428)
 
+## Compare two saved power-on counters
+
+Supply two POH replies in acquisition order. Include `--same-device-in-order`
+only when you can identify both the common device and the order of the reads.
+
+```sh
+moonipmi chassis compare-poh --same-device-in-order \
+  examples/chassis_status/poh.rsp examples/chassis_status/poh-later.rsp
+```
+
+The packaged samples report 258 and 262 counts at 15 minutes per count. The
+comparison shows a difference of 4 counts and 60 counted minutes. Equal readings
+at the same nonzero granularity yield zero differences. An undeclared device
+or order, a zero unit, differing units or a lower second count leaves both
+readings visible with a reason and no difference fields. All of these outcomes
+exit successfully for a pair of decoded reports.
+
+The counted difference alone cannot establish elapsed wall time, current uptime,
+a counter reset or a wrap. The SDK entry `compare_saved_poh_counters(first_reply,
+second_reply, same_device_in_order=true)` returns both readings and a typed outcome.
+
 ## Normal reference output / 正常参考输出
 
 `chassis status` prints every field of the fixed reference's normal response:

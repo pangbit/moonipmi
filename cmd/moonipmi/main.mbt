@@ -23,6 +23,7 @@ let usage : String =
   #|       moonipmi chassis decode-status <status-reply>
   #|       moonipmi chassis decode-restart-cause <reply-file>
   #|       moonipmi chassis decode-poh <reply-file>
+  #|       moonipmi chassis compare-poh [--same-device-in-order] <first-reply> <second-reply>
   #|       moonipmi [options] chassis capabilities
   #|       moonipmi [options] chassis power status | power status
   #|       moonipmi [options] chassis power <action> | power <action>
@@ -193,6 +194,10 @@ async fn run_cli() -> Int32 {
     }
     ReadSavedRestartCause(reply) => {
       run_saved_restart_cause(reply)
+      0
+    }
+    CompareSavedPohCounters(first, second, same_device_in_order~) => {
+      run_saved_poh_comparison(first, second, same_device_in_order~)
       0
     }
     ReadSavedPohCounter(reply) => {

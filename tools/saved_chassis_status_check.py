@@ -66,6 +66,36 @@ def check_saved_restart_and_poh(cli, fixtures, work):
         check(command, reply, error=f"moonipmi: {label} failed (completion code 193)\n")
 
 
+def check_saved_poh_comparison(cli, fixtures, work):
+    first, second = fixtures / "poh.rsp", fixtures / "poh-later.rsp"
+
+    def saved(name, count, unit):
+        path = work / name
+        path.write_bytes(bytes((4, 15, 0, unit)) + count.to_bytes(4, "little"))
+        return path
+
+    def check(a, b, declared, first_report, second_report, verdict):
+        flag = ["--same-device-in-order"] if declared else []
+        result = subprocess.run([cli, "chassis", "compare-poh", *flag, a, b],
+                                capture_output=True, text=True, timeout=10)
+        lines = ["Saved POH counter comparison"]
+        for side, (count, unit) in (("First", first_report), ("Second", second_report)):
+            lines.append(f"{side} supplied report: {count} counts, {unit} minutes per count")
+        expected = "\n".join([*lines, verdict, ""])
+        if (result.returncode, result.stdout, result.stderr) != (0, expected, ""):
+            raise SystemExit(f"Unexpected saved POH comparison: {result!r}")
+
+    check(first, second, True, (258, 15), (262, 15), "Count difference: 4\nCounted minute difference: 60")
+    check(first, first, True, (258, 15), (258, 15), "Count difference: 0\nCounted minute difference: 0")
+    check(first, second, False, (258, 15), (262, 15), "Not comparable: common device and acquisition order not declared")
+    check(second, first, True, (262, 15), (258, 15), "Not comparable: second count is lower")
+    zero = saved("zero-unit.rsp", 262, 0)
+    check(first, zero, True, (258, 15), (262, 0), "Not comparable: zero minutes per count")
+    check(zero, first, True, (262, 0), (258, 15), "Not comparable: zero minutes per count")
+    changed = saved("changed-unit.rsp", 262, 30)
+    check(first, changed, True, (258, 15), (262, 30), "Not comparable: minutes per count differ")
+
+
 if __name__ == "__main__":
     if len(sys.argv) != 2:
         raise SystemExit("Usage: python3 tools/saved_chassis_status_check.py <native-moonipmi-executable>")
@@ -74,3 +104,4 @@ if __name__ == "__main__":
         cli = Path(sys.argv[1]).resolve(strict=True)
         check_saved_chassis_status(cli, examples, Path(tmp))
         check_saved_restart_and_poh(cli, examples, Path(tmp))
+        check_saved_poh_comparison(cli, examples, Path(tmp))

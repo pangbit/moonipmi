@@ -49,6 +49,57 @@ pub fn decode_saved_poh_counter(reply : Bytes) -> PowerOnHours raise ProtocolErr
 }
 
 ///|
+/// Outcome of comparing two saved POH readings in the supplied order.
+#derive(Eq, @debug.Debug)
+pub(all) enum PohComparisonOutcome {
+  Difference(counts~ : UInt32, counted_minutes~ : UInt64)
+  DeviceOrOrderUndeclared
+  ZeroMinutesPerCount
+  DifferentMinutesPerCount
+  CountDecreased
+}
+
+///|
+pub extend PohComparisonOutcome with Eq::{equal, not_equal}
+
+///|
+pub extend PohComparisonOutcome with @debug.Debug::{to_repr}
+
+///|
+pub struct SavedPohComparison {
+  first : PowerOnHours
+  second : PowerOnHours
+  outcome : PohComparisonOutcome
+}
+
+///|
+/// Keep both §28.14 reports even when they cannot be compared. Only the
+/// caller can identify the device and the order in which readings were taken.
+pub fn compare_saved_poh_counters(
+  first_reply : Bytes,
+  second_reply : Bytes,
+  same_device_in_order~ : Bool,
+) -> SavedPohComparison raise ProtocolError {
+  let first = decode_saved_poh_counter(first_reply)
+  let second = decode_saved_poh_counter(second_reply)
+  let outcome : PohComparisonOutcome = if !same_device_in_order {
+    DeviceOrOrderUndeclared
+  } else if first.minutes_per_count == 0 || second.minutes_per_count == 0 {
+    ZeroMinutesPerCount
+  } else if first.minutes_per_count != second.minutes_per_count {
+    DifferentMinutesPerCount
+  } else if second.count < first.count {
+    CountDecreased
+  } else {
+    Difference(
+      counts=second.count - first.count,
+      counted_minutes=second.total_minutes() - first.total_minutes(),
+    )
+  }
+  { first, second, outcome }
+}
+
+///|
 /// Read the power fields of one saved direct LUN-0 §28.2 reply.
 pub fn decode_saved_chassis_power_status(reply : Bytes) -> SavedChassisPowerStatus raise ProtocolError {
   let status = saved_chassis_response(reply, 0x01, "Get Chassis Status", max_size=7).chassis_status()
