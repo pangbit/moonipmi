@@ -67,7 +67,7 @@ pub fn inspect_saved_fru_slot(
   let records = decode_sdr_capture(sdr)
   let mut selected : (Int32, SdrSensor)? = None
   for record in records {
-    guard record.sensor() is Some(sensor) && sensor.number == number &&
+    guard record.saved_reading_sensor() is Some(sensor) && sensor.number == number &&
       sensor.owner_id == 0x20 && sensor.owner_channel == 0 &&
       sensor.owner_lun == 0 else { continue }
     guard selected is None else {

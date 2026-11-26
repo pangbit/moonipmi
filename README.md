@@ -235,7 +235,8 @@ The [SDR example and limits](docs/SDR.md) include real ipmitool `sdr`/`sensor`
 commands against the same synthetic repository.
 
 Use `sdr decode-reading` to replay a saved Compact sensor reading, including records
-with a packed six-bit ASCII identifier. [Saved sensor readings](docs/SDR.md).
+with a packed six-bit ASCII identifier. `fru inspect-slot` accepts the same identifier
+when matching a saved presence reading to its slot. [Saved sensor readings](docs/SDR.md).
 
 For saved SSIF reads, `host decode-ssif-sdr` decodes one complete SDR from a single-part or multipart reply and reports command failures by completion code. [Saved SSIF reads](docs/HOST_INTERFACE.md).
 

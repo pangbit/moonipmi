@@ -7,8 +7,9 @@ fn saved_slot_sensor(
   sensor_type~ : Byte = 0x25,
   event_type~ : Byte = 0x6f,
   sharing~ : Byte = 0,
+  id_field~ : Bytes = b"\xc2PS",
 ) -> Bytes {
-  let body : Array[Byte] = Array::make(29, 0)
+  let body : Array[Byte] = Array::make(26, 0)
   body[0] = owner
   body[1] = channel_lun
   body[2] = 0x31
@@ -17,10 +18,8 @@ fn saved_slot_sensor(
   body[7] = sensor_type
   body[8] = event_type
   body[18] = sharing
-  body[26] = 0xc2
-  body[27] = b'P'
-  body[28] = b'S'
-  Bytes::from_array([record_id, 0, 0x51, 2, 29]) + Bytes::from_array(body)
+  let data = Bytes::from_array(body) + id_field
+  Bytes::from_array([record_id, 0, 0x51, 2, data.length().to_byte()]) + data
 }
 
 ///|
@@ -72,6 +71,22 @@ test "saved slot separates presence, completeness and one explicit local FRU gro
     sense, b"\x14\x2d\x00\x00\x40\x01", request, inaccessible,
   )
   assert_eq(generic.presence, Reported(Absent))
+}
+
+///|
+test "a packed Compact presence ID retains slot and FRU observations" {
+  let records = saved_slot_locator() +
+    saved_slot_sensor(id_field=b"\x84\x29\xdc\xa6") + saved_slot_locator(record_id=3)
+  let result = inspect_saved_fru_slot(
+    records, b"\x10\x2d\x31", b"\x14\x2d\x00\x00\xc0\x01\x00",
+    b"\x28\x10\x0a", b"\x2c\x10\x00\x08\x00\x00",
+  )
+  assert_eq(result.presence, Reported(Present))
+  assert_eq(result.sensor_record_id, 2)
+  assert_eq(result.sensor.raw_name, b"\x29\xdc\xa6")
+  assert_eq(result.local_fru_id, 0x0a)
+  assert_eq(result.locator_sources.map(source => source.record_id), [1, 3])
+  assert_eq(result.fru, ImageNotSupplied(FruInfo::{ size_bytes: 8, word_access: false }))
 }
 
 ///|
