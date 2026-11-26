@@ -20,6 +20,24 @@ fn saved_ssif_sdr_reply(body_bytes : Int32, end~ : Bool = false) -> Bytes {
 }
 
 ///|
+test "saved single-part SSIF Get SDR returns one complete matching record" {
+  let record = saved_slot_locator()
+  let reply = b"\x03\x17\x2c\x23\x00\xff\xff" + record
+  for selector in [0, 1, 0xffff] {
+    let request = b"\x02\x08\x28\x23\x00\x00" +
+      Bytes::from_array([selector.to_byte(), (selector >> 8).to_byte()]) + b"\x00\xff"
+    let result = decode_saved_ssif_sdr_record(request, reply)
+    assert_eq(result.initial_selector, selector)
+    assert_eq(result.record, decode_sdr_record(record))
+    assert_eq(result.next_record_id, None)
+  }
+  let full_block = b"\x03\x20" + saved_ssif_sdr_reply(22)
+  let result = decode_saved_ssif_sdr_record(b"\x02\x08\x28\x23\x00\x00\x34\x12\x00\xff", full_block)
+  assert_eq(result.next_record_id, Some(0x1286))
+  assert_eq(result.record.data, Bytes::make(22, 0x52))
+}
+
+///|
 test "saved SSIF repository SDR validates multipart sizes and concrete selectors" {
   let request = b"\x02\x08\x28\x23\x00\x00\x00\x00\x00\xff"
   for size in [23, 51, 52, 83, 245] {
@@ -53,7 +71,10 @@ test "saved SSIF repository SDR refuses incomplete and inconsistent block captur
     (request, b"\x03\x20\x2c\x23\xcb" + Bytes::make(29, 0), "Get SDR failed (completion code 203)"),
     (request, b"\x03\x04\x2c\x23\xcb", "invalid saved SSIF multipart read start"),
     (request, b"\x03\x03\x2d\x23\xcb", "invalid saved SSIF multipart read start"),
-    (request, b"\x03\x0a\x2c\x23\x00\xff\xff\x34\x12\x51\xc1\x00", "invalid saved SSIF multipart read start"),
+    (request, b"", "invalid saved SSIF multipart read start"),
+    (request, b"\x03\x03\x2c\x23\x00", "saved SSIF Get SDR reply is missing the next record ID"),
+    (request, b"\x03\x17\x2c\x23\x00\xff\xff" + saved_slot_locator(), "saved SSIF Get SDR record selector does not match the reply"),
+    (request, b"\x03\x0a\x2c\x23\x00\xff\xff\x34\x12\x51\x11\x0d", "SDR record length mismatch"),
     (request + b"\x00", good, "expected one saved SSIF whole repository Get SDR request block"),
     (request, b"\x03\x20\x01\x00" + slice(good, 4, good.length()), "invalid saved SSIF multipart read start"),
     (request, first_header + b"\x2d" + slice(good, 5, good.length()), "saved SSIF Get SDR reply header does not match"),

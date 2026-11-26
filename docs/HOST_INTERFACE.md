@@ -106,10 +106,12 @@ SDK: `decode_saved_self_test(request, reply)`.
 合法的严重故障或不实现仍会成功解码，退出码不代表健康。只在标准损坏类型解读详情位，
 不运行自检或访问设备。
 
-## Saved multipart SSIF repository read / 已保存的 SSIF 多段仓库读取
+<a id="saved-multipart-ssif-repository-read--已保存的-ssif-多段仓库读取"></a>
+
+## Saved SSIF repository read / 已保存的 SSIF 仓库读取
 
 `host decode-ssif-sdr <request-file> <read-blocks-file>` inspects one
-saved LUN-0 whole Get SDR exchange (IPMI §§12.2, 12.5, 33.12). Each file
+saved LUN-0 whole Get SDR exchange (IPMI §§12.2, 12.4–5, 33.12). Each file
 contains SMBus command, count and data only, without bus addresses, PEC
 or transaction markers. A multipart reply file concatenates one start, zero or
 more numbered middle blocks, and one end from the same attempt. It
@@ -117,16 +119,17 @@ does not interpret captures with retries or alternative markers.
 The parser follows the detailed IPMI Tables 12-6/7/9 and the
 [Linux v6.12 SSIF receiver](https://github.com/torvalds/linux/blob/v6.12/drivers/char/ipmi/ipmi_ssif.c#L600-L679)
 for markers and full middle-block size, not the conflicting marker
-summary in IPMI Table 12-10. A successful read requires one complete multipart
-logical reply of 33–255 bytes. A single-part Get SDR error block (Table 12-5)
-reports its nonzero completion code on stderr and leaves stdout empty. Any
-remaining bytes in that block are ignored for record decoding. Record version, ID, completion and declared lengths
-must match. Nothing is sent and a match does not verify the source.
+summary in IPMI Table 12-10. A single-part reply uses command byte `03h` and its exact data count (up to
+32 bytes, Table 12-5). A multipart logical reply holds 33–255 bytes. Both
+forms require a successful completion, the next record ID and one complete
+matching SDR before producing output. For example, an 18-byte FRU locator
+fits in a 23-byte single-part reply. A command failure reports its completion
+code on stderr and leaves stdout empty. Nothing is sent and a match does not verify the source.
 SDK: `decode_saved_ssif_sdr_record(request, read_blocks)`.
 
 只拼接同一次已保存的 SSIF 整条仓库读取。文件只包含命令、字节计数和数据，不含总线地址/PEC，
-也不解释跨重试的资料。成功读取要求完整多段回复。单段 Get SDR 错误回复会在 stderr 报告非零完成码，
-stdout 为空，附带字节不参与记录解码。使用标准详细表和 Linux 固定版本一致的标记；不发送操作、不证明来源。
+也不解释跨重试的资料。单段回复的计数须与实际数据长度相符，最多 32 字节；多段逻辑回复为 33–255 字节。
+两种格式都只解码一条与请求匹配的完整 SDR。读取失败时在 stderr 报告完成码，stdout 为空。使用标准详细表和 Linux 固定版本一致的标记；不发送操作、不证明来源。
 
 ## Saved host Device ID frames / 已保存的主机设备标识帧
 

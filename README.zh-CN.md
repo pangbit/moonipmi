@@ -174,7 +174,7 @@ Device SDR 与 SDR 仓库是不同能力，这些只是设备自报信息，不�
 [SDR 示例与边界](docs/SDR.md) 实际运行 ipmitool `sdr`/`sensor` 对同一合成仓库进行对照。
 这些新增入口尚未发布到 Mooncakes。
 
-离线命令 `host decode-ssif-sdr` 会报告单段 SSIF 错误回复中的 Get SDR 完成码。[保存的 SSIF 读取](docs/HOST_INTERFACE.md)。
+离线命令 `host decode-ssif-sdr` 从已保存的单段或多段回复解码一条完整 SDR，命令失败时报告完成码。[保存的 SSIF 读取](docs/HOST_INTERFACE.md)。
 
 失败完成码保留在 `Response.completion_code`，类型化成功结果解析器会拒绝失败响应。
 网络、报文、认证或重放错误会关闭客户端，避免不确定状态下重发。

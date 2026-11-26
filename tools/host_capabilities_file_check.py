@@ -109,6 +109,16 @@ def main():
 
         request = bytes.fromhex("020828230000000000ff")
         last_record_request = bytes.fromhex("020828230000ffff00ff")
+        # A complete short local FRU locator fits in one SSIF read block.
+        locator = bytes.fromhex("01 00 51 11 0d 20 0a 80 00 00 10 00 0a 01 00 c2 50 53")
+        result = run_ssif_sdr(request, bytes.fromhex("03 17 2c 23 00 ff ff") + locator)
+        if (result.returncode, result.stderr, result.stdout.splitlines()) != (0, "", [
+            "Saved SSIF Get SDR record (locally reassembled, source not verified)",
+            "  Request Selector: first (0x0000)", "  Record ID       : 0x0001",
+            "  Next Record ID  : end marker (0xffff)", "  Record Type     : 0x11",
+            f"  Raw Payload     : {locator[5:].hex()}",
+        ]):
+            raise SystemExit(str(result))
         for size, selected, selector, next_bytes, next_label in (
             (23, request, "first (0x0000)", b"\x86\x12", "0x1286"),
             (51, last_record_request, "last (0xffff)", b"\xff\xff", "end marker (0xffff)"),
@@ -434,7 +444,7 @@ def main():
     print("Passed 16 native saved host Device ID frame and block cases; no driver, queue, or device was opened.")
     print("Passed 13 native saved SMBIOS IPMI cases; no firmware or address was accessed.")
     print("Passed 13 native saved register-status file cases; no interface opened or state changed.")
-    print("Passed 12 native saved SSIF repository block cases; no SMBus transaction or retry was issued.")
+    print("Passed 13 native saved SSIF repository block cases; no SMBus transaction or retry was issued.")
     print("Passed 10 native saved self-test file cases; no test, device or transport was started.")
     print("Passed 8 native saved firmware declaration comparisons; no route or hardware identity was inferred.")
 

@@ -232,7 +232,7 @@ results from numeric zero. Check `sensor.read_support()` before attempting a rea
 The [SDR example and limits](docs/SDR.md) include real ipmitool `sdr`/`sensor`
 commands against the same synthetic repository.
 
-For saved SSIF reads, `host decode-ssif-sdr` reports the Get SDR completion code from a single-part error reply. [Saved SSIF reads](docs/HOST_INTERFACE.md).
+For saved SSIF reads, `host decode-ssif-sdr` decodes one complete SDR from a single-part or multipart reply and reports command failures by completion code. [Saved SSIF reads](docs/HOST_INTERFACE.md).
 
 A completion-code failure is returned as `Response.completion_code`; typed
 successful-result decoders reject it. Network, framing, authentication or replay
