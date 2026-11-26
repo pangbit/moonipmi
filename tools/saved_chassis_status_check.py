@@ -36,9 +36,41 @@ def check_saved_chassis_status(cli, fixtures, work):
         raise SystemExit("Expected the saved completion code and empty stdout")
 
 
+def check_saved_restart_and_poh(cli, fixtures, work):
+    def check(command, path, output="", error=""):
+        result = subprocess.run([cli, "chassis", command, path],
+                                capture_output=True, text=True, timeout=10)
+        if (result.returncode, result.stdout, result.stderr) != (int(bool(error)), output, error):
+            raise SystemExit(f"Unexpected {command} result: {result!r}")
+
+    def cause(path, description, code):
+        check("decode-restart-cause", path, f"Saved Get System Restart Cause\n"
+              f"Reported restart cause: {description}\nCause code: 0x{code:02x}\n")
+
+    def poh(path, count, unit, total):
+        check("decode-poh", path, f"Saved Get POH Counter\nPower-on count: {count}\n"
+              f"Minutes per count: {unit}\nCounted power-on minutes: {total}\n")
+
+    cause(fixtures / "restart-cause.rsp", "watchdog expired", 4)
+    poh(fixtures / "poh.rsp", 258, 15, 3870)
+    reply = work / "chassis-counter-or-cause.rsp"
+    for code, label in ((0, "unknown"), (5, "OEM"), (13, "reserved")):
+        reply.write_bytes(bytes((4, 7, 0, code, 0)))
+        cause(reply, label, code)
+    for count, unit, total in ((0, 15, 0), (258, 0, 0), (0x80000001, 3, 6442450947)):
+        reply.write_bytes(bytes((4, 15, 0, unit)) + count.to_bytes(4, "little"))
+        poh(reply, count, unit, total)
+    for command, value, label in (("decode-restart-cause", 7, "Get System Restart Cause"),
+                                  ("decode-poh", 15, "Get Power-On Hours Counter")):
+        reply.write_bytes(bytes((4, value, 0xc1)))
+        check(command, reply, error=f"moonipmi: {label} failed (completion code 193)\n")
+
+
 if __name__ == "__main__":
     if len(sys.argv) != 2:
         raise SystemExit("Usage: python3 tools/saved_chassis_status_check.py <native-moonipmi-executable>")
     examples = Path(__file__).resolve().parents[1] / "examples/chassis_status"
     with tempfile.TemporaryDirectory(prefix="moonipmi-chassis-status-") as tmp:
-        check_saved_chassis_status(Path(sys.argv[1]).resolve(strict=True), examples, Path(tmp))
+        cli = Path(sys.argv[1]).resolve(strict=True)
+        check_saved_chassis_status(cli, examples, Path(tmp))
+        check_saved_restart_and_poh(cli, examples, Path(tmp))

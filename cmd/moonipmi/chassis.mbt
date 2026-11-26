@@ -9,6 +9,30 @@ fn chassis_restore_policy_name(policy : Int32) -> String {
 }
 
 ///|
+async fn run_saved_restart_cause(path : String) -> Unit {
+  let reply = read_local_capture(path, 5L, "saved Get System Restart Cause reply")
+  let cause = @ipmi.decode_saved_restart_cause(reply)
+  let description = cause.description().unwrap_or("reserved")
+  @stdio.stdout.write([
+    "Saved Get System Restart Cause",
+    "Reported restart cause: \{description}",
+    "Cause code: 0x\{cause.cause.to_byte().to_hex()}",
+  ].join("\n") + "\n")
+}
+
+///|
+async fn run_saved_poh_counter(path : String) -> Unit {
+  let reply = read_local_capture(path, 8L, "saved Get POH Counter reply")
+  let counter = @ipmi.decode_saved_poh_counter(reply)
+  @stdio.stdout.write([
+    "Saved Get POH Counter",
+    "Power-on count: \{counter.count}",
+    "Minutes per count: \{counter.minutes_per_count}",
+    "Counted power-on minutes: \{counter.total_minutes()}",
+  ].join("\n") + "\n")
+}
+
+///|
 async fn run_saved_chassis_power_status(path : String) -> Unit {
   let reply = read_local_capture(path, 7L, "saved Get Chassis Status reply")
   let status = @ipmi.decode_saved_chassis_power_status(reply)

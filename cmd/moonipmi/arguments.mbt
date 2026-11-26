@@ -19,6 +19,8 @@ enum Invocation {
   Version
   ReadSelCapture(String, csv~ : Bool, as_json~ : Bool)
   ReadSavedChassisPowerStatus(String)
+  ReadSavedRestartCause(String)
+  ReadSavedPohCounter(String)
   ReadSavedSelInfo(String)
   ReadSavedSelTime(String, String)
   ReadSavedSelAllocation(String)
@@ -337,6 +339,20 @@ fn invocation(args : Array[String]) -> Invocation raise {
     }
   }
   let command = args[index:]
+  if command.length() >= 2 && command[0] == "chassis" &&
+    (command[1] == "decode-restart-cause" || command[1] == "decode-poh") {
+    guard command.length() == 3 && !command[2].is_empty() else {
+      raise CliError("expected chassis \{command[1]} <reply-file>")
+    }
+    guard !remote_options && !csv else {
+      raise CliError("chassis \{command[1]} accepts no BMC or CSV options")
+    }
+    return if command[1] == "decode-restart-cause" {
+      ReadSavedRestartCause(command[2])
+    } else {
+      ReadSavedPohCounter(command[2])
+    }
+  }
   if command.length() >= 2 && command[0] == "chassis" && command[1] == "decode-status" {
     guard command.length() == 3 && !command[2].is_empty() else {
       raise CliError("expected chassis decode-status <status-reply>")

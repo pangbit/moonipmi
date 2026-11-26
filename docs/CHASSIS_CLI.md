@@ -33,6 +33,34 @@ For the same fields in an application, call `decode_saved_chassis_power_status(r
 The `restore_policy` codes 0 through 3 mean always-off, previous, always-on and
 unknown respectively. [IPMI Table 28-3](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=416) · [ipmitool 1.8.19](https://github.com/ipmitool/ipmitool/blob/19d78782d795d0cf4ceefe655f616210c9143e62/lib/ipmi_chassis.c#L390-L417)
 
+## Read a saved restart cause or power-on counter
+
+Each command takes one saved direct LUN-0 logical reply. Run these examples
+independently from the SDK root.
+
+```sh
+moonipmi chassis decode-restart-cause examples/chassis_status/restart-cause.rsp
+moonipmi chassis decode-poh examples/chassis_status/poh.rsp
+```
+
+The restart reply begins with `04 07` and its completion code. The example
+reports `watchdog expired` with cause code `0x04`. Code `0x00` reports an
+unknown cause, `0x05` reports OEM, and `0x0c` through `0x0f` retain their
+numeric code with the description `reserved`. This is the device's last
+reported restart cause. Connecting it to a particular incident requires
+separate evidence.
+
+The POH reply begins with `04 0f` and its completion code. The example
+reports 258 counts at 15 minutes per count, giving 3870 accumulated
+power-on minutes. The product uses unsigned 64-bit arithmetic and preserves
+a reported zero count or zero unit. A zero unit leaves the
+raw count visible. This cumulative reading across power cycles cannot establish
+how long the current boot has been running.
+
+The SDK exposes `decode_saved_restart_cause(reply)` and
+`decode_saved_poh_counter(reply)`. Use `PowerOnHours::total_minutes()` for the
+exact count × unit calculation. [IPMI §28.11](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=421) · [§28.14](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=428)
+
 ## Normal reference output / 正常参考输出
 
 `chassis status` prints every field of the fixed reference's normal response:

@@ -23,16 +23,35 @@ pub struct SavedChassisPowerStatus {
 }
 
 ///|
+fn saved_chassis_response(
+  reply : Bytes,
+  command : Byte,
+  name : String,
+  max_size~ : Int32,
+) -> Response raise ProtocolError {
+  guard reply.length() >= 3 && reply.length() <= max_size &&
+    reply[0] == 0x04 && reply[1] == command else {
+    raise invalid("expected a saved direct LUN-0 \{name} reply")
+  }
+  { completion_code: reply[2].to_int(), data: slice(reply, 3, reply.length()) }
+}
+
+///|
+/// Decode one saved direct LUN-0 Get System Restart Cause reply (§28.11).
+pub fn decode_saved_restart_cause(reply : Bytes) -> RestartCause raise ProtocolError {
+  saved_chassis_response(reply, 0x07, "Get System Restart Cause", max_size=5).restart_cause()
+}
+
+///|
+/// Decode the reported unit and cumulative count from a saved §28.14 reply.
+pub fn decode_saved_poh_counter(reply : Bytes) -> PowerOnHours raise ProtocolError {
+  saved_chassis_response(reply, 0x0f, "Get POH Counter", max_size=8).power_on_hours()
+}
+
+///|
 /// Read the power fields of one saved direct LUN-0 §28.2 reply.
 pub fn decode_saved_chassis_power_status(reply : Bytes) -> SavedChassisPowerStatus raise ProtocolError {
-  guard reply.length() >= 3 && reply.length() <= 7 &&
-    reply[0] == 0x04 && reply[1] == 0x01 else {
-    raise invalid("expected a saved direct LUN-0 Get Chassis Status reply")
-  }
-  let status = Response::{
-    completion_code: reply[2].to_int(),
-    data: slice(reply, 3, reply.length()),
-  }.chassis_status()
+  let status = saved_chassis_response(reply, 0x01, "Get Chassis Status", max_size=7).chassis_status()
   let events : Array[SavedChassisPowerEvent] = []
   let flags = status.last_power_event
   if (flags & 0x01) != 0 { events.push(AcFailed) }

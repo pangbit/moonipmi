@@ -57,6 +57,10 @@ pub fn decode_saved_fru_area_info(Bytes) -> FruInfo raise ProtocolError
 
 pub fn decode_saved_host_interface_status(HostInterfaceKind, Bytes) -> SavedHostInterfaceStatus raise ProtocolError
 
+pub fn decode_saved_poh_counter(Bytes) -> PowerOnHours raise ProtocolError
+
+pub fn decode_saved_restart_cause(Bytes) -> RestartCause raise ProtocolError
+
 pub fn decode_saved_sdr_allocation_info(Bytes) -> SdrAllocationInfo raise ProtocolError
 
 pub fn decode_saved_sdr_repository_info(Bytes) -> SdrRepositoryInfo raise ProtocolError

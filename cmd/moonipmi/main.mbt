@@ -21,6 +21,8 @@ let usage : String =
   #|       moonipmi [options] mc selftest | chassis selftest
   #|       moonipmi [options] chassis status
   #|       moonipmi chassis decode-status <status-reply>
+  #|       moonipmi chassis decode-restart-cause <reply-file>
+  #|       moonipmi chassis decode-poh <reply-file>
   #|       moonipmi [options] chassis capabilities
   #|       moonipmi [options] chassis power status | power status
   #|       moonipmi [options] chassis power <action> | power <action>
@@ -187,6 +189,14 @@ async fn run_cli() -> Int32 {
     }
     ReadSavedSelTime(clock, offset) => {
       run_saved_sel_time(clock, offset)
+      0
+    }
+    ReadSavedRestartCause(reply) => {
+      run_saved_restart_cause(reply)
+      0
+    }
+    ReadSavedPohCounter(reply) => {
+      run_saved_poh_counter(reply)
       0
     }
     ReadSavedChassisPowerStatus(reply) => {

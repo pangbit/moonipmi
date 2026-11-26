@@ -1,4 +1,23 @@
 ///|
+test "saved restart causes preserve the code even without a standard description" {
+  let watchdog = @moonipmi.decode_saved_restart_cause(b"\x04\x07\x00\x04\x00")
+  assert_eq(watchdog.cause, 4)
+  assert_eq(watchdog.description(), Some("watchdog expired"))
+  let reserved = @moonipmi.decode_saved_restart_cause(b"\x04\x07\x00\x0d\x00")
+  assert_eq(reserved.cause, 13)
+  assert_eq(reserved.description(), None)
+}
+
+///|
+test "saved power-on counter uses exact unsigned minutes" {
+  let counter = @moonipmi.decode_saved_poh_counter(b"\x04\x0f\x00\x0f\x02\x01\x00\x00")
+  assert_eq((counter.count, counter.minutes_per_count), (258U, 15))
+  assert_eq(counter.total_minutes(), 3870UL)
+  let wide = @moonipmi.decode_saved_poh_counter(b"\x04\x0f\x00\x03\x01\x00\x00\x80")
+  assert_eq(wide.total_minutes(), 6442450947UL)
+}
+
+///|
 test "saved chassis power keeps the reading independent of events and policy" {
   let status = @moonipmi.decode_saved_chassis_power_status(b"\x04\x01\x00\x21\x01\x00")
   assert_true(status.power_on)
