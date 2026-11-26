@@ -10,11 +10,50 @@ import tempfile
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples/power_supply_replacement"
 
 
+def check_saved_sel_chain(executable, fixtures, rows, work):
+    command = [str(executable), "sel", "decode-entry-chain"]
+    declared = "--same-log-and-batch"
+    files = [fixtures / name for name in ("first.req", "first.rsp", "last.req", "last.rsp")]
+
+    def check(argv, code, output=b"", error=b""):
+        result = subprocess.run(argv, capture_output=True, timeout=10)
+        if (result.returncode, result.stdout, result.stderr) != (code, output, error):
+            raise SystemExit(str(result))
+        return result.stdout
+
+    listing = (b"Saved SEL chain (same log and batch declared by caller)\nSelector  Record ID  Next ID\n"
+               b"0x0000    0x0021     0x0017\n0x0017    0x0017     0xffff\n")
+    check([*command, declared, *files], 0, listing)
+    dump = work / "ordered.sel"
+    dump.write_bytes(check([*command, declared, "--raw", *files], 0, b"".join(rows)))
+    csv = "".join(f"0x{int.from_bytes(row[:2], 'little'):04x},0x{row[2]:02x},{row.hex()}\n" for row in rows)
+    check([str(executable), "-c", "sel", "readraw", dump], 0, csv.encode())
+
+    last_only = work / "last-selector.req"
+    last_only.write_bytes(bytes.fromhex("28 43 00 00 ff ff 00 ff"))
+    check([str(executable), "sel", "decode-entry", last_only, files[-1], "raw"], 0, rows[-1])
+    failed = work / "unavailable.rsp"
+    failed.write_bytes(bytes.fromhex("2c 43 81"))
+    usage = "expected sel decode-entry-chain --same-log-and-batch [--raw] <request> <reply> [<request> <reply> ...]"
+    for args, reason in (
+        ([declared, *files[:2]], "missing saved SEL entry for next ID 23"),
+        ([declared, "--raw", *files[:2]], "missing saved SEL entry for next ID 23"),
+        ([declared, last_only, files[-1]], "expected saved SEL selector 0, got 65535"),
+        ([declared, *files[:2], last_only, files[-1]], "expected saved SEL selector 23, got 65535"),
+        ([declared, *files, *files[-2:]], "extra saved SEL entry after the end marker"),
+        ([declared, "--raw", *files[:-1], failed], "Get SEL Entry failed (completion code 129)"),
+        ([declared, *files[:-1]], "expected 1..4096 saved SEL request/reply pairs"),
+        (files, usage),
+    ):
+        check([*command, *args], 1, error=f"moonipmi: {reason}\n".encode())
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: python3 tools/sel_readraw_check.py <native-moonipmi-executable>")
     executable = Path(sys.argv[1]).resolve(strict=True)
-    event = bytes.fromhex(json.loads((EXAMPLE / "saved_inventory_sel.json").read_text())["original"][0])
+    snapshots = json.loads((EXAMPLE / "saved_inventory_sel.json").read_text())
+    event = bytes.fromhex(snapshots["original"][0])
     raw = b"\x21\x00" + event[2:]
     opaque = b"\x17\x00\xf0" + event[3:]
     generic = raw[:10] + b"\x08\x31\x8b\x86\x25\x09"
@@ -30,6 +69,8 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix="moonipmi-sel-readraw-") as tmp:
         tmp = Path(tmp)
+        check_saved_sel_chain(executable, EXAMPLE.parent / "sel_entry_chain",
+                              [bytes.fromhex(row) for row in snapshots["empty-slot"]], tmp)
 
         def make(name, data):
             path = tmp / name

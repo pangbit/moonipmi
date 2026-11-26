@@ -91,6 +91,7 @@ let usage : String =
   #|       moonipmi sel readraw --json <file>
   #|       moonipmi sel compare-captures [--json] <before-file> <after-file>
   #|       moonipmi sel decode-entry <request-file> <reply-file> [raw]
+  #|       moonipmi sel decode-entry-chain --same-log-and-batch [--raw] <request> <reply> [<request> <reply> ...]
   #|       moonipmi [options] user summary [channel]
   #|       moonipmi [options] user list [channel]
   #|       moonipmi [options] channel getaccess <channel> [id]
@@ -161,6 +162,10 @@ async fn run_cli() -> Int32 {
     }
     ReadSelCapture(path, csv~, as_json~) => {
       run_sel_readraw(path, csv, as_json~)
+      0
+    }
+    ReadSavedSelChain(paths, raw~) => {
+      run_saved_sel_chain(paths, raw~)
       0
     }
     ReadSavedSelEntry(request, reply, raw~) => {

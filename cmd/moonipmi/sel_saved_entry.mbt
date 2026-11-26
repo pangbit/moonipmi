@@ -1,9 +1,37 @@
 ///|
-async fn run_saved_sel_entry(request : String, reply : String, raw~ : Bool) -> Unit {
-  let entry = @ipmi.decode_saved_sel_entry(
+async fn read_saved_sel_pair(request : String, reply : String) -> (Bytes, Bytes) {
+  (
     read_local_capture(request, 8L, "saved Get SEL Entry request"),
     read_local_capture(reply, 21L, "saved Get SEL Entry reply"),
   )
+}
+
+///|
+async fn run_saved_sel_chain(paths : Array[(String, String)], raw~ : Bool) -> Unit {
+  let exchanges = []
+  for (request, reply) in paths {
+    exchanges.push(read_saved_sel_pair(request, reply))
+  }
+  let entries = @ipmi.decode_saved_sel_entry_chain(exchanges[:], same_log_and_batch=true)
+  if raw {
+    for entry in entries {
+      @stdio.stdout.write(entry.record.raw)
+    }
+    return
+  }
+  @stdio.stdout.write("Saved SEL chain (same log and batch declared by caller)\nSelector  Record ID  Next ID\n")
+  for entry in entries {
+    let selector = sensor_hex(entry.requested_selector, 4)
+    let id = sensor_hex(entry.record.record_id, 4)
+    let next = sensor_hex(entry.next_record_id.unwrap_or(0xffff), 4)
+    @stdio.stdout.write("0x\{selector}    0x\{id}     0x\{next}\n")
+  }
+}
+
+///|
+async fn run_saved_sel_entry(request : String, reply : String, raw~ : Bool) -> Unit {
+  let (query, answer) = read_saved_sel_pair(request, reply)
+  let entry = @ipmi.decode_saved_sel_entry(query, answer)
   if raw {
     @stdio.stdout.write(entry.record.raw)
     return

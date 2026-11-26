@@ -15,6 +15,43 @@ pub extend SavedSelEntry with Eq::{equal, not_equal}
 pub extend SavedSelEntry with @debug.Debug::{to_repr}
 
 ///|
+/// Validate 1..4096 saved whole-entry exchanges from one caller-declared SEL
+/// and batch. Entries retain their supplied order, raw rows and reported links.
+pub fn decode_saved_sel_entry_chain(
+  exchanges : ArrayView[(Bytes, Bytes)],
+  same_log_and_batch~ : Bool,
+) -> Array[SavedSelEntry] raise ProtocolError {
+  guard same_log_and_batch else {
+    raise invalid("declare that the SEL exchanges come from the same log and batch")
+  }
+  guard exchanges.length() >= 1 && exchanges.length() <= 4096 else {
+    raise invalid("expected 1..4096 saved SEL entry pairs")
+  }
+  let entries = []
+  let seen : Map[Int32, Bool] = Map([])
+  let mut expected : Int32? = Some(0)
+  for (request, reply) in exchanges {
+    guard expected is Some(selector) else {
+      raise invalid("extra saved SEL entry after the end marker")
+    }
+    let entry = decode_saved_sel_entry(request, reply)
+    guard entry.requested_selector == selector else {
+      raise invalid("expected saved SEL selector \{selector}, got \{entry.requested_selector}")
+    }
+    seen[entry.record.record_id] = true
+    if entry.next_record_id is Some(next) && seen.contains(next) {
+      raise invalid("saved SEL next ID refers to an earlier entry")
+    }
+    entries.push(entry)
+    expected = entry.next_record_id
+  }
+  if expected is Some(next) {
+    raise invalid("missing saved SEL entry for next ID \{next}")
+  }
+  entries
+}
+
+///|
 /// Decode direct LUN-0 logical Get SEL Entry (0A/43) messages (§31.5).
 /// Requires an entire zero-reservation read, not a partial read or a
 /// transport frame. Nothing is sent or used to join other captures.

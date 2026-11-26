@@ -25,6 +25,34 @@ test "saved SEL entry separates selectors, request identity and reported next ID
 }
 
 ///|
+test "saved SEL entry chain requires a bounded declared traversal" {
+  let first_request = b"\x28\x43\x00\x00\x00\x00\x00\xff"
+  let next_request = b"\x28\x43\x00\x00\x17\x00\x00\xff"
+  let row = b"\x21\x00\x02\x00\xf1\x53\x65\x20\x00\x04\x25\x31\x6f\x00\x00\x00"
+  let other = b"\x17\x00\xf0" + Bytes::make(13, 0xa5)
+  let end = b"\x2c\x43\x00\xff\xff"
+  let first = (first_request, b"\x2c\x43\x00\x17\x00" + row)
+  let last = (next_request, end + other)
+  let entries = decode_saved_sel_entry_chain([first, last], same_log_and_batch=true)
+  assert_eq(entries.map(entry => entry.record.raw), [row, other])
+  assert_eq(entries.map(entry => entry.next_record_id), [Some(0x17), None])
+  let single = (first_request, end + row)
+  assert_eq(decode_saved_sel_entry_chain([single], same_log_and_batch=true).length(), 1)
+  for (pairs, declared, reason) in [
+    ([first, last], false, "declare that the SEL exchanges come from the same log and batch"),
+    ([], true, "expected 1..4096 saved SEL entry pairs"),
+    (Array::make(4097, single), true, "expected 1..4096 saved SEL entry pairs"),
+    ([first, (next_request, b"\x2c\x43\x00\x21\x00" + other)], true, "saved SEL next ID refers to an earlier entry"),
+  ] {
+    try decode_saved_sel_entry_chain(pairs[:], same_log_and_batch=declared) catch {
+      ProtocolError(message) => assert_eq(message, reason)
+    } noraise {
+      _ => fail("unexpected complete saved SEL chain")
+    }
+  }
+}
+
+///|
 test "saved SEL entry rejects partial, mismatched and unsuccessful whole reads" {
   let raw = b"\x21\x00\x02\x00\x00\x00\x20\x20\x00\x04\x25\x31\x6f\x00\xff\xff"
   let request = b"\x28\x43\x00\x00\x21\x00\x00\xff"

@@ -149,6 +149,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `sel get <id>` | One `0a/43` read at the exact nonreserved ID, with raw bytes and decoded fields where available; no asset lookup / 按已知 ID 单条读取原始记录；识别的字段可解释，不关联资产 |
 | `sel readraw [--json] <file>` | Offline binary capture reader; credential-free text, raw CSV or JSON, with no BMC or asset lookups / 本地二进制日志的文本、原始 CSV 或 JSON，不需要凭据，也不查询 BMC 或资产 |
 | `sel decode-entry <request-file> <reply-file> [raw]` | Validate one saved whole entry exchange; `raw` writes exactly one 16-byte record / 核对一对已保存整条读取报文；`raw` 仅输出一条 16 字节记录 |
+| `sel decode-entry-chain --same-log-and-batch [--raw] <request> <reply> [<request> <reply> ...]` | Check a saved SEL chain and list its links or emit its original rows / 核对保存的 SEL 整条记录链，可输出原始记录。[Example / 示例](DIAGNOSTICS.md#check-a-saved-sel-entry-chain) |
 | `sel compare-captures [--json] <before-file> <after-file>` | Compare exact 16-byte rows one-for-one; duplicate counts are kept and IDs alone are not matched / 离线逐条核对完全相同的 16 字节记录，保留重复次数，不仅凭 ID 关联 |
 | `sel time get` | One `0a/48` read of the SEL clock with reference timestamp formatting / 单次 `0a/48` 读取事件日志时钟并按参考格式显示 |
 | `sel time utc-offset` | One `0A/5C` read of the current configured UTC offset; does not convert SEL history / 单次读取当前 SEL 时钟配置的 UTC 偏移，不转换历史记录 |

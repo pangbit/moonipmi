@@ -767,6 +767,32 @@ final `raw` emits exactly the validated 16-byte record, without the
 reported next ID, in the format used by `sel readraw`.
 SDK: `decode_saved_sel_entry(request, reply)`.
 
+#### Check a saved SEL entry chain
+
+From the SDK root, run the native CLI on the two pairs bundled with the
+synthetic empty-slot example. Supply each saved request immediately followed
+by its saved reply, in acquisition order.
+
+```sh
+d=examples/sel_entry_chain
+moonipmi sel decode-entry-chain --same-log-and-batch \
+  "$d/first.req" "$d/first.rsp" "$d/last.req" "$d/last.rsp"
+```
+
+The example lists record IDs `0x0021`, then `0x0017`. Under
+[IPMI §31.5, Table 31-5](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=453),
+the first request selects `0x0000`, each later request selects the previous
+reply’s next ID, and the final reply reports `0xffff`. A request that selects
+`0xffff` directly can retrieve the last entry as a standalone read. It cannot
+establish that the other entries were included.
+
+Supply 1–4096 whole-entry pairs. The caller declares a common log and batch.
+The links alone cannot establish origin, clock continuity or an atomic snapshot.
+For the original 16-byte rows, insert `--raw` immediately after the declaration.
+The command validates the entire chain before writing any rows. Its raw output
+can be read by `sel readraw`. In the SDK, pass the ordered byte pairs to
+`decode_saved_sel_entry_chain(exchanges, same_log_and_batch=true)`.
+
 The CLI does not implement cross-device FRU discovery or bridging or arbitrary SEL filters,
 full vendor event tables, time changes, clear/delete/
 add, file export or any mutation. Acquisition differences are explicit: FRU uses

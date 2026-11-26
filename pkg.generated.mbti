@@ -53,6 +53,8 @@ pub fn decode_saved_host_interface_status(HostInterfaceKind, Bytes) -> SavedHost
 
 pub fn decode_saved_sel_entry(Bytes, Bytes) -> SavedSelEntry raise ProtocolError
 
+pub fn decode_saved_sel_entry_chain(ArrayView[(Bytes, Bytes)], same_log_and_batch~ : Bool) -> Array[SavedSelEntry] raise ProtocolError
+
 pub fn decode_saved_self_test(Bytes, Bytes) -> SelfTestResult raise ProtocolError
 
 pub fn decode_saved_sensor_event_status(Bytes, Bytes, Bytes) -> SavedSensorEventStatus raise ProtocolError

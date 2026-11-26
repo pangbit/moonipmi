@@ -19,6 +19,7 @@ enum Invocation {
   Version
   ReadSelCapture(String, csv~ : Bool, as_json~ : Bool)
   ReadSavedSelEntry(String, String, raw~ : Bool)
+  ReadSavedSelChain(Array[(String, String)], raw~ : Bool)
   CompareSelCaptures(String, String, as_json~ : Bool)
   ReadSdrCapture(String, csv~ : Bool)
   ReadSdrCalibration(String)
@@ -587,6 +588,23 @@ fn invocation(args : Array[String]) -> Invocation raise {
       return ReadSelCapture(command[path_index], csv~, as_json~)
     }
     return ReadSdrCapture(command[2], csv~)
+  }
+  if command.length() >= 2 && command[0] == "sel" && command[1] == "decode-entry-chain" {
+    let raw = command.length() > 3 && command[3] == "--raw"
+    let start = if raw { 4 } else { 3 }
+    guard command.length() >= start + 2 && command[2] == "--same-log-and-batch" else {
+      raise CliError("expected sel decode-entry-chain --same-log-and-batch [--raw] <request> <reply> [<request> <reply> ...]")
+    }
+    guard !remote_options && !csv else {
+      raise CliError("sel decode-entry-chain accepts no BMC or CSV options")
+    }
+    let paths = command[start:]
+    guard paths.length() % 2 == 0 && paths.length() / 2 <= 4096 &&
+      paths.all(path => !path.is_empty()) else {
+      raise CliError("expected 1..4096 saved SEL request/reply pairs")
+    }
+    let pairs = [ for i in 0..<(paths.length() / 2) => (paths[2 * i], paths[2 * i + 1]) ]
+    return ReadSavedSelChain(pairs, raw~)
   }
   if command.length() >= 2 && command[0] == "sel" && command[1] == "decode-entry" {
     let raw = command.length() == 5 && command[4] == "raw"
