@@ -33,6 +33,30 @@ test "saved Device SDR fragments assemble complete records through header splits
 }
 
 ///|
+test "an explicitly scoped saved Device SDR chain follows recorded selectors" {
+  let locator = b"\x01\x00\x51\x11\x18\x20\x0a\x80\x00\x00\x10\x00\x0a\x01\x00\xcdPSU inventory"
+  let sensor = b"\x02\x00\x51\x02\x29\x20\x00\x31\x0a\x01\x63\x40\x25\x6f\x07\x00\x07\x00\x07\x00\xc0" +
+    Bytes::make(10, 0) + b"\xcePSU 1 presence"
+  let first = b"MDS1" + saved_sdr_pair(0, 0, 0, 255, b"\x00\x02\x00" + locator)
+  let last = b"MDS1" + saved_sdr_pair(0, 2, 0, 255, b"\x00\xff\xff" + sensor)
+  let chain = decode_device_sdr_capture_chain([first, last], same_device_and_batch=true)
+  assert_eq(chain.map(entry => entry.record.captured_bytes()), [locator, sensor])
+  assert_eq(chain.map(entry => entry.next_record_id), [Some(2), None])
+  for (files, declared, message) in [
+    ([first, last], false, "declare that the Device SDR captures come from the same device and batch"),
+    ([first], true, "missing saved Device SDR for next record ID 2"),
+    ([last, first], true, "saved Device SDR request does not match the expected selector"),
+    ([first, last, last], true, "extra Device SDR capture after the end marker"),
+  ] {
+    try decode_device_sdr_capture_chain(files[:], same_device_and_batch=declared) catch {
+      ProtocolError(reason) => assert_eq(reason, message)
+    } noraise {
+      _ => fail("expected an error for the supplied capture set")
+    }
+  }
+}
+
+///|
 test "saved Device SDR fragments reject changed, incomplete and mixed reads" {
   let head = b"\x34\x12\x51\xc1\x04"
   let data = b"\x00\x55\xaa\xff"

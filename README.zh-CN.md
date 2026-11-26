@@ -62,7 +62,7 @@
   或 Compact 记录。选定的标准 `0x70` 动态读数和阈值需显式调用并使用对应值的因子，
   见 [SDR 支持](docs/SDR.md)。
 - `sdr device-info` 与 `sdr device-record` 仅读取当前设备计数或指定的一条完整记录，
-  不进行 Device SDR 发现和遍历。`sol status` 与 `sol config` 只读选定声明，不启动串口会话。
+  SDK 可[离线校验同一设备、同一批次的 Device SDR 记录链](docs/SDR.md#saved-device-sdr-chain)。`sol status` 与 `sol config` 只读选定声明，不启动串口会话。
   见[只读复现索引](docs/READ_ONLY_VERIFICATION.md)。
 
 仅 Chassis Power Control（`00/02`）与 Identify（`00/04`）作为有状态命令实现，不包含其他硬件控制写操作、

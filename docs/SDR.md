@@ -152,6 +152,33 @@ that a live repository is unchanged. SDK: `decode_device_sdr_fragment_capture(by
 两字节小端回复长度，以及含完成码的回复。严格核对固定记录号、连续偏移、同一个非零续读预留号
 和完整长度；任一段不一致不返回部分结果。它不预留或访问控制器，也不验证来源和现有仓库状态。
 
+<a id="saved-device-sdr-chain"></a>
+
+For a saved Device SDR inventory, supply 1–4096 MDS1 files in acquisition order.
+The SDK requires the caller to declare that they came from the same device
+and batch. For example, with two files already read into `Bytes`:
+
+```moonbit
+let records = @ipmi.decode_device_sdr_capture_chain(
+  [first_file, second_file], same_device_and_batch=true,
+)
+for entry in records {
+  let original = entry.record.captured_bytes()
+  println(original.length())
+}
+```
+
+The first request uses selector zero to ask for the first record. Each later
+request selects the previous reply's explicit next record ID and must return
+that ID. The last reply must report `0xffff`. A missing successor, repeated ID
+or extra file raises an error before any records are returned. Results retain
+the original record bytes and order. MDS1 carries no device or batch identity.
+Successful decoding establishes only these links in the supplied files.
+
+SDK 可按采集顺序读取调用者明确声明来自同一设备、同一批次的 MDS1 文件组。首个请求须使用首条选择器
+`0`，后续请求和返回的记录号须匹配上一条的 next-ID，末条须报告 `0xffff`。缺少后继、重复记录或多余文件均报错。
+每条原始记录按顺序保留。设备归属和采集时间仍由调用者提供。
+
 `sdr reassemble-repository-record <file> [raw]` instead inspects one saved
 central repository Get SDR exchange series (`0A/23`, IPMI §33.12).
 It uses a separate `MRS1` local wrapper with the same per-pair encoding

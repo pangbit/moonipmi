@@ -4,6 +4,50 @@
 /// wire fields inside follow Table 35-3. No reservation is created,
 /// no request is sent, and consistency does not authenticate a source.
 pub fn decode_device_sdr_fragment_capture(raw : Bytes) -> DeviceSdrRecord raise ProtocolError {
+  let (_, record) = decode_device_sdr_exchange(raw)
+  record
+}
+
+///|
+/// Validate MDS1 captures supplied in read order. The caller declares that
+/// all files belong to one device and acquisition batch. Only the recorded
+/// selectors, record bytes and links are checked.
+pub fn decode_device_sdr_capture_chain(
+  captures : ArrayView[Bytes],
+  same_device_and_batch~ : Bool,
+) -> Array[DeviceSdrRecord] raise ProtocolError {
+  guard same_device_and_batch else {
+    raise invalid("declare that the Device SDR captures come from the same device and batch")
+  }
+  guard captures.length() >= 1 && captures.length() <= 4096 else {
+    raise invalid("expected 1..4096 saved Device SDR records")
+  }
+  let records : Array[DeviceSdrRecord] = []
+  let seen : Map[Int32, Bool] = Map([])
+  let mut expected : Int32? = Some(0)
+  for capture in captures {
+    guard expected is Some(selector) else {
+      raise invalid("extra Device SDR capture after the end marker")
+    }
+    let (requested, entry) = decode_device_sdr_exchange(capture)
+    guard requested == selector else {
+      raise invalid("saved Device SDR request does not match the expected selector")
+    }
+    seen[entry.record.record_id] = true
+    if entry.next_record_id is Some(next) && (next == 0 || seen.contains(next)) {
+      raise invalid("Device SDR next ID does not identify a new record")
+    }
+    records.push(entry)
+    expected = entry.next_record_id
+  }
+  if expected is Some(next) {
+    raise invalid("missing saved Device SDR for next record ID \{next}")
+  }
+  records
+}
+
+///|
+fn decode_device_sdr_exchange(raw : Bytes) -> (Int32, DeviceSdrRecord) raise ProtocolError {
   // Four magic bytes, at most 260 record bytes plus per-pair framing.
   guard raw.length() >= 4 && raw.length() <= 3124 &&
     slice(raw, 0, 4) == b"MDS1" else {
@@ -92,5 +136,6 @@ pub fn decode_device_sdr_fragment_capture(raw : Bytes) -> DeviceSdrRecord raise 
   let next_raw = Bytes::from_array([
     next_id.to_byte(), (next_id >> 8).to_byte(),
   ])
-  Response::{ completion_code: 0, data: next_raw + Bytes::from_array(assembled) }.device_sdr_record(requested_id)
+  let response = Response::{ completion_code: 0, data: next_raw + Bytes::from_array(assembled) }
+  (requested_id, response.device_sdr_record(requested_id))
 }

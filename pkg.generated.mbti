@@ -15,6 +15,8 @@ pub fn compare_sel_captures(Bytes, Bytes, max_records? : Int32) -> SelCaptureDif
 
 pub fn decode_channel_cipher_suites(Bytes) -> Array[ChannelCipherSuite] raise ProtocolError
 
+pub fn decode_device_sdr_capture_chain(ArrayView[Bytes], same_device_and_batch~ : Bool) -> Array[DeviceSdrRecord] raise ProtocolError
+
 pub fn decode_device_sdr_fragment_capture(Bytes) -> DeviceSdrRecord raise ProtocolError
 
 pub fn decode_fru_inventory(Bytes) -> FruInventory raise ProtocolError
