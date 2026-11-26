@@ -29,6 +29,7 @@ enum Invocation {
   ReadSavedSensorReadingWithFactors(String, String, String, String, String)
   ReadDeviceSdrFragments(String)
   ReadDeviceSdrChain(Array[String])
+  CompareDeviceSdrInfo(String, String, String, String)
   CompareDeviceSdrCount(String, String, Array[String])
   ReadRepositorySdrFragments(String, raw~ : Bool)
   ReadLegacySdrChannel(String)
@@ -492,6 +493,16 @@ fn invocation(args : Array[String]) -> Invocation raise {
       raise CliError("sdr reassemble-device-record accepts no BMC or CSV options")
     }
     return ReadDeviceSdrFragments(command[2])
+  }
+  if command.length() >= 2 && command[0] == "sdr" && command[1] == "compare-device-info" {
+    guard command.length() == 7 && command[2] == "--same-device-and-lun" &&
+      command[3:].all(path => !path.is_empty()) else {
+      raise CliError("expected sdr compare-device-info --same-device-and-lun <before-request> <before-reply> <after-request> <after-reply>")
+    }
+    guard !remote_options && !csv else {
+      raise CliError("sdr compare-device-info accepts no BMC or CSV options")
+    }
+    return CompareDeviceSdrInfo(command[3], command[4], command[5], command[6])
   }
   if command.length() >= 2 && command[0] == "sdr" &&
     (command[1] == "reassemble-device-chain" || command[1] == "compare-device-count") {

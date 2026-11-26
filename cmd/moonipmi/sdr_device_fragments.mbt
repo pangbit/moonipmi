@@ -28,11 +28,52 @@ async fn read_device_sdr_files(paths : Array[String]) -> Array[Bytes] {
 }
 
 ///|
-async fn run_device_sdr_count(request : String, reply : String, paths : Array[String]) -> Unit {
-  let info = @ipmi.decode_saved_device_sdr_info(
+async fn read_saved_device_sdr_info(
+  request : String,
+  reply : String,
+) -> @ipmi.DeviceSdrInfo {
+  @ipmi.decode_saved_device_sdr_info(
     read_local_capture(request, 3L, "saved Device SDR Info request"),
     read_local_capture(reply, 9L, "saved Device SDR Info reply"),
   )
+}
+
+///|
+async fn run_device_sdr_info_comparison(
+  before_request : String,
+  before_reply : String,
+  after_request : String,
+  after_reply : String,
+) -> Unit {
+  let before = read_saved_device_sdr_info(before_request, before_reply)
+  let after = read_saved_device_sdr_info(after_request, after_reply)
+  let result = before.compare(after, same_device_and_lun=true)
+  let scope = match result.scope {
+    DeviceRecords => "device SDR records"
+    LocalLunSensors => "sensors on LUN 0"
+  }
+  let (prior, current, verdict) = match result.indicator {
+    Same(raw) => (Some(raw), Some(raw), "equal")
+    Different(before~, after~) => (Some(before), Some(after), "different")
+    Missing(before~, after~) => (before, after, "not comparable")
+  }
+  let show = fn(value : UInt32?) {
+    value.map(raw => raw.to_string()).unwrap_or("not reported")
+  }
+  @stdio.stdout.write(
+    "Saved Device SDR Info (same device and LUN declared by caller)\n" +
+    "  Count scope: \{scope}\n" +
+    "  Before count: \{result.before_count.to_int()}\n" +
+    "  After count: \{result.after_count.to_int()}\n" +
+    "  Before change indicator (raw): \{show(prior)}\n" +
+    "  After change indicator (raw): \{show(current)}\n" +
+    "  Indicator comparison: \{verdict}\n",
+  )
+}
+
+///|
+async fn run_device_sdr_count(request : String, reply : String, paths : Array[String]) -> Unit {
+  let info = read_saved_device_sdr_info(request, reply)
   let captures = read_device_sdr_files(paths)
   let counts = info.compare_chain_count(captures[:], same_device_and_batch=true)
   let comparison = if counts.matches() { "equal" } else { "different" }

@@ -186,6 +186,27 @@ CLI 与 SDK 均要求调用者明确声明 MDS1 文件来自同一设备、同�
 `0`，后续请求和返回的记录号须匹配上一条的 next-ID，末条须报告 `0xffff`。缺少后继、重复记录或多余文件均报错。
 每条原始记录按顺序保留。设备归属和采集时间仍由调用者提供。
 
+<a id="compare-saved-device-sdr-info"></a>
+
+### Compare two saved Device SDR Info reports
+
+From the SDK root, supply the before and after logical request/reply pairs in order.
+Both reports must use the same §35.2 count scope. The saved request determines whether
+the count covers device SDR records or sensors on the addressed LUN. This reader
+accepts direct LUN 0. The caller identifies the common device and LUN.
+
+```sh
+d=examples/device_sdr_count
+moonipmi sdr compare-device-info --same-device-and-lun \
+  "$d/records.req" "$d/two-zero-indicator.rsp" "$d/records.req" "$d/three.rsp"
+```
+
+This example reports counts 2 and 3. The first raw change indicator is 0 and
+the second was not reported, so the indicators cannot be compared. When both
+are present, the result states whether the unsigned values are equal or different.
+It gives no ordering, elapsed time or guarantee that the sensor population stayed
+the same. Mixed count scopes or a missing declaration fail before any report is printed.
+
 <a id="saved-device-sdr-count"></a>
 
 ### Compare the reported count with a saved Device SDR chain

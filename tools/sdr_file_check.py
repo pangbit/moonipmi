@@ -27,6 +27,52 @@ def check_device_sdr_chain(cli, first, last):
             raise SystemExit(str(result))
 
 
+def check_device_sdr_info_comparison(cli, fixtures, work):
+    command = [str(cli), "sdr", "compare-device-info"]
+    declared = "--same-device-and-lun"
+    records = fixtures / "records.req"
+    two, three = fixtures / "two.rsp", fixtures / "three.rsp"
+    zero = fixtures / "two-zero-indicator.rsp"
+
+    def save(name, hex_bytes):
+        path = work / name
+        path.write_bytes(bytes.fromhex(hex_bytes))
+        return path
+
+    sensors = save("implicit-sensors.req", "10 20")
+    explicit = save("explicit-sensors.req", "10 20 00")
+    empty = save("zero-count-zero-indicator.rsp", "14 20 00 00 81 00 00 00 00")
+    high = save("two-high.rsp", "14 20 00 02 81 ff ff ff ff")
+    high_after = save("three-high.rsp", "14 20 00 03 81 ff ff ff ff")
+    failed = save("completion.rsp", "14 20 cb")
+    absent = "not reported"
+    for req1, rsp1, req2, rsp2, scope, a, b, old, new, verdict in (
+        (records, zero, records, three, "device SDR records", 2, 3, 0, absent, "not comparable"),
+        (records, three, records, zero, "device SDR records", 3, 2, absent, 0, "not comparable"),
+        (records, two, records, three, "device SDR records", 2, 3, absent, absent, "not comparable"),
+        (records, high, records, high_after, "device SDR records", 2, 3, 4294967295, 4294967295, "equal"),
+        (records, high, records, zero, "device SDR records", 2, 2, 4294967295, 0, "different"),
+        (sensors, empty, explicit, zero, "sensors on LUN 0", 0, 2, 0, 0, "equal"),
+    ):
+        result = subprocess.run([*command, declared, req1, rsp1, req2, rsp2],
+                                capture_output=True, text=True, timeout=10)
+        expected = ("Saved Device SDR Info (same device and LUN declared by caller)\n"
+                    f"  Count scope: {scope}\n  Before count: {a}\n  After count: {b}\n"
+                    f"  Before change indicator (raw): {old}\n  After change indicator (raw): {new}\n"
+                    f"  Indicator comparison: {verdict}\n")
+        if (result.returncode, result.stdout, result.stderr) != (0, expected, ""):
+            raise SystemExit(str(result))
+    for args, reason in (
+        ([declared, records, two, sensors, two], "Device SDR Info reports use different count scopes"),
+        ([records, two, records, three], "expected sdr compare-device-info --same-device-and-lun "
+                                         "<before-request> <before-reply> <after-request> <after-reply>"),
+        ([declared, records, two, records, failed], "Get Device SDR Info failed (completion code 203)"),
+    ):
+        result = subprocess.run([*command, *args], capture_output=True, text=True, timeout=10)
+        if (result.returncode, result.stdout, result.stderr) != (1, "", f"moonipmi: {reason}\n"):
+            raise SystemExit(str(result))
+
+
 def check_device_sdr_count(cli, fixtures, work):
     command = [str(cli), "sdr", "compare-device-count"]
     scope = "--same-device-and-batch"
@@ -499,6 +545,7 @@ def main():
         last = make("last sensor.mds1", b"MDS1" + pair(0, 2, 0, 255, b"\x00\xff\xff" + compact))
         check_device_sdr_chain(cli, first, last)
         check_device_sdr_count(cli, EXAMPLE.parent / "device_sdr_count", work)
+        check_device_sdr_info_comparison(cli, EXAMPLE.parent / "device_sdr_count", work)
 
         reported_next = b"\x00\x43\x21"
         repo_head = pair(0, 0, 0, 5, reported_next + device_record[:5])

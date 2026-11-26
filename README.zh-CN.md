@@ -65,6 +65,7 @@
   调用者声明同一设备、同一批次后，可用 [`sdr reassemble-device-chain --same-device-and-batch` 或 SDK](docs/SDR.md#saved-device-sdr-chain) 离线核对记录链。`sol status` 与 `sol config` 只读选定声明，不启动串口会话。
   两份保存的 `DeviceSdrInfo` 来自同一设备和 LUN 且计数口径相同时，可用
   `before.compare(after, same_device_and_lun=true)` 比较变更指示值，并分别查看两次计数。
+  也可将两份保存的请求与回复交给 [`sdr compare-device-info`](docs/SDR.md#compare-saved-device-sdr-info)。
   对同一设备、同一批次的 `DeviceRecords` 报告和完整 MDS1 链，
   `info.compare_chain_count(captures, same_device_and_batch=true)` 返回报告计数和链条数，
   可调用结果的 `matches()` 核对两者是否相等，也可运行[包内离线 CLI 示例](docs/SDR.md#saved-device-sdr-count)。
