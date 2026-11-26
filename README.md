@@ -176,7 +176,9 @@ are not supported. `fru print` lists the built-in FRU when supported and local l
 named in the SDR repository, including their product serial numbers and asset tags.
 `fru print/list <id>` renders BCD Plus, printable and packed 6-bit ASCII fields,
 and shows binary fields in hexadecimal. `sel info` and `sel list` provide allocation metadata and
-restricted threshold/discrete/OEM output. `sel time get` reads the BMC's SEL clock.
+restricted threshold/discrete/OEM output. In saved logs, `sel readraw <file>` shows the
+standard sensor type name alongside its code for revision-4 events, such as
+`Entity Presence` for `0x25`. `sel time get` reads the BMC's SEL clock.
 Cross-device discovery, full encodings/event tables and all FRU/SEL writes remain unsupported. `user summary`, `user list` and `channel getaccess` add reference
 user/access output, both enumeration modes and matching read sequences for
 printable-ASCII names; control/non-ASCII names and account changes are excluded.

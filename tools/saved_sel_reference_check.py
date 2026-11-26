@@ -53,6 +53,8 @@ def moon_rows(stdout, raw):
                 fields["Timestamp class"] != "Unix seconds" or
                 fields["Raw Record"] != raw[16 * i:16 * i + 16].hex()):
             raise SystemExit("MoonIPMI lost an event class, timestamp category or the saved bytes.")
+        if fields.get("Sensor Type Name") != "Entity Presence":
+            raise SystemExit("MoonIPMI did not identify the saved Entity Presence sensor type.")
         rows.append({
             "record_id": int(fields["SEL Record ID"], 16),
             "epoch": int(fields["Timestamp (raw)"]),

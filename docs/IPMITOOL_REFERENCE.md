@@ -77,14 +77,14 @@ python3 tools/saved_sel_reference_check.py \
 Build the reference profile with the current recipe first. The report binds
 the used adapter and MoonIPMI executable hashes and stores the separate
 outputs. Six nonempty synthetic files compare record ID, UTC timestamp,
-sensor number, presence label and assertion direction for 12 rows, including
+sensor type name, sensor number, presence label and assertion direction for 12 rows, including
 a repeated row and a deassertion. On an empty file both exit zero without
 stdout; only MoonIPMI writes `SEL capture is empty` to stderr. These are
 semantic projections, not identical formatting, upstream CLI startup
 validation, malformed-file or OEM coverage, or device interoperability.
 
 先用当前配方构建固定 profile。报告记录两边实际程序的哈希，保留各自输出。六份非空合成文件
-逐条核对 12 行的记录号、UTC 时间、传感器编号、在位标签和断言方向，包含重复与解除断言。
+逐条核对 12 行的记录号、UTC 时间、传感器类型名称、传感器编号、在位标签和断言方向，包含重复与解除断言。
 空文件两边均零退出且 stdout 为空，只有 MoonIPMI 向 stderr 提示 `SEL capture is empty`。
 这是字段映射对照，不代表格式字节一致、上游完整 CLI 启动、坏文件/OEM 或设备互操作已经验证。
 

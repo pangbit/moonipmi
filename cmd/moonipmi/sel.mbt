@@ -406,6 +406,12 @@ fn sel_get_text(record : @ipmi.SelRecord, csv : Bool) -> Bytes raise {
       output,
       "Sensor Type      : 0x\{sensor_hex(event.sensor_type, 2)}\n",
     )
+    if event.revision == 4 &&
+      event.sensor_type > 0 &&
+      event.sensor_type < sensor_type_names.length() {
+      let name = sensor_type_names[event.sensor_type]
+      sel_text(output, "Sensor Type Name : \{name}\n")
+    }
     sel_text(output, "Sensor Number    : \{number}\n")
     sel_text(output, "Event Type       : \{event_type}\n")
     sel_text(output, "Event Direction  : \{direction}\n")
