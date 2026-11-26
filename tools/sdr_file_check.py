@@ -82,6 +82,34 @@ def check_saved_sdr_allocation(cli, fixtures):
         raise SystemExit(f"Unexpected saved allocation summary: {result!r}")
 
 
+def check_saved_repository_time(cli, fixtures, work):
+    def check(path, raw, interpretation):
+        result = subprocess.run([cli, "sdr", "decode-time", path],
+                                capture_output=True, text=True, timeout=10, check=True)
+        expected = (f"Saved Get SDR Repository Time\nClock reading (raw): 0x{raw:08x}\n"
+                    f"Clock interpretation: {interpretation}\n")
+        if result.stdout != expected or result.stderr:
+            raise SystemExit(f"Unexpected saved SDR clock summary: {result!r}")
+
+    check(fixtures / "time.rsp", 1704067200, "1704067200 seconds since 1970-01-01 (local time)")
+    path = work / "sdr-clock.rsp"
+    for raw, interpretation in (
+        (0, "0 seconds (initialization-relative)"),
+        (0x20000000, "536870912 seconds (initialization-relative)"),
+        (0x20000001, "536870913 seconds since 1970-01-01 (local time)"),
+        (0xffffffff, "invalid or unspecified (0xffffffff)"),
+    ):
+        path.write_bytes(b"\x2c\x28\x00" + struct.pack("<I", raw))
+        check(path, raw, interpretation)
+
+    sel_clock = fixtures.parent / "sel_entry_chain/time.rsp"
+    result = subprocess.run([cli, "sdr", "decode-time", sel_clock],
+                            capture_output=True, text=True, timeout=10)
+    expected = "moonipmi: expected a saved direct LUN-0 Get SDR Repository Time reply\n"
+    if (result.returncode, result.stdout, result.stderr) != (1, "", expected):
+        raise SystemExit(f"Unexpected result for a saved SEL clock: {result!r}")
+
+
 def check_saved_repository_info(cli, fixtures, work):
     def summary(path, count, space, overflow, addition, erase):
         result = subprocess.run([cli, "sdr", "decode-repository-info", path],
@@ -701,6 +729,7 @@ def main():
         check_compact_sharing(cli, EXAMPLE.parent / "sdr" / "shared-presence.sdr")
         check_repository_sdr_chain(cli, EXAMPLE.parent / "sdr_repository_chain", records, work)
         check_saved_sdr_allocation(cli, EXAMPLE.parent / "sdr_repository_chain")
+        check_saved_repository_time(cli, EXAMPLE.parent / "sdr_repository_chain", work)
         check_saved_repository_info(cli, EXAMPLE.parent / "sdr_repository_chain", work)
         check_repository_sdr_count(cli, EXAMPLE.parent / "sdr_repository_chain", work)
 

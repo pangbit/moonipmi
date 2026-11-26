@@ -364,6 +364,23 @@ partial-add and delete support and prints a strict greater-than sign for
 · [Timestamp format, §37](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=518)
 · [ipmitool 1.8.19](https://github.com/ipmitool/ipmitool/blob/19d78782d795d0cf4ceefe655f616210c9143e62/lib/ipmi_sdr.c#L4367-L4411)
 
+### Inspect a saved central repository clock
+
+From the SDK root, run:
+
+```sh
+moonipmi sdr decode-time examples/sdr_repository_chain/time.rsp
+```
+
+The example reports raw `0x65920080`, or 1704067200 seconds since 1970-01-01
+in local time. Supply one direct LUN-0 logical Get SDR Repository Time reply
+(`2c 28`, completion code, then four little-endian bytes on success).
+Values through `0x20000000` inclusive are initialization-relative seconds.
+`0xffffffff` is invalid or unspecified. The reply describes the repository
+clock when read and carries no UTC offset or record addition/erase times.
+The SDK returns the unsigned reading via `decode_saved_sdr_repository_time(reply)`.
+[Get SDR Repository Time, §33.17](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=474) · [Timestamp format, §37](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=518)
+
 ### Compare the central repository count with a saved chain
 
 From the SDK root, compare the packaged repository info reply with the three

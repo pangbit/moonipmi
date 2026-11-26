@@ -23,6 +23,12 @@ pub struct SdrRepositoryChainCount {
 }
 
 ///|
+/// Read the raw four-byte clock value from a saved direct LUN-0 §33.17 reply.
+pub fn decode_saved_sdr_repository_time(reply : Bytes) -> UInt32 raise ProtocolError {
+  saved_storage_response(reply, 0x28, "Get SDR Repository Time", max_size=7).sdr_clock_time()
+}
+
+///|
 /// Decode one saved direct LUN-0 Get SDR Repository Info reply (§33.9).
 pub fn decode_saved_sdr_repository_info(info_reply : Bytes) -> SdrRepositoryInfo raise ProtocolError {
   guard info_reply.length() >= 3 && info_reply.length() <= 17 &&

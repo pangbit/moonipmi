@@ -43,6 +43,7 @@ enum Invocation {
   ReadRepositorySdrFragments(String, raw~ : Bool)
   ReadRepositorySdrChain(Array[String], raw~ : Bool)
   ReadSavedRepositoryInfo(String)
+  ReadSavedRepositoryTime(String)
   CompareRepositorySdrCount(String, Array[String])
   ReadLegacySdrChannel(String)
   CompareSdrCaptures(String, String, as_json~ : Bool)
@@ -587,6 +588,15 @@ fn invocation(args : Array[String]) -> Invocation raise {
     } else {
       ReadSavedSdrAllocation(command[2])
     }
+  }
+  if command.length() >= 2 && command[0] == "sdr" && command[1] == "decode-time" {
+    guard command.length() == 3 && !command[2].is_empty() else {
+      raise CliError("expected sdr decode-time <time-reply>")
+    }
+    guard !remote_options && !csv else {
+      raise CliError("sdr decode-time accepts no BMC or CSV options")
+    }
+    return ReadSavedRepositoryTime(command[2])
   }
   if command.length() >= 2 && command[0] == "sdr" && command[1] == "decode-repository-info" {
     guard command.length() == 3 && !command[2].is_empty() else {

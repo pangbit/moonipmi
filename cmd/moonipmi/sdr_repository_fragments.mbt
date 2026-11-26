@@ -30,6 +30,18 @@ fn saved_sdr_repository_timestamp(raw : UInt32) -> String {
 }
 
 ///|
+async fn run_saved_sdr_repository_time(path : String) -> Unit {
+  let reply = read_local_capture(path, 7L, "saved Get SDR Repository Time reply")
+  let clock = @ipmi.decode_saved_sdr_repository_time(reply)
+  let raw = clock.to_string(radix=16).pad_start(8, '0')
+  @stdio.stdout.write([
+    "Saved Get SDR Repository Time",
+    "Clock reading (raw): 0x\{raw}",
+    "Clock interpretation: \{saved_sdr_repository_timestamp(clock)}",
+  ].join("\n") + "\n")
+}
+
+///|
 async fn run_saved_sdr_repository_info(reply : String) -> Unit {
   let stored = read_local_capture(reply, 17L, "saved SDR Repository Info reply")
   let info = @ipmi.decode_saved_sdr_repository_info(stored)

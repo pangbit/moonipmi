@@ -24,6 +24,13 @@ test "saved SDR repository fragments bind first and last selectors to concrete r
 }
 
 ///|
+test "saved central repository clock preserves unsigned little-endian seconds" {
+  assert_eq(decode_saved_sdr_repository_time(b"\x2c\x28\x00\x80\x00\x92\x65"), 1704067200U)
+  assert_eq(decode_saved_sdr_repository_time(b"\x2c\x28\x00\x78\x56\x34\x92"), 0x92345678U)
+  assert_eq(decode_saved_sdr_repository_time(b"\x2c\x28\x00\xff\xff\xff\xff"), 0xffffffffU)
+}
+
+///|
 test "saved central repository info keeps all four free space states" {
   let header = b"\x2c\x20\x00\x51\x03\x01"
   let times = b"\x00\xf1\x53\x65\xff\xff\xff\xff"
