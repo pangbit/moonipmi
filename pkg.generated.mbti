@@ -7,6 +7,8 @@ import {
 }
 
 // Values
+pub fn compare_saved_device_firmware(Bytes, Bytes, same_device~ : Bool) -> SavedFirmwareComparison raise ProtocolError
+
 pub fn compare_saved_host_declarations(Bytes, Bytes) -> HostDeclarationComparison raise ProtocolError
 
 pub fn compare_saved_poh_counters(Bytes, Bytes, same_device_in_order~ : Bool) -> SavedPohComparison raise ProtocolError
@@ -1607,6 +1609,12 @@ pub fn ReportedEventReceiver::not_equal(Self, Self) -> Bool
 pub fn ReportedEventReceiver::setting(Self) -> EventReceiverSetting
 pub fn ReportedEventReceiver::to_repr(Self) -> @debug.Repr
 
+pub struct ReportedFirmwareRevision {
+  major : Int32
+  minor_bcd : Byte
+  auxiliary : Bytes?
+}
+
 #derive(Eq, @debug.Debug)
 pub struct Response {
   completion_code : Int32
@@ -1720,6 +1728,13 @@ pub struct SavedChassisPowerStatus {
   last_power_events : Array[SavedChassisPowerEvent]
   restore_policy : Int32
 }
+
+pub struct SavedFirmwareComparison {
+  before : ReportedFirmwareRevision
+  after : ReportedFirmwareRevision
+}
+pub fn SavedFirmwareComparison::auxiliary_report_differs(Self) -> Bool
+pub fn SavedFirmwareComparison::revision_differs(Self) -> Bool
 
 #derive(Eq, @debug.Debug)
 pub struct SavedFruInventory {

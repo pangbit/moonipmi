@@ -72,6 +72,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `lan alert print <channel> [destination]` | Explicit channel 1..14; destination 0..255 must fit the advertised maximum; omit destination to enumerate / 显式通道 1..14，目的地 0..255 仍须落在声明范围内，省略目的地则枚举 |
 | `mc getenables` / `bmc getenables` | One empty-payload `06/2f` read; seven reference enable lines, omitting reserved bit 4 / 一次无参数读取，输出参考七行使能状态，不显示第 4 保留位 |
 | `mc acpi get` / `bmc acpi get` | One empty-payload `06/07` read of recorded system and device ACPI settings, not actual power or a setter / 一次无参数读取控制器记录的系统和设备 ACPI，不测量或修改电源 |
+| `mc compare-firmware --same-device <before-reply> <after-reply>` | Compare reported firmware fields from two saved Get Device ID replies / 离线对照两份设备标识回复中的固件修订。 [Example / 示例](MC_INFO_CLI.md#compare-firmware-in-two-saved-reports) |
 | `mc info` / `bmc info` | One empty-payload `06/01` read; complete normal Device ID text, selected-source manufacturer bytes and fixed OEM product names / 一次无参数身份读取，完整正常字段、选定来源的制造商名称字节及固定产品名；默认 IANA 数据仍缺 |
 | `mc guid [mode]` / `bmc guid [mode]` | System GUID (`06/37`); reference text, automatic or explicit encoding and uint32 timestamp / 系统 GUID，保留参考输出、自动或显式编码和 uint32 时间 |
 | `mc controller-guid` / `bmc controller-guid` | One controller Get Device GUID (`06/08`) read; raw bytes only, no fallback / 仅一次管理控制器 GUID 读取，显示原始字节，不回退 |

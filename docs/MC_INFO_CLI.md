@@ -22,6 +22,35 @@ capabilities do not prove independent device support.
 十进制固件主版本及十六进制次版本、IPMI 版本半字节、小端制造商/产品编号及名称、可用状态、
 Device SDR 标志和从低到高的八项能力。辅助固件逐字节显示，保留参考标题的尾随空格；能力声明不代表独立验证。
 
+## Compare firmware in two saved reports
+
+When you can identify the two captures as belonging to the same device, pass
+the earlier and later Get Device ID replies in that order. Each file starts
+with the direct LUN-0 reply header `1c 01`, the completion code, and the
+existing decoder's 11 or 15 payload bytes for a successful report.
+
+```sh
+moonipmi mc compare-firmware --same-device \
+  examples/device_firmware/before.rsp examples/device_firmware/after.rsp
+```
+
+```text
+Reported firmware revision: 2.07 -> 2.10
+Reported auxiliary revision: not reported -> 00 01 23 45
+```
+
+The command prints changed revision fields, or a single line when the reported
+fields match. The minor revision retains both BCD digits. Auxiliary bytes are
+displayed in wire order. A missing auxiliary field and four reported zero bytes
+are distinct. The SDK exposes both reports through
+`compare_saved_device_firmware(before, after, same_device=true)`.
+
+Supply the same-device declaration from your inventory records. Device,
+manufacturer and product IDs do not uniquely identify a unit. The comparison
+describes only what the two files report. It cannot establish the outcome or
+timing of an update, image integrity, or the security impact of a revision.
+[IPMI v2.0 §20.1](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf) · [ipmitool 1.8.19 display](https://github.com/ipmitool/ipmitool/blob/19d78782d795d0cf4ceefe655f616210c9143e62/lib/ipmi_mc.c#L438-L487)
+
 ## Names and attribution / 名称与来源
 
 Manufacturer names use the shared [IANA loader](IANA_NAMES.md), including the

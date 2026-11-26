@@ -1,4 +1,30 @@
 ///|
+async fn run_saved_firmware_comparison(before_path : String, after_path : String) -> Unit {
+  let before = read_local_capture(before_path, 18L, "first saved Get Device ID reply")
+  let after = read_local_capture(after_path, 18L, "second saved Get Device ID reply")
+  let comparison = @ipmi.compare_saved_device_firmware(before, after, same_device=true)
+  let lines : Array[String] = []
+  if comparison.revision_differs() {
+    let a = comparison.before
+    let b = comparison.after
+    lines.push("Reported firmware revision: \{a.major}.\{a.minor_bcd.to_hex()} -> \{b.major}.\{b.minor_bcd.to_hex()}")
+  }
+  if comparison.auxiliary_report_differs() {
+    let render = fn(auxiliary : Bytes?) {
+      match auxiliary {
+        None => "not reported"
+        Some(bytes) => [ for byte in bytes => byte.to_hex() ].join(" ")
+      }
+    }
+    lines.push("Reported auxiliary revision: \{render(comparison.before.auxiliary)} -> \{render(comparison.after.auxiliary)}")
+  }
+  if lines.is_empty() {
+    lines.push("No differences in reported firmware fields")
+  }
+  @stdio.stdout.write(lines.join("\n") + "\n")
+}
+
+///|
 // ipmitool oemval2str searches in table order: duplicate products use the first
 // name. The pinned product table contains no PICMG wildcard records.
 fn product_name(manufacturer : UInt32, product : Int32) -> String {

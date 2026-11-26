@@ -14,6 +14,7 @@ let usage : String =
   #|       moonipmi [options] mc getenables
   #|       moonipmi [options] mc acpi get
   #|       moonipmi [options] mc info
+  #|       moonipmi mc compare-firmware --same-device <before-reply> <after-reply>
   #|       moonipmi [options] mc guid [auto|smbios|ipmi|rfc|dump]
   #|       moonipmi [options] mc controller-guid
   #|       moonipmi [options] mc getsysinfo <argument>
@@ -194,6 +195,10 @@ async fn run_cli() -> Int32 {
     }
     ReadSavedRestartCause(reply) => {
       run_saved_restart_cause(reply)
+      0
+    }
+    CompareSavedFirmware(before, after) => {
+      run_saved_firmware_comparison(before, after)
       0
     }
     CompareSavedPohCounters(first, second, same_device_in_order~) => {

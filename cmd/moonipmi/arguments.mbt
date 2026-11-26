@@ -18,6 +18,7 @@ enum Invocation {
   Help
   Version
   ReadSelCapture(String, csv~ : Bool, as_json~ : Bool)
+  CompareSavedFirmware(String, String)
   ReadSavedChassisPowerStatus(String)
   ReadSavedRestartCause(String)
   ReadSavedPohCounter(String)
@@ -340,6 +341,16 @@ fn invocation(args : Array[String]) -> Invocation raise {
     }
   }
   let command = args[index:]
+  if command.length() >= 2 && command[0] == "mc" && command[1] == "compare-firmware" {
+    guard command.length() == 5 && command[2] == "--same-device" &&
+      !command[3].is_empty() && !command[4].is_empty() else {
+      raise CliError("expected mc compare-firmware --same-device <before-reply> <after-reply>")
+    }
+    guard !remote_options && !csv else {
+      raise CliError("mc compare-firmware accepts no BMC or CSV options")
+    }
+    return CompareSavedFirmware(command[3], command[4])
+  }
   if command.length() >= 2 && command[0] == "chassis" && command[1] == "compare-poh" {
     let declared = command.length() > 2 && command[2] == "--same-device-in-order"
     let first = if declared { 3 } else { 2 }
