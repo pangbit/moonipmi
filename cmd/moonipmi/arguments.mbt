@@ -19,6 +19,8 @@ enum Invocation {
   Version
   ReadSelCapture(String, csv~ : Bool, as_json~ : Bool)
   ReadSavedSelInfo(String)
+  ReadSavedSelAllocation(String)
+  ReadSavedSdrAllocation(String)
   ReadSavedSelEntry(String, String, raw~ : Bool)
   ReadSavedSelChain(Array[(String, String)], raw~ : Bool)
   CompareSavedSelCount(String, Array[(String, String)])
@@ -570,6 +572,20 @@ fn invocation(args : Array[String]) -> Invocation raise {
       return CompareDeviceSdrCount(command[3], command[4], paths.to_owned())
     }
     return ReadDeviceSdrChain(paths.to_owned())
+  }
+  if command.length() >= 2 && (command[0] == "sel" || command[0] == "sdr") &&
+    command[1] == "decode-allocation" {
+    guard command.length() == 3 && !command[2].is_empty() else {
+      raise CliError("expected \{command[0]} decode-allocation <reply-file>")
+    }
+    guard !remote_options && !csv else {
+      raise CliError("\{command[0]} decode-allocation accepts no BMC or CSV options")
+    }
+    return if command[0] == "sel" {
+      ReadSavedSelAllocation(command[2])
+    } else {
+      ReadSavedSdrAllocation(command[2])
+    }
   }
   if command.length() >= 2 && command[0] == "sdr" && command[1] == "decode-repository-info" {
     guard command.length() == 3 && !command[2].is_empty() else {

@@ -69,6 +69,19 @@ def check_repository_sdr_chain(cli, fixtures, rows, work):
         check([*command, *args], 1, error=f"moonipmi: {reason}\n".encode())
 
 
+def check_saved_sdr_allocation(cli, fixtures):
+    result = subprocess.run([cli, "sdr", "decode-allocation", fixtures / "allocation.rsp"],
+                            capture_output=True, text=True, timeout=10, check=True)
+    expected = ("Saved Get SDR Repository Allocation Info\n"
+                "Possible allocation units: 513\n"
+                "Allocation unit size (bytes): unspecified\n"
+                "Free allocation units: 260\n"
+                "Largest free block (units): 257\n"
+                "Maximum record size (units): 16\n")
+    if result.stdout != expected or result.stderr:
+        raise SystemExit(f"Unexpected saved allocation summary: {result!r}")
+
+
 def check_saved_repository_info(cli, fixtures, work):
     def summary(path, count, space, overflow, addition, erase):
         result = subprocess.run([cli, "sdr", "decode-repository-info", path],
@@ -687,6 +700,7 @@ def main():
         check_bcd_name(cli, EXAMPLE.parent / "sdr" / "bcd-plus-name.sdr")
         check_compact_sharing(cli, EXAMPLE.parent / "sdr" / "shared-presence.sdr")
         check_repository_sdr_chain(cli, EXAMPLE.parent / "sdr_repository_chain", records, work)
+        check_saved_sdr_allocation(cli, EXAMPLE.parent / "sdr_repository_chain")
         check_saved_repository_info(cli, EXAMPLE.parent / "sdr_repository_chain", work)
         check_repository_sdr_count(cli, EXAMPLE.parent / "sdr_repository_chain", work)
 

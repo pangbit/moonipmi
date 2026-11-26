@@ -59,6 +59,7 @@ let usage : String =
   #|       moonipmi sdr compare-device-count --same-device-and-batch <info-request> <info-reply> <file> [<file> ...]
   #|       moonipmi sdr reassemble-repository-chain --same-repository-and-batch [--raw] <file> [<file> ...]
   #|       moonipmi sdr decode-repository-info <info-reply>
+  #|       moonipmi sdr decode-allocation <reply-file>
   #|       moonipmi sdr compare-repository-count --same-repository-and-batch <info-reply> <file> [<file> ...]
   #|       moonipmi sdr reassemble-repository-record <file> [raw]
   #|       moonipmi sdr compare-captures [--json] <before-file> <after-file>
@@ -97,6 +98,7 @@ let usage : String =
   #|       moonipmi sel decode-entry <request-file> <reply-file> [raw]
   #|       moonipmi sel decode-entry-chain --same-log-and-batch [--raw] <request> <reply> [<request> <reply> ...]
   #|       moonipmi sel decode-info <info-reply>
+  #|       moonipmi sel decode-allocation <reply-file>
   #|       moonipmi sel compare-entry-count --same-log-and-batch <info-reply> [<request> <reply> ...]
   #|       moonipmi [options] user summary [channel]
   #|       moonipmi [options] user list [channel]
@@ -168,6 +170,14 @@ async fn run_cli() -> Int32 {
     }
     ReadSelCapture(path, csv~, as_json~) => {
       run_sel_readraw(path, csv, as_json~)
+      0
+    }
+    ReadSavedSelAllocation(reply) => {
+      run_saved_sel_allocation(reply)
+      0
+    }
+    ReadSavedSdrAllocation(reply) => {
+      run_saved_sdr_allocation(reply)
       0
     }
     ReadSavedSelInfo(reply) => {

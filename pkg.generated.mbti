@@ -53,7 +53,11 @@ pub fn decode_saved_device_sdr_info(Bytes, Bytes) -> DeviceSdrInfo raise Protoco
 
 pub fn decode_saved_host_interface_status(HostInterfaceKind, Bytes) -> SavedHostInterfaceStatus raise ProtocolError
 
+pub fn decode_saved_sdr_allocation_info(Bytes) -> SdrAllocationInfo raise ProtocolError
+
 pub fn decode_saved_sdr_repository_info(Bytes) -> SdrRepositoryInfo raise ProtocolError
+
+pub fn decode_saved_sel_allocation_info(Bytes) -> SelAllocationInfo raise ProtocolError
 
 pub fn decode_saved_sel_entry(Bytes, Bytes) -> SavedSelEntry raise ProtocolError
 

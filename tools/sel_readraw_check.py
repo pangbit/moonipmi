@@ -48,6 +48,19 @@ def check_saved_sel_chain(executable, fixtures, rows, work):
         check([*command, *args], 1, error=f"moonipmi: {reason}\n".encode())
 
 
+def check_saved_sel_allocation(cli, fixtures):
+    result = subprocess.run([cli, "sel", "decode-allocation", fixtures / "allocation.rsp"],
+                            capture_output=True, text=True, timeout=10, check=True)
+    expected = ("Saved Get SEL Allocation Info\n"
+                "Possible allocation units: unspecified\n"
+                "Allocation unit size (bytes): 16\n"
+                "Free allocation units: 0\n"
+                "Largest free block (units): 0\n"
+                "Maximum record size (units): 1\n")
+    if result.stdout != expected or result.stderr:
+        raise SystemExit(f"Unexpected saved allocation summary: {result!r}")
+
+
 def check_saved_sel_info(executable, fixtures, work):
     def summary(path, entries, overflow, space, addition, erase):
         result = subprocess.run([executable, "sel", "decode-info", path],
@@ -124,6 +137,7 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix="moonipmi-sel-readraw-") as tmp:
         tmp = Path(tmp)
+        check_saved_sel_allocation(executable, EXAMPLE.parent / "sel_entry_chain")
         check_saved_sel_info(executable, EXAMPLE.parent / "sel_entry_chain", tmp)
         check_saved_sel_count(executable, EXAMPLE.parent / "sel_entry_chain", tmp)
         check_saved_sel_chain(executable, EXAMPLE.parent / "sel_entry_chain",

@@ -119,6 +119,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `sdr compare-device-info --same-device-and-lun <before-request> <before-reply> <after-request> <after-reply>` | Compare counts and raw change indicators from two saved direct LUN-0 exchanges / 比较两次保存的计数与原始变动指标。[Example / 示例](SDR.md#compare-saved-device-sdr-info) |
 | `sdr compare-device-count --same-device-and-batch <info-request> <info-reply> <file> [<file> ...]` | Compare the reported Device SDR record count with a complete saved MDS1 chain / 对照设备报告的记录数与完整保存链条数。 [Example / 示例](SDR.md#saved-device-sdr-count) |
 | `sdr reassemble-device-chain --same-device-and-batch <file> [<file> ...]` | Check saved Device SDR links in acquisition order. The caller declares a common device and batch / 按采集顺序核对保存的 Device SDR 记录链，调用者须声明同一设备、同一批次 |
+| `sdr decode-allocation <reply-file>` | Inspect one saved central SDR allocation report / 查看一份已保存的中央 SDR 仓库分配报告。 [Example / 示例](#saved-allocation-reports) |
 | `sdr decode-repository-info <info-reply>` | Inspect one saved central SDR repository report / 离线显示中央 SDR 仓库报告的计数、空间、溢出标志与时间。[Example / 示例](SDR.md#inspect-one-saved-central-repository-report) |
 | `sdr compare-repository-count --same-repository-and-batch <info-reply> <file> [<file> ...]` | Compare a saved §33.9 central repository count with a complete MRS1 chain / 对照中央仓库报告数与完整 MRS1 保存链条数。[Example / 示例](SDR.md#compare-the-central-repository-count-with-a-saved-chain) |
 | `sdr reassemble-repository-chain --same-repository-and-batch [--raw] <file> [<file> ...]` | Validate the links across saved central repository reads, then list selectors and IDs or emit the ordered record bytes / 离线核对中心仓库的记录链，列出选择器与记录号或输出原始记录。[Example / 示例](SDR.md#saved-central-sdr-chain) |
@@ -155,6 +156,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `sel readraw [--json] <file>` | Offline binary capture reader; credential-free text, raw CSV or JSON, with no BMC or asset lookups / 本地二进制日志的文本、原始 CSV 或 JSON，不需要凭据，也不查询 BMC 或资产 |
 | `sel decode-entry <request-file> <reply-file> [raw]` | Validate one saved whole entry exchange; `raw` writes exactly one 16-byte record / 核对一对已保存整条读取报文；`raw` 仅输出一条 16 字节记录 |
 | `sel decode-entry-chain --same-log-and-batch [--raw] <request> <reply> [<request> <reply> ...]` | Check a saved SEL chain and list its links or emit its original rows / 核对保存的 SEL 整条记录链，可输出原始记录。[Example / 示例](DIAGNOSTICS.md#check-a-saved-sel-entry-chain) |
+| `sel decode-allocation <reply-file>` | Inspect one saved SEL allocation report / 查看一份已保存的 SEL 分配报告。 [Example / 示例](#saved-allocation-reports) |
 | `sel decode-info <info-reply>` | Summarize one saved Get SEL Info reply, including overflow at zero entries / 离线查看单份 SEL 报告的计数、溢出标志、可用空间和时间。 [Example / 示例](DIAGNOSTICS.md#inspect-a-saved-sel-info-reply) |
 | `sel compare-entry-count --same-log-and-batch <info-reply> [<request> <reply> ...]` | Compare a saved Get SEL Info count with an entry chain, or show a reported zero alone / 核对 SEL 报告数与完整保存链，单独区分零报告。[Example / 示例](DIAGNOSTICS.md#compare-the-reported-sel-count-with-saved-entries) |
 | `sel compare-captures [--json] <before-file> <after-file>` | Compare exact 16-byte rows one-for-one; duplicate counts are kept and IDs alone are not matched / 离线逐条核对完全相同的 16 字节记录，保留重复次数，不仅凭 ID 关联 |
@@ -587,6 +589,24 @@ Compact/离散/不可用分支及可恢复退出行为；传输失败仍中止�
 分别显示。不转读同名项，不是完整参考 verbose 行为。
 其他路由、未筛选清单的非 CSV 输出和阈值写入仍不支持。精确格式及每平台
 **85 次执行、52 个叶项**的检查见 [SDR 范围与证据](SDR.md)。
+
+### Saved allocation reports
+
+Run either command from the SDK root with the native CLI on your path.
+
+```sh
+moonipmi sel decode-allocation examples/sel_entry_chain/allocation.rsp
+moonipmi sdr decode-allocation examples/sdr_repository_chain/allocation.rsp
+```
+
+Supply one saved direct LUN-0 logical reply. Its first two bytes identify the
+command (`2c 41` for SEL, `2c 21` for the central SDR repository), followed
+by the completion code and command data. The SEL example reports an unspecified
+number of possible units, 16 bytes per unit and zero free units. The SDR example
+reports 260 free units, a largest contiguous block of 257 units and at most 16
+units per record. Its unit size is unspecified. Both commands preserve the
+reported units and leave total capacity undetermined.
+See [IPMI Table 31-3](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=451) and [Table 33-4](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=469).
 
 ## FRU and SEL diagnostics / FRU 与 SEL 诊断
 
