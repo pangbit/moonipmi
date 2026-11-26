@@ -360,7 +360,7 @@ let generic_discrete_labels : Array[Array[String]] = [
     "Redundancy: full", "Redundancy: lost", "Redundancy: partial",
     "No redundancy: sufficient resources after loss", "No redundancy: minimum resources restored",
     "No redundancy: insufficient resources", "Redundancy: degraded from fully redundant",
-    "Redundancy: partially restored",
+    "Redundancy: degraded from non-redundant",
   ],
   ["ACPI D0", "ACPI D1", "ACPI D2", "ACPI D3"],
 ]

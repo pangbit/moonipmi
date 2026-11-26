@@ -181,7 +181,9 @@ Locator headings support printable ASCII and Latin-1.
 and shows binary fields in hexadecimal. `sel info` and `sel list` provide allocation metadata and
 restricted threshold/discrete/OEM output. In saved logs, `sel readraw <file>` shows the
 standard sensor type name alongside its code for revision-4 events, such as
-`Entity Presence` for `0x25`. `sel time get` reads the BMC's SEL clock.
+`Entity Presence` for `0x25`. Redundancy events distinguish degradation from a fully
+redundant state (offset `0x06`) or a non-redundant state (`0x07`).
+`sel time get` reads the BMC's SEL clock.
 Cross-device discovery, full encodings/event tables and all FRU/SEL writes remain unsupported. `user summary`, `user list` and `channel getaccess` add reference
 user/access output, both enumeration modes and matching read sequences for
 printable-ASCII names; control/non-ASCII names and account changes are excluded.

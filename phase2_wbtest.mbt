@@ -257,6 +257,17 @@ test "SEL and SDR decode only defined generic discrete offsets" {
 }
 
 ///|
+test "SEL and SDR distinguish degraded redundancy after a non-redundant state" {
+  let row = decode_sel_record(
+    b"\x22\x00\x02\x00\xf1\x53\x65\x20\x00\x04\x08\x31\x0b\x07\xff\xff",
+  )
+  let expected = Some("Redundancy: degraded from non-redundant")
+  assert_eq(row.event().unwrap().discrete_description(), expected)
+  let sensor = { ..full_sensor_test(), event_type: 0x0b, }
+  assert_eq(sensor.discrete_state_name(7), expected)
+}
+
+///|
 test "SEL PSU events separate state from opaque configuration detail" {
   let event : SelEvent = {
     timestamp: 0,
