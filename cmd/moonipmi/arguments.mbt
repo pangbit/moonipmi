@@ -23,6 +23,7 @@ enum Invocation {
   CompareSavedSelCount(String, Array[(String, String)])
   CompareSelCaptures(String, String, as_json~ : Bool)
   ReadSdrCapture(String, csv~ : Bool)
+  ReadSdrCompactSharing(String)
   ReadSdrCalibration(String)
   ReadSdrThresholdMetadata(String)
   ReadSavedSensorReading(String, String, String)
@@ -447,6 +448,15 @@ fn invocation(args : Array[String]) -> Invocation raise {
       raise CliError("host decode-event-buffer accepts no BMC or CSV options")
     }
     return ReadHostEventBuffer(command[2])
+  }
+  if command.length() >= 2 && command[0] == "sdr" && command[1] == "compact-sharing" {
+    guard command.length() == 3 && !command[2].is_empty() else {
+      raise CliError("expected sdr compact-sharing <record-file>")
+    }
+    guard !remote_options && !csv else {
+      raise CliError("sdr compact-sharing accepts no BMC or CSV options")
+    }
+    return ReadSdrCompactSharing(command[2])
   }
   if command.length() >= 2 && command[0] == "sdr" && command[1] == "decode-calibration" {
     guard command.length() == 3 && !command[2].is_empty() else {

@@ -49,6 +49,20 @@ CSV still preserve the complete raw record data.
 对合法 `0xC0` OEM 信封，离线视图只分开厂商字段和未解释载荷。零表示未指定，保留位/码
 不推断厂家；其他类型及错误长度仍可看原始字节，不查询注册表或执行厂商逻辑。
 
+To inspect the sharing declaration in one saved Compact Sensor SDR, run
+`moonipmi sdr compact-sharing examples/sdr/shared-presence.sdr`. The
+synthetic record reports a share count of 3, an alpha suffix starting at
+offset 26, and an incrementing entity instance. The SDK equivalent is
+`decode_sdr_record(bytes).stored_compact_sharing()`. It returns `None` for
+other record types. For a Compact record it preserves a stored count or
+offset of zero and the two-bit suffix code. Table 43-2 defines labels for
+codes 0 and 1. The command displays the remaining codes numerically.
+These are declarations in one record. Individual sensor names, instances
+and readings require separate evidence. [IPMI Table 43-2](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=562)
+
+`sdr compact-sharing <record-file>` 查看单条 Compact SDR 保存的共享计数、
+后缀类型及起始偏移、实体实例递增标志。原始零值按零显示，未定义后缀保留编码。
+
 `sdr decode-calibration <file>` separately displays the stored calibration
 and analog range fields of Full Sensor SDRs (IPMI Table 43-1). It preserves
 signed factor fields, half-count tolerance, accuracy base and exponent,

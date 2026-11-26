@@ -11,6 +11,16 @@ import tempfile
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples/power_supply_replacement"
 
 
+def check_compact_sharing(cli, record):
+    result = subprocess.run([cli, "sdr", "compact-sharing", record],
+                            capture_output=True, check=True, timeout=10)
+    expected = (b"Saved Compact SDR 0x0002\nShare count (stored): 3\n"
+                b"ID suffix type: alpha (code 1)\nID suffix starting offset: 26\n"
+                b"Entity instance increments: true\n")
+    if result.stdout != expected or result.stderr:
+        raise SystemExit(f"Unexpected Compact sharing output: {result!r}")
+
+
 def check_repository_sdr_chain(cli, fixtures, rows, work):
     command = [str(cli), "sdr", "reassemble-repository-chain"]
     scope = "--same-repository-and-batch"
@@ -621,6 +631,7 @@ def main():
         check_device_sdr_chain(cli, first, last)
         check_device_sdr_count(cli, EXAMPLE.parent / "device_sdr_count", work)
         check_device_sdr_info_comparison(cli, EXAMPLE.parent / "device_sdr_count", work)
+        check_compact_sharing(cli, EXAMPLE.parent / "sdr" / "shared-presence.sdr")
         check_repository_sdr_chain(cli, EXAMPLE.parent / "sdr_repository_chain", records, work)
         check_repository_sdr_count(cli, EXAMPLE.parent / "sdr_repository_chain", work)
 
