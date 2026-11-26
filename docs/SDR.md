@@ -186,6 +186,36 @@ CLI 与 SDK 均要求调用者明确声明 MDS1 文件来自同一设备、同�
 `0`，后续请求和返回的记录号须匹配上一条的 next-ID，末条须报告 `0xffff`。缺少后继、重复记录或多余文件均报错。
 每条原始记录按顺序保留。设备归属和采集时间仍由调用者提供。
 
+<a id="saved-device-sdr-count"></a>
+
+### Compare the reported count with a saved Device SDR chain
+
+Run this example from the SDK root with the native CLI on your path. The packaged
+files contain a synthetic §35.2 exchange and two §35.3 records in acquisition order.
+
+```sh
+d=examples/device_sdr_count
+moonipmi sdr compare-device-count --same-device-and-batch \
+  "$d/records.req" "$d/two.rsp" "$d/first.mds1" "$d/last.mds1"
+```
+
+The example prints 2 reported records, 2 saved records and `equal`. Substituting
+`three.rsp` prints 3, 2 and `different`. Both comparisons exit successfully.
+Equality concerns only the two counts. A difference alone cannot identify a missing
+record or establish that the device changed.
+
+Supply the saved direct LUN-0 logical request and reply as separate binary files.
+In Table 35-2 the request selects the scope. `10 20 01` selects device records;
+`10 20` and `10 20 00` select a sensor count for the addressed LUN. The reply starts
+with `14 20`, then its completion code and payload. A reply alone cannot establish
+the selector. A sensor count, a missing successor or an omitted same-batch
+declaration yields an error and empty stdout. The caller supplies the device and
+batch association for **all** files. The files cannot verify that association.
+
+示例的两条 MDS1 记录按采集顺序提供。使用 `two.rsp` 时两项计数为 2 和 2，改用
+`three.rsp` 时为 3 和 2。两种情况均完成了比较。计数差异无法判定缺少哪一条或设备是否变化；
+所有文件的同设备、同批次归属均由调用者声明。
+
 `sdr reassemble-repository-record <file> [raw]` instead inspects one saved
 central repository Get SDR exchange series (`0A/23`, IPMI §33.12).
 It uses a separate `MRS1` local wrapper with the same per-pair encoding

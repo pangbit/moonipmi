@@ -27,6 +27,35 @@ def check_device_sdr_chain(cli, first, last):
             raise SystemExit(str(result))
 
 
+def check_device_sdr_count(cli, fixtures, work):
+    command = [str(cli), "sdr", "compare-device-count"]
+    scope = "--same-device-and-batch"
+    request = fixtures / "records.req"
+    two = fixtures / "two.rsp"
+    chain = [fixtures / "first.mds1", fixtures / "last.mds1"]
+    usage = "expected sdr compare-device-count --same-device-and-batch <info-request> <info-reply> <file> [<file> ...]"
+    prefix = "Saved Device SDR counts (same device and batch declared by caller)\n"
+    for reply, count, verdict in ((two, 2, "equal"), (fixtures / "three.rsp", 3, "different")):
+        result = subprocess.run([*command, scope, request, reply, *chain], capture_output=True, text=True, timeout=10)
+        expected = prefix + f"  Reported records: {count}\n  Saved chain records: 2\n  Count comparison: {verdict}\n"
+        if (result.returncode, result.stdout, result.stderr) != (0, expected, ""):
+            raise SystemExit(str(result))
+
+    cases = [
+        ([scope, request, two, chain[0]], "missing saved Device SDR for next record ID 2"),
+        ([request, two, *chain], usage),
+        (["--mixed-batch", request, two, *chain], usage),
+    ]
+    for name, data in (("default", "1020"), ("sensors", "102000")):
+        sensor_request = work / (name + ".req")
+        sensor_request.write_bytes(bytes.fromhex(data))
+        cases.append(([scope, sensor_request, two, *chain], "Device SDR chain count comparison requires a device record count"))
+    for args, reason in cases:
+        result = subprocess.run([*command, *args], capture_output=True, text=True, timeout=10)
+        if (result.returncode, result.stdout, result.stderr) != (1, "", f"moonipmi: {reason}\n"):
+            raise SystemExit(str(result))
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: python3 tools/sdr_file_check.py <native-moonipmi-executable>")
@@ -469,6 +498,7 @@ def main():
         first = make("first locator.mds1", b"MDS1" + pair(0, 0, 0, 255, b"\x00\x02\x00" + locator))
         last = make("last sensor.mds1", b"MDS1" + pair(0, 2, 0, 255, b"\x00\xff\xff" + compact))
         check_device_sdr_chain(cli, first, last)
+        check_device_sdr_count(cli, EXAMPLE.parent / "device_sdr_count", work)
 
         reported_next = b"\x00\x43\x21"
         repo_head = pair(0, 0, 0, 5, reported_next + device_record[:5])

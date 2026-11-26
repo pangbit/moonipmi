@@ -1,4 +1,26 @@
 ///|
+/// Decode a saved direct LUN-0 Get Device SDR Info exchange (§35.2).
+/// The request selects the count scope. The reply does not repeat it.
+pub fn decode_saved_device_sdr_info(
+  request : Bytes,
+  reply : Bytes,
+) -> DeviceSdrInfo raise ProtocolError {
+  let scope : DeviceSdrCount = match request {
+    b"\x10\x20\x01" => DeviceRecords
+    b"\x10\x20" | b"\x10\x20\x00" => LocalLunSensors
+    _ => raise invalid("expected a saved direct LUN-0 Get Device SDR Info request")
+  }
+  guard reply.length() >= 3 && reply.length() <= 9 &&
+    reply[0] == 0x14 && reply[1] == 0x20 else {
+    raise invalid("expected a matching saved Get Device SDR Info reply")
+  }
+  Response::{
+    completion_code: reply[2].to_int(),
+    data: slice(reply, 3, reply.length()),
+  }.device_sdr_info(scope)
+}
+
+///|
 /// Compare the opaque §35.2 indicators by equality only. Missing retains
 /// whichever side reported an indicator, including a reported zero.
 #derive(Eq, @debug.Debug)

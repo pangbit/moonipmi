@@ -19,11 +19,34 @@ async fn run_device_sdr_fragment_decode(path : String) -> Unit {
 }
 
 ///|
-async fn run_device_sdr_chain(paths : Array[String]) -> Unit {
+async fn read_device_sdr_files(paths : Array[String]) -> Array[Bytes] {
   let captures = []
   for path in paths {
     captures.push(read_local_capture(path, 3124L, "saved Device SDR capture"))
   }
+  captures
+}
+
+///|
+async fn run_device_sdr_count(request : String, reply : String, paths : Array[String]) -> Unit {
+  let info = @ipmi.decode_saved_device_sdr_info(
+    read_local_capture(request, 3L, "saved Device SDR Info request"),
+    read_local_capture(reply, 9L, "saved Device SDR Info reply"),
+  )
+  let captures = read_device_sdr_files(paths)
+  let counts = info.compare_chain_count(captures[:], same_device_and_batch=true)
+  let comparison = if counts.matches() { "equal" } else { "different" }
+  @stdio.stdout.write(
+    "Saved Device SDR counts (same device and batch declared by caller)\n" +
+    "  Reported records: \{counts.reported_count.to_int()}\n" +
+    "  Saved chain records: \{counts.saved_count}\n" +
+    "  Count comparison: \{comparison}\n",
+  )
+}
+
+///|
+async fn run_device_sdr_chain(paths : Array[String]) -> Unit {
+  let captures = read_device_sdr_files(paths)
   let records = @ipmi.decode_device_sdr_capture_chain(captures[:], same_device_and_batch=true)
   @stdio.stdout.write("Saved Device SDR chain (same device and batch declared by caller)\nRecord ID  Next ID  Type\n")
   for entry in records {

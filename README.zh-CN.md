@@ -67,7 +67,7 @@
   `before.compare(after, same_device_and_lun=true)` 比较变更指示值，并分别查看两次计数。
   对同一设备、同一批次的 `DeviceRecords` 报告和完整 MDS1 链，
   `info.compare_chain_count(captures, same_device_and_batch=true)` 返回报告计数和链条数，
-  可调用结果的 `matches()` 核对两者是否相等。
+  可调用结果的 `matches()` 核对两者是否相等，也可运行[包内离线 CLI 示例](docs/SDR.md#saved-device-sdr-count)。
   见[只读复现索引](docs/READ_ONLY_VERIFICATION.md)。
 
 仅 Chassis Power Control（`00/02`）与 Identify（`00/04`）作为有状态命令实现，不包含其他硬件控制写操作、

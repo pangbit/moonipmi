@@ -45,6 +45,8 @@ pub fn decode_rakp4(Bytes, Int32, UInt32) -> Bytes raise ProtocolError
 
 pub fn decode_response(Bytes, Int32, Int32, Int32) -> Response raise ProtocolError
 
+pub fn decode_saved_device_sdr_info(Bytes, Bytes) -> DeviceSdrInfo raise ProtocolError
+
 pub fn decode_saved_host_interface_status(HostInterfaceKind, Bytes) -> SavedHostInterfaceStatus raise ProtocolError
 
 pub fn decode_saved_sel_entry(Bytes, Bytes) -> SavedSelEntry raise ProtocolError

@@ -96,7 +96,8 @@ Use only on explicitly authorised systems and isolated management networks.
   change indicators and counts. Both reports must use the same count selector.
   For a `DeviceRecords` report and a complete MDS1 chain from the same device and batch,
   `info.compare_chain_count(captures, same_device_and_batch=true)` returns both counts.
-  Call `matches()` on the result to check equality.
+  Call `matches()` on the result to check equality, or run the offline CLI with the
+  [packaged count example](docs/SDR.md#saved-device-sdr-count).
   Selected `sol status` and `sol config` reads report declarations
   without starting a serial session. See the [read-only checks](docs/READ_ONLY_VERIFICATION.md).
 
