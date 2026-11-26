@@ -20,6 +20,7 @@ let usage : String =
   #|       moonipmi [options] mc watchdog get
   #|       moonipmi [options] mc selftest | chassis selftest
   #|       moonipmi [options] chassis status
+  #|       moonipmi chassis decode-status <status-reply>
   #|       moonipmi [options] chassis capabilities
   #|       moonipmi [options] chassis power status | power status
   #|       moonipmi [options] chassis power <action> | power <action>
@@ -186,6 +187,10 @@ async fn run_cli() -> Int32 {
     }
     ReadSavedSelTime(clock, offset) => {
       run_saved_sel_time(clock, offset)
+      0
+    }
+    ReadSavedChassisPowerStatus(reply) => {
+      run_saved_chassis_power_status(reply)
       0
     }
     ReadSavedSelInfo(reply) => {

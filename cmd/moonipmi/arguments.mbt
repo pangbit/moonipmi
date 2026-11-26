@@ -18,6 +18,7 @@ enum Invocation {
   Help
   Version
   ReadSelCapture(String, csv~ : Bool, as_json~ : Bool)
+  ReadSavedChassisPowerStatus(String)
   ReadSavedSelInfo(String)
   ReadSavedSelTime(String, String)
   ReadSavedSelAllocation(String)
@@ -336,6 +337,15 @@ fn invocation(args : Array[String]) -> Invocation raise {
     }
   }
   let command = args[index:]
+  if command.length() >= 2 && command[0] == "chassis" && command[1] == "decode-status" {
+    guard command.length() == 3 && !command[2].is_empty() else {
+      raise CliError("expected chassis decode-status <status-reply>")
+    }
+    guard !remote_options && !csv else {
+      raise CliError("chassis decode-status accepts no BMC or CSV options")
+    }
+    return ReadSavedChassisPowerStatus(command[2])
+  }
   if command.length() >= 2 && command[0] == "host" && command[1] == "decode-interface-status" {
     guard command.length() == 4 && !command[3].is_empty() else {
       raise CliError("expected host decode-interface-status <kcs|smic|bt> <file>")

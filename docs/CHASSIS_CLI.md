@@ -3,11 +3,35 @@
 The unreleased CLI now implements `chassis status`, `chassis power status` and
 the `power status` shortcut. Each sends one empty-payload Get Chassis Status
 (`00/01`) through the existing `Client.read(GetChassisStatus)` and
-`Response.chassis_status()` API. No library API or authentication/privilege policy
-changes. Connection options follow the [restricted CLI](CLI.md).
+`Response.chassis_status()` API. Connection options follow the [restricted CLI](CLI.md).
 
-未发布 CLI 新增上述三条命令，每项通过既有 API 发送一次无参数 `00/01`，不改变库接口或认证/
-权限策略。连接选项沿用[受限 CLI](CLI.md)。
+上述三条实时命令各通过既有 API 发送一次无参数 `00/01`。连接选项沿用[受限 CLI](CLI.md)。
+
+## Inspect a saved chassis power report
+
+Run either example from the SDK root.
+
+```sh
+moonipmi chassis decode-status examples/chassis_status/on-after-loss.rsp
+moonipmi chassis decode-status examples/chassis_status/off-after-fault.rsp
+```
+
+The first synthetic reply reports power on when captured, a prior AC failure,
+and a policy of restoring the previous state when AC returns. The second
+reports power off, a previous shutdown due to a power fault, and an always-on
+policy. The policy describes what is configured for AC restoration.
+
+Supply one saved direct LUN-0 logical reply beginning with `04 01`, followed
+by its completion code and command data. Both standard successful reply lengths
+give the same three-field view. The event list names AC failure, overload
+shutdown and power fault shutdown. Other defined last-event flags appear once
+as `other reported event`. With no defined flags set, it reads `none reported`.
+A reported policy of `unknown` stays unknown. A failed reply yields its
+completion code and no summary.
+
+For the same fields in an application, call `decode_saved_chassis_power_status(reply)`.
+The `restore_policy` codes 0 through 3 mean always-off, previous, always-on and
+unknown respectively. [IPMI Table 28-3](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=416) · [ipmitool 1.8.19](https://github.com/ipmitool/ipmitool/blob/19d78782d795d0cf4ceefe655f616210c9143e62/lib/ipmi_chassis.c#L390-L417)
 
 ## Normal reference output / 正常参考输出
 

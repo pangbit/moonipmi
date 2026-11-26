@@ -1,4 +1,34 @@
 ///|
+fn chassis_restore_policy_name(policy : Int32) -> String {
+  match policy {
+    0 => "always-off"
+    1 => "previous"
+    2 => "always-on"
+    _ => "unknown"
+  }
+}
+
+///|
+async fn run_saved_chassis_power_status(path : String) -> Unit {
+  let reply = read_local_capture(path, 7L, "saved Get Chassis Status reply")
+  let status = @ipmi.decode_saved_chassis_power_status(reply)
+  let power = if status.power_on { "on" } else { "off" }
+  let events = status.last_power_events.map(event => match event {
+    AcFailed => "AC failed"
+    OverloadShutdown => "power-down due to overload"
+    FaultShutdown => "power-down due to power fault"
+    OtherReported => "other reported event"
+  })
+  let past = if events.is_empty() { "none reported" } else { events.join(", ") }
+  @stdio.stdout.write([
+    "Saved Get Chassis Status",
+    "Power when captured: \{power}",
+    "Last power event flags: \{past}",
+    "Reported policy on AC return: \{chassis_restore_policy_name(status.restore_policy)}",
+  ].join("\n") + "\n")
+}
+
+///|
 // ipmitool 1.8.19 prints these three commands from the same Get Chassis Status
 // read. The power shortcut retains the SDK's complete-layout decoder.
 fn chassis_text(status : @ipmi.ChassisStatus, power_only~ : Bool) -> String {
@@ -7,12 +37,7 @@ fn chassis_text(status : @ipmi.ChassisStatus, power_only~ : Bool) -> String {
     return "Chassis Power is \{power}\n"
   }
   let output = StringBuilder()
-  let policy = match status.restore_policy {
-    0 => "always-off"
-    1 => "previous"
-    2 => "always-on"
-    _ => "unknown"
-  }
+  let policy = chassis_restore_policy_name(status.restore_policy)
   for
     (label, value) in [
       ("System Power", power),
