@@ -57,6 +57,7 @@ let usage : String =
   #|       moonipmi sdr compare-device-info --same-device-and-lun <before-request> <before-reply> <after-request> <after-reply>
   #|       moonipmi sdr compare-device-count --same-device-and-batch <info-request> <info-reply> <file> [<file> ...]
   #|       moonipmi sdr reassemble-repository-chain --same-repository-and-batch [--raw] <file> [<file> ...]
+  #|       moonipmi sdr decode-repository-info <info-reply>
   #|       moonipmi sdr compare-repository-count --same-repository-and-batch <info-reply> <file> [<file> ...]
   #|       moonipmi sdr reassemble-repository-record <file> [raw]
   #|       moonipmi sdr compare-captures [--json] <before-file> <after-file>
@@ -242,6 +243,10 @@ async fn run_cli() -> Int32 {
     }
     ReadRepositorySdrChain(paths, raw~) => {
       run_sdr_repository_chain(paths, raw~)
+      0
+    }
+    ReadSavedRepositoryInfo(reply) => {
+      run_saved_sdr_repository_info(reply)
       0
     }
     CompareRepositorySdrCount(reply, paths) => {

@@ -38,6 +38,7 @@ enum Invocation {
   CompareDeviceSdrCount(String, String, Array[String])
   ReadRepositorySdrFragments(String, raw~ : Bool)
   ReadRepositorySdrChain(Array[String], raw~ : Bool)
+  ReadSavedRepositoryInfo(String)
   CompareRepositorySdrCount(String, Array[String])
   ReadLegacySdrChannel(String)
   CompareSdrCaptures(String, String, as_json~ : Bool)
@@ -559,6 +560,15 @@ fn invocation(args : Array[String]) -> Invocation raise {
       return CompareDeviceSdrCount(command[3], command[4], paths.to_owned())
     }
     return ReadDeviceSdrChain(paths.to_owned())
+  }
+  if command.length() >= 2 && command[0] == "sdr" && command[1] == "decode-repository-info" {
+    guard command.length() == 3 && !command[2].is_empty() else {
+      raise CliError("expected sdr decode-repository-info <info-reply>")
+    }
+    guard !remote_options && !csv else {
+      raise CliError("sdr decode-repository-info accepts no BMC or CSV options")
+    }
+    return ReadSavedRepositoryInfo(command[2])
   }
   if command.length() >= 2 && command[0] == "sdr" && command[1] == "compare-repository-count" {
     guard command.length() >= 5 && command[2] == "--same-repository-and-batch" &&

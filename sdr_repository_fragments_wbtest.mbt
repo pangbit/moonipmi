@@ -24,6 +24,27 @@ test "saved SDR repository fragments bind first and last selectors to concrete r
 }
 
 ///|
+test "saved central repository info keeps all four free space states" {
+  let header = b"\x2c\x20\x00\x51\x03\x01"
+  let times = b"\x00\xf1\x53\x65\xff\xff\xff\xff"
+  let cases : Array[(Bytes, SdrRepositoryFreeSpace)] = [
+    (b"\x00\x00", Full),
+    (b"\xfd\xff", ExactBytes(65533)),
+    (b"\xfe\xff", AtLeastBytes(65534)),
+    (b"\xff\xff", Unspecified),
+  ]
+  for (bytes, expected) in cases {
+    let info = decode_saved_sdr_repository_info(header + bytes + times + b"\x80")
+    assert_eq(info.record_count, 259)
+    assert_eq(info.reported_free_space(), expected)
+    assert_true(info.overflow_reported())
+    assert_eq((info.last_addition, info.last_erase), (1700000000U, 0xffffffffU))
+  }
+  let no_overflow = decode_saved_sdr_repository_info(header + b"\x00\x00" + times + b"\x02")
+  assert_false(no_overflow.overflow_reported())
+}
+
+///|
 test "saved central repository count requires a common batch" {
   let record = b"\x07\x00\x51\xc1\x02\x33\x44"
   let single = b"MRS1" + saved_sdr_pair(0, 0, 0, 255, b"\x00\xff\xff" + record)

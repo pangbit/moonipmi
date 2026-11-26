@@ -69,6 +69,26 @@ def check_repository_sdr_chain(cli, fixtures, rows, work):
         check([*command, *args], 1, error=f"moonipmi: {reason}\n".encode())
 
 
+def check_saved_repository_info(cli, fixtures, work):
+    def summary(path, count, space, overflow, addition, erase):
+        result = subprocess.run([cli, "sdr", "decode-repository-info", path],
+                                capture_output=True, text=True, timeout=10, check=True)
+        expected = (f"Saved Get SDR Repository Info\nReported records: {count}\nReported free space: {space}\n"
+                    f"Repository overflow flag: {overflow}\nMost recent addition: {addition}\nMost recent erase: {erase}\n")
+        if result.stdout != expected or result.stderr:
+            raise SystemExit(f"Unexpected saved central repository summary: {result!r}")
+
+    relative_zero = "0 seconds (initialization-relative)"
+    unknown_time = "invalid or unspecified (0xffffffff)"
+    summary(fixtures / "info.rsp", 3, "unspecified", "not set", relative_zero, relative_zero)
+    summary(fixtures / "full-overflow.rsp", 259, "full (0 bytes)", "set (an SDR could not be written for lack of space)",
+            "1700000000 seconds since 1970-01-01 (local time)", unknown_time)
+    report = work / "saved-repository-space.rsp"
+    for value, expected in ((0xfffd, "65533 bytes"), (0xfffe, "at least 65534 bytes")):
+        report.write_bytes(b"\x2c\x20\x00" + struct.pack("<BHHIIB", 0x51, 0, value, 0xffffffff, 0x20000000, 0))
+        summary(report, 0, expected, "not set", unknown_time, "536870912 seconds (initialization-relative)")
+
+
 def check_repository_sdr_count(cli, fixtures, work):
     command = [str(cli), "sdr", "compare-repository-count"]
     scope = "--same-repository-and-batch"
@@ -641,6 +661,7 @@ def main():
         check_bcd_name(cli, EXAMPLE.parent / "sdr" / "bcd-plus-name.sdr")
         check_compact_sharing(cli, EXAMPLE.parent / "sdr" / "shared-presence.sdr")
         check_repository_sdr_chain(cli, EXAMPLE.parent / "sdr_repository_chain", records, work)
+        check_saved_repository_info(cli, EXAMPLE.parent / "sdr_repository_chain", work)
         check_repository_sdr_count(cli, EXAMPLE.parent / "sdr_repository_chain", work)
 
         reported_next = b"\x00\x43\x21"

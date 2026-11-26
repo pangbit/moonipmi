@@ -53,6 +53,8 @@ pub fn decode_saved_device_sdr_info(Bytes, Bytes) -> DeviceSdrInfo raise Protoco
 
 pub fn decode_saved_host_interface_status(HostInterfaceKind, Bytes) -> SavedHostInterfaceStatus raise ProtocolError
 
+pub fn decode_saved_sdr_repository_info(Bytes) -> SdrRepositoryInfo raise ProtocolError
+
 pub fn decode_saved_sel_entry(Bytes, Bytes) -> SavedSelEntry raise ProtocolError
 
 pub fn decode_saved_sel_entry_chain(ArrayView[(Bytes, Bytes)], same_log_and_batch~ : Bool) -> Array[SavedSelEntry] raise ProtocolError
@@ -2126,6 +2128,17 @@ pub struct SdrRepositoryChainCount {
 }
 
 #derive(Eq, @debug.Debug)
+pub(all) enum SdrRepositoryFreeSpace {
+  Full
+  ExactBytes(Int32)
+  AtLeastBytes(Int32)
+  Unspecified
+}
+pub fn SdrRepositoryFreeSpace::equal(Self, Self) -> Bool
+pub fn SdrRepositoryFreeSpace::not_equal(Self, Self) -> Bool
+pub fn SdrRepositoryFreeSpace::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
 pub struct SdrRepositoryHeader {
   record_id : Int32
   next_record_id : Int32?
@@ -2148,6 +2161,8 @@ pub struct SdrRepositoryInfo {
 }
 pub fn SdrRepositoryInfo::equal(Self, Self) -> Bool
 pub fn SdrRepositoryInfo::not_equal(Self, Self) -> Bool
+pub fn SdrRepositoryInfo::overflow_reported(Self) -> Bool
+pub fn SdrRepositoryInfo::reported_free_space(Self) -> SdrRepositoryFreeSpace
 pub fn SdrRepositoryInfo::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)

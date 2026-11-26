@@ -319,6 +319,35 @@ The SDK returns the validated entries from
 `decode_sdr_repository_capture_chain(captures, same_repository_and_batch=true)`.
 Each entry retains its initial selector, next ID and `record.captured_bytes()`.
 
+### Inspect one saved central repository report
+
+```sh
+moonipmi sdr decode-repository-info examples/sdr_repository_chain/full-overflow.rsp
+```
+
+This synthetic reply reports 259 records, a full repository and a set overflow
+flag. The flag means an SDR could not be written for lack of space. The count
+and flags alone cannot establish the completeness of an inventory.
+
+Pass one direct LUN-0 logical reply beginning with `2c 20`, followed by the
+completion code and repository data. The SDK entry is
+`decode_saved_sdr_repository_info(bytes)`. Its `reported_free_space()` method
+distinguishes full (`0000`), an exact byte count, at least 65534 bytes
+(`fffe`) and unspecified space (`ffff`). Use `overflow_reported()` to read
+bit 7 independently.
+
+The addition and erase fields describe this repository's last addition and
+last delete or clear. Each saved field is shown even when the corresponding
+command support bit is clear. Both use the timestamp format in §37.1.
+`0xffffffff` is invalid or unspecified, zero through `0x20000000` inclusive
+are initialization-relative seconds, and later valid values are local epoch
+seconds with no supplied UTC offset. ipmitool 1.8.19 gates its time display on
+partial-add and delete support and prints a strict greater-than sign for
+`fffe`. The saved summary uses the inclusive lower bound in Table 33-3.
+[Repository Info, §33.9](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=468)
+· [Timestamp format, §37](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=518)
+· [ipmitool 1.8.19](https://github.com/ipmitool/ipmitool/blob/19d78782d795d0cf4ceefe655f616210c9143e62/lib/ipmi_sdr.c#L4367-L4411)
+
 ### Compare the central repository count with a saved chain
 
 From the SDK root, compare the packaged repository info reply with the three

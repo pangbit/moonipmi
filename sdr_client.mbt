@@ -17,6 +17,38 @@ pub extend SdrRepositoryInfo with Eq::{equal, not_equal}
 pub extend SdrRepositoryInfo with @debug.Debug::{to_repr}
 
 ///|
+/// Free space as reported by the central SDR repository (Table 33-3).
+#derive(Eq, @debug.Debug)
+pub(all) enum SdrRepositoryFreeSpace {
+  Full
+  ExactBytes(Int32)
+  AtLeastBytes(Int32)
+  Unspecified
+}
+
+///|
+pub extend SdrRepositoryFreeSpace with Eq::{equal, not_equal}
+
+///|
+pub extend SdrRepositoryFreeSpace with @debug.Debug::{to_repr}
+
+///|
+pub fn SdrRepositoryInfo::reported_free_space(self : SdrRepositoryInfo) -> SdrRepositoryFreeSpace {
+  match self.free_space {
+    0 => Full
+    0xfffe => AtLeastBytes(65534)
+    0xffff => Unspecified
+    value => ExactBytes(value)
+  }
+}
+
+///|
+/// A set bit reports that an SDR could not be written for lack of space.
+pub fn SdrRepositoryInfo::overflow_reported(self : SdrRepositoryInfo) -> Bool {
+  (self.operations & 0x80) != 0
+}
+
+///|
 fn command_data(
   response : Response,
   command : String,

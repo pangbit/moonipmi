@@ -19,6 +19,42 @@ async fn read_repository_sdr_files(paths : Array[String]) -> Array[Bytes] {
 }
 
 ///|
+fn saved_sdr_repository_timestamp(raw : UInt32) -> String {
+  if raw == 0xffffffffU {
+    "invalid or unspecified (0xffffffff)"
+  } else if raw <= 0x20000000U {
+    "\{raw} seconds (initialization-relative)"
+  } else {
+    "\{raw} seconds since 1970-01-01 (local time)"
+  }
+}
+
+///|
+async fn run_saved_sdr_repository_info(reply : String) -> Unit {
+  let stored = read_local_capture(reply, 17L, "saved SDR Repository Info reply")
+  let info = @ipmi.decode_saved_sdr_repository_info(stored)
+  let space = match info.reported_free_space() {
+    Full => "full (0 bytes)"
+    ExactBytes(value) => "\{value} bytes"
+    AtLeastBytes(value) => "at least \{value} bytes"
+    Unspecified => "unspecified"
+  }
+  let overflow = if info.overflow_reported() {
+    "set (an SDR could not be written for lack of space)"
+  } else {
+    "not set"
+  }
+  @stdio.stdout.write([
+    "Saved Get SDR Repository Info",
+    "Reported records: \{info.record_count}",
+    "Reported free space: \{space}",
+    "Repository overflow flag: \{overflow}",
+    "Most recent addition: \{saved_sdr_repository_timestamp(info.last_addition)}",
+    "Most recent erase: \{saved_sdr_repository_timestamp(info.last_erase)}",
+  ].join("\n") + "\n")
+}
+
+///|
 async fn run_sdr_repository_count(reply : String, paths : Array[String]) -> Unit {
   let info = read_local_capture(reply, 17L, "saved SDR Repository Info reply")
   let captures = read_repository_sdr_files(paths)

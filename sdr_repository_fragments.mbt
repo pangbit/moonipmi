@@ -23,6 +23,19 @@ pub struct SdrRepositoryChainCount {
 }
 
 ///|
+/// Decode one saved direct LUN-0 Get SDR Repository Info reply (§33.9).
+pub fn decode_saved_sdr_repository_info(info_reply : Bytes) -> SdrRepositoryInfo raise ProtocolError {
+  guard info_reply.length() >= 3 && info_reply.length() <= 17 &&
+    info_reply[0] == 0x2c && info_reply[1] == 0x20 else {
+    raise invalid("expected a saved direct LUN-0 Get SDR Repository Info reply")
+  }
+  Response::{
+    completion_code: info_reply[2].to_int(),
+    data: slice(info_reply, 3, info_reply.length()),
+  }.sdr_repository_info()
+}
+
+///|
 /// Compare a saved direct LUN-0 Get SDR Repository Info reply with a §33.12
 /// chain. The caller declares that all inputs refer to one repository and batch.
 pub fn compare_saved_sdr_repository_count(
@@ -30,14 +43,7 @@ pub fn compare_saved_sdr_repository_count(
   captures : ArrayView[Bytes],
   same_repository_and_batch~ : Bool,
 ) -> SdrRepositoryChainCount raise ProtocolError {
-  guard info_reply.length() >= 3 && info_reply.length() <= 17 &&
-    info_reply[0] == 0x2c && info_reply[1] == 0x20 else {
-    raise invalid("expected a saved direct LUN-0 Get SDR Repository Info reply")
-  }
-  let info = Response::{
-    completion_code: info_reply[2].to_int(),
-    data: slice(info_reply, 3, info_reply.length()),
-  }.sdr_repository_info()
+  let info = decode_saved_sdr_repository_info(info_reply)
   let records = decode_sdr_repository_capture_chain(captures, same_repository_and_batch~)
   { reported_count: info.record_count, saved_count: records.length() }
 }
