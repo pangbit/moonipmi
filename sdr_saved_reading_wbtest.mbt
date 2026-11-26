@@ -59,6 +59,29 @@ test "saved sensor reading retains flags and raw bytes without making an unavail
 }
 
 ///|
+test "saved Compact reading keeps presence bits with ASCII or packed sensor names" {
+  // Local Entity Presence sensor 0x31 from the saved inventory example.
+  let fields = b"\x20\x00\x31\x0a\x01\x63\x40\x25\x6f\x07\x00\x07\x00\x07\x00\xc0" +
+    Bytes::make(10, 0)
+  for (code, raw, name) in [
+    (b'\xc4', b"IPMI", Some("IPMI")),
+    (b'\x84', b"\x29\xdc\xa6", None),
+  ] {
+    let body = fields + Bytes::from_array([code]) + raw
+    let record = b"\x02\x00\x51\x02" + Bytes::from_array([body.length().to_byte()]) + body
+    let result = decode_saved_sensor_reading(
+      record, b"\x10\x2d\x31", b"\x14\x2d\x00\x00\xc0\x01\x00",
+    )
+    assert_eq(result.sensor.number, b'\x31')
+    assert_eq(result.sensor.name_encoding, code.to_int() >> 6)
+    assert_eq(result.sensor.raw_name, raw)
+    assert_eq(result.sensor.name, name)
+    assert_eq(result.response_data, b"\x00\xc0\x01\x00")
+    assert_eq(result.reported_state(), Some(Discrete(1)))
+  }
+}
+
+///|
 test "saved sensor reading keeps optional, unclassified and dynamic data separate" {
   let request = b"\x10\x2d\x34"
   let discrete = saved_reading_record(compact=true, event_type=0x6f)

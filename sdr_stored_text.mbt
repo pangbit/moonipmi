@@ -21,6 +21,21 @@ pub fn decode_sdr_latin1_name(id_type_length : Byte, raw : Bytes) -> String? {
 /// The only extra-byte form accepted is zero padding to the full 16-byte
 /// field on Full and Compact SDRs.
 pub fn SdrRecord::stored_packed_ascii_name(self : SdrRecord) -> String? {
+  guard self.packed_name_field() is Some((characters, raw)) else { return None }
+  let result : Array[Char] = []
+  for index in 0..<characters {
+    let bit = index * 6
+    let byte_at = bit / 8
+    let shift = bit % 8
+    let low = raw[byte_at].to_int()
+    let packed = if shift > 2 { low | (raw[byte_at + 1].to_int() << 8) } else { low }
+    result.push((((packed >> shift) & 63) + 0x20).unsafe_to_char())
+  }
+  Some(String::from_array(result))
+}
+
+///|
+fn SdrRecord::packed_name_field(self : SdrRecord) -> (Int32, Bytes)? {
   let at = match self.record_type {
     0x01 => 42
     0x02 => 26
@@ -43,14 +58,5 @@ pub fn SdrRecord::stored_packed_ascii_name(self : SdrRecord) -> String? {
       return None
     }
   }
-  let result : Array[Char] = []
-  for index in 0..<characters {
-    let bit = index * 6
-    let byte_at = at + 1 + bit / 8
-    let shift = bit % 8
-    let low = data[byte_at].to_int()
-    let packed = if shift > 2 { low | (data[byte_at + 1].to_int() << 8) } else { low }
-    result.push((((packed >> shift) & 63) + 0x20).unsafe_to_char())
-  }
-  Some(String::from_array(result))
+  Some((characters, slice(data, at + 1, at + 1 + bytes)))
 }

@@ -234,6 +234,9 @@ results from numeric zero. Check `sensor.read_support()` before attempting a rea
 The [SDR example and limits](docs/SDR.md) include real ipmitool `sdr`/`sensor`
 commands against the same synthetic repository.
 
+Use `sdr decode-reading` to replay a saved Compact sensor reading, including records
+with a packed six-bit ASCII identifier. [Saved sensor readings](docs/SDR.md).
+
 For saved SSIF reads, `host decode-ssif-sdr` decodes one complete SDR from a single-part or multipart reply and reports command failures by completion code. [Saved SSIF reads](docs/HOST_INTERFACE.md).
 
 A completion-code failure is returned as `Response.completion_code`; typed

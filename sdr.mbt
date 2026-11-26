@@ -182,7 +182,16 @@ pub fn SdrRecord::sensor(self : SdrRecord) -> SdrSensor? raise ProtocolError {
     }
   }
   let raw_name = slice(d, name_offset + 1, name_end)
-  let name_encoding = name_code >> 6
+  Some(self.sensor_with_name(name_code >> 6, raw_name))
+}
+
+///|
+fn SdrRecord::sensor_with_name(
+  self : SdrRecord,
+  name_encoding : Int32,
+  raw_name : Bytes,
+) -> SdrSensor {
+  let d = self.data
   // Printable ASCII is a safe subset of the 8-bit ASCII/Latin-1 encoding.
   let name = if name_encoding == 3 &&
     raw_name.to_array().all(b => b >= 0x20 && b <= 0x7e) {
@@ -205,7 +214,7 @@ pub fn SdrRecord::sensor(self : SdrRecord) -> SdrSensor? raise ProtocolError {
   } else {
     None
   }
-  Some({
+  {
     record_type: self.record_type,
     owner_id: d[0].to_int(),
     owner_lun: d[1].to_int() & 3,
@@ -229,7 +238,7 @@ pub fn SdrRecord::sensor(self : SdrRecord) -> SdrSensor? raise ProtocolError {
       0
     },
     conversion,
-  })
+  }
 }
 
 ///|

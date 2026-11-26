@@ -44,7 +44,13 @@ pub fn decode_saved_sensor_reading(
   reply : Bytes,
 ) -> SavedSensorReading raise ProtocolError {
   let record = decode_sdr_record(sdr)
-  guard record.sensor() is Some(sensor) else {
+  let metadata = if record.record_type == 2 &&
+    record.packed_name_field() is Some((_, raw_name)) {
+    Some(record.sensor_with_name(2, raw_name))
+  } else {
+    record.sensor()
+  }
+  guard metadata is Some(sensor) else {
     raise invalid("saved Get Sensor Reading requires a Full or Compact Sensor SDR")
   }
   if sensor.read_support() is Some(reason) {
