@@ -91,6 +91,9 @@ Use only on explicitly authorised systems and isolated management networks.
   device's count or one complete record. For saved files from one device and batch,
   use [`sdr reassemble-device-chain --same-device-and-batch` or the SDK](docs/SDR.md#saved-device-sdr-chain)
   to check the record links offline.
+  For two saved reports from the same device and LUN, use
+  `before.compare(after, same_device_and_lun=true)` to compare their reported
+  change indicators and counts. Both reports must use the same count selector.
   Selected `sol status` and `sol config` reads report declarations
   without starting a serial session. See the [read-only checks](docs/READ_ONLY_VERIFICATION.md).
 

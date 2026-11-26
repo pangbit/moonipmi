@@ -541,15 +541,37 @@ pub fn DeviceSdrCount::not_equal(Self, Self) -> Bool
 pub fn DeviceSdrCount::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
+pub(all) enum DeviceSdrIndicatorComparison {
+  Same(UInt32)
+  Different(before~ : UInt32, after~ : UInt32)
+  Missing(before~ : UInt32?, after~ : UInt32?)
+}
+pub fn DeviceSdrIndicatorComparison::equal(Self, Self) -> Bool
+pub fn DeviceSdrIndicatorComparison::not_equal(Self, Self) -> Bool
+pub fn DeviceSdrIndicatorComparison::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
 pub struct DeviceSdrInfo {
   scope : DeviceSdrCount
   count : Byte
   lun_mask : Byte
   change_indicator : UInt32?
 }
+pub fn DeviceSdrInfo::compare(Self, Self, same_device_and_lun~ : Bool) -> DeviceSdrInfoComparison raise ProtocolError
 pub fn DeviceSdrInfo::equal(Self, Self) -> Bool
 pub fn DeviceSdrInfo::not_equal(Self, Self) -> Bool
 pub fn DeviceSdrInfo::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct DeviceSdrInfoComparison {
+  scope : DeviceSdrCount
+  before_count : Byte
+  after_count : Byte
+  indicator : DeviceSdrIndicatorComparison
+}
+pub fn DeviceSdrInfoComparison::equal(Self, Self) -> Bool
+pub fn DeviceSdrInfoComparison::not_equal(Self, Self) -> Bool
+pub fn DeviceSdrInfoComparison::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct DeviceSdrRecord {

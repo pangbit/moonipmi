@@ -63,6 +63,8 @@
   见 [SDR 支持](docs/SDR.md)。
 - `sdr device-info` 与 `sdr device-record` 仅读取当前设备计数或指定的一条完整记录，
   调用者声明同一设备、同一批次后，可用 [`sdr reassemble-device-chain --same-device-and-batch` 或 SDK](docs/SDR.md#saved-device-sdr-chain) 离线核对记录链。`sol status` 与 `sol config` 只读选定声明，不启动串口会话。
+  两份保存的 `DeviceSdrInfo` 来自同一设备和 LUN 且计数口径相同时，可用
+  `before.compare(after, same_device_and_lun=true)` 比较变更指示值，并分别查看两次计数。
   见[只读复现索引](docs/READ_ONLY_VERIFICATION.md)。
 
 仅 Chassis Power Control（`00/02`）与 Identify（`00/04`）作为有状态命令实现，不包含其他硬件控制写操作、
