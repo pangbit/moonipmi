@@ -13,6 +13,26 @@ fn saved_fru_read_pair(
 }
 
 ///|
+test "saved FRU length compares byte counts in either access mode" {
+  for mode in [b"\x00", b"\x01"] {
+    let info = decode_saved_fru_area_info(b"\x2c\x10\x00\x08\x00" + mode)
+    assert_eq(info.compare_image_length(7L, same_record_and_capture=true), Shorter)
+    assert_eq(info.compare_image_length(8L, same_record_and_capture=true), Equal)
+    assert_eq(info.compare_image_length(9L, same_record_and_capture=true), Longer)
+  }
+}
+
+///|
+test "saved FRU length requires a common record and capture declaration" {
+  let info = decode_saved_fru_area_info(b"\x2c\x10\x00\x08\x00\x01")
+  try info.compare_image_length(8L, same_record_and_capture=false) catch {
+    ProtocolError(reason) => assert_eq(reason, "declare that the FRU report and image belong to the same record and capture")
+  } noraise {
+    _ => fail("unexpected image length comparison")
+  }
+}
+
+///|
 test "saved FRU Area Info keeps byte size independent of access mode" {
   let bytes = decode_saved_fru_area_info(b"\x2c\x10\x00\x34\x12\x00")
   let words = decode_saved_fru_area_info(b"\x2c\x10\x00\x34\x12\x01")

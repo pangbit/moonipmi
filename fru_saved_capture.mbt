@@ -23,6 +23,42 @@ pub fn decode_saved_fru_area_info(reply : Bytes) -> FruInfo raise ProtocolError 
 }
 
 ///|
+/// The saved image length relative to the reported inventory area size.
+#derive(Eq, @debug.Debug)
+pub(all) enum FruImageLengthComparison {
+  Equal
+  Shorter
+  Longer
+}
+
+///|
+pub extend FruImageLengthComparison with Eq::{equal, not_equal}
+
+///|
+pub extend FruImageLengthComparison with @debug.Debug::{to_repr}
+
+///|
+/// Compare byte counts for an inventory record and capture identified by the caller.
+pub fn FruInfo::compare_image_length(
+  self : FruInfo,
+  image_bytes : Int64,
+  same_record_and_capture~ : Bool,
+) -> FruImageLengthComparison raise ProtocolError {
+  guard same_record_and_capture else {
+    raise invalid("declare that the FRU report and image belong to the same record and capture")
+  }
+  guard image_bytes >= 0L else { raise invalid("saved FRU image length must be nonnegative") }
+  let declared = self.size_bytes.to_int64()
+  if image_bytes < declared {
+    Shorter
+  } else if image_bytes > declared {
+    Longer
+  } else {
+    Equal
+  }
+}
+
+///|
 /// Reassemble one local MFI1 capture of Get FRU Inventory Area Info then
 /// Read FRU Data (§§34.1–2). Only saved request data and completion/data
 /// replies belong in each pair; no transport wrappers, retries or writes.

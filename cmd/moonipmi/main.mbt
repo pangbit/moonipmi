@@ -83,6 +83,7 @@ let usage : String =
   #|       moonipmi [options] fru power <id> | fru rails <id>
   #|       moonipmi fru decode <file> [inventory|power|input|power-signals|rails|rail-voltage|system-guid|management-names|compatibility|internal-use raw]
   #|       moonipmi fru decode-info <info-reply>
+  #|       moonipmi fru compare-image-length --same-record-and-capture <info-reply> <image-file>
   #|       moonipmi fru reassemble <file> [raw]
   #|       moonipmi fru compare-identity [--json] <before-file> <after-file>
   #|       moonipmi fru inspect-slot [--json] <sdr-file> <sensor-request> <sensor-reply> <fru-request> <fru-reply> [<fru-image>]
@@ -293,6 +294,10 @@ async fn run_cli() -> Int32 {
     }
     ReadFruImage(path, view) => {
       run_fru_decode(path, view)
+      0
+    }
+    CompareFruImageLength(reply, image) => {
+      run_fru_image_length_comparison(reply, image)
       0
     }
     ReadSavedFruAreaInfo(reply) => {

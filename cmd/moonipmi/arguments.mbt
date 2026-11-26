@@ -49,6 +49,7 @@ enum Invocation {
   CompareSdrCaptures(String, String, as_json~ : Bool)
   ReadFruImage(String, FruImageView)
   ReadSavedFruAreaInfo(String)
+  CompareFruImageLength(String, String)
   ReadSavedFruCapture(String, raw~ : Bool)
   CompareFruIdentity(String, String, as_json~ : Bool)
   InspectSavedFruSlot(String, String, String, String, String, String?, as_json~ : Bool)
@@ -755,6 +756,16 @@ fn invocation(args : Array[String]) -> Invocation raise {
       Some(_) => raise CliError(usage)
     }
     return ReadFruImage(command[2], view)
+  }
+  if command.length() >= 2 && command[0] == "fru" && command[1] == "compare-image-length" {
+    guard command.length() == 5 && command[2] == "--same-record-and-capture" &&
+      command[3:].all(path => !path.is_empty()) else {
+      raise CliError("expected fru compare-image-length --same-record-and-capture <info-reply> <image-file>")
+    }
+    guard !remote_options && !csv else {
+      raise CliError("fru compare-image-length accepts no BMC or CSV options")
+    }
+    return CompareFruImageLength(command[3], command[4])
   }
   if command.length() >= 2 && command[0] == "fru" && command[1] == "decode-info" {
     guard command.length() == 3 && !command[2].is_empty() else {

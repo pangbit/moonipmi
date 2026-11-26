@@ -279,6 +279,28 @@ completion reports the error and leaves stdout empty.
 In the SDK, `decode_saved_fru_area_info(reply)` returns `FruInfo`.
 [IPMI §34.1, Table 34-2](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=476) · [ipmitool 1.8.19](https://github.com/ipmitool/ipmitool/blob/19d78782d795d0cf4ceefe655f616210c9143e62/lib/ipmi_fru.c#L3272-L3276)
 
+#### Compare a saved FRU image length
+
+Use this command when you can identify the Area Info reply and raw image as
+belonging to the same inventory record and acquisition. The packaged synthetic
+pair reports eight bytes with word access and contains an eight-byte image.
+
+```sh
+moonipmi fru compare-image-length --same-record-and-capture \
+  examples/fru_area_info/eight.rsp examples/fru_area_info/eight.fru
+```
+
+The command prints both byte counts and reports whether the image is
+`equal`, `shorter` or `longer` than the reported size. All three outcomes
+exit successfully. It measures the regular file's length without decoding its
+contents. A missing file or declaration produces an error. An empty file has a
+measured length of zero. Equal lengths alone cannot establish image integrity,
+completeness or asset identity.
+
+In the SDK, decode the saved reply with `decode_saved_fru_area_info`, then
+call `info.compare_image_length(image.length().to_int64(), same_record_and_capture=true)`
+for an image held in memory.
+
 ### Optional FRU busy restart / 可选 FRU 暂忙重读
 
 `fru retry-busy <id>` opts into one restart after the Read FRU Data command

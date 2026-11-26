@@ -25,6 +25,32 @@ def localized_product(language, manufacturer, serial, asset):
     return b"\x01\x00\x00\x00\x01\x00\x00\xfe" + area
 
 
+def check_fru_image_length(cli, fixtures, work):
+    base = [cli, "fru", "compare-image-length"]
+    declared = "--same-record-and-capture"
+    report, image = fixtures / "eight.rsp", fixtures / "eight.fru"
+    raw = image.read_bytes()
+    for name, data, relation in (("shorter", raw[:-1], "shorter"), ("packaged", raw, "equal"),
+                                 ("longer", raw + b"\0", "longer"), ("empty", b"", "shorter")):
+        path = image if name == "packaged" else work / f"{name}.fru"
+        if path != image:
+            path.write_bytes(data)
+        result = subprocess.run([*base, declared, report, path],
+                                capture_output=True, text=True, timeout=10)
+        expected = ("Saved FRU lengths (same record and capture declared by caller)\n"
+                    "Reported area size (bytes): 8\n"
+                    f"Saved image length (bytes): {len(data)}\n"
+                    f"Image length relative to reported size: {relation}\n")
+        if (result.returncode, result.stdout, result.stderr) != (0, expected, ""):
+            raise SystemExit(f"Unexpected saved FRU image length: {result!r}")
+    usage = "expected fru compare-image-length --same-record-and-capture <info-reply> <image-file>"
+    for args, error in (([report, image], usage),
+                        ([declared, report, work / "not-supplied.fru"], "could not measure saved FRU image length")):
+        result = subprocess.run([*base, *args], capture_output=True, text=True, timeout=10)
+        if (result.returncode, result.stdout, result.stderr) != (1, "", f"moonipmi: {error}\n"):
+            raise SystemExit(f"Unexpected comparison without both declared inputs: {result!r}")
+
+
 def check_saved_fru_area_info(cli, fixtures, work):
     zero = work / "zero-size.rsp"
     zero.write_bytes(bytes.fromhex("2c 10 00 00 00 01"))
@@ -101,6 +127,7 @@ def main():
 
         old_path = make("original inventory.bin", original)
         check_saved_fru_area_info(cli, EXAMPLE.parent / "fru_area_info", tmp)
+        check_fru_image_length(cli, EXAMPLE.parent / "fru_area_info", tmp)
         check_internal_use(cli, EXAMPLE.parent / "fru_internal_use/with-multirecord.fru", old_path, tmp)
         new_path = make("replacement inventory.bin", replacement)
         for path, state in ((old_path, "original"), (new_path, "replacement")):
