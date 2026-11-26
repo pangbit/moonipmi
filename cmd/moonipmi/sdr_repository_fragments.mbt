@@ -10,6 +10,31 @@ async fn run_sdr_repository_fragment_decode(path : String, raw~ : Bool) -> Unit 
 }
 
 ///|
+async fn run_sdr_repository_chain(paths : Array[String], raw~ : Bool) -> Unit {
+  let captures = []
+  for path in paths {
+    captures.push(read_local_capture(path, 3124L, "saved SDR repository capture"))
+  }
+  let records = @ipmi.decode_sdr_repository_capture_chain(
+    captures[:],
+    same_repository_and_batch=true,
+  )
+  if raw {
+    for entry in records {
+      @stdio.stdout.write(entry.record.captured_bytes())
+    }
+    return
+  }
+  @stdio.stdout.write("Saved SDR repository chain (same repository and batch declared by caller)\nSelector  Record ID  Next ID\n")
+  for entry in records {
+    let selector = sensor_hex(entry.initial_selector, 4)
+    let id = sensor_hex(entry.record.record_id, 4)
+    let next = sensor_hex(entry.next_record_id.unwrap_or(0xffff), 4)
+    @stdio.stdout.write("0x\{selector}    0x\{id}     0x\{next}\n")
+  }
+}
+
+///|
 async fn run_saved_ssif_sdr_record(request : String, reply : String) -> Unit {
   let result = @ipmi.decode_saved_ssif_sdr_record(
     read_local_capture(request, 10L, "saved SSIF Get SDR request block"),

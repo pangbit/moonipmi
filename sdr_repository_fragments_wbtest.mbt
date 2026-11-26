@@ -24,6 +24,36 @@ test "saved SDR repository fragments bind first and last selectors to concrete r
 }
 
 ///|
+test "saved central repository chain requires a declared batch and a reported end" {
+  let first_row = b"\x31\x00\x51\xc1\x02\x11\x22"
+  let last_row = b"\x07\x00\x51\xc1\x02\x33\x44"
+  let next = b"\x00\x07\x00"
+  let end = b"\x00\xff\xff"
+  let first = b"MRS1" +
+    saved_sdr_pair(0x1234, 0, 0, 5, next + slice(first_row, 0, 5)) +
+    saved_sdr_pair(0x1234, 0x31, 5, 2, next + slice(first_row, 5, 7))
+  let last = b"MRS1" + saved_sdr_pair(0, 7, 0, 255, end + last_row)
+  let chain = decode_sdr_repository_capture_chain([first, last], same_repository_and_batch=true)
+  assert_eq(chain.map(entry => entry.initial_selector), [0, 7])
+  assert_eq(chain.map(entry => entry.record.captured_bytes()), [first_row, last_row])
+  assert_eq(chain.map(entry => entry.next_record_id), [Some(7), None])
+  let single = b"MRS1" + saved_sdr_pair(0, 0, 0, 255, end + last_row)
+  let one = decode_sdr_repository_capture_chain([single], same_repository_and_batch=true)
+  assert_eq(one.map(entry => entry.record.captured_bytes()), [last_row])
+  for (files, declared, reason) in [
+    ([first], true, "missing saved SDR repository record for next ID 7"),
+    ([first, last], false, "declare that the SDR captures come from the same repository and batch"),
+    ([single, last], true, "extra SDR repository capture after the end marker"),
+  ] {
+    try decode_sdr_repository_capture_chain(files[:], same_repository_and_batch=declared) catch {
+      ProtocolError(message) => assert_eq(message, reason)
+    } noraise {
+      _ => fail("unexpected complete SDR repository chain")
+    }
+  }
+}
+
+///|
 test "saved SDR repository fragments reject mixing selectors, leases and partial records" {
   let head = b"\x34\x12\x51\xc1\x04"
   let tail = b"\x00\x55\xaa\xff"

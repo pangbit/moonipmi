@@ -69,6 +69,8 @@ pub fn decode_sdr_legacy_channel_info(Bytes) -> LegacySdrChannelInfo raise Proto
 
 pub fn decode_sdr_record(Bytes) -> SdrRecord raise ProtocolError
 
+pub fn decode_sdr_repository_capture_chain(ArrayView[Bytes], same_repository_and_batch~ : Bool) -> Array[SavedSdrRepositoryRecord] raise ProtocolError
+
 pub fn decode_sdr_repository_fragment_capture(Bytes) -> SavedSdrRepositoryRecord raise ProtocolError
 
 pub fn decode_sel_capture(Bytes, max_records? : Int32) -> Array[SelRecord] raise ProtocolError

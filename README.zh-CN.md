@@ -63,6 +63,7 @@
   见 [SDR 支持](docs/SDR.md)。
 - `sdr device-info` 与 `sdr device-record` 仅读取当前设备计数或指定的一条完整记录，
   调用者声明同一设备、同一批次后，可用 [`sdr reassemble-device-chain --same-device-and-batch` 或 SDK](docs/SDR.md#saved-device-sdr-chain) 离线核对记录链。`sol status` 与 `sol config` 只读选定声明，不启动串口会话。
+  对中心仓库已保存的读取，可[核对 MRS1 链并导出原始记录字节](docs/SDR.md#saved-central-sdr-chain)。
   两份保存的 `DeviceSdrInfo` 来自同一设备和 LUN 且计数口径相同时，可用
   `before.compare(after, same_device_and_lun=true)` 比较变更指示值，并分别查看两次计数。
   也可将两份保存的请求与回复交给 [`sdr compare-device-info`](docs/SDR.md#compare-saved-device-sdr-info)。

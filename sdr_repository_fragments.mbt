@@ -16,6 +16,44 @@ pub extend SavedSdrRepositoryRecord with Eq::{equal, not_equal}
 pub extend SavedSdrRepositoryRecord with @debug.Debug::{to_repr}
 
 ///|
+/// Check an ordered, nonempty chain of saved central repository Get SDR reads (§33.12).
+/// The caller supplies the repository and batch association. Results retain each
+/// selector, record and next ID; matching links do not establish an atomic snapshot.
+pub fn decode_sdr_repository_capture_chain(
+  captures : ArrayView[Bytes],
+  same_repository_and_batch~ : Bool,
+) -> Array[SavedSdrRepositoryRecord] raise ProtocolError {
+  guard same_repository_and_batch else {
+    raise invalid("declare that the SDR captures come from the same repository and batch")
+  }
+  guard captures.length() >= 1 && captures.length() <= 4096 else {
+    raise invalid("expected 1..4096 saved SDR repository records")
+  }
+  let records = []
+  let seen : Map[Int32, Bool] = Map([])
+  let mut expected : Int32? = Some(0)
+  for capture in captures {
+    guard expected is Some(selector) else {
+      raise invalid("extra SDR repository capture after the end marker")
+    }
+    let entry = decode_sdr_repository_fragment_capture(capture)
+    guard entry.initial_selector == selector else {
+      raise invalid("expected saved Get SDR selector \{selector}, got \{entry.initial_selector}")
+    }
+    seen[entry.record.record_id] = true
+    if entry.next_record_id is Some(next) && (next == 0 || seen.contains(next)) {
+      raise invalid("saved SDR repository next ID does not identify a new record")
+    }
+    records.push(entry)
+    expected = entry.next_record_id
+  }
+  if expected is Some(next) {
+    raise invalid("missing saved SDR repository record for next ID \{next}")
+  }
+  records
+}
+
+///|
 /// Validate a bounded local MRS1 series of saved Get SDR (0A/23)
 /// requests and replies, per §33.12. The first reply must contain at
 /// least the complete header. Later fragments must select that

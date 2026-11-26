@@ -260,6 +260,37 @@ through the normal local command, without a device or sensor read.
 取消预留、记录残缺或有额外段直接失败，不重试、不做新预留或访问控制器。
 末尾添加 `raw` 时，仅输出完整 `51h` 记录字节，可供 `sdr readraw` 读取。
 
+<a id="saved-central-sdr-chain"></a>
+
+### Check a saved central SDR repository chain
+
+From the SDK root, run the native CLI on the three synthetic MRS1 files in
+acquisition order. These files use the two locator records and the presence
+sensor from the packaged power-supply example.
+
+```sh
+d=examples/sdr_repository_chain
+moonipmi sdr reassemble-repository-chain --same-repository-and-batch \
+  "$d/first.mrs1" "$d/second.mrs1" "$d/last.mrs1"
+```
+
+The listing shows request selectors 0, 3, 2 and actual record IDs 1, 3, 2.
+The last reply reports next ID `0xffff`. To produce an `sdr readraw` input,
+add `--raw` immediately after the declaration and redirect stdout to a new file.
+It contains the original record headers and bodies in that order.
+
+Supply 1–4096 receipts. Under [IPMI §33.12](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=471),
+the first request uses selector zero and each subsequent request selects the
+preceding reply’s next ID. A standalone request for the last record may be valid
+as a single receipt. Only a chain starting at the first selector and reaching a
+reported end marker passes this check. An input error leaves stdout empty in
+both modes. The caller declares a common repository and batch. Matching links
+cannot verify file origin or establish an atomic snapshot.
+
+The SDK returns the validated entries from
+`decode_sdr_repository_capture_chain(captures, same_repository_and_batch=true)`.
+Each entry retains its initial selector, next ID and `record.captured_bytes()`.
+
 `sdr decode-legacy-channel <file>` inspects one explicitly selected 16-byte
 IPMI 1.0 BMC Message Channel Info record (version `0x01`, type `0x14`,
 Table 43-10). This deprecated layout is not accepted by the normal `0x51`

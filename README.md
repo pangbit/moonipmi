@@ -91,6 +91,7 @@ Use only on explicitly authorised systems and isolated management networks.
   device's count or one complete record. For saved files from one device and batch,
   use [`sdr reassemble-device-chain --same-device-and-batch` or the SDK](docs/SDR.md#saved-device-sdr-chain)
   to check the record links offline.
+  For saved central repository reads, [check an MRS1 chain and export its record bytes](docs/SDR.md#saved-central-sdr-chain).
   For two saved reports from the same device and LUN, use
   `before.compare(after, same_device_and_lun=true)` to compare their reported
   change indicators and counts, or use [`sdr compare-device-info` with two saved exchanges](docs/SDR.md#compare-saved-device-sdr-info).

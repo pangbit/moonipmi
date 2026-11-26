@@ -11,6 +11,47 @@ import tempfile
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples/power_supply_replacement"
 
 
+def check_repository_sdr_chain(cli, fixtures, rows, work):
+    command = [str(cli), "sdr", "reassemble-repository-chain"]
+    scope = "--same-repository-and-batch"
+    files = [fixtures / name for name in ("first.mrs1", "second.mrs1", "last.mrs1")]
+    ordered = [rows[0], rows[2], rows[1]]
+    raw = b"".join(ordered)
+    listing = (b"Saved SDR repository chain (same repository and batch declared by caller)\n"
+               b"Selector  Record ID  Next ID\n"
+               b"0x0000    0x0001     0x0003\n0x0003    0x0003     0x0002\n"
+               b"0x0002    0x0002     0xffff\n")
+
+    def check(argv, code, output=b"", error=b""):
+        result = subprocess.run(argv, capture_output=True, timeout=10)
+        if (result.returncode, result.stdout, result.stderr) != (code, output, error):
+            raise SystemExit(str(result))
+        return result.stdout
+
+    check([*command, scope, *files], 0, listing)
+    dump = work / "central-chain.sdr"
+    dump.write_bytes(check([*command, scope, "--raw", *files], 0, raw))
+    csv = "".join(f"0x{int.from_bytes(row[:2], 'little'):04x},0x{row[3]:02x},{row[5:].hex()}\n"
+                  for row in ordered).encode()
+    check([str(cli), "-c", "sdr", "readraw", dump], 0, csv)
+
+    # A legitimate request for the last record is a useful standalone receipt.
+    last_only = work / "last-selector.mrs1"
+    reply = b"\x00\xff\xff" + ordered[-1]
+    last_only.write_bytes(b"MRS1" + struct.pack("<HHBBH", 0, 0xffff, 0, 255, len(reply)) + reply)
+    check([str(cli), "sdr", "reassemble-repository-record", last_only, "raw"], 0, ordered[-1])
+    usage = "expected sdr reassemble-repository-chain --same-repository-and-batch [--raw] <file> [<file> ...]"
+    for args, reason in (
+        ([scope, *files[:-1]], "missing saved SDR repository record for next ID 2"),
+        ([scope, "--raw", *files[:-1]], "missing saved SDR repository record for next ID 2"),
+        ([scope, last_only], "expected saved Get SDR selector 0, got 65535"),
+        ([scope, *files[:-1], last_only], "expected saved Get SDR selector 2, got 65535"),
+        (files, usage),
+        (["--different-batch", *files], usage),
+    ):
+        check([*command, *args], 1, error=f"moonipmi: {reason}\n".encode())
+
+
 def check_device_sdr_chain(cli, first, last):
     chain = [str(cli), "sdr", "reassemble-device-chain"]
     scope = "--same-device-and-batch"
@@ -546,6 +587,7 @@ def main():
         check_device_sdr_chain(cli, first, last)
         check_device_sdr_count(cli, EXAMPLE.parent / "device_sdr_count", work)
         check_device_sdr_info_comparison(cli, EXAMPLE.parent / "device_sdr_count", work)
+        check_repository_sdr_chain(cli, EXAMPLE.parent / "sdr_repository_chain", records, work)
 
         reported_next = b"\x00\x43\x21"
         repo_head = pair(0, 0, 0, 5, reported_next + device_record[:5])
