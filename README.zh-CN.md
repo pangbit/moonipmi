@@ -133,7 +133,9 @@ Full/Compact 传感器提供参考 CSV 格式及可读阈值设置值。`sdr lis
 按名称输出参考文本或 CSV 模拟读数。`sensor get <name>` 读取一个支持的本地非共享 Full 模拟阈值或
 Compact 离散传感器，适用时区分阈值来源。不支持阈值写入。
 `fru print` 汇总设备声明支持的内建 FRU 和 SDR 中的本地逻辑 FRU，
-可查看产品序列号和资产标签。定位名称支持可打印的 ASCII 和 Latin-1。`fru print/list <id>` 显示 BCD Plus、可打印和压缩 6 位 ASCII 清单字段，并以十六进制显示二进制字段；`sel info` 与 `sel list`
+可查看产品序列号和资产标签。定位名称支持可打印的 ASCII 和 Latin-1。`fru print/list <id>` 显示 BCD Plus、可打印和压缩 6 位 ASCII 清单字段，并以十六进制显示二进制字段。
+查看保存清单时，`fru decode` 和 `fru reassemble` 会在二进制产品序列号和资产标签的字段名后标出 `(raw hex)`。
+`sel info` 与 `sel list`
 提供分配信息及受限阈值/离散/OEM 输出。用 `sel readraw <file>` 查看保存的日志时，第 4 版事件会在已定义的标准传感器类型码旁显示名称，例如 `0x25` 对应 `Entity Presence`。冗余降级事件区分此前为完全冗余（偏移 `0x06`）或无冗余（`0x07`）。`sel time get` 读取 BMC 的 SEL 时钟。
 跨设备发现、完整编码/事件表和所有 FRU/SEL 写入仍不支持。
 `user summary`、`user list` 与 `channel getaccess` 为可打印 ASCII 名字提供参考用户/权限输出、

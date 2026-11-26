@@ -12,7 +12,7 @@ async fn run_fru_read_capture(path : String, raw~ : Bool) -> Unit {
     "  Local ID : 0x\{saved.local_device_id.to_hex()}\n" +
     "  Size     : \{saved.info.size_bytes} bytes\n" +
     "  Access   : \{access}\n"
-  let fields = fru_print_text(saved.inventory)
+  let fields = fru_print_text(saved.inventory, saved_image=true)
   let body = if fields.is_empty() {
     b"FRU image: no formatted chassis, board or product fields\n"
   } else {

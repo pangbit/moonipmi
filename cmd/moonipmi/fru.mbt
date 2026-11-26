@@ -78,7 +78,10 @@ fn fru_area_fields(
 }
 
 ///|
-fn fru_print_text(inventory : @ipmi.FruInventory) -> Bytes raise {
+fn fru_print_text(
+  inventory : @ipmi.FruInventory,
+  saved_image~ : Bool = false,
+) -> Bytes raise {
   let output : Array[Byte] = []
   if inventory.chassis is Some(area) {
     let kind = area.chassis_type.unwrap()
@@ -109,12 +112,19 @@ fn fru_print_text(inventory : @ipmi.FruInventory) -> Bytes raise {
     )
   }
   if inventory.product is Some(area) {
+    let identity_label = fn(label : String, index : Int32) {
+      if saved_image && area.fields[index].encoding == 0 {
+        "\{label} (raw hex)"
+      } else {
+        label
+      }
+    }
     fru_area_fields(
       output,
       area,
       [
         "Product Manufacturer", "Product Name", "Product Part Number", "Product Version",
-        "Product Serial", "Product Asset Tag",
+        identity_label("Product Serial", 4), identity_label("Product Asset Tag", 5),
       ],
       "Product Extra",
       7,
@@ -348,7 +358,7 @@ async fn run_fru_decode(path : String, view : FruImageView) -> Unit {
   let inventory = @ipmi.decode_fru_inventory(raw)
   let output = match view {
     InventoryFields => {
-      let fields = fru_print_text(inventory)
+      let fields = fru_print_text(inventory, saved_image=true)
       if fields.is_empty() {
         b"FRU image: no formatted chassis, board or product fields\n"
       } else {

@@ -208,6 +208,29 @@ async test "FRU inventory keeps both local assets when a language-dependent fiel
 }
 
 ///|
+test "saved FRU inventory distinguishes raw identity bytes from readable hex digits" {
+  let header = b"\x01\x00\x00\x00\x01\x00\x00\xfe"
+  let binary_tag = @ipmi.decode_fru_inventory(
+    header + b"\x01\x03\x00\xc0\xc0\xc0\xc0\xc6SN-020\x02\x01\x02\xc0\xc1\x00\x00\x00\x00\x50",
+  )
+  let binary_serial = @ipmi.decode_fru_inventory(
+    header + b"\x01\x03\x00\xc0\xc0\xc0\xc0\x02\x01\x02\xc40102\xc0\xc1\x00\x00\x00\x00\x00\x00\xef",
+  )
+  assert_eq(
+    @utf8.decode(fru_print_text(binary_tag, saved_image=true)),
+    " Product Serial        : SN-020\n Product Asset Tag (raw hex): 0102\n",
+  )
+  assert_eq(
+    @utf8.decode(fru_print_text(binary_serial, saved_image=true)),
+    " Product Serial (raw hex): 0102\n Product Asset Tag     : 0102\n",
+  )
+  assert_eq(
+    @utf8.decode(fru_print_text(binary_tag)),
+    " Product Serial        : SN-020\n Product Asset Tag     : 0102\n",
+  )
+}
+
+///|
 test "FRU inventory renders supported localized text and rejects a malformed field" {
   let localized = @ipmi.decode_fru_inventory(
     b"\x01\x00\x00\x00\x01\x00\x00\xfe\x01\x02\x01\xc4A\x00B\x00\xc0\xc0\xc0\xc0\xc0\xc0\xc1\x74",
