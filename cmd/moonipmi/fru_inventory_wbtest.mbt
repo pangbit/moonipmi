@@ -137,6 +137,33 @@ fn asset_test_supplies() -> (@ipmi.FruInventory, @ipmi.FruInventory) raise {
 }
 
 ///|
+async test "FRU print labels binary identity for built-in and located assets" {
+  let header = b"\x01\x00\x00\x00\x01\x00\x00\xfe"
+  let builtin = @ipmi.decode_fru_inventory(
+    header + b"\x01\x03\x00\xc0\xc0\xc0\xc0\x02\x01\x02\xc40102\xc0\xc1\x00\x00\x00\x00\x00\x00\xef",
+  )
+  let located = @ipmi.decode_fru_inventory(
+    header + b"\x01\x03\x00\xc0\xc0\xc0\xc0\xc40102\x02\x01\x02\xc0\xc1\x00\x00\x00\x00\x00\x00\xef",
+  )
+  let slot = asset_test_locator(10, b"PSU Slot A")
+  let (output, status) = fru_asset_inventory(builtin=true, () => [slot], id => {
+    match id {
+      0 => Ok(builtin)
+      10 => Ok(located)
+      _ => fail("unexpected FRU ID")
+    }
+  })
+  assert_eq(status, 0)
+  assert_eq(
+    @utf8.decode(output),
+    "FRU Device Description : Builtin FRU Device (ID 0)\n" +
+    " Product Serial (raw hex): 0102\n Product Asset Tag     : 0102\n\n" +
+    "FRU Device Description : PSU Slot A (ID 10)\n" +
+    " Product Serial        : 0102\n Product Asset Tag (raw hex): 0102\n\n",
+  )
+}
+
+///|
 async test "FRU print keeps both assets with a Latin-1 locator heading" {
   let (first, second) = asset_test_supplies()
   let records = [
@@ -217,11 +244,11 @@ test "saved FRU inventory distinguishes raw identity bytes from readable hex dig
     header + b"\x01\x03\x00\xc0\xc0\xc0\xc0\x02\x01\x02\xc40102\xc0\xc1\x00\x00\x00\x00\x00\x00\xef",
   )
   assert_eq(
-    @utf8.decode(fru_print_text(binary_tag, saved_image=true)),
+    @utf8.decode(fru_print_text(binary_tag, label_binary_identity=true)),
     " Product Serial        : SN-020\n Product Asset Tag (raw hex): 0102\n",
   )
   assert_eq(
-    @utf8.decode(fru_print_text(binary_serial, saved_image=true)),
+    @utf8.decode(fru_print_text(binary_serial, label_binary_identity=true)),
     " Product Serial (raw hex): 0102\n Product Asset Tag     : 0102\n",
   )
   assert_eq(

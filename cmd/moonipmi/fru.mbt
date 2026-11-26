@@ -80,7 +80,7 @@ fn fru_area_fields(
 ///|
 fn fru_print_text(
   inventory : @ipmi.FruInventory,
-  saved_image~ : Bool = false,
+  label_binary_identity~ : Bool = false,
 ) -> Bytes raise {
   let output : Array[Byte] = []
   if inventory.chassis is Some(area) {
@@ -113,7 +113,7 @@ fn fru_print_text(
   }
   if inventory.product is Some(area) {
     let identity_label = fn(label : String, index : Int32) {
-      if saved_image && area.fields[index].encoding == 0 {
+      if label_binary_identity && area.fields[index].encoding == 0 {
         "\{label} (raw hex)"
       } else {
         label
@@ -358,7 +358,7 @@ async fn run_fru_decode(path : String, view : FruImageView) -> Unit {
   let inventory = @ipmi.decode_fru_inventory(raw)
   let output = match view {
     InventoryFields => {
-      let fields = fru_print_text(inventory, saved_image=true)
+      let fields = fru_print_text(inventory, label_binary_identity=true)
       if fields.is_empty() {
         b"FRU image: no formatted chassis, board or product fields\n"
       } else {
@@ -454,7 +454,7 @@ async fn fru_asset_inventory(
     }
     match result {
       Ok(inventory) => {
-        fru_append(output, fru_print_text(inventory))
+        fru_append(output, fru_print_text(inventory, label_binary_identity=true))
         fru_append(output, b"\n")
         0
       }
