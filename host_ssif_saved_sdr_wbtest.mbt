@@ -49,6 +49,11 @@ test "saved SSIF repository SDR refuses incomplete and inconsistent block captur
   let bad_record_shape = b"\x2c\x23\x00\x86\x12\x34\x12\x51\xc1\x16" + Bytes::make(23, 0x52)
   let first_header = b"\x03\x20\x00\x01"
   for item in [
+    (request, b"\x03\x03\x2c\x23\xc0", "Get SDR failed (completion code 192)"),
+    (request, b"\x03\x20\x2c\x23\xcb" + Bytes::make(29, 0), "Get SDR failed (completion code 203)"),
+    (request, b"\x03\x04\x2c\x23\xcb", "invalid saved SSIF multipart read start"),
+    (request, b"\x03\x03\x2d\x23\xcb", "invalid saved SSIF multipart read start"),
+    (request, b"\x03\x0a\x2c\x23\x00\xff\xff\x34\x12\x51\xc1\x00", "invalid saved SSIF multipart read start"),
     (request + b"\x00", good, "expected one saved SSIF whole repository Get SDR request block"),
     (request, b"\x03\x20\x01\x00" + slice(good, 4, good.length()), "invalid saved SSIF multipart read start"),
     (request, first_header + b"\x2d" + slice(good, 5, good.length()), "saved SSIF Get SDR reply header does not match"),

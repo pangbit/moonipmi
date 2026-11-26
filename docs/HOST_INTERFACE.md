@@ -111,19 +111,22 @@ SDK: `decode_saved_self_test(request, reply)`.
 `host decode-ssif-sdr <request-file> <read-blocks-file>` inspects one
 saved LUN-0 whole Get SDR exchange (IPMI §§12.2, 12.5, 33.12). Each file
 contains SMBus command, count and data only, without bus addresses, PEC
-or transaction markers. The reply file concatenates one start, zero or
+or transaction markers. A multipart reply file concatenates one start, zero or
 more numbered middle blocks, and one end from the same attempt. It
 does not interpret captures with retries or alternative markers.
 The parser follows the detailed IPMI Tables 12-6/7/9 and the
 [Linux v6.12 SSIF receiver](https://github.com/torvalds/linux/blob/v6.12/drivers/char/ipmi/ipmi_ssif.c#L600-L679)
 for markers and full middle-block size, not the conflicting marker
-summary in IPMI Table 12-10. One complete logical reply of 33–255
-bytes is supported. Record version, ID, completion and declared lengths
+summary in IPMI Table 12-10. A successful read requires one complete multipart
+logical reply of 33–255 bytes. A single-part Get SDR error block (Table 12-5)
+reports its nonzero completion code on stderr and leaves stdout empty. Any
+remaining bytes in that block are ignored for record decoding. Record version, ID, completion and declared lengths
 must match. Nothing is sent and a match does not verify the source.
 SDK: `decode_saved_ssif_sdr_record(request, read_blocks)`.
 
 只拼接同一次已保存的 SSIF 整条仓库读取。文件只包含命令、字节计数和数据，不含总线地址/PEC，
-也不解释跨重试的资料。使用标准详细表和 Linux 固定版本一致的标记；不发送操作、不证明来源。
+也不解释跨重试的资料。成功读取要求完整多段回复。单段 Get SDR 错误回复会在 stderr 报告非零完成码，
+stdout 为空，附带字节不参与记录解码。使用标准详细表和 Linux 固定版本一致的标记；不发送操作、不证明来源。
 
 ## Saved host Device ID frames / 已保存的主机设备标识帧
 

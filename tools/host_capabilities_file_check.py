@@ -127,6 +127,8 @@ def main():
                 raise SystemExit(str(result))
         complete = saved_ssif_blocks(bytes.fromhex("2c23008612341251c134") + b"\x52" * 52)
         for query, blocks, options, message in (
+            (request, bytes.fromhex("03 03 2c 23 c0"), (), "Get SDR failed (completion code 192)"),
+            (request, bytes.fromhex("03 06 2c 23 cb 34 12 51"), (), "Get SDR failed (completion code 203)"),
             (request, b"\x03\x20\x01\x00" + complete[4:], (), "invalid saved SSIF multipart read start"),
             (request, complete[:36] + b"\x01" + complete[37:], (), "middle block has wrong size or sequence"),
             (request, complete[:68], (), "saved SSIF multipart read is incomplete"),
@@ -432,7 +434,7 @@ def main():
     print("Passed 16 native saved host Device ID frame and block cases; no driver, queue, or device was opened.")
     print("Passed 13 native saved SMBIOS IPMI cases; no firmware or address was accessed.")
     print("Passed 13 native saved register-status file cases; no interface opened or state changed.")
-    print("Passed 10 native saved SSIF repository block cases; no SMBus transaction or retry was issued.")
+    print("Passed 12 native saved SSIF repository block cases; no SMBus transaction or retry was issued.")
     print("Passed 10 native saved self-test file cases; no test, device or transport was started.")
     print("Passed 8 native saved firmware declaration comparisons; no route or hardware identity was inferred.")
 

@@ -1,7 +1,7 @@
 ///|
 /// Whole central SDR returned by one saved direct LUN-0 exchange.
-/// This only assembles saved normalized SSIF Read blocks (IPMI §§12.2,
-/// 12.5, 33.12). There is no bus address, PEC, retry operation or driver.
+/// Reassemble saved multipart SSIF reads or report a single-part Get SDR
+/// error (IPMI §§12.2, 12.4–5, 33.12). No bus access or retries.
 pub fn decode_saved_ssif_sdr_record(
   request : Bytes,
   read_blocks : Bytes,
@@ -11,6 +11,12 @@ pub fn decode_saved_ssif_sdr_record(
     raise invalid("expected one saved SSIF whole repository Get SDR request block")
   }
   let selector = u16(request, 6)
+  // A failed read can fit in a single block, even for a whole-record request.
+  if read_blocks.length() >= 5 && read_blocks.length() <= 34 &&
+    read_blocks[0] == 0x03 && read_blocks[1].to_int() == read_blocks.length() - 2 &&
+    read_blocks[2] == 0x2c && read_blocks[3] == 0x23 && read_blocks[4] != 0 {
+    raise invalid("Get SDR failed (completion code \{read_blocks[4].to_int()})")
+  }
   guard read_blocks.length() >= 34 && read_blocks.length() <= 300 &&
     slice(read_blocks, 0, 4) == b"\x03\x20\x00\x01" else {
     raise invalid("invalid saved SSIF multipart read start")
