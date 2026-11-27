@@ -4,15 +4,18 @@
 
 <a id="sdk-020-migration"></a>
 
-- SDK migration from 0.1.0: update exhaustive `ReadCommand` matches for
-  `GetSensorThresholds(_)`. `DeviceId` adds `provides_device_sdrs` and
-  `additional_device_support`; update complete record patterns or use
-  `..` when only selected fields are needed. These old patterns raise
-  warnings in 0.2.0 and fail builds that use `--deny-warn`.
-- 从 0.1.0 升级 SDK：对 `ReadCommand` 的穷尽匹配补 `GetSensorThresholds(_)`；
-  `DeviceId` 新增 `provides_device_sdrs` 和 `additional_device_support`，
-  完整解构应补字段，只取部分字段时可用 `..`。旧写法在 0.2.0 会触发警告，
-  使用 `--deny-warn` 时会导致构建失败。
+- When migrating from 0.1.0 to 0.2.0, add `GetSensorThresholds(_)` to
+  exhaustive `ReadCommand` matches. On `moonc v0.10.20+65efd5b93`, a
+  default native build rejects the old match with `partial_match`.
+  `DeviceId` adds `provides_device_sdrs` and `additional_device_support`.
+  An old complete record pattern produces a `missing_pattern_field` warning
+  that becomes an error with `--deny-warn`. Include the two new fields, or
+  use `..` when selecting only some fields.
+- 从 0.1.0 迁移至 0.2.0 时，为 `ReadCommand` 的穷尽匹配补上
+  `GetSensorThresholds(_)`。在 `moonc v0.10.20+65efd5b93` 上，默认原生构建
+  就会因 `partial_match` 拒绝旧匹配。`DeviceId` 新增 `provides_device_sdrs`
+  和 `additional_device_support`。旧完整解构会产生 `missing_pattern_field` 警告，
+  启用 `--deny-warn` 时构建失败。完整解构应补这两个字段，只取部分字段时可用 `..`。
 
 - Add strict DCMI capability decoding and read-only `dcmi discover` /
   `dcmi get_temp_reading` CLIs with reference selectors, output, signed
