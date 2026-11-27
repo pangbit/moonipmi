@@ -48,7 +48,6 @@ pub fn SdrMcLocator::capability_names(self : SdrMcLocator) -> Array[String] {
     "IPMB event receiver", "IPMB event generator", "bridge", "chassis device",
   ]
   [
-    for bit in 0..<8
-    if (self.declared_capabilities.to_int() & (1 << bit)) != 0 => labels[bit]
+    for bit in 0..<8 if (self.declared_capabilities.to_int() & (1 << bit)) != 0 => labels[bit]
   ]
 }

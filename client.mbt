@@ -51,7 +51,7 @@ fn validate_destination(addr : @socket.Addr) -> Unit raise ProtocolError {
     raise invalid("a non-multicast peer and nonzero port are required")
   }
   if addr.is_ipv6() {
-    let text = addr.to_string()
+    let text = Show::to_string(addr)
     // The socket dependency classifies mapped addresses as IPv6, so its
     // multicast predicate does not inspect the embedded IPv4 destination.
     // Keep one representation per IPv4 peer rather than duplicating a parser.
