@@ -510,14 +510,10 @@ pub async fn Client::read_sensor_hysteresis(
     raise invalid(reason)
   }
   guard sensor.number != 0xff else { raise invalid("reserved sensor number") }
-  // IPMI v2.0 rev. 1.1 table 35-7 and Full/Compact SDR Sensor Capabilities.
-  match (record.data[6].to_int() >> 4) & 3 {
-    0 => NotAdvertised
-    3 => {
-      let at = if record.record_type == 1 { 37 } else { 20 }
-      Fixed({ positive_raw: record.data[at], negative_raw: record.data[at + 1] })
-    }
-    _ => Queried(
+  match sdr_hysteresis_declaration(record) {
+    NoneOrUnspecified => NotAdvertised
+    FixedCounts(counts) => Fixed(counts)
+    Readable | ReadableSettable => Queried(
       self.exchange(4, 0x25, Bytes::from_array([sensor.number, 0xff])).sensor_hysteresis(),
     )
   }

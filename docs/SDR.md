@@ -155,6 +155,21 @@ measurement. SDK: `decode_saved_sensor_thresholds(record, request, reply)`.
 
 ### Read saved threshold hysteresis
 
+Pass a single local Full or unshared Compact threshold SDR to inspect its declaration.
+
+```sh
+moonipmi sdr decode-hysteresis examples/sensor_hysteresis/fixed-fan.sdr
+```
+
+The Compact example declares fixed hysteresis (`11b`). Its positive-going
+magnitude is explicitly zero and its negative-going magnitude is five raw
+counts. Only `11b` supplies count values from the SDR. A `00b` declaration
+can mean no hysteresis or built-in, unspecified hysteresis. For `01b`
+(readable) or `10b` (readable and settable), supply a saved exchange to
+inspect reported counts. The SDK entry for a single record is
+`decode_stored_sensor_hysteresis(record)`.
+[Full SDR, Table 43-1](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=557) · [Compact SDR, Table 43-2](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=563)
+
 Use one local Full or unshared Compact threshold SDR that declares readable
 hysteresis. Pass the SDR, request and reply as separate binary files.
 

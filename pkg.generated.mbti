@@ -111,6 +111,8 @@ pub fn decode_sel_capture(Bytes, max_records? : Int32) -> Array[SelRecord] raise
 
 pub fn decode_sel_record(Bytes) -> SelRecord raise ProtocolError
 
+pub fn decode_stored_sensor_hysteresis(Bytes) -> StoredSensorHysteresis raise ProtocolError
+
 pub fn encode_handshake(Int32, Bytes) -> Bytes raise ProtocolError
 
 pub fn encode_request(Int32, Int32, Int32, Bytes) -> Bytes raise ProtocolError
@@ -2112,6 +2114,13 @@ pub fn SdrGenericLocator::private_bus_field(Self) -> Int32
 pub fn SdrGenericLocator::slave_address_7bit(Self) -> Byte
 pub fn SdrGenericLocator::to_repr(Self) -> @debug.Repr
 
+pub(all) enum SdrHysteresisDeclaration {
+  NoneOrUnspecified
+  Readable
+  ReadableSettable
+  FixedCounts(SensorHysteresis)
+}
+
 #derive(Eq, @debug.Debug)
 pub struct SdrLocalFruLocatorGroup {
   id : Byte
@@ -2968,6 +2977,12 @@ pub(all) enum StandardPayload {
 pub fn StandardPayload::equal(Self, Self) -> Bool
 pub fn StandardPayload::not_equal(Self, Self) -> Bool
 pub fn StandardPayload::to_repr(Self) -> @debug.Repr
+
+pub struct StoredSensorHysteresis {
+  record_id : Int32
+  sensor_number : Byte
+  declaration : SdrHysteresisDeclaration
+}
 
 #derive(Eq, @debug.Debug)
 pub(all) enum StoredThresholdEventControl {

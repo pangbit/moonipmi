@@ -1,4 +1,30 @@
 ///|
+async fn run_stored_sensor_hysteresis(sdr : String) -> Unit {
+  let stored = @ipmi.decode_stored_sensor_hysteresis(
+    read_local_capture(sdr, 260L, "saved threshold sensor SDR"),
+  )
+  let lines = [
+    "Saved SDR hysteresis declaration",
+    "  SDR record ID: 0x\{sensor_hex(stored.record_id, 4)}",
+    "  Sensor number: 0x\{stored.sensor_number.to_hex()}",
+  ]
+  match stored.declaration {
+    NoneOrUnspecified => lines.push("  SDR declaration: none or unspecified (00b)")
+    FixedCounts(counts) => {
+      lines.push("  SDR declaration: fixed (11b)")
+      lines.push("  Positive-going (raw counts): 0x\{counts.positive_raw.to_hex()}")
+      lines.push("  Negative-going (raw counts): 0x\{counts.negative_raw.to_hex()}")
+    }
+    Readable | ReadableSettable => {
+      let access = if stored.declaration is Readable { "readable (01b)" } else { "readable and settable (10b)" }
+      lines.push("  SDR declaration: \{access}")
+      lines.push("  For reported counts, use sdr decode-hysteresis <record-file> <request-file> <reply-file> with the saved exchange.")
+    }
+  }
+  @stdio.stdout.write(lines.join("\n") + "\n")
+}
+
+///|
 async fn run_saved_sensor_hysteresis(sdr : String, request : String, reply : String) -> Unit {
   let saved = @ipmi.decode_saved_sensor_hysteresis(
     read_local_capture(sdr, 260L, "saved threshold sensor SDR"),
