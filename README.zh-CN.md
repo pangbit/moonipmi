@@ -7,7 +7,7 @@
 协议与会话逻辑使用 MoonBit；薄 C 适配层调用 OpenSSL 3 提供 HMAC-SHA256、
 原始 AES-CBC、常量时间比较和安全随机数。
 
-**当前是经过测试的早期子集，不是完整 IPMI 实现。** 本地验收覆盖 Linux 和 macOS 原生构建，以及合成回环 BMC 的只读交互。本分支在两个平台配置了[离线审阅检查](docs/QUICKSTART.md#offline-review)。
+**当前是经过测试的早期子集，不是完整 IPMI 实现。** 旧工具链通过了 Linux 和 macOS 的原生构建及合成回环 BMC 的只读交互。RC1 迁移仍在进行，本分支在两个平台配置了[离线审阅检查](docs/QUICKSTART.md#offline-review)。
 未测试真实硬件 BMC，未经过安全审计。仅用于明确授权的系统和隔离管理网络。
 
 ## 快速入门
@@ -79,8 +79,8 @@ OEM 传感器换算和共享 Compact 展开不支持。用户名/密码长度分
 
 ## 构建与测试
 
-需要近期 MoonBit native 工具链、C 编译器、**OpenSSL 3 开发文件**、`pkg-config` 和 Python 3。
-本机已在 `moon 0.1.20261104`（`moonc v0.10.20+65efd5b93`）及 OpenSSL 3.6.3 上验证。
+当前源码以 `moonc` 1.0.0-rc1 或更高版本为目标。CI 固定 `1.0.0-rc1+3c0520448`，可按[固定版本安装说明](docs/QUICKSTART.md)配置工具链。
+还需 C 编译器、**OpenSSL 3 开发文件**、`pkg-config` 和 Python 3。CLI 的部分 trait 方法调用仍需适配 RC1。
 
 ```sh
 # macOS

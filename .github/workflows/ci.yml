@@ -10,6 +10,8 @@ permissions:
 
 jobs:
   native:
+    env:
+      MOONBIT_VERSION: '1.0.0-rc1+3c0520448'
     strategy:
       fail-fast: false
       matrix:
@@ -27,9 +29,16 @@ jobs:
         if: runner.os == 'macOS'
         run: brew install openssl@3 pkg-config
       - name: Install pinned MoonBit
-        run: curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s -- '0.10.20+65efd5b93'
+        shell: bash
+        run: curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s -- "$MOONBIT_VERSION"
       - name: Add MoonBit to PATH
         run: echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      - name: Verify compiler version
+        shell: bash
+        run: |
+          version=$(moonc -v)
+          echo "$version"
+          test "${version%% *}" = "v$MOONBIT_VERSION"
       - name: Initialize Mooncakes index
         run: moon update
       - name: Check and build native packages

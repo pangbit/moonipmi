@@ -8,7 +8,7 @@ Protocol and session logic are written in MoonBit; a small C adapter calls
 OpenSSL 3 for HMAC-SHA256, raw AES-CBC, constant-time comparison and secure randomness.
 
 **Status: an early, tested subset, not a complete IPMI implementation.**
-Local checks cover native builds on Linux and macOS and read-only exchanges with a synthetic loopback BMC. This branch runs the [offline review checks](docs/QUICKSTART.md#offline-review) on both platforms.
+Earlier toolchains passed native builds on Linux and macOS and read-only exchanges with a synthetic loopback BMC. The RC1 migration is in progress. CI is configured for the [offline review checks](docs/QUICKSTART.md#offline-review) on both platforms.
 No real hardware BMC has been tested, and this is not a security-audited client.
 Use only on explicitly authorised systems and isolated management networks.
 
@@ -113,9 +113,10 @@ Username/password lengths are 1..16/1..20 bytes.
 
 ## Build and test
 
-Requires a recent MoonBit native toolchain, a C compiler, **OpenSSL 3 development
-files**, `pkg-config` and Python 3. Tested locally with `moon 0.1.20261104`
-(`moonc v0.10.20+65efd5b93`) and OpenSSL 3.6.3.
+The checkout targets MoonBit native with `moonc` 1.0.0-rc1 or later. CI pins
+`1.0.0-rc1+3c0520448`. Use the [pinned installation command](docs/QUICKSTART.md)
+together with a C compiler, **OpenSSL 3 development files**, `pkg-config` and
+Python 3. The CLI still needs updates for RC1 trait method resolution.
 
 ```sh
 # macOS
@@ -138,7 +139,7 @@ It only reads installed metadata: no downloads, installation or environment logs
 On Homebrew macOS it can locate `openssl@3` automatically. Downstream users need
 the same installed dependencies; they do **not** need machine paths or a custom
 compiler wrapper in their manifest. This toolchain API may change; the CI pins
-our tested toolchain. Use the native target for the SDK and its C stubs.
+the compiler version. Use the native target for the SDK and its C stubs.
 [Run the offline example in an independent module](docs/QUICKSTART.md).
 
 ## Use

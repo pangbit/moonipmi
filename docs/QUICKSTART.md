@@ -1,13 +1,25 @@
 # Native quickstart / 原生快速入门
 
-Use the native MoonBit toolchain, a C compiler, Python 3, `pkg-config` and
-OpenSSL 3 development headers and libraries. These steps use
-`moonc v0.10.20+65efd5b93`. On macOS with Homebrew, install `openssl@3` and
+For the current checkout, install the MoonBit native compiler pinned in CI on
+Apple Silicon macOS or x86-64 Linux. CI checks the first word of `moonc -v`
+against `v1.0.0-rc1+3c0520448`.
+
+当前源码使用以下命令安装 CI 固定的编译器，适用于 Apple Silicon macOS 或 x86-64 Linux。
+`moonc -v` 的首个字段应为 `v1.0.0-rc1+3c0520448`。
+
+```sh
+curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s -- '1.0.0-rc1+3c0520448'
+export PATH="$HOME/.moon/bin:$PATH"
+moonc -v
+```
+
+You also need a C compiler, Python 3, `pkg-config` and OpenSSL 3 development
+headers and libraries. On macOS with Homebrew, install `openssl@3` and
 `pkg-config`. On Debian or Ubuntu, install `libssl-dev`, `pkg-config`,
 `python3` and `build-essential`.
 
-请安装 MoonBit native 工具链、C 编译器、Python 3、`pkg-config` 和 OpenSSL 3 开发头文件及库。
-以下步骤使用 `moonc v0.10.20+65efd5b93`。macOS 可用 Homebrew 安装 `openssl@3` 和
+还需 C 编译器、Python 3、`pkg-config` 和 OpenSSL 3 开发头文件及库。
+macOS 可用 Homebrew 安装 `openssl@3` 和
 `pkg-config`。Debian 或 Ubuntu 可安装 `libssl-dev`、`pkg-config`、`python3` 和 `build-essential`。
 
 If the native build reports that it cannot find OpenSSL 3, first check
