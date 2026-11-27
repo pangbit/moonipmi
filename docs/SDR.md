@@ -151,6 +151,28 @@ measurement. SDK: `decode_saved_sensor_thresholds(record, request, reply)`.
 `sdr decode-thresholds` 核对显式本地 SDR 与已存整条阈值请求响应。以回复掩码判断各值是否
 报告，区分报告零和未报告；SDR 的读取声明单独显示，不因一侧缺失用另一侧填值。不访问或修改设备。
 
+### Inspect saved event enables
+
+Pass a local, unshared Full or Compact sensor SDR and a saved direct LUN-0
+Get Sensor Event Enable exchange. The request selects the sensor number.
+The reply supplies the scanning and event-message settings plus any
+assertion and deassertion enable bytes, printed low byte first.
+
+```sh
+record=examples/sensor_hysteresis/outlet.sdr
+sample=examples/sensor_event_enables
+moonipmi sdr decode-event-enables "$record" "$sample/get.req" "$sample/masks.rsp"
+moonipmi sdr decode-event-enables "$record" "$sample/get.req" "$sample/flags-only.rsp"
+```
+
+Both replies report scanning enabled and event messages disabled. The first
+reports assertion bytes `0x01 0x02` and deassertion bytes `0x04 0x01`.
+The second has a complete flags-only reply and displays `not reported` for
+each mask. A supplied zero byte displays as `0x00`. The SDK function
+`decode_saved_sensor_event_enables(record, request, reply)` preserves the
+bytes in `reported.assertion_raw` and `reported.deassertion_raw`.
+Use separate observations for asserted states, generated events and SEL entries. [IPMI v2.0 E7 §35.11, Table 35-11](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=489)
+
 <a id="decode-saved-hysteresis"></a>
 
 ### Read saved threshold hysteresis

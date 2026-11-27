@@ -85,6 +85,8 @@ pub fn decode_saved_sel_time_utc_offset_minutes(Bytes) -> Int32? raise ProtocolE
 
 pub fn decode_saved_self_test(Bytes, Bytes) -> SelfTestResult raise ProtocolError
 
+pub fn decode_saved_sensor_event_enables(Bytes, Bytes, Bytes) -> SavedSensorEventEnables raise ProtocolError
+
 pub fn decode_saved_sensor_event_status(Bytes, Bytes, Bytes) -> SavedSensorEventStatus raise ProtocolError
 
 pub fn decode_saved_sensor_hysteresis(Bytes, Bytes, Bytes) -> SavedSensorHysteresis raise ProtocolError
@@ -1823,6 +1825,12 @@ pub struct SavedSensorDynamicValue {
 pub fn SavedSensorDynamicValue::equal(Self, Self) -> Bool
 pub fn SavedSensorDynamicValue::not_equal(Self, Self) -> Bool
 pub fn SavedSensorDynamicValue::to_repr(Self) -> @debug.Repr
+
+pub struct SavedSensorEventEnables {
+  record_id : Int32
+  sensor_number : Byte
+  reported : SensorEventEnables
+}
 
 #derive(Eq, @debug.Debug)
 pub struct SavedSensorEventStatus {
