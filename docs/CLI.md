@@ -118,6 +118,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `sdr threshold-metadata <file>` | Separate saved Full threshold access, comparison-field and initialization declarations / 离线区分阈值访问、比较字段与初始化声明 |
 | `sdr decode-reading <record-file> <request-file> <reply-file> [<factors-request-file> <factors-reply-file>]` | Inspect one saved local reading with an explicit SDR and optionally matching 0x70 factors; not current state or source verification / 离线核对一条读数、显式 SDR 与可选的对应 0x70 因子，不判断实时状态或来源 |
 | `sdr decode-thresholds <record-file> <request-file> <reply-file>` | Distinguish the saved reply's readable mask from the record's access declaration / 离线区别回复标示可读项与记录的访问声明 |
+| `sdr decode-hysteresis <record-file> <request-file> <reply-file>` | Read both directional raw counts from a saved threshold-sensor exchange / 匹配阈值传感器记录和保存的回复，读取两个方向的迟滞原始计数。 [Example / 示例](SDR.md#decode-saved-hysteresis) |
 | `sdr decode-event-status <record-file> <request-file> <reply-file>` | Inspect saved flags and optional raw masks, distinguishing latched from present-status format / 离线查看标志及实际掩码字节，区分闩锁与当前状态格式 |
 | `sdr reassemble-device-record <file>` | Reconstruct one saved Device SDR from consistent request/reply fragments / 从一致的已保存请求和回复分段重组一条 Device SDR |
 | `sdr decode-device-info <info-request> <info-reply>` | Inspect one saved Device SDR count, LUN mask and raw change indicator / 离线查看一份设备 SDR 报告的计数口径、LUN 掩码与原始变更标记。 [Example / 示例](SDR.md#inspect-one-saved-device-sdr-info-report) |

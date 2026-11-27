@@ -151,6 +151,28 @@ measurement. SDK: `decode_saved_sensor_thresholds(record, request, reply)`.
 `sdr decode-thresholds` 核对显式本地 SDR 与已存整条阈值请求响应。以回复掩码判断各值是否
 报告，区分报告零和未报告；SDR 的读取声明单独显示，不因一侧缺失用另一侧填值。不访问或修改设备。
 
+<a id="decode-saved-hysteresis"></a>
+
+### Read saved threshold hysteresis
+
+Use one local Full or unshared Compact threshold SDR that declares readable
+hysteresis. Pass the SDR, request and reply as separate binary files.
+
+```sh
+moonipmi sdr decode-hysteresis examples/sensor_hysteresis/outlet.sdr \
+  examples/sensor_hysteresis/get.req examples/sensor_hysteresis/get.rsp
+```
+
+The example matches SDR record `0x0003` and sensor `0x42`. The positive-going
+magnitude is `0x03` raw counts and the negative-going magnitude is `0x07`.
+A reported `0x00` means none or not applicable in that direction. The request
+contains `10 25`, the sensor number and `ff`. The direct LUN-0 reply contains
+`14 25`, the completion code and, on success, both counts in that order.
+The reply has no sensor number, so the caller must supply the corresponding
+capture. Matching the files does not establish device identity or current state.
+The SDK entry is `decode_saved_sensor_hysteresis(record, request, reply)`.
+[IPMI v2.0 rev. 1.1, Table 35-7](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=485)
+
 `sdr compare-captures <before-file> <after-file>` compares two independent
 saved captures without a session. It pairs identical complete binary rows
 one-for-one, regardless of their order, and keeps every surplus duplicate

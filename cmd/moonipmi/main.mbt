@@ -56,6 +56,7 @@ let usage : String =
   #|       moonipmi sdr threshold-metadata <file>
   #|       moonipmi sdr decode-reading <record-file> <request-file> <reply-file> [<factors-request-file> <factors-reply-file>]
   #|       moonipmi sdr decode-thresholds <record-file> <request-file> <reply-file>
+  #|       moonipmi sdr decode-hysteresis <record-file> <request-file> <reply-file>
   #|       moonipmi sdr decode-event-status <record-file> <request-file> <reply-file>
   #|       moonipmi sdr reassemble-device-record <file>
   #|       moonipmi sdr reassemble-device-chain --same-device-and-batch <file> [<file> ...]
@@ -259,6 +260,10 @@ async fn run_cli() -> Int32 {
     }
     ReadSavedSensorThresholds(sdr, request, reply) => {
       run_saved_sensor_thresholds(sdr, request, reply)
+      0
+    }
+    ReadSavedSensorHysteresis(sdr, request, reply) => {
+      run_saved_sensor_hysteresis(sdr, request, reply)
       0
     }
     ReadSavedSensorEventStatus(sdr, request, reply) => {
