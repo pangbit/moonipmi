@@ -95,6 +95,8 @@ pub fn decode_saved_sensor_reading(Bytes, Bytes, Bytes) -> SavedSensorReading ra
 
 pub fn decode_saved_sensor_thresholds(Bytes, Bytes, Bytes) -> SavedSensorThresholds raise ProtocolError
 
+pub fn decode_saved_sensor_type(Bytes, Bytes, Bytes) -> SavedSensorType raise ProtocolError
+
 pub fn decode_saved_ssif_sdr_record(Bytes, Bytes) -> SavedSdrRepositoryRecord raise ProtocolError
 
 pub fn decode_sdr_capture(Bytes, max_records? : Int32) -> Array[SdrRecord] raise ProtocolError
@@ -1875,6 +1877,13 @@ pub struct SavedSensorThresholds {
 pub fn SavedSensorThresholds::equal(Self, Self) -> Bool
 pub fn SavedSensorThresholds::not_equal(Self, Self) -> Bool
 pub fn SavedSensorThresholds::to_repr(Self) -> @debug.Repr
+
+pub struct SavedSensorType {
+  record_id : Int32
+  declared : SdrSensor
+  reported : SensorTypeInfo
+}
+pub fn SavedSensorType::matches_sdr(Self) -> Bool
 
 #derive(Eq, @debug.Debug)
 pub(all) enum SavedSlotFru {

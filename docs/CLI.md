@@ -119,6 +119,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `sdr decode-reading <record-file> <request-file> <reply-file> [<factors-request-file> <factors-reply-file>]` | Inspect one saved local reading with an explicit SDR and optionally matching 0x70 factors; not current state or source verification / 离线核对一条读数、显式 SDR 与可选的对应 0x70 因子，不判断实时状态或来源 |
 | `sdr decode-thresholds <record-file> <request-file> <reply-file>` | Distinguish the saved reply's readable mask from the record's access declaration / 离线区别回复标示可读项与记录的访问声明 |
 | `sdr decode-hysteresis <record-file> [<request-file> <reply-file>]` | Read fixed counts from one SDR or reported counts from a saved exchange / 单份 SDR 可读固定迟滞计数，另附请求和回复可读当时报告的计数。 [Example / 示例](SDR.md#decode-saved-hysteresis) |
+| `sdr decode-sensor-type <record-file> <request-file> <reply-file>` | Compare SDR and saved controller sensor and event/reading type codes / 离线对照 SDR 声明和回复中的传感器及事件类型码。[Example / 示例](SDR.md#compare-saved-sensor-types) |
 | `sdr decode-event-enables <record-file> <request-file> <reply-file>` | Inspect saved scanning and event-message settings and the two reported enable masks / 离线读取扫描、事件消息开关及两个方向的启用掩码。[Example / 示例](SDR.md#inspect-saved-event-enables) |
 | `sdr decode-event-status <record-file> <request-file> <reply-file>` | Inspect saved flags and optional raw masks, distinguishing latched from present-status format / 离线查看标志及实际掩码字节，区分闩锁与当前状态格式 |
 | `sdr reassemble-device-record <file>` | Reconstruct one saved Device SDR from consistent request/reply fragments / 从一致的已保存请求和回复分段重组一条 Device SDR |

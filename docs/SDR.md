@@ -151,6 +151,29 @@ measurement. SDK: `decode_saved_sensor_thresholds(record, request, reply)`.
 `sdr decode-thresholds` 核对显式本地 SDR 与已存整条阈值请求响应。以回复掩码判断各值是否
 报告，区分报告零和未报告；SDR 的读取声明单独显示，不因一侧缺失用另一侧填值。不访问或修改设备。
 
+### Compare saved sensor types
+
+Pass a local, unshared Full or Compact SDR and a saved direct LUN-0 Get
+Sensor Type request and reply. The request selects the SDR's sensor number.
+A successful reply reports a sensor type and a seven-bit event/reading type.
+The command shows both code pairs, compares them, and retains the raw reply
+event byte. Both a match and a difference exit successfully.
+
+```sh
+record=examples/sensor_hysteresis/outlet.sdr
+sample=examples/sensor_type
+moonipmi sdr decode-sensor-type "$record" "$sample/get.req" "$sample/match.rsp"
+moonipmi sdr decode-sensor-type "$record" "$sample/get.req" "$sample/different.rsp"
+```
+
+The SDR declares Temperature / Threshold (`0x01/0x01`). The first reply
+agrees. The second reports Entity Presence / Sensor-specific (`0x25/0x6f`).
+The SDK function `decode_saved_sensor_type(record, request, reply)` exposes
+the SDR sensor in `declared`, the reply in `reported`, and the comparison
+through `matches_sdr()`. The caller supplies the file association. Establishing provenance
+or interpreting an event requires independent evidence.
+[IPMI v2.0 E7 §35.16, Table 35-17](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=498)
+
 ### Inspect saved event enables
 
 Pass a local, unshared Full or Compact sensor SDR and a saved direct LUN-0

@@ -40,6 +40,7 @@ enum Invocation {
   ReadSavedSensorThresholds(String, String, String)
   ReadStoredSensorHysteresis(String)
   ReadSavedSensorHysteresis(String, String, String)
+  ReadSavedSensorType(String, String, String)
   ReadSavedSensorEventEnables(String, String, String)
   ReadSavedSensorEventStatus(String, String, String)
   ReadSavedSensorReadingWithFactors(String, String, String, String, String)
@@ -586,7 +587,8 @@ fn invocation(args : Array[String]) -> Invocation raise {
     return ReadSavedSensorHysteresis(command[2], command[3], command[4])
   }
   if command.length() >= 2 && command[0] == "sdr" &&
-    (command[1] == "decode-event-enables" || command[1] == "decode-event-status") {
+    (command[1] == "decode-sensor-type" || command[1] == "decode-event-enables" ||
+     command[1] == "decode-event-status") {
     let subcommand = command[1]
     guard command.length() == 5 && command[2:].all(value => !value.is_empty()) else {
       raise CliError("expected sdr \{subcommand} <record-file> <request-file> <reply-file>")
@@ -594,10 +596,11 @@ fn invocation(args : Array[String]) -> Invocation raise {
     guard !remote_options && !csv else {
       raise CliError("sdr \{subcommand} accepts no BMC or CSV options")
     }
-    if subcommand == "decode-event-enables" {
-      return ReadSavedSensorEventEnables(command[2], command[3], command[4])
+    return match subcommand {
+      "decode-sensor-type" => ReadSavedSensorType(command[2], command[3], command[4])
+      "decode-event-enables" => ReadSavedSensorEventEnables(command[2], command[3], command[4])
+      _ => ReadSavedSensorEventStatus(command[2], command[3], command[4])
     }
-    return ReadSavedSensorEventStatus(command[2], command[3], command[4])
   }
   if command.length() >= 2 &&
     command[0] == "sdr" &&

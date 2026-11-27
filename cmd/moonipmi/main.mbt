@@ -57,6 +57,7 @@ let usage : String =
   #|       moonipmi sdr decode-reading <record-file> <request-file> <reply-file> [<factors-request-file> <factors-reply-file>]
   #|       moonipmi sdr decode-thresholds <record-file> <request-file> <reply-file>
   #|       moonipmi sdr decode-hysteresis <record-file> [<request-file> <reply-file>]
+  #|       moonipmi sdr decode-sensor-type <record-file> <request-file> <reply-file>
   #|       moonipmi sdr decode-event-enables <record-file> <request-file> <reply-file>
   #|       moonipmi sdr decode-event-status <record-file> <request-file> <reply-file>
   #|       moonipmi sdr reassemble-device-record <file>
@@ -269,6 +270,10 @@ async fn run_cli() -> Int32 {
     }
     ReadSavedSensorHysteresis(sdr, request, reply) => {
       run_saved_sensor_hysteresis(sdr, request, reply)
+      0
+    }
+    ReadSavedSensorType(sdr, request, reply) => {
+      run_saved_sensor_type(sdr, request, reply)
       0
     }
     ReadSavedSensorEventEnables(sdr, request, reply) => {
