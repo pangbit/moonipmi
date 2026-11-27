@@ -191,6 +191,39 @@ fn main raise {
 }
 ```
 
+### Interpret the saved Board manufacturing date
+
+The Board Info Area stores a three-byte little-endian minute count from
+1996-01-01 00:00. The field carries no time zone or era number.
+`decode_fru_inventory(image).board` exposes the original count as
+`manufacturing_minutes`, including `Some(0)` for an unspecified date.
+For an archive, keep the original FRU image with the rendered date and
+record the rendering time zone. The date comes from the board field. The archive's capture time and file modification time are separate.
+[Intel FRU §11, Table 11-1](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-platform-mgt-fru-info-storage-def-v1-0-rev-1-3-spec-update.pdf#page=13)
+
+| Complete synthetic image | Stored bytes, low first | SDK minutes | CLI date with `TZ=UTC` |
+|---|---|---:|---|
+| `unspecified.fru` | `00 00 00` | 0 | Unspecified |
+| `early.fru` | `03 02 01` | 66,051 | 1996-02-15 20:51 UTC |
+| `maximum.fru` | `ff ff ff` | 16,777,215 | 2027-11-24 20:15 UTC |
+
+```sh
+for image in examples/fru_board_date/*.fru; do
+  LC_ALL=C TZ=UTC moonipmi fru decode "$image"
+done
+```
+
+MoonIPMI follows ipmitool 1.8.19 for these images. The minute after the
+maximum would require 16,777,216 and cannot be encoded directly. A stored
+zero therefore supplies no evidence for 2027-11-24 20:16 UTC.
+[ipmitool 1.8.19 date conversion](https://github.com/ipmitool/ipmitool/blob/19d78782d795d0cf4ceefe655f616210c9143e62/include/ipmitool/ipmi_fru.h#L597-L613)
+
+OpenBMC entity-manager commit `d17454f` assumes its supported hardware was made in 2006 or later. It adds
+2²⁴ minutes when the initial date falls before 2006-01-01. That
+policy maps even zero to 2027-11-24 20:16 UTC. Applying it to an archive
+would require independent evidence about the device and its date policy.
+[OpenBMC implementation and rationale](https://github.com/openbmc/entity-manager/commit/d17454f91689b18ab45eddba76a413f4553f29ad)
+
 ### Extract the Internal Use Area from a saved FRU image
 
 To compare just this area between two archived FRU images, extract it from each
