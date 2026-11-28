@@ -142,7 +142,7 @@ def build_reader(workspace, sdk, cache, env, *, build_output=None):
         f'import {{ "pangbit/moonipmi@{sdk_version}", "moonbitlang/async@{async_version}" }}\n'
     )
     (command / "moon.pkg").write_text(
-        'import {\n  "pangbit/moonipmi" @ipmi,\n  "moonbitlang/async",\n'
+        'import {\n  "pangbit/moonipmi" @ipmi,\n'
         '  "moonbitlang/async/fs",\n  "moonbitlang/core/json",\n'
         '  "moonbitlang/core/env",\n  "moonbitlang/core/encoding/utf8",\n'
         '}\npkgtype(kind: "executable")\noptions(supported_targets: "native")\n'
