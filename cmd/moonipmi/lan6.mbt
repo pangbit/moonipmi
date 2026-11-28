@@ -70,7 +70,7 @@ async fn run_lan6_print(
   field : Lan6Field,
   channel : Int32,
 ) -> Int32 {
-  @stdio.stderr.write("Getting parameter(s)...\n")
+  @io.Writer::write(@stdio.stderr, "Getting parameter(s)...\n")
   let (name, minimum_length, response) = match field {
     Support => ("IPv6/IPv4 Support", 2, client.lan6_support_response(channel))
     AddressingEnables =>
@@ -111,11 +111,11 @@ async fn run_lan6_print(
       0x83 => "Write-only parameter"
       code => completion_text(code, uppercase_hex=true)
     }
-    @stdio.stderr.write("Failed to get \{name}: \{reason}\n")
+    @io.Writer::write(@stdio.stderr, "Failed to get \{name}: \{reason}\n")
     return 1
   }
   guard response.data.length() >= minimum_length else {
-    @stdio.stderr.write("Failed to get \{name}: invalid response length\n")
+    @io.Writer::write(@stdio.stderr, "Failed to get \{name}: invalid response length\n")
     return 1
   }
   let value = response.data[1].to_int()
@@ -174,6 +174,6 @@ async fn run_lan6_print(
       )
     }
   }
-  @stdio.stdout.write(output)
+  @io.Writer::write(@stdio.stdout, output)
   0
 }

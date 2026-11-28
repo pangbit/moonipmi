@@ -19,7 +19,7 @@ fn host_message_flags_text(flags : @ipmi.HostMessageFlags) -> String {
 ///|
 async fn run_host_message_flags_decode(path : String) -> Unit {
   let payload = read_local_capture(path, 1L, "host message flags payload")
-  @stdio.stdout.write(
+  @io.Writer::write(@stdio.stdout,
     host_message_flags_text(@ipmi.decode_host_message_flags(payload)),
   )
 }

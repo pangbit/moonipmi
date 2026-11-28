@@ -8,7 +8,7 @@ async fn run_saved_sensor_type(sdr : String, request : String, reply : String) -
   let declared = saved.declared
   let reported = saved.reported
   let comparison = if saved.matches_sdr() { "match" } else { "different" }
-  @stdio.stdout.write([
+  @io.Writer::write(@stdio.stdout, [
     "Saved Get Sensor Type",
     "  SDR record ID: 0x\{sensor_hex(saved.record_id, 4)}",
     "  Sensor number: 0x\{declared.number.to_hex()}",

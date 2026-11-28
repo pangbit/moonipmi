@@ -31,15 +31,15 @@ async fn run_poh(client : @ipmi.Client) -> Int32 {
   let exit_code = match result {
     Ok(response) =>
       if response.completion_code != 0 {
-        @stdio.stderr.write(
+        @io.Writer::write(@stdio.stderr,
           "Get Chassis Power-On-Hours failed: \{completion_text(response.completion_code)}\n",
         )
         1
       } else if response.data.length() < 5 {
-        @stdio.stderr.write("Unexpected data length received.\n")
+        @io.Writer::write(@stdio.stderr, "Unexpected data length received.\n")
         1
       } else {
-        @stdio.stdout.write(
+        @io.Writer::write(@stdio.stdout,
           @utf8.encode("POH Counter  : ") +
           poh_text(response.data[0].to_int(), poh_count(response.data)) +
           b"\n",
@@ -47,7 +47,7 @@ async fn run_poh(client : @ipmi.Client) -> Int32 {
         0
       }
     Err(_) => {
-      @stdio.stderr.write("Unable to get Chassis Power-On-Hours\n")
+      @io.Writer::write(@stdio.stderr, "Unable to get Chassis Power-On-Hours\n")
       1
     }
   }

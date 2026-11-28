@@ -98,7 +98,7 @@ async fn read_iana_paths(paths : Array[String]) -> Map[UInt32, Bytes] {
       error => raise error
     }
     defer file.close()
-    return iana_names(file.read_all().binary())
+    return iana_names(@io.Reader::read_all(file).binary())
   }
   // Keep the existing fixed/unknown fallback. Upstream missing-file diagnostics
   // and empty-registry behavior remain separate compatibility differences.

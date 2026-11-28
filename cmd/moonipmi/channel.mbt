@@ -109,9 +109,9 @@ async fn run_channel_info(client : @ipmi.Client, channel : Int32) -> Unit {
       @ipmi.NonVolatile,
       channel=info.channel,
     )
-    @stdio.stdout.write(channel_info_text(info, Some(active), Some(persistent)))
+    @io.Writer::write(@stdio.stdout, channel_info_text(info, Some(active), Some(persistent)))
   } else {
-    @stdio.stdout.write(channel_info_text(info, None, None))
+    @io.Writer::write(@stdio.stdout, channel_info_text(info, None, None))
   }
 }
 
@@ -198,5 +198,5 @@ async fn run_channel_getciphers(
   csv : Bool,
 ) -> Unit {
   let suites = client.channel_cipher_suites(payload, channel~)
-  @stdio.stdout.write(channel_suites_text(suites.suites, csv))
+  @io.Writer::write(@stdio.stdout, channel_suites_text(suites.suites, csv))
 }

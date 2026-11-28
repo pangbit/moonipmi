@@ -37,7 +37,7 @@ fn sdr_entity_selector(text : String) -> SdrEntitySelector raise {
     guard !digits.is_empty() && digits.all(c => c >= '0' && c <= '9') else {
       raise CliError("expected a decimal SDR entity ID or ID.instance")
     }
-    let value = @string.parse_int(digits, base=10) catch {
+    let value = @string.parse_int(digits, radix=10) catch {
       _ => raise CliError("SDR entity selector out of range")
     }
     guard value <= maximum else {
@@ -123,5 +123,5 @@ async fn run_sdr_inventory(
       entity~,
     )
   })
-  @stdio.stdout.write(rows)
+  @io.Writer::write(@stdio.stdout, rows)
 }

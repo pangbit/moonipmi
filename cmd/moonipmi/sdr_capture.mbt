@@ -4,7 +4,7 @@ async fn run_sdr_bcd_name(path : String) -> Unit {
   guard record.stored_bcd_plus_name() is Some(name) else {
     raise CliError("expected a saved SDR with a BCD Plus identifier")
   }
-  @stdio.stdout.write(name + "\n")
+  @io.Writer::write(@stdio.stdout, name + "\n")
 }
 
 ///|
@@ -301,10 +301,10 @@ async fn run_sdr_readraw(path : String, csv : Bool) -> Unit {
   let capture = read_local_capture(path, 1064960L, "SDR capture")
   let records = @ipmi.decode_sdr_capture(capture)
   if records.is_empty() {
-    @stdio.stderr.write("SDR capture is empty\n")
+    @io.Writer::write(@stdio.stderr, "SDR capture is empty\n")
     return
   }
-  @stdio.stdout.write(sdr_capture_bytes(records, csv))
+  @io.Writer::write(@stdio.stdout, sdr_capture_bytes(records, csv))
 }
 
 ///|
@@ -316,7 +316,7 @@ async fn run_sdr_compare_captures(before : String, after : String, as_json~ : Bo
     let row = fn(value : @ipmi.SdrRecord) {
       capture_diff_json_row(value.record_id, value.record_type, value.captured_bytes())
     }
-    @stdio.stdout.write(capture_diff_json(
+    @io.Writer::write(@stdio.stdout, capture_diff_json(
       "sdr", diff.exact_matches, diff.only_before.map(row), diff.only_after.map(row),
     ))
     return
@@ -335,5 +335,5 @@ async fn run_sdr_compare_captures(before : String, after : String, as_json~ : Bo
       output.push("  0x\{id} 0x\{kind} \{raw}\n")
     }
   }
-  @stdio.stdout.write(output.join(""))
+  @io.Writer::write(@stdio.stdout, output.join(""))
 }

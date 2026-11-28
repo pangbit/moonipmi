@@ -30,7 +30,7 @@ async fn run_saved_firmware_comparison(
   let after = read_local_capture(after_path, 18L, "second saved Get Device ID reply")
   let comparison = @ipmi.compare_saved_device_firmware(before, after, same_device=true)
   if as_json {
-    @stdio.stdout.write(saved_firmware_comparison_json(comparison).stringify() + "\n")
+    @io.Writer::write(@stdio.stdout, saved_firmware_comparison_json(comparison).stringify() + "\n")
     return
   }
   let lines : Array[String] = []
@@ -51,7 +51,7 @@ async fn run_saved_firmware_comparison(
   if lines.is_empty() {
     lines.push("No differences in reported firmware fields")
   }
-  @stdio.stdout.write(lines.join("\n") + "\n")
+  @io.Writer::write(@stdio.stdout, lines.join("\n") + "\n")
 }
 
 ///|

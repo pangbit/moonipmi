@@ -81,11 +81,11 @@ async fn system_info_body(
     }
     set += 1
   }
-  @stdio.stdout.write(system_text(data) + b"\n")
+  @io.Writer::write(@stdio.stdout, system_text(data) + b"\n")
   if completion == 0x80 {
-    @stdio.stderr.write("getsysinfo \{name} parameter not supported\n")
+    @io.Writer::write(@stdio.stderr, "getsysinfo \{name} parameter not supported\n")
   } else if completion != 0 {
-    @stdio.stderr.write(
+    @io.Writer::write(@stdio.stderr,
       "getsysinfo command failed: \{completion_text(completion)}\n",
     )
   }
@@ -95,15 +95,15 @@ async fn system_info_body(
 ///|
 async fn run_system_info(client : @ipmi.Client, name : String) -> Int32 {
   if name == "help" {
-    @stdio.stderr.write(system_info_usage)
+    @io.Writer::write(@stdio.stderr, system_info_usage)
     return 0
   }
   if name.is_empty() {
-    @stdio.stderr.write("Not enough parameters given.\n" + system_info_usage)
+    @io.Writer::write(@stdio.stderr, "Not enough parameters given.\n" + system_info_usage)
     return 1
   }
   guard system_parameter(name) is Some(parameter) else {
-    @stdio.stderr.write(
+    @io.Writer::write(@stdio.stderr,
       "Invalid mc/bmc getsysinfo command: \{name}\n" + system_info_usage,
     )
     return 1

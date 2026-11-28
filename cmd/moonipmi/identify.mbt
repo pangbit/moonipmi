@@ -11,7 +11,7 @@ fn identify_interval(text : String) -> Byte raise CliError {
 ///|
 async fn run_identify(client : @ipmi.Client, argument : String) -> Int32 {
   if argument == "help" {
-    @stdio.stderr.write(
+    @io.Writer::write(@stdio.stderr,
       "chassis identify <interval>\n                 default is 15 seconds\n                 0 to turn off\n                 force to turn on indefinitely\n",
     )
     return 1
@@ -24,7 +24,7 @@ async fn run_identify(client : @ipmi.Client, argument : String) -> Int32 {
   } else {
     let interval = identify_interval(argument) catch {
       CliError(message) => {
-        @stdio.stderr.write("\{message}\n")
+        @io.Writer::write(@stdio.stderr, "\{message}\n")
         close_power_client(client)
         return 1
       }
@@ -35,11 +35,11 @@ async fn run_identify(client : @ipmi.Client, argument : String) -> Int32 {
   let exit_code = match result {
     Ok(response) =>
       if response.completion_code != 0 {
-        @stdio.stderr.write(
+        @io.Writer::write(@stdio.stderr,
           "Set Chassis Identify failed: \{completion_text(response.completion_code)}\n",
         )
         if force {
-          @stdio.stderr.write("Chassis may not support Force Identify On\n\n")
+          @io.Writer::write(@stdio.stderr, "Chassis may not support Force Identify On\n\n")
         }
         1
       } else {
@@ -58,11 +58,11 @@ async fn run_identify(client : @ipmi.Client, argument : String) -> Int32 {
             _ => ""
           }
         }
-        @stdio.stdout.write("Chassis identify interval: \{text}\n")
+        @io.Writer::write(@stdio.stdout, "Chassis identify interval: \{text}\n")
         0
       }
     Err(_) => {
-      @stdio.stderr.write("Unable to set Chassis Identify\n")
+      @io.Writer::write(@stdio.stderr, "Unable to set Chassis Identify\n")
       1
     }
   }

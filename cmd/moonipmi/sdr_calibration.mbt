@@ -38,8 +38,8 @@ async fn run_sdr_calibration_decode(path : String) -> Unit {
     ])
   }
   if lines.is_empty() {
-    @stdio.stdout.write("SDR capture: no Full analog sensor calibration records\n")
+    @io.Writer::write(@stdio.stdout, "SDR capture: no Full analog sensor calibration records\n")
   } else {
-    @stdio.stdout.write(lines.join("\n") + "\n")
+    @io.Writer::write(@stdio.stdout, lines.join("\n") + "\n")
   }
 }

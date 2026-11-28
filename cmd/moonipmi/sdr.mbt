@@ -388,13 +388,13 @@ async fn run_sdr_metadata_list(
   let output = @async.with_timeout(10000, async fn() {
     sdr_metadata_rows(client.sdr_records(max_records=64), filter, csv~)
   })
-  @stdio.stdout.write(output)
+  @io.Writer::write(@stdio.stdout, output)
 }
 
 ///|
 async fn run_sdr_time_get(client : @ipmi.Client) -> Unit {
   let stamp = client.sdr_clock_time()
-  @stdio.stdout.write(
+  @io.Writer::write(@stdio.stdout,
     "SDR repository clock (raw) : \{stamp}\n" +
     "Timestamp class            : \{ipmi_timestamp_class(stamp)}\n",
   )
@@ -426,7 +426,7 @@ async fn run_device_sdr_info(
     Some(raw) => "Population change indicator (raw): \{raw}\n"
     None => ""
   }
-  @stdio.stdout.write(
+  @io.Writer::write(@stdio.stdout,
     "\{count_label}: \{info.count.to_int()}\n" +
     "LUNs with sensors: \{lun_text}\n" +
     "Sensor population: \{population}\n" +
@@ -443,7 +443,7 @@ async fn run_device_sdr_record(client : @ipmi.Client, id : Int32) -> Unit {
     None => "none"
   }
   let body = record.data.to_array().map(b => b.to_hex()).join("")
-  @stdio.stdout.write(
+  @io.Writer::write(@stdio.stdout,
     "Device SDR record ID: 0x\{sensor_hex(record.record_id, 4)}\n" +
     "Next record ID: \{next}\n" +
     "Record type: 0x\{sensor_hex(record.record_type, 2)}\n" +
@@ -454,13 +454,13 @@ async fn run_device_sdr_record(client : @ipmi.Client, id : Int32) -> Unit {
 ///|
 async fn run_sdr_repository_header(client : @ipmi.Client, id : Int32) -> Unit {
   match client.sdr_repository_header(id) {
-    None => @stdio.stdout.write("SDR repository has no records\n")
+    None => @io.Writer::write(@stdio.stdout, "SDR repository has no records\n")
     Some(header) => {
       let next = match header.next_record_id {
         Some(next) => "0x" + sensor_hex(next, 4)
         None => "none"
       }
-      @stdio.stdout.write(
+      @io.Writer::write(@stdio.stdout,
         "SDR repository record ID: 0x\{sensor_hex(header.record_id, 4)}\n" +
         "Next record ID: \{next}\n" +
         "Record version: 0x\{header.version.to_hex()}\n" +
@@ -480,7 +480,7 @@ async fn run_sdr_list(
 ) -> Unit {
   let results = read_sensor_results(client, filter~)
   for result in results {
-    @stdio.stdout.write(sdr_list_row(result, csv~, extended~))
+    @io.Writer::write(@stdio.stdout, sdr_list_row(result, csv~, extended~))
   }
 }
 
@@ -592,7 +592,7 @@ async fn run_sensor_list(client : @ipmi.Client) -> Unit {
       Discrete => "discrete"
       Unsupported(_) => ""
     }
-    @stdio.stdout.write(
+    @io.Writer::write(@stdio.stdout,
       "\{sensor.name.unwrap()},\{reading_text},\{unit},\{status},\{sensor_thresholds_text(result)}\n",
     )
   }
@@ -635,7 +635,7 @@ async fn run_sensor_reading(
   csv~ : Bool,
 ) -> Int32 {
   if names.is_empty() || names[0] == "help" {
-    @stdio.stderr.write(
+    @io.Writer::write(@stdio.stderr,
       "sensor reading <id> ... [id]\n   id        : name of desired sensor\n",
     )
     return 1
@@ -645,7 +645,7 @@ async fn run_sensor_reading(
     let mut exit_code = 0
     for name in names {
       guard index.get(name) is Some(record) else {
-        @stdio.stderr.write("Sensor \"\{name}\" not found!\n")
+        @io.Writer::write(@stdio.stderr, "Sensor \"\{name}\" not found!\n")
         exit_code = 1
         continue
       }
@@ -657,7 +657,7 @@ async fn run_sensor_reading(
       let sensor = match checked {
         Ok(sensor) => sensor
         Err(CliError(reason)) => {
-          @stdio.stderr.write("Sensor \"\{name}\": \{reason}\n")
+          @io.Writer::write(@stdio.stderr, "Sensor \"\{name}\": \{reason}\n")
           exit_code = 1
           continue
         }
@@ -675,15 +675,15 @@ async fn run_sensor_reading(
         Numeric(value) => {
           let value = sensor_engineering_number(sensor, value, false)
           if csv {
-            @stdio.stdout.write("\{name},\{value}\n")
+            @io.Writer::write(@stdio.stdout, "\{name},\{value}\n")
           } else {
-            @stdio.stdout.write("\{name.pad_end(16, ' ')} | \{value}\n")
+            @io.Writer::write(@stdio.stdout, "\{name.pad_end(16, ' ')} | \{value}\n")
           }
         }
         Discrete =>
-          @stdio.stderr.write("Sensor \"\{name}\" is a discrete sensor!\n")
+          @io.Writer::write(@stdio.stderr, "Sensor \"\{name}\" is a discrete sensor!\n")
         Unsupported(reason) => {
-          @stdio.stderr.write("Sensor \"\{name}\": \{reason}\n")
+          @io.Writer::write(@stdio.stderr, "Sensor \"\{name}\": \{reason}\n")
           exit_code = 1
         }
         Unavailable | ScanningDisabled => ()
@@ -759,5 +759,5 @@ async fn run_sdr_allocation(client : @ipmi.Client) -> Unit {
       "  Maximum record units      : \{info.max_record_units}\n"
     }
   }
-  @stdio.stdout.write(output)
+  @io.Writer::write(@stdio.stdout, output)
 }

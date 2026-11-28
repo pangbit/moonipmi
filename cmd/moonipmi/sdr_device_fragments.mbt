@@ -15,7 +15,7 @@ async fn run_device_sdr_fragment_decode(path : String) -> Unit {
     "  Record Type     : 0x\{kind}",
     "  Raw Payload     : \{raw}",
   ]
-  @stdio.stdout.write(lines.join("\n") + "\n")
+  @io.Writer::write(@stdio.stdout, lines.join("\n") + "\n")
 }
 
 ///|
@@ -54,7 +54,7 @@ fn device_sdr_change_indicator(value : UInt32?) -> String {
 ///|
 async fn run_saved_device_sdr_info(request : String, reply : String) -> Unit {
   let info = read_saved_device_sdr_info(request, reply)
-  @stdio.stdout.write(
+  @io.Writer::write(@stdio.stdout,
     "Saved Device SDR Info\n" +
     "  Count scope: \{device_sdr_count_scope(info.scope)}\n" +
     "  Reported count: \{info.count.to_int()}\n" +
@@ -78,7 +78,7 @@ async fn run_device_sdr_info_comparison(
     Different(before~, after~) => (Some(before), Some(after), "different")
     Missing(before~, after~) => (before, after, "not comparable")
   }
-  @stdio.stdout.write(
+  @io.Writer::write(@stdio.stdout,
     "Saved Device SDR Info (same device and LUN declared by caller)\n" +
     "  Count scope: \{device_sdr_count_scope(result.scope)}\n" +
     "  Before count: \{result.before_count.to_int()}\n" +
@@ -95,7 +95,7 @@ async fn run_device_sdr_count(request : String, reply : String, paths : Array[St
   let captures = read_device_sdr_files(paths)
   let counts = info.compare_chain_count(captures[:], same_device_and_batch=true)
   let comparison = if counts.matches() { "equal" } else { "different" }
-  @stdio.stdout.write(
+  @io.Writer::write(@stdio.stdout,
     "Saved Device SDR counts (same device and batch declared by caller)\n" +
     "  Reported records: \{counts.reported_count.to_int()}\n" +
     "  Saved chain records: \{counts.saved_count}\n" +
@@ -107,11 +107,11 @@ async fn run_device_sdr_count(request : String, reply : String, paths : Array[St
 async fn run_device_sdr_chain(paths : Array[String]) -> Unit {
   let captures = read_device_sdr_files(paths)
   let records = @ipmi.decode_device_sdr_capture_chain(captures[:], same_device_and_batch=true)
-  @stdio.stdout.write("Saved Device SDR chain (same device and batch declared by caller)\nRecord ID  Next ID  Type\n")
+  @io.Writer::write(@stdio.stdout, "Saved Device SDR chain (same device and batch declared by caller)\nRecord ID  Next ID  Type\n")
   for entry in records {
     let id = sensor_hex(entry.record.record_id, 4)
     let next = sensor_hex(entry.next_record_id.unwrap_or(0xffff), 4)
     let kind = sensor_hex(entry.record.record_type, 2)
-    @stdio.stdout.write("0x\{id}     0x\{next}   0x\{kind}\n")
+    @io.Writer::write(@stdio.stdout, "0x\{id}     0x\{next}   0x\{kind}\n")
   }
 }

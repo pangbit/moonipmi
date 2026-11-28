@@ -76,5 +76,5 @@ async fn run_saved_sensor_reading(
     ].join("")
     lines.push("  Factor data (raw): \{raw_factors}")
   }
-  @stdio.stdout.write(lines.join("\n") + "\n")
+  @io.Writer::write(@stdio.stdout, lines.join("\n") + "\n")
 }

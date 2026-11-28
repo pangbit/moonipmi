@@ -21,7 +21,7 @@ async fn run_stored_sensor_hysteresis(sdr : String) -> Unit {
       lines.push("  For reported counts, use sdr decode-hysteresis <record-file> <request-file> <reply-file> with the saved exchange.")
     }
   }
-  @stdio.stdout.write(lines.join("\n") + "\n")
+  @io.Writer::write(@stdio.stdout, lines.join("\n") + "\n")
 }
 
 ///|
@@ -34,7 +34,7 @@ async fn run_saved_sensor_hysteresis(sdr : String, request : String, reply : Str
   let raw_count = fn(value : Byte) {
     if value == 0 { "0x00 (none or not applicable)" } else { "0x\{value.to_hex()}" }
   }
-  @stdio.stdout.write([
+  @io.Writer::write(@stdio.stdout, [
     "Saved Get Sensor Hysteresis",
     "  SDR record ID: 0x\{sensor_hex(saved.record_id, 4)}",
     "  Sensor number: 0x\{saved.sensor_number.to_hex()}",

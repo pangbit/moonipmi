@@ -99,7 +99,7 @@ async fn run_authcap(
     version2=true,
   )
   if first.completion_code == 0 {
-    @stdio.stdout.write(authcap_text(first.channel_auth_capabilities()))
+    @io.Writer::write(@stdio.stdout, authcap_text(first.channel_auth_capabilities()))
     return
   }
   let first_code = first.completion_code
@@ -113,5 +113,5 @@ async fn run_authcap(
       "Get Channel Authentication Capabilities failed (completion code \{first_code})",
     )
   }
-  @stdio.stdout.write(authcap_text(second.channel_auth_capabilities()))
+  @io.Writer::write(@stdio.stdout, authcap_text(second.channel_auth_capabilities()))
 }

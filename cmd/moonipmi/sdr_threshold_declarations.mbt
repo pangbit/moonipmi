@@ -79,8 +79,8 @@ async fn run_sdr_threshold_metadata(path : String) -> Unit {
     }
   }
   if lines.is_empty() {
-    @stdio.stdout.write("SDR capture: no Full threshold sensor records\n")
+    @io.Writer::write(@stdio.stdout, "SDR capture: no Full threshold sensor records\n")
   } else {
-    @stdio.stdout.write(lines.join("\n") + "\n")
+    @io.Writer::write(@stdio.stdout, lines.join("\n") + "\n")
   }
 }

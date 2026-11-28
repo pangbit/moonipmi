@@ -3,7 +3,7 @@ async fn run_sdr_repository_fragment_decode(path : String, raw~ : Bool) -> Unit 
   let data = read_local_capture(path, 3124L, "saved SDR repository capture")
   let result = @ipmi.decode_sdr_repository_fragment_capture(data)
   if raw {
-    @stdio.stdout.write(result.record.captured_bytes())
+    @io.Writer::write(@stdio.stdout, result.record.captured_bytes())
   } else {
     write_saved_repository_record(result, "Saved SDR repository record")
   }
@@ -34,7 +34,7 @@ async fn run_saved_sdr_repository_time(path : String) -> Unit {
   let reply = read_local_capture(path, 7L, "saved Get SDR Repository Time reply")
   let clock = @ipmi.decode_saved_sdr_repository_time(reply)
   let raw = clock.to_string(radix=16).pad_start(8, '0')
-  @stdio.stdout.write([
+  @io.Writer::write(@stdio.stdout, [
     "Saved Get SDR Repository Time",
     "Clock reading (raw): 0x\{raw}",
     "Clock interpretation: \{saved_sdr_repository_timestamp(clock)}",
@@ -56,7 +56,7 @@ async fn run_saved_sdr_repository_info(reply : String) -> Unit {
   } else {
     "not set"
   }
-  @stdio.stdout.write([
+  @io.Writer::write(@stdio.stdout, [
     "Saved Get SDR Repository Info",
     "Reported records: \{info.record_count}",
     "Reported free space: \{space}",
@@ -74,7 +74,7 @@ async fn run_sdr_repository_count(reply : String, paths : Array[String]) -> Unit
     info, captures[:], same_repository_and_batch=true,
   )
   let verdict = if counts.reported_count == counts.saved_count { "equal" } else { "different" }
-  @stdio.stdout.write(
+  @io.Writer::write(@stdio.stdout,
     "Saved SDR repository counts (same repository and batch declared by caller)\n" +
     "  Reported records: \{counts.reported_count}\n" +
     "  Saved chain records: \{counts.saved_count}\n" +
@@ -91,16 +91,16 @@ async fn run_sdr_repository_chain(paths : Array[String], raw~ : Bool) -> Unit {
   )
   if raw {
     for entry in records {
-      @stdio.stdout.write(entry.record.captured_bytes())
+      @io.Writer::write(@stdio.stdout, entry.record.captured_bytes())
     }
     return
   }
-  @stdio.stdout.write("Saved SDR repository chain (same repository and batch declared by caller)\nSelector  Record ID  Next ID\n")
+  @io.Writer::write(@stdio.stdout, "Saved SDR repository chain (same repository and batch declared by caller)\nSelector  Record ID  Next ID\n")
   for entry in records {
     let selector = sensor_hex(entry.initial_selector, 4)
     let id = sensor_hex(entry.record.record_id, 4)
     let next = sensor_hex(entry.next_record_id.unwrap_or(0xffff), 4)
-    @stdio.stdout.write("0x\{selector}    0x\{id}     0x\{next}\n")
+    @io.Writer::write(@stdio.stdout, "0x\{selector}    0x\{id}     0x\{next}\n")
   }
 }
 
@@ -137,5 +137,5 @@ async fn write_saved_repository_record(
     "  Record Type     : 0x\{kind}",
     "  Raw Payload     : \{raw}",
   ]
-  @stdio.stdout.write(lines.join("\n") + "\n")
+  @io.Writer::write(@stdio.stdout, lines.join("\n") + "\n")
 }

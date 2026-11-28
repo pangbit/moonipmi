@@ -115,7 +115,7 @@ async fn run_dcmi_discover(client : @ipmi.Client) -> Unit {
   for selector in 1..<5 {
     output.write_string(dcmi_discover_text(client.dcmi_capabilities(selector)))
   }
-  @stdio.stdout.write(output.to_string() + "\n")
+  @io.Writer::write(@stdio.stdout, output.to_string() + "\n")
 }
 
 ///|
@@ -161,9 +161,9 @@ fn dcmi_completion_text(code : Int32) -> String {
 ///|
 async fn run_dcmi_get_temp_reading(client : @ipmi.Client) -> Unit {
   let report = client.dcmi_temperature_report()
-  @stdio.stdout.write(dcmi_temperature_text(report.readings) + "\n")
+  @io.Writer::write(@stdio.stdout, dcmi_temperature_text(report.readings) + "\n")
   for skipped in report.skipped_entities {
-    @stdio.stderr.write(
+    @io.Writer::write(@stdio.stderr,
       "\n    DCMI request failed because: \{dcmi_completion_text(skipped.completion_code)} (\{skipped.completion_code.to_string(radix=16)})\n",
     )
   }

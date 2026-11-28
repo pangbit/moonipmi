@@ -21,7 +21,7 @@ async fn run_saved_fru_slot(
     image=inventory,
   )
   if as_json {
-    @stdio.stdout.write(saved_slot_json(result))
+    @io.Writer::write(@stdio.stdout, saved_slot_json(result))
     return
   }
   let presence = match result.presence {
@@ -69,5 +69,5 @@ async fn run_saved_fru_slot(
   lines.push("  Saved FRU Evidence: \{fru_state}")
   lines.push("  Saved FRU Product Serial: \{show(serial)}")
   lines.push("  Saved FRU Product Asset Tag: \{show(asset)}")
-  @stdio.stdout.write(lines.join("\n") + "\n")
+  @io.Writer::write(@stdio.stdout, lines.join("\n") + "\n")
 }

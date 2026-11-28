@@ -206,7 +206,7 @@ async fn run_sdr_get(client : @ipmi.Client, name : String, csv~ : Bool) -> Unit 
   @async.with_timeout(10000, async fn() {
     let records = client.sdr_records(max_records=64)
     guard named_sdr_record(records, name) is Some(record) else {
-      @stdio.stderr.write("Unable to find sensor id '\{name}'\n")
+      @io.Writer::write(@stdio.stderr, "Unable to find sensor id '\{name}'\n")
       return
     }
     if record.record_type == 1 {
@@ -220,7 +220,7 @@ async fn run_sdr_get(client : @ipmi.Client, name : String, csv~ : Bool) -> Unit 
         )
       }
       let reading = client.read_sensor(sensor)
-      @stdio.stdout.write(full_sdr_get_text(record, sensor, reading, csv~))
+      @io.Writer::write(@stdio.stdout, full_sdr_get_text(record, sensor, reading, csv~))
       return
     }
     guard record.record_type == 2 &&
@@ -237,7 +237,7 @@ async fn run_sdr_get(client : @ipmi.Client, name : String, csv~ : Bool) -> Unit 
       )
     }
     let reading = client.read_sensor(sensor)
-    @stdio.stdout.write(sdr_get_text(record, sensor, reading, csv~))
+    @io.Writer::write(@stdio.stdout, sdr_get_text(record, sensor, reading, csv~))
   })
 }
 
@@ -267,7 +267,7 @@ async fn run_sdr_hysteresis(client : @ipmi.Client, name : String) -> Unit {
       "  Negative-going : 0x\{counts.negative_raw.to_hex()}\n"
     }
   }
-  @stdio.stdout.write(output)
+  @io.Writer::write(@stdio.stdout, output)
 }
 
 ///|
@@ -288,7 +288,7 @@ async fn run_sdr_event_enables(client : @ipmi.Client, name : String) -> Unit {
   let scanning = if result.scanning_enabled { "enabled" } else { "disabled" }
   let assertion = sdr_optional_mask_bytes(result.assertion_raw)
   let deassertion = sdr_optional_mask_bytes(result.deassertion_raw)
-  @stdio.stdout.write(
+  @io.Writer::write(@stdio.stdout,
     "Sensor \{name}: event enables\n" +
     "  Event messages    : \{messages}\n" +
     "  Sensor scanning   : \{scanning}\n" +
@@ -319,7 +319,7 @@ async fn run_sdr_event_status(client : @ipmi.Client, name : String) -> Unit {
       "not interpreted (state unavailable)"
     }
   }
-  @stdio.stdout.write(
+  @io.Writer::write(@stdio.stdout,
     "Sensor \{name}: event status\n" +
     "  Event messages    : \{messages}\n" +
     "  Sensor scanning   : \{scanning}\n" +
@@ -340,7 +340,7 @@ async fn run_sdr_reported_type(client : @ipmi.Client, name : String) -> Unit {
   })
   let same = actual.sensor_type.to_int() == declared.sensor_type &&
     actual.event_type.to_int() == declared.event_type
-  @stdio.stdout.write(
+  @io.Writer::write(@stdio.stdout,
     "Sensor \{name}: reported type\n" +
     "  Sensor type      : 0x\{actual.sensor_type.to_hex()}\n" +
     "  Event type       : 0x\{actual.event_type.to_hex()}\n" +
@@ -363,7 +363,7 @@ async fn run_sdr_factors(
     )
   })
   let raw = [ for value in factors.raw => value.to_hex() ].join("")
-  @stdio.stdout.write(
+  @io.Writer::write(@stdio.stdout,
     "Sensor \{name}: reading factors for 0x\{sample.to_hex()}\n" +
     "  Next reading        : 0x\{factors.next_reading.to_hex()}\n" +
     "  M / B               : \{factors.m} / \{factors.b}\n" +
@@ -393,7 +393,7 @@ async fn run_sdr_dynamic_value(client : @ipmi.Client, name : String) -> Unit {
     Unsupported(reason) => raise CliError(reason)
     Discrete => raise CliError("expected a dynamic analog value")
   }
-  @stdio.stdout.write("Sensor \{name}: dynamic value\n" + details)
+  @io.Writer::write(@stdio.stdout, "Sensor \{name}: dynamic value\n" + details)
 }
 
 ///|
@@ -411,7 +411,7 @@ async fn run_sdr_dynamic_thresholds(
   })
   let source = match thresholds.source {
     NoThresholds => {
-      @stdio.stdout.write("Sensor \{name}: dynamic thresholds not advertised\n")
+      @io.Writer::write(@stdio.stdout, "Sensor \{name}: dynamic thresholds not advertised\n")
       return
     }
     SdrFixed(_) => "fixed SDR"
@@ -436,7 +436,7 @@ async fn run_sdr_dynamic_thresholds(
     }
     fields.push("  \{label.pad_end(21, ' ')}: \{text}")
   }
-  @stdio.stdout.write(fields.join("\n") + "\n")
+  @io.Writer::write(@stdio.stdout, fields.join("\n") + "\n")
 }
 
 ///|
@@ -491,7 +491,7 @@ async fn run_sdr_thresholds(client : @ipmi.Client, name : String) -> Unit {
       named_sdr_read_record(client, name),
     )
   })
-  @stdio.stdout.write(sdr_thresholds_raw_text(name, result))
+  @io.Writer::write(@stdio.stdout, sdr_thresholds_raw_text(name, result))
 }
 
 ///|
@@ -559,5 +559,5 @@ async fn run_sensor_get(client : @ipmi.Client, name : String) -> Unit {
     full_sdr_get_text(record, sensor, reading, csv=false) +
     sdr_thresholds_raw_text(name, thresholds)
   })
-  @stdio.stdout.write(output)
+  @io.Writer::write(@stdio.stdout, output)
 }

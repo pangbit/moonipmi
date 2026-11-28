@@ -10,5 +10,5 @@ async fn run_host_event_buffer_decode(path : String) -> Unit {
       "Saved host event buffer record (no queue was read)\nReported SEL ID  : \{id}\n",
     ) +
     sel_get_text(event.record, false)
-  @stdio.stdout.write(output)
+  @io.Writer::write(@stdio.stdout, output)
 }

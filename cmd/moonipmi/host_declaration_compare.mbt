@@ -36,5 +36,5 @@ async fn run_host_declaration_compare(spmi : String, smbios : String) -> Unit {
     "  Type 38 revision  : \{revision(facts.smbios_revision)} (raw \{facts.smbios_revision_raw.to_hex()})",
     "  Revision fields   : \{relation(facts.revision_relation)}",
   ]
-  @stdio.stdout.write(lines.join("\n") + "\n")
+  @io.Writer::write(@stdio.stdout, lines.join("\n") + "\n")
 }

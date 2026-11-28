@@ -207,7 +207,7 @@ fn number(text : StringView, minimum : Int32, maximum : Int32) -> Int32 raise {
   guard !digits.is_empty() && digits.all(c => c.is_digit(base)) else {
     raise CliError("invalid numeric argument")
   }
-  let magnitude = @string.parse_int(digits, base=base.reinterpret_as_int()) catch {
+  let magnitude = @string.parse_int(digits, radix=base.reinterpret_as_int()) catch {
     _ => raise CliError("invalid numeric argument")
   }
   let value = if negative { -magnitude } else { magnitude }

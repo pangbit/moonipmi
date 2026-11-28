@@ -20,7 +20,7 @@ async fn run_sdr_type(
   let name = name.unwrap_or("list")
   let key = name.to_lower()
   if key == "list" || key == "help" {
-    @stdio.stdout.write(sdr_type_catalog())
+    @io.Writer::write(@stdio.stdout, sdr_type_catalog())
     return 0
   }
   // ipmitool 1.8.19 lists FRU State (2Ch), but stops its name lookup at 2Bh.
@@ -31,12 +31,12 @@ async fn run_sdr_type(
     }
   }
   if name == "0x" {
-    @stdio.stderr.write(
+    @io.Writer::write(@stdio.stderr,
       "Given type of sensor \"0x\" is either invalid or out of range.\n",
     )
     return 1
   }
-  @stdio.stderr.write("Sensor Type \"\{name}\" not found.\n")
-  @stdio.stdout.write(sdr_type_catalog())
+  @io.Writer::write(@stdio.stderr, "Sensor Type \"\{name}\" not found.\n")
+  @io.Writer::write(@stdio.stdout, sdr_type_catalog())
   0
 }

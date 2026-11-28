@@ -136,18 +136,18 @@ fn fru_print_text(
 ///|
 async fn run_fru_print(client : @ipmi.Client, argument : String) -> Int32 {
   if argument == "help" {
-    @stdio.stderr.write("fru print [fru id] - print information about FRU(s)\n")
+    @io.Writer::write(@stdio.stderr, "fru print [fru id] - print information about FRU(s)\n")
     return 0
   }
   let parsed = Ok(number(argument, 0, 254)) catch { error => Err(error) }
   guard parsed is Ok(device_id) else {
-    @stdio.stderr.write(
+    @io.Writer::write(@stdio.stderr,
       "FRU ID '\{argument}' is either invalid or out of range.\n",
     )
     return 1
   }
   let inventory = client.fru_inventory(device_id.to_byte())
-  @stdio.stdout.write(fru_print_text(inventory))
+  @io.Writer::write(@stdio.stdout, fru_print_text(inventory))
   0
 }
 
@@ -176,7 +176,7 @@ fn fru_power_text(
 ///|
 async fn run_fru_power(client : @ipmi.Client, id : Byte) -> Unit {
   let inventory = client.fru_inventory(id)
-  @stdio.stdout.write(
+  @io.Writer::write(@stdio.stdout,
     fru_power_text("FRU ID \{id.to_int()}", inventory.power_supplies()),
   )
 }
@@ -245,7 +245,7 @@ fn fru_rail_voltage_text(specs : Array[@ipmi.FruRailVoltageSpec]) -> Bytes {
 
 ///|
 async fn run_fru_rails(client : @ipmi.Client, id : Byte) -> Unit {
-  @stdio.stdout.write(
+  @io.Writer::write(@stdio.stdout,
     fru_rail_text(
       "FRU ID \{id.to_int()}",
       client.fru_inventory(id).power_rails(),
@@ -381,7 +381,7 @@ async fn run_fru_decode(path : String, view : FruImageView) -> Unit {
     Compatibility =>
       fru_compatibility_text(inventory.compatibility_declarations())
   }
-  @stdio.stdout.write(output)
+  @io.Writer::write(@stdio.stdout, output)
 }
 
 ///|
@@ -413,10 +413,10 @@ async fn run_fru_compare_identity(before : String, after : String, as_json~ : Bo
   ).product_identity()
   let compared = original.compare(current)
   if as_json {
-    @stdio.stdout.write(fru_identity_diff_json(compared))
+    @io.Writer::write(@stdio.stdout, fru_identity_diff_json(compared))
     return
   }
-  @stdio.stdout.write(
+  @io.Writer::write(@stdio.stdout,
     fru_identity_comparison("Product Serial", compared.serial_number) +
     fru_identity_comparison("Product Asset Tag", compared.asset_tag),
   )
@@ -504,6 +504,6 @@ async fn run_fru_print_all(client : @ipmi.Client) -> Int32 {
       async fn(id) { client.fru_inventory_result(id) },
     )
   })
-  @stdio.stdout.write(output)
+  @io.Writer::write(@stdio.stdout, output)
   status
 }

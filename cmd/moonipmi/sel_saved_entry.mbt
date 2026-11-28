@@ -39,7 +39,7 @@ async fn run_saved_sel_time(clock_path : String, offset_path : String) -> Unit {
   }
   let raw_clock = clock.to_string(radix=16).pad_start(8, '0')
   let raw_offset = reply[4].to_hex() + reply[3].to_hex()
-  @stdio.stdout.write([
+  @io.Writer::write(@stdio.stdout, [
     "Saved SEL clock and UTC offset",
     "Clock reading (raw): 0x\{raw_clock}",
     "Clock interpretation: \{saved_sel_info_timestamp(clock)}",
@@ -66,7 +66,7 @@ async fn run_saved_sel_info(reply : String) -> Unit {
   } else {
     saved_sel_info_timestamp(info.last_addition)
   }
-  @stdio.stdout.write([
+  @io.Writer::write(@stdio.stdout, [
     "Saved Get SEL Info",
     "Reported entries: \{info.entries}",
     "Device overflow flag: \{overflow}",
@@ -88,7 +88,7 @@ async fn run_saved_sel_count(reply : String, paths : Array[(String, String)]) ->
       "Reported entries: \{reported}\nSaved chain entries: \{saved}\nCount comparison: \{verdict}\n"
     }
   }
-  @stdio.stdout.write("Saved SEL counts (same log and batch declared by caller)\n" + text)
+  @io.Writer::write(@stdio.stdout, "Saved SEL counts (same log and batch declared by caller)\n" + text)
 }
 
 ///|
@@ -97,16 +97,16 @@ async fn run_saved_sel_chain(paths : Array[(String, String)], raw~ : Bool) -> Un
   let entries = @ipmi.decode_saved_sel_entry_chain(exchanges[:], same_log_and_batch=true)
   if raw {
     for entry in entries {
-      @stdio.stdout.write(entry.record.raw)
+      @io.Writer::write(@stdio.stdout, entry.record.raw)
     }
     return
   }
-  @stdio.stdout.write("Saved SEL chain (same log and batch declared by caller)\nSelector  Record ID  Next ID\n")
+  @io.Writer::write(@stdio.stdout, "Saved SEL chain (same log and batch declared by caller)\nSelector  Record ID  Next ID\n")
   for entry in entries {
     let selector = sensor_hex(entry.requested_selector, 4)
     let id = sensor_hex(entry.record.record_id, 4)
     let next = sensor_hex(entry.next_record_id.unwrap_or(0xffff), 4)
-    @stdio.stdout.write("0x\{selector}    0x\{id}     0x\{next}\n")
+    @io.Writer::write(@stdio.stdout, "0x\{selector}    0x\{id}     0x\{next}\n")
   }
 }
 
@@ -115,7 +115,7 @@ async fn run_saved_sel_entry(request : String, reply : String, raw~ : Bool) -> U
   let (query, answer) = read_saved_sel_pair(request, reply)
   let entry = @ipmi.decode_saved_sel_entry(query, answer)
   if raw {
-    @stdio.stdout.write(entry.record.raw)
+    @io.Writer::write(@stdio.stdout, entry.record.raw)
     return
   }
   let selector = match entry.requested_selector {
@@ -128,7 +128,7 @@ async fn run_saved_sel_entry(request : String, reply : String, raw~ : Bool) -> U
     .unwrap_or("end marker (0xffff)")
   let heading = "Saved Get SEL Entry (matching fields, not verified origin)\n" +
     "Request Selector : \{selector}\nReported Next ID : \{next}\n"
-  @stdio.stdout.write(
+  @io.Writer::write(@stdio.stdout,
     @utf8.encode(heading) + sel_capture_record_text(entry.record, false),
   )
 }

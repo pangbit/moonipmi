@@ -153,7 +153,7 @@ async fn run_sel_info(client : @ipmi.Client) -> Unit {
   } else {
     None
   }
-  @stdio.stdout.write(sel_info_text(info, allocation))
+  @io.Writer::write(@stdio.stdout, sel_info_text(info, allocation))
 }
 
 ///|
@@ -375,7 +375,7 @@ async fn run_sel_time_utc_offset(client : @ipmi.Client) -> Unit {
     Some(offset) => offset.to_string()
     None => "unspecified"
   }
-  @stdio.stdout.write("SEL clock UTC offset (minutes): \{value}\n")
+  @io.Writer::write(@stdio.stdout, "SEL clock UTC offset (minutes): \{value}\n")
 }
 
 ///|
@@ -623,11 +623,11 @@ async fn run_sel_readraw(path : String, csv : Bool, as_json~ : Bool) -> Unit {
   let raw = read_local_capture(path, 65536L, "SEL capture")
   let records = @ipmi.decode_sel_capture(raw)
   if as_json {
-    @stdio.stdout.write(saved_sel_json(records))
+    @io.Writer::write(@stdio.stdout, saved_sel_json(records))
     return
   }
   if records.is_empty() {
-    @stdio.stderr.write("SEL capture is empty\n")
+    @io.Writer::write(@stdio.stderr, "SEL capture is empty\n")
     return
   }
   let output : Array[Byte] = []
@@ -637,7 +637,7 @@ async fn run_sel_readraw(path : String, csv : Bool, as_json~ : Bool) -> Unit {
     }
     sel_append(output, sel_capture_record_text(record, csv))
   }
-  @stdio.stdout.write(Bytes::from_array(output))
+  @io.Writer::write(@stdio.stdout, Bytes::from_array(output))
 }
 
 ///|
@@ -649,7 +649,7 @@ async fn run_sel_compare_captures(before : String, after : String, as_json~ : Bo
     let row = fn(value : @ipmi.SelRecord) {
       capture_diff_json_row(value.record_id, value.record_type, value.raw)
     }
-    @stdio.stdout.write(capture_diff_json(
+    @io.Writer::write(@stdio.stdout, capture_diff_json(
       "sel", diff.exact_matches, diff.only_before.map(row), diff.only_after.map(row),
     ))
     return
@@ -668,7 +668,7 @@ async fn run_sel_compare_captures(before : String, after : String, as_json~ : Bo
       output.push("  0x\{id} 0x\{kind} \{raw}\n")
     }
   }
-  @stdio.stdout.write(output.join(""))
+  @io.Writer::write(@stdio.stdout, output.join(""))
 }
 
 ///|
@@ -720,7 +720,7 @@ async fn run_sel_list(
     Some(sel_list_text(selected, csv, sdrs~, show_zero_sensor=extended))
   })
   match output {
-    Some(rows) => @stdio.stdout.write(rows)
-    None => @stdio.stderr.write("SEL has no entries\n")
+    Some(rows) => @io.Writer::write(@stdio.stdout, rows)
+    None => @io.Writer::write(@stdio.stderr, "SEL has no entries\n")
   }
 }

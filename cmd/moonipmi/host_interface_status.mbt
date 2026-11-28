@@ -54,5 +54,5 @@ async fn run_saved_host_interface_status(
         "  Unexpected readback bits: 0x\{status.unexpected_readback_bits.to_hex()}",
       ]
   }
-  @stdio.stdout.write(lines.join("\n") + "\n")
+  @io.Writer::write(@stdio.stdout, lines.join("\n") + "\n")
 }

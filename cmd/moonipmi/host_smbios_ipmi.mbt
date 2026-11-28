@@ -68,5 +68,5 @@ async fn run_host_smbios_ipmi_decode(path : String) -> Unit {
     let raw = [ for byte_ in record.extension_raw => byte_.to_hex() ].join("")
     lines.push("  Extension (raw)    : \{raw}")
   }
-  @stdio.stdout.write(lines.join("\n") + "\n")
+  @io.Writer::write(@stdio.stdout, lines.join("\n") + "\n")
 }

@@ -28,5 +28,5 @@ async fn run_saved_sensor_thresholds(sdr : String, request : String, reply : Str
     }
     lines.push("  \{name}: \{value}")
   }
-  @stdio.stdout.write(lines.join("\n") + "\n")
+  @io.Writer::write(@stdio.stdout, lines.join("\n") + "\n")
 }

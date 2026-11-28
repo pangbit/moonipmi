@@ -116,7 +116,7 @@ Username/password lengths are 1..16/1..20 bytes.
 The checkout targets MoonBit native with `moonc` 1.0.0-rc1 or later. CI pins
 `1.0.0-rc1+3c0520448`. Use the [pinned installation command](docs/QUICKSTART.md)
 together with a C compiler, **OpenSSL 3 development files**, `pkg-config` and
-Python 3. The CLI still needs updates for RC1 trait method resolution.
+Python 3.
 
 ```sh
 # macOS

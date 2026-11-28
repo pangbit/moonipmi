@@ -17,7 +17,7 @@ fn session_number(text : StringView) -> UInt32 raise {
   }
   let mut value = 0U
   for c in digits {
-    let digit = @string.parse_int(c.to_string(), base=base.reinterpret_as_int()).reinterpret_as_uint()
+    let digit = @string.parse_int(c.to_string(), radix=base.reinterpret_as_int()).reinterpret_as_uint()
     guard value <= (0xffffffffU - digit) / base else {
       raise CliError("numeric argument out of uint32 range")
     }
@@ -111,7 +111,7 @@ async fn run_session_active(
   csv : Bool,
 ) -> Unit {
   let info = client.session_info(selector~)
-  @stdio.stdout.write(session_text(info, csv))
+  @io.Writer::write(@stdio.stdout, session_text(info, csv))
 }
 
 ///|
@@ -121,5 +121,5 @@ async fn run_session_all(client : @ipmi.Client, csv : Bool) -> Unit {
   for entry in entries {
     output.write_string(session_text(entry.info, csv))
   }
-  @stdio.stdout.write(output.to_string())
+  @io.Writer::write(@stdio.stdout, output.to_string())
 }

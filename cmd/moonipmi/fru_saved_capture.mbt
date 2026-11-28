@@ -4,7 +4,7 @@ async fn run_fru_read_capture(path : String, raw~ : Bool) -> Unit {
     read_local_capture(path, 589826L, "saved FRU capture"),
   )
   if raw {
-    @stdio.stdout.write(saved.inventory.raw)
+    @io.Writer::write(@stdio.stdout, saved.inventory.raw)
     return
   }
   let access = if saved.info.word_access { "word" } else { "byte" }
@@ -18,5 +18,5 @@ async fn run_fru_read_capture(path : String, raw~ : Bool) -> Unit {
   } else {
     fields
   }
-  @stdio.stdout.write(@utf8.encode(caption) + body)
+  @io.Writer::write(@stdio.stdout, @utf8.encode(caption) + body)
 }

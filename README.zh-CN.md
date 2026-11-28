@@ -80,7 +80,7 @@ OEM 传感器换算和共享 Compact 展开不支持。用户名/密码长度分
 ## 构建与测试
 
 当前源码以 `moonc` 1.0.0-rc1 或更高版本为目标。CI 固定 `1.0.0-rc1+3c0520448`，可按[固定版本安装说明](docs/QUICKSTART.md)配置工具链。
-还需 C 编译器、**OpenSSL 3 开发文件**、`pkg-config` 和 Python 3。CLI 的部分 trait 方法调用仍需适配 RC1。
+还需 C 编译器、**OpenSSL 3 开发文件**、`pkg-config` 和 Python 3。
 
 ```sh
 # macOS

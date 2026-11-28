@@ -34,7 +34,7 @@ fn lan_label(parameter : @ipmi.LanParameter) -> String {
 
 ///|
 async fn print_lan_line(label : String, value : String) -> Unit {
-  @stdio.stdout.write("\{label.pad_end(24, ' ')}: \{value}\n")
+  @io.Writer::write(@stdio.stdout, "\{label.pad_end(24, ' ')}: \{value}\n")
 }
 
 ///|
@@ -84,7 +84,7 @@ async fn print_snmp_community(data : Bytes) -> Unit {
   while length < data.length() && data[length] != 0 {
     length += 1
   }
-  @stdio.stdout.write(
+  @io.Writer::write(@stdio.stdout,
     @utf8.encode("SNMP Community String".pad_end(24, ' ') + ": ") +
     Bytes::from_array(data[0:length].to_array()) +
     b"\n",
@@ -290,7 +290,7 @@ async fn lan_print_channel_is_lan(response : @ipmi.Response) -> Bool? {
     }
     0xcc => Some(false)
     code => {
-      @stdio.stderr.write(
+      @io.Writer::write(@stdio.stderr,
         "Get Channel Info command failed: \{completion_text(code, uppercase_hex=true)}\n",
       )
       Some(false)
@@ -312,7 +312,7 @@ async fn find_lan_print_channel(client : @ipmi.Client) -> Int32? {
 
 ///|
 async fn invalid_lan_channel(channel : Int32) -> Int32 {
-  @stdio.stderr.write("Invalid channel: \{channel}\n")
+  @io.Writer::write(@stdio.stderr, "Invalid channel: \{channel}\n")
   1
 }
 
@@ -337,7 +337,7 @@ async fn lan_print_body(client : @ipmi.Client, channel : Int32?) -> Int32 {
       if attempt == 0 {
         return invalid_lan_channel(selected)
       }
-      @stdio.stderr.write("Channel \{selected} is not a LAN channel\n")
+      @io.Writer::write(@stdio.stderr, "Channel \{selected} is not a LAN channel\n")
       return 1
     }
   }

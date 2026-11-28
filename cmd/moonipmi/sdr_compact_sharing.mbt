@@ -8,7 +8,7 @@ async fn run_sdr_compact_sharing(path : String) -> Unit {
   }
   let code = sharing.modifier_type_raw.to_int()
   let label = sharing.modifier_label().unwrap_or("unassigned")
-  @stdio.stdout.write([
+  @io.Writer::write(@stdio.stdout, [
     "Saved Compact SDR 0x\{sensor_hex(record.record_id, 4)}",
     "Share count (stored): \{sharing.share_count}",
     "ID suffix type: \{label} (code \{code})",

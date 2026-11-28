@@ -42,5 +42,5 @@ async fn run_host_spmi_decode(path : String) -> Unit {
     "  \{locator}: \{host_spmi_hex(table.locator_raw)}",
     "  Compatibility bytes (raw): \{compatibility}",
   ]
-  @stdio.stdout.write(lines.join("\n") + "\n")
+  @io.Writer::write(@stdio.stdout, lines.join("\n") + "\n")
 }

@@ -30,5 +30,5 @@ async fn run_saved_self_test(request : String, reply : String) -> Unit {
       }
     }
   }
-  @stdio.stdout.write(lines.join("\n") + "\n")
+  @io.Writer::write(@stdio.stdout, lines.join("\n") + "\n")
 }

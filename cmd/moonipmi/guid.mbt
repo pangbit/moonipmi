@@ -73,13 +73,13 @@ async fn run_guid(client : @ipmi.Client, mode : String) -> Int32 {
   }
   let response = client.system_guid_response()
   if response.completion_code != 0 {
-    @stdio.stderr.write(
+    @io.Writer::write(@stdio.stderr,
       "IPMI command failed: \{completion_text(response.completion_code)}\n",
     )
     return 1
   }
   if response.data.length() != 16 {
-    @stdio.stderr.write("Unexpected data length received.\n")
+    @io.Writer::write(@stdio.stderr, "Unexpected data length received.\n")
     return 1
   }
   let guid = response.system_guid()
@@ -91,7 +91,7 @@ async fn run_guid(client : @ipmi.Client, mode : String) -> Int32 {
     _ => guid.detect(utc_year())
   }
   if decoded.encoding == Dump {
-    @stdio.stdout.write("System GUID   : \{decoded.value}\n")
+    @io.Writer::write(@stdio.stdout, "System GUID   : \{decoded.value}\n")
     return 0
   }
   guard decoded.version is Some(version) else {
@@ -121,11 +121,11 @@ async fn run_guid(client : @ipmi.Client, mode : String) -> Int32 {
   match decoded.unix_seconds {
     Some(seconds) => {
       output.write_string("Timestamp     : ")
-      @stdio.stdout.write(
+      @io.Writer::write(@stdio.stdout,
         @utf8.encode(output.to_string()) + guid_timestamp(seconds) + b"\n",
       )
     }
-    None => @stdio.stdout.write(@utf8.encode(output.to_string()))
+    None => @io.Writer::write(@stdio.stdout, @utf8.encode(output.to_string()))
   }
   0
 }
@@ -134,5 +134,5 @@ async fn run_guid(client : @ipmi.Client, mode : String) -> Int32 {
 async fn run_controller_guid(client : @ipmi.Client) -> Unit {
   let guid = client.controller_guid()
   let raw = [ for byte_ in guid.raw => byte_.to_hex() ].join("")
-  @stdio.stdout.write("Controller GUID (raw): \{raw}\n")
+  @io.Writer::write(@stdio.stdout, "Controller GUID (raw): \{raw}\n")
 }

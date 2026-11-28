@@ -173,11 +173,11 @@ async fn run_cli() -> Int32 {
   let args = @env.args()
   match invocation(args[1:].to_owned()) {
     Help => {
-      @stdio.stdout.write(usage)
+      @io.Writer::write(@stdio.stdout, usage)
       0
     }
     Version => {
-      @stdio.stdout.write("moonipmi 0.2.0 (unreleased management CLI)\n")
+      @io.Writer::write(@stdio.stdout, "moonipmi 0.2.0 (unreleased management CLI)\n")
       0
     }
     ReadSelCapture(path, csv~, as_json~) => {
@@ -431,11 +431,11 @@ async fn run_cli() -> Int32 {
         (ControllerGuid, _) => run_controller_guid(client)
         (SystemInfo(name), _) => exit_code = run_system_info(client, name)
         (DeviceInfo, _) =>
-          @stdio.stdout.write(
+          @io.Writer::write(@stdio.stdout,
             device_info_text(client.read(GetDeviceId).device_id(), names),
           )
         (BootParameter(parameter, selector), _) =>
-          @stdio.stdout.write(
+          @io.Writer::write(@stdio.stdout,
             boot_parameter_text(
               client.boot_parameter(parameter, set_selector=selector),
               parameter,
@@ -443,9 +443,9 @@ async fn run_cli() -> Int32 {
             ),
           )
         (RestartCause, _) =>
-          @stdio.stdout.write(restart_cause_text(client.restart_cause()))
+          @io.Writer::write(@stdio.stdout, restart_cause_text(client.restart_cause()))
         (PowerPolicies, _) =>
-          @stdio.stdout.write(
+          @io.Writer::write(@stdio.stdout,
             power_policies_text(client.power_restore_policies()),
           )
         (PowerControl(action), _) =>
@@ -453,7 +453,7 @@ async fn run_cli() -> Int32 {
         (PowerOnHours, _) => exit_code = run_poh(client)
         (Identify(argument), _) => exit_code = run_identify(client, argument)
         (SdrInfo, _) =>
-          @stdio.stdout.write(sdr_info_text(client.sdr_repository_info()))
+          @io.Writer::write(@stdio.stdout, sdr_info_text(client.sdr_repository_info()))
         (SdrAllocation, _) => run_sdr_allocation(client)
         (SdrTimeGet, _) => run_sdr_time_get(client)
         (SdrDeviceInfo(scope), _) => run_device_sdr_info(client, scope)
@@ -493,9 +493,9 @@ async fn run_cli() -> Int32 {
         (FruPrint(argument), _) => exit_code = run_fru_print(client, argument)
         (FruPrintAll, _) => exit_code = run_fru_print_all(client)
         (FruAreaInfo(id), _) =>
-          @stdio.stdout.write(fru_area_info_text(id, client.fru_info(id)))
+          @io.Writer::write(@stdio.stdout, fru_area_info_text(id, client.fru_info(id)))
         (FruRetryBusy(id), _) =>
-          @stdio.stdout.write(
+          @io.Writer::write(@stdio.stdout,
             fru_print_text(client.fru_inventory_with_busy_retry(id)),
           )
         (FruPower(id), _) => run_fru_power(client, id)
@@ -504,18 +504,18 @@ async fn run_cli() -> Int32 {
         (SelList(selection, extended~), _) =>
           run_sel_list(client, selection, options.csv, extended~)
         (SelGet(id), _) =>
-          @stdio.stdout.write(sel_get_text(client.sel_record(id), options.csv))
+          @io.Writer::write(@stdio.stdout, sel_get_text(client.sel_record(id), options.csv))
         (SelTimeGet, _) =>
-          @stdio.stdout.write(
+          @io.Writer::write(@stdio.stdout,
             boot_timestamp(client.sel_clock_time(), context="SEL clock") + b"\n",
           )
         (SelTimeUtcOffset, _) => run_sel_time_utc_offset(client)
         (SelAuxiliaryInfo(log), _) =>
-          @stdio.stdout.write(
+          @io.Writer::write(@stdio.stdout,
             sel_auxiliary_status_text(client.sel_auxiliary_status(log)),
           )
         (SelEventReceiver, _) =>
-          @stdio.stdout.write(
+          @io.Writer::write(@stdio.stdout,
             sel_event_receiver_text(client.reported_event_receiver()),
           )
         (UserSummary(channel), _) =>
@@ -525,9 +525,9 @@ async fn run_cli() -> Int32 {
           run_channel_getaccess(client, channel, user_id)
         (ChannelInfo(channel), _) => run_channel_info(client, channel)
         (ChannelPayloadSupport(channel), _) =>
-          @stdio.stdout.write(channel_payload_support_text(channel, client.channel_payload_support(channel)))
+          @io.Writer::write(@stdio.stdout, channel_payload_support_text(channel, client.channel_payload_support(channel)))
         (ChannelPayloadVersion(channel, payload), _) =>
-          @stdio.stdout.write(
+          @io.Writer::write(@stdio.stdout,
             channel_payload_version_text(channel, payload, client.channel_payload_version(channel, payload)),
           )
         (ChannelGetCiphers(payload, channel), _) =>
@@ -554,9 +554,9 @@ async fn run_cli() -> Int32 {
             options.csv,
           )
         (ChassisCapabilities, _) =>
-          @stdio.stdout.write(chassis_capabilities_text(client.chassis_capabilities()))
+          @io.Writer::write(@stdio.stdout, chassis_capabilities_text(client.chassis_capabilities()))
         (ChassisStatus(power_only~), _) =>
-          @stdio.stdout.write(
+          @io.Writer::write(@stdio.stdout,
             chassis_text(
               client.read(GetChassisStatus).chassis_status(),
               power_only~,
@@ -564,25 +564,25 @@ async fn run_cli() -> Int32 {
           )
         (SelfTest(chassis~), _) => {
           let (text, status) = selftest_text(client.self_test(), chassis~)
-          @stdio.stdout.write(text)
+          @io.Writer::write(@stdio.stdout, text)
           exit_code = status
         }
         (Enables, _) =>
-          @stdio.stdout.write(enables_text(client.global_enables()))
+          @io.Writer::write(@stdio.stdout, enables_text(client.global_enables()))
         (Watchdog, _) =>
-          @stdio.stdout.write(watchdog_text(client.watchdog_timer()))
+          @io.Writer::write(@stdio.stdout, watchdog_text(client.watchdog_timer()))
         (ReportedAcpiPowerState, _) =>
-          @stdio.stdout.write(
+          @io.Writer::write(@stdio.stdout,
             mc_acpi_state_text(client.reported_acpi_power_state()),
           )
         (Statistics, Some(channel)) =>
-          @stdio.stdout.write(statistics_text(client.lan_statistics(channel)))
+          @io.Writer::write(@stdio.stdout, statistics_text(client.lan_statistics(channel)))
         (Statistics, None) => {
           let (_, result) = client.lan_statistics_auto()
-          @stdio.stdout.write(statistics_text(result))
+          @io.Writer::write(@stdio.stdout, statistics_text(result))
         }
         (Alerts(Some(destination)), Some(channel)) =>
-          @stdio.stdout.write(
+          @io.Writer::write(@stdio.stdout,
             alert_text(client.lan_alert_destination(channel, destination)),
           )
         (Alerts(_), channel) => {
@@ -594,8 +594,8 @@ async fn run_cli() -> Int32 {
             }
           }
           let (output, errors) = alerts_text(alerts)
-          @stdio.stdout.write(output)
-          @stdio.stderr.write(errors)
+          @io.Writer::write(@stdio.stdout, output)
+          @io.Writer::write(@stdio.stderr, errors)
         }
       }
       client.close()
@@ -614,7 +614,7 @@ async fn main {
         CliError(message) | @ipmi.ProtocolError(message) => message
         _ => "operation did not complete"
       }
-      @stdio.stderr.write("moonipmi: \{message}\n")
+      @io.Writer::write(@stdio.stderr, "moonipmi: \{message}\n")
       @env.exit(1)
     }
   }

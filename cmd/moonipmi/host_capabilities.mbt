@@ -70,7 +70,7 @@ async fn run_host_capability_decode(
   path : String,
 ) -> Unit {
   let payload = read_local_capture(path, 5L, "host capability payload")
-  @stdio.stdout.write(
+  @io.Writer::write(@stdio.stdout,
     host_capability_text(
       @ipmi.decode_host_interface_capabilities(kind, payload),
     ),

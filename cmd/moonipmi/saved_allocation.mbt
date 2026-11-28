@@ -26,7 +26,7 @@ async fn run_saved_sel_allocation(path : String) -> Unit {
   let info = @ipmi.decode_saved_sel_allocation_info(reply)
   // The SEL SDK retains the raw 0000h sentinel for these two fields.
   let specified = fn(value : Int32) { if value == 0 { None } else { Some(value) } }
-  @stdio.stdout.write(saved_allocation_summary(
+  @io.Writer::write(@stdio.stdout, saved_allocation_summary(
     "Saved Get SEL Allocation Info",
     specified(info.alloc_units),
     specified(info.alloc_unit_size),
@@ -40,7 +40,7 @@ async fn run_saved_sel_allocation(path : String) -> Unit {
 async fn run_saved_sdr_allocation(path : String) -> Unit {
   let reply = read_local_capture(path, 12L, "saved SDR Repository Allocation Info reply")
   let info = @ipmi.decode_saved_sdr_allocation_info(reply)
-  @stdio.stdout.write(saved_allocation_summary(
+  @io.Writer::write(@stdio.stdout, saved_allocation_summary(
     "Saved Get SDR Repository Allocation Info",
     info.possible_units,
     info.unit_bytes,

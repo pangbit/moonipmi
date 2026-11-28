@@ -34,5 +34,5 @@ async fn run_sdr_legacy_channel_decode(path : String) -> Unit {
   output.push(
     "  Reserved Tail (raw)          : 0x\{info.reserved_raw.to_hex()}\n",
   )
-  @stdio.stdout.write(output.join(""))
+  @io.Writer::write(@stdio.stdout, output.join(""))
 }

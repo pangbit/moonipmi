@@ -80,5 +80,5 @@ async fn run_sol_config(
       ]
     }
   }
-  @stdio.stdout.write(lines.join("\n") + "\n")
+  @io.Writer::write(@stdio.stdout, lines.join("\n") + "\n")
 }

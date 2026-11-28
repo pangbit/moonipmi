@@ -12,7 +12,7 @@ async fn read_saved_fru_area_info(path : String) -> @ipmi.FruInfo {
 ///|
 async fn run_saved_fru_area_info(path : String) -> Unit {
   let info = read_saved_fru_area_info(path)
-  @stdio.stdout.write("Saved Get FRU Inventory Area Info\n" + fru_area_info_fields(info))
+  @io.Writer::write(@stdio.stdout, "Saved Get FRU Inventory Area Info\n" + fru_area_info_fields(info))
 }
 
 ///|
@@ -43,7 +43,7 @@ async fn run_fru_image_length_comparison(reply : String, image : String) -> Unit
     Shorter => "shorter"
     Longer => "longer"
   }
-  @stdio.stdout.write([
+  @io.Writer::write(@stdio.stdout, [
     "Saved FRU lengths (same record and capture declared by caller)",
     "Reported area size (bytes): \{info.size_bytes}",
     "Saved image length (bytes): \{image_bytes}",

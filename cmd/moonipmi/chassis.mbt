@@ -13,7 +13,7 @@ async fn run_saved_restart_cause(path : String) -> Unit {
   let reply = read_local_capture(path, 5L, "saved Get System Restart Cause reply")
   let cause = @ipmi.decode_saved_restart_cause(reply)
   let description = cause.description().unwrap_or("reserved")
-  @stdio.stdout.write([
+  @io.Writer::write(@stdio.stdout, [
     "Saved Get System Restart Cause",
     "Reported restart cause: \{description}",
     "Cause code: 0x\{cause.cause.to_byte().to_hex()}",
@@ -24,7 +24,7 @@ async fn run_saved_restart_cause(path : String) -> Unit {
 async fn run_saved_poh_counter(path : String) -> Unit {
   let reply = read_local_capture(path, 8L, "saved Get POH Counter reply")
   let counter = @ipmi.decode_saved_poh_counter(reply)
-  @stdio.stdout.write([
+  @io.Writer::write(@stdio.stdout, [
     "Saved Get POH Counter",
     "Power-on count: \{counter.count}",
     "Minutes per count: \{counter.minutes_per_count}",
@@ -52,7 +52,7 @@ async fn run_saved_poh_comparison(
     DifferentMinutesPerCount => "Not comparable: minutes per count differ"
     CountDecreased => "Not comparable: second count is lower"
   }
-  @stdio.stdout.write([
+  @io.Writer::write(@stdio.stdout, [
     "Saved POH counter comparison",
     "First supplied report: \{summary(pair.first)}",
     "Second supplied report: \{summary(pair.second)}",
@@ -72,7 +72,7 @@ async fn run_saved_chassis_power_status(path : String) -> Unit {
     OtherReported => "other reported event"
   })
   let past = if events.is_empty() { "none reported" } else { events.join(", ") }
-  @stdio.stdout.write([
+  @io.Writer::write(@stdio.stdout, [
     "Saved Get Chassis Status",
     "Power when captured: \{power}",
     "Last power event flags: \{past}",

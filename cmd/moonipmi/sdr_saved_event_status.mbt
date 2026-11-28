@@ -39,5 +39,5 @@ async fn run_saved_sensor_event_status(
     "  Assertion bytes (raw): \{assertion}",
     "  Deassertion bytes (raw): \{deassertion}",
   ]
-  @stdio.stdout.write(lines.join("\n") + "\n")
+  @io.Writer::write(@stdio.stdout, lines.join("\n") + "\n")
 }

@@ -28,5 +28,5 @@ async fn run_host_device_id_decode(
     "  Product ID         : 0x\{sensor_hex(data.product_id, 4)}",
     "  Reply Data (raw)   : \{bytes}",
   ]
-  @stdio.stdout.write(lines.join("\n") + "\n")
+  @io.Writer::write(@stdio.stdout, lines.join("\n") + "\n")
 }

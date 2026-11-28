@@ -20,5 +20,5 @@ async fn run_sol_status(client : @ipmi.Client) -> Unit {
   if capacity is Some(count) && instances.length() > count {
     lines.push("  Reported active count exceeds reported capacity")
   }
-  @stdio.stdout.write(lines.join("\n") + "\n")
+  @io.Writer::write(@stdio.stdout, lines.join("\n") + "\n")
 }

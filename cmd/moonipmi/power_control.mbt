@@ -21,12 +21,12 @@ async fn close_power_client(client : @ipmi.Client) -> Unit {
   let response = client.close_response() catch {
     @ipmi.ProtocolError("session is closed") => return
     _ => {
-      @stdio.stderr.write("Close Session command failed\n")
+      @io.Writer::write(@stdio.stderr, "Close Session command failed\n")
       return
     }
   }
   if response.completion_code != 0 {
-    @stdio.stderr.write(
+    @io.Writer::write(@stdio.stderr,
       "Close Session command failed: \{completion_text(response.completion_code)}\n",
     )
   }
@@ -35,27 +35,27 @@ async fn close_power_client(client : @ipmi.Client) -> Unit {
 ///|
 async fn run_power_control(client : @ipmi.Client, action : String) -> Int32 {
   if action == "help" {
-    @stdio.stderr.write(power_control_usage)
+    @io.Writer::write(@stdio.stderr, power_control_usage)
     return 0
   }
   guard power_action(action) is Some((command, label)) else {
-    @stdio.stderr.write("Invalid chassis power command: \{action}\n")
+    @io.Writer::write(@stdio.stderr, "Invalid chassis power command: \{action}\n")
     return 1
   }
   let result = Ok(client.power_control(command)) catch { error => Err(error) }
   let exit_code = match result {
     Ok(response) =>
       if response.completion_code == 0 {
-        @stdio.stdout.write("Chassis Power Control: \{label}\n")
+        @io.Writer::write(@stdio.stdout, "Chassis Power Control: \{label}\n")
         0
       } else {
-        @stdio.stderr.write(
+        @io.Writer::write(@stdio.stderr,
           "Set Chassis Power Control to \{label} failed: \{completion_text(response.completion_code)}\n",
         )
         1
       }
     Err(_) => {
-      @stdio.stderr.write("Unable to set Chassis Power Control to \{label}\n")
+      @io.Writer::write(@stdio.stderr, "Unable to set Chassis Power Control to \{label}\n")
       1
     }
   }

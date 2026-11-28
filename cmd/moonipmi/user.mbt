@@ -25,7 +25,7 @@ async fn run_user_summary(
   csv : Bool,
 ) -> Unit {
   let access = client.user_access(1, channel~)
-  @stdio.stdout.write(user_summary_text(access, csv))
+  @io.Writer::write(@stdio.stdout, user_summary_text(access, csv))
 }
 
 ///|
@@ -97,7 +97,7 @@ async fn run_user_list(
   csv : Bool,
 ) -> Unit {
   let records = client.users(channel~, mode=@ipmi.FollowMaximum)
-  @stdio.stdout.write(user_list_text(records, csv))
+  @io.Writer::write(@stdio.stdout, user_list_text(records, csv))
 }
 
 ///|
@@ -149,5 +149,5 @@ async fn run_channel_getaccess(
     Some(id) => [client.user_record(id, channel~)]
     None => client.users(channel~, mode=@ipmi.InitialMaximum)
   }
-  @stdio.stdout.write(user_detail_text(records))
+  @io.Writer::write(@stdio.stdout, user_detail_text(records))
 }
