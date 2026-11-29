@@ -19,6 +19,10 @@
 
 ## 范围
 
+下列条目描述当前实现。项目的[长期协议目标](docs/IPMITOOL_PARITY_PLAN.md#协议符合性目标)是满足
+IPMI v2.0 Rev. 1.1（含 E7 勘误）对主机端系统管理软件（SMS）和远程管理客户端的全部适用要求。
+与 ipmitool 的行为对齐是另一个目标。
+
 - **仅套件 17**：RAKP-HMAC-SHA256 / HMAC-SHA256-128 / AES-CBC-128。
 - User 权限，校验 RAKP2 与 RAKP4；禁止匿名认证和降级。
 - **先认证报文再解密**，校验会话、响应者、LUN/netfn、命令/序号、校验和、长度、padding 及递增接收序号。

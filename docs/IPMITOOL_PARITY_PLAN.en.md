@@ -4,8 +4,37 @@
 
 Status: **P1 reference/case work, selected read-only implementation and Chassis `00/02` power control are authorised and in progress; no complete-parity claim or authorisation for other state-changing stages.**
 
-This plan tracks the full scope. Authorized work now includes reference-build identification, leaf cases, differential validation, unambiguous read-only corrections and the explicitly approved Chassis power control. It does not operate real devices, develop other state-changing controls, relax authentication/packet checks, or publish to Mooncakes.
-The requested goal includes every reference feature and observable behavior. Current moonipmi is a primarily read-oriented subset with explicit chassis power controls, substantial omissions and known differences; it is not a complete ipmitool replacement.
+The ipmitool compatibility track covers the full reference implementation. Authorized work now includes reference-build identification, leaf cases, differential validation, unambiguous read-only corrections and the explicitly approved Chassis power control. It does not operate real devices, develop other state-changing controls, relax authentication/packet checks, or publish to Mooncakes.
+That track includes every reference feature and observable behavior. Current moonipmi is a primarily read-oriented subset with explicit chassis power controls, substantial omissions and known differences; it is not a complete ipmitool replacement.
+
+## Protocol conformance target
+
+The long-term protocol target is full conformance to [IPMI v2.0 Rev. 1.1 with
+E7 errata](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf)
+for two roles: host system management software (SMS) and remote management
+clients. This is a target, not a claim about the current release or third-party
+certification. It does not cover implementing or certifying BMC firmware.
+
+1. Build a clause-by-clause matrix for both roles: system and remote
+   interfaces, transports and sessions, authentication and privileges, standard
+   commands and data formats, completion codes and error handling. For each
+   clause, record its role, interface, applicability condition and rationale.
+   Today's supported interfaces, cipher suites and commands do not limit the
+   matrix. Mark optional and inapplicable requirements separately.
+2. Record implementation status, a repeatable case, the tested revision,
+   environment and result. Read-only operation remains the default. Test any
+   required state-changing operation only in an explicitly authorised,
+   isolated lab with an agreed target, privilege and operation.
+3. Claim conformance only after all mandatory and applicable conditional
+   requirements pass, as do any optional features the project implements.
+   No applicable requirement may have an open gap, discrepancy or blocker.
+   Vendor-specific OEM functions and DCMI extensions are outside the core
+   standard target; core rules for discovering and handling extensions still
+   apply to these roles.
+
+The ipmitool matrix below measures interoperability, not standards coverage.
+Even an exact match with the reference does not close a clause without evidence
+of the behaviour required by the specification.
 
 ## 1. Fixed reference and scope
 

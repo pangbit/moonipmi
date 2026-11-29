@@ -21,6 +21,11 @@ Use only on explicitly authorised systems and isolated management networks.
 
 ## Scope
 
+The list below describes the current implementation. The [long-term protocol
+target](docs/IPMITOOL_PARITY_PLAN.en.md#protocol-conformance-target) is full
+IPMI v2.0 Rev. 1.1 (E7) conformance for host system management software (SMS)
+and remote management clients. Matching ipmitool is a separate goal.
+
 - Cipher suite **17 only**: RAKP-HMAC-SHA256 / HMAC-SHA256-128 / AES-CBC-128.
 - User privilege; verified RAKP2 and RAKP4; no anonymous access or downgrade.
 - Authenticate each packet **before** decryption; validate session, responder,
