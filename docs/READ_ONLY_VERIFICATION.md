@@ -54,18 +54,22 @@ For a machine-readable receipt, add `--json-receipt`. Build and check
 progress goes to stderr. A successful run writes one JSON object to stdout
 with the exact clean commit (or an explicit working-files/exported label),
 OS/architecture, the invoked Moon executable's reported version and revision
-when recognized, Python and the declared async dependency, temporary
+when recognized, the compiler version reported by that toolchain (including
+prerelease and build metadata), Python and the declared async dependency, temporary
 SDK/native CLI SHA-256 hashes and passed step IDs.
 The independent SDK consumer also contributes three verdicts under
 `inventory_scenarios`: `empty_slot_vs_present_unreadable`,
 `one_local_fru_with_changed_identity`, and `no_backfill_for_earlier_sel`.
-Failures write no success receipt. For a specific snapshot, use the full
+Older receipts without `toolchain.moonc`, or an unrecognized compiler reported
+as `null`, cannot establish the compiler version. Failures write no success receipt.
+For a specific snapshot, use the full
 commit with `--expect-commit`; a wrong or dirty checkout is rejected
 before building. The receipt contains no package binary, path or fixture
 data, and a local pass does not establish hosted CI or hardware behavior.
 
 加 `--json-receipt` 可把进度放在 stderr，成功时只在 stdout 输出一份 JSON，记录检出状态、平台、
-独立运行使用的 Moon/Python 版本、声明的 async 版本、SDK 与原生 CLI 哈希和成功步骤。
+分别记录构建工具 moon 和编译器 moonc 的版本、Python 及声明的 async 版本、SDK 与原生 CLI 哈希和成功步骤。
+旧凭证无 `toolchain.moonc`，或无法识别编译器而记录为 `null` 时，均不能据此确认编译器版本。
 `inventory_scenarios` 逐项记录独立 SDK 消费者验证的三个场景。
 指定正式代码快照应同时传完整 `--expect-commit`；错提交或非
 洁净时不会构建，也没有成功凭证。凭证不包含二进制、路径或夹具内容，不代表托管 CI 或实机通过。

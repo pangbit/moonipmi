@@ -137,15 +137,28 @@ def moon_version_fields(output):
     return {"version": match[1], "revision": match[2]}
 
 
+def moonc_version_field(output):
+    """Keep the compiler's version, including prerelease and build metadata."""
+    for line in output.splitlines():
+        match = re.fullmatch(
+            r"moonc (v[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)"
+            r"(?: \([0-9]{4}-[0-9]{2}-[0-9]{2}\))?", line.strip(),
+        )
+        if match is not None:
+            return match[1]
+    return None
+
+
 def toolchain_metadata(env):
     try:
-        moon = subprocess.check_output(["moon", "version"], cwd=ROOT, env=env, timeout=10,
-                                       text=True, errors="replace", stderr=subprocess.DEVNULL)
+        moon = subprocess.check_output(["moon", "version", "--all", "--no-path"], cwd=ROOT, env=env,
+                                       timeout=10, text=True, errors="replace", stderr=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError):
         moon = ""
     declared = re.search(r'"moonbitlang/async@([0-9][0-9A-Za-z.+-]*)"', (ROOT / "moon.mod").read_text())
     return {
         "moon": moon_version_fields(moon),
+        "moonc": moonc_version_field(moon),
         "python": platform.python_version(),
         "moonbitlang_async_declared": declared[1] if declared else None,
     }

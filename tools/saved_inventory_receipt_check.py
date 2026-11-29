@@ -11,10 +11,23 @@ import unittest
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples/power_supply_replacement"
 sys.path.insert(0, str(EXAMPLE))
-from check_offline import ROOT, evidence_destination, file_sha256, inventory_results, keep_evidence, verify_evidence
+from check_offline import (ROOT, evidence_destination, file_sha256, inventory_results, keep_evidence,
+                           moon_version_fields, moonc_version_field, verify_evidence)
 
 
 class SavedInventoryReceiptTests(unittest.TestCase):
+    def test_compiler_and_build_tool_versions_are_separate_and_path_free(self):
+        build = "moon 0.1.20261126 (ccd306a 2026-11-26)"
+        compiler = "moonc v1.0.0-rc1+3c0520448 (2026-11-26)"
+        runner = "moonc moonrun 0.1.20261126 (ccd306a 2026-11-26)"
+        report = "\n".join((build, compiler, runner))
+        self.assertEqual(moon_version_fields(report), {"version": "0.1.20261126", "revision": "ccd306a"})
+        self.assertEqual(moonc_version_field(report), "v1.0.0-rc1+3c0520448")
+        self.assertEqual(moonc_version_field("moonc v0.10.20"), "v0.10.20")
+        self.assertIsNone(moonc_version_field("\n".join((build, runner))))
+        self.assertIsNone(moonc_version_field("moonc v1.0.0-rc1 /private/build/path"))
+        self.assertIsNone(moonc_version_field(""))
+
     def test_accepts_only_complete_passed_scenarios(self):
         rows = [
             {"id": "empty_slot_vs_present_unreadable", "status": "passed"},
