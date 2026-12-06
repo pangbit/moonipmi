@@ -308,7 +308,12 @@ test "SEL PSU events separate state from opaque configuration detail" {
     )
   }
   assert_eq(SelEvent::{ ..event, revision: 3, }.discrete_description(), None)
-  assert_eq(SelEvent::{ ..event, sensor_type: 9, }.discrete_description(), None)
+  assert_eq(
+    SelEvent::{ ..event, sensor_type: 0x09, }.discrete_description(),
+    Some("Power unit powered off or down"),
+  )
+  // The reserved sensor type has no sensor-specific state description.
+  assert_eq(SelEvent::{ ..event, sensor_type: 0x00, }.discrete_description(), None)
 }
 
 ///|
