@@ -1043,6 +1043,17 @@ undefined conversion, failed completion or empty response gives
 `na`; malformed nonempty responses are strict errors with no partial list. No
 threshold setting is sent. `sdr list` never issues threshold queries.
 
+For a non-analog threshold Full or Compact record, `sensor list` prints the
+raw reading byte in hex and the reported comparison severity (`ok`, `nc`,
+`cr` or `nr`), with an empty units column. An omitted comparison byte produces
+`ns`. Unavailable or scanning-disabled readings show `na` for both value and
+status. Compact rows use `na` for the six threshold settings and require only
+Get Sensor Reading. [IPMI E7 §35.14](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=497)
+
+非模拟阈值型 Full 或 Compact 记录在 `sensor list` 中以十六进制显示原始读数字节，
+按比较状态显示 `ok`、`nc`、`cr` 或 `nr`，单位列为空。比较字节缺失时状态为 `ns`。
+读数不可用或停扫时，读数和状态均为 `na`。Compact 的六个阈值设置列均为 `na`，只读取传感器。
+
 For non-threshold Compact sensors in `sensor list` CSV, `discrete` describes
 the sensor even when its reading is unavailable or scanning is disabled.
 The value and status columns both show `na`. The in-memory

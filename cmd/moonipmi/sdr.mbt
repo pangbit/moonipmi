@@ -594,6 +594,8 @@ async fn run_sensor_list(client : @ipmi.Client) -> Unit {
   let results = read_sensor_results(client, read_thresholds=true)
   for result in results {
     let sensor = result.sensor
+    let non_analog_threshold = sensor.event_type == 1 &&
+      (sensor.record_type == 2 || sensor.analog_format == 3)
     let (reading_text, unit, status) = match sensor.value(result.reading) {
       Numeric(value) =>
         (
@@ -601,12 +603,15 @@ async fn run_sensor_list(client : @ipmi.Client) -> Unit {
           sdr_display_unit(sensor),
           sdr_status(result),
         )
+      Discrete if non_analog_threshold =>
+        ("0x" + sensor_hex(result.reading.raw_reading, 1), "", sdr_status(result))
       Discrete =>
         (
           "0x" + sensor_hex(result.reading.raw_reading, 1),
           "discrete",
           discrete_reading_hex(result.reading),
         )
+      Unavailable | ScanningDisabled if non_analog_threshold => ("na", "", "na")
       Unavailable | ScanningDisabled if sensor.record_type == 2 &&
         sensor.event_type != 1 => ("na", "discrete", "na")
       Unavailable => ("na", sdr_display_unit(sensor), "na")
