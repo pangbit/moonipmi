@@ -101,6 +101,7 @@ let usage : String =
   #|       moonipmi [options] sel [info]
   #|       moonipmi [options] sel list|elist [<count>|first <count>|last <count>]
   #|       moonipmi [options] sel get <1..65534>
+  #|       moonipmi [options] sel writeraw <new-file>
   #|       moonipmi [options] sel time get
   #|       moonipmi [options] sel time utc-offset
   #|       moonipmi [options] sel aux-info mca|oem1|oem2
@@ -509,6 +510,7 @@ async fn run_cli() -> Int32 {
           run_sel_list(client, selection, options.csv, extended~)
         (SelGet(id), _) =>
           @io.Writer::write(@stdio.stdout, sel_get_text(client.sel_record(id), options.csv))
+        (SelWriteRaw(path), _) => exit_code = run_sel_writeraw(client, path)
         (SelTimeGet, _) =>
           @io.Writer::write(@stdio.stdout,
             boot_timestamp(client.sel_clock_time(), context="SEL clock") + b"\n",

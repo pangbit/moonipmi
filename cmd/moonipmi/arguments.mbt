@@ -170,6 +170,7 @@ enum ReadCommand {
   SelInfo
   SelList(SelSelection, extended~ : Bool)
   SelGet(Int32)
+  SelWriteRaw(String)
   SelTimeGet
   SelTimeUtcOffset
   SelAuxiliaryInfo(@ipmi.SelAuxiliaryLog)
@@ -1079,6 +1080,13 @@ fn invocation(args : Array[String]) -> Invocation raise {
         )
     }
     SelList(selection, extended~)
+  } else if command.length() >= 2 &&
+    command[0] == "sel" &&
+    command[1] == "writeraw" {
+    match command[2:] {
+      [path] if !path.is_empty() => SelWriteRaw(path)
+      _ => raise CliError("expected sel writeraw <new-file>")
+    }
   } else if command.length() == 3 && command[0] == "sel" && command[1] == "get" {
     SelGet(number(command[2], 1, 65534))
   } else if command.length() == 3 && command[0] == "sel" && command[1] == "time" {
@@ -1385,6 +1393,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | SelInfo
     | SelList(_, ..)
     | SelGet(_)
+    | SelWriteRaw(_)
     | SelTimeGet
     | SelTimeUtcOffset
     | SelAuxiliaryInfo(_)

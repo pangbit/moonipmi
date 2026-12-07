@@ -202,12 +202,13 @@ and shows binary fields in hexadecimal. The `fru print` asset list and the saved
 `fru read <id> <new-file>` saves one complete local FRU image for offline
 `fru decode` or `fru compare-identity`.
 `sel info` and `sel list` provide allocation metadata and
-restricted threshold/discrete/OEM output. In saved logs, `sel readraw <file>` shows the
+restricted threshold/discrete/OEM output. `sel writeraw <new-file>` saves the
+original SEL records in repository order for offline review. In saved logs, `sel readraw <file>` shows the
 standard sensor type name alongside its code for revision-4 events, such as
 `Entity Presence` for `0x25`. Redundancy events distinguish degradation from a fully
 redundant state (offset `0x06`) or a non-redundant state (`0x07`).
 `sel time get` reads the BMC's SEL clock.
-Cross-device discovery, full encodings/event tables and all FRU/SEL writes remain unsupported. `user summary`, `user list` and `channel getaccess` add reference
+Cross-device discovery, full encodings/event tables and FRU/SEL device writes remain unsupported. `user summary`, `user list` and `channel getaccess` add reference
 user/access output, both enumeration modes and matching read sequences for
 printable-ASCII names; control/non-ASCII names and account changes are excluded.
 `channel info` and `channel getciphers <ipmi|sol>` add reference channel/access

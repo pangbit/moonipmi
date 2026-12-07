@@ -147,7 +147,8 @@ Compact 离散传感器，适用时区分阈值来源。不支持阈值写入。
 `fru compare-identity` 离线核对。
 `sel info` 与 `sel list`
 提供分配信息及受限阈值/离散/OEM 输出。用 `sel readraw <file>` 查看保存的日志时，第 4 版事件会在已定义的标准传感器类型码旁显示名称，例如 `0x25` 对应 `Entity Presence`。冗余降级事件区分此前为完全冗余（偏移 `0x06`）或无冗余（`0x07`）。`sel time get` 读取 BMC 的 SEL 时钟。
-跨设备发现、完整编码/事件表和所有 FRU/SEL 写入仍不支持。
+`sel writeraw <新文件>` 按仓库顺序保存原始 SEL 记录，可用 `sel readraw` 离线复盘。
+跨设备发现、完整编码/事件表和 FRU/SEL 设备写入仍不支持。
 `user summary`、`user list` 与 `channel getaccess` 为可打印 ASCII 名字提供参考用户/权限输出、
 两种枚举及一致的读取序列；控制字符/非 ASCII 名字和账户修改仍不支持。
 `channel info` 与 `channel getciphers <ipmi|sol>` 新增参考通道/权限和套件文本/CSV，

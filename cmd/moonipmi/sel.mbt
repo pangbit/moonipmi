@@ -616,6 +616,27 @@ fn sel_capture_record_text(record : @ipmi.SelRecord, csv : Bool) -> Bytes raise 
 }
 
 ///|
+async fn run_sel_writeraw(client : @ipmi.Client, path : String) -> Int32 {
+  let records = client.sel_records()
+  if records.is_empty() {
+    @io.Writer::write(@stdio.stderr, "SEL has no entries\n")
+    return 0
+  }
+  let capture = Buffer(capacity=16 * records.length())
+  for record in records {
+    capture.write_bytesview(record.raw[:])
+  }
+  if !save_new_local_capture(path, capture.contents(), "SEL capture") {
+    return 1
+  }
+  @io.Writer::write(
+    @stdio.stdout,
+    "Saved \{records.length()} SEL records to '\{path}'\n",
+  )
+  0
+}
+
+///|
 async fn run_sel_readraw(path : String, csv : Bool, as_json~ : Bool) -> Unit {
   let raw = read_local_capture(path, 65536L, "SEL capture")
   let records = @ipmi.decode_sel_capture(raw)

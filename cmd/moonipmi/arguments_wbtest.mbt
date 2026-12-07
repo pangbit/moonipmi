@@ -578,6 +578,11 @@ test "CLI parses SEL reads and rejects mutations" {
   }
   assert_eq(options.csv, true)
   assert_eq(options.channel, None)
+  guard invocation(prefix + ["sel", "writeraw", "records file.bin"])
+    is Read(options, SelWriteRaw("records file.bin")) else {
+    fail("expected a read-only local SEL export")
+  }
+  assert_eq(options.channel, None)
   guard invocation(prefix + ["sel", "time", "get"]) is Read(options, SelTimeGet) else {
     fail("expected SEL clock read")
   }
@@ -595,7 +600,9 @@ test "CLI parses SEL reads and rejects mutations" {
       ["sel", "time", "utc-offset", "60"],
       ["sel", "time", "set-utc-offset", "60"],
       ["sel", "add", "events.txt"],
-      ["sel", "writeraw", "records.bin"],
+      ["sel", "writeraw"],
+      ["sel", "writeraw", ""],
+      ["sel", "writeraw", "records.bin", "extra"],
       ["sel", "list", "first"],
       ["sel", "list", "last", "-1"],
       ["sel", "list", "first", "2147483648"],

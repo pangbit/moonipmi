@@ -873,6 +873,25 @@ explicitly tags that context. These do not identify current health; unknown,
 reserved and OEM bytes remain raw. `-c` prints one ID/type/raw-bytes row; unrecognized record types remain raw. Reproduce
 in memory with `python3 tools/sel_record_check.py`.
 
+`sel writeraw <new-file>` collects up to 256 SEL entries within ten seconds.
+It follows the next-record IDs and saves each original 16-byte record in
+repository order, including OEM and unrecognized types. It creates an
+owner-only local file after validating the full read and rechecking the
+repository metadata. An empty SEL creates no file, an existing destination
+is refused, and a failed read leaves no partial export. The command reports
+the saved count on success. Use `sel readraw` to interpret the file offline.
+[IPMI E7 §31.5](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=453)
+
+The pinned ipmitool 1.8.19 output matches the standard and untimed OEM
+record bytes in the synthetic comparison. On the timestamped OEM sample,
+the reference reverses the three manufacturer bytes. MoonIPMI preserves
+their original order as received.
+
+`sel writeraw <新文件>` 在十秒内按仓库顺序采集最多 256 条 SEL，每条保留原始 16 字节，
+包括 OEM 和未识别类型。完整读取并复核仓库元数据后才创建仅所有者可访问的本地文件。
+空仓库不生成文件，已有路径拒绝覆盖，采集失败不留下部分文件。固定参考在带时间戳的 OEM
+样本中反转了三个厂商字节，MoonIPMI 保留收到的顺序。用 `sel readraw` 离线复盘。
+
 `moonipmi [-c] sel readraw <file>` opens a local regular file, not a BMC
 session. It accepts up to 4096 consecutive 16-byte records, the binary framing
 read by [ipmitool 1.8.19](https://github.com/ipmitool/ipmitool/blob/IPMITOOL_1_8_19/lib/ipmi_sel.c#L2511-L2548).
