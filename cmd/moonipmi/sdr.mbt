@@ -309,9 +309,18 @@ fn sdr_extended_text(result : SensorResult) -> String raise {
       _ => "No Reading"
     }
   }
+  sdr_extended_row(sensor, sdr_extended_status(result), value)
+}
+
+///|
+fn sdr_extended_row(
+  sensor : @ipmi.SdrSensor,
+  state : String,
+  value : String,
+) -> String {
   let name = sensor.name.unwrap().pad_end(16, ' ')
   let number = sensor.number.to_hex().to_upper()
-  let status = sdr_extended_status(result).pad_end(3, ' ')
+  let status = state.pad_end(3, ' ')
   let entity = sensor.entity_id.to_string().pad_start(2, ' ')
   "\{name} | \{number}h | \{status} | \{entity}.\{sensor.entity_instance} | \{value}\n"
 }
@@ -321,6 +330,16 @@ fn sdr_discrete_csv(result : SensorResult) -> String {
   let sensor = result.sensor
   let events = sensor_event_text(sensor, result.reading.status_bits)
   "\{sensor.name.unwrap()},\{sensor.number.to_hex().to_upper()}h,ok,\{sensor.entity_id}.\{sensor.entity_instance},\{events}\n"
+}
+
+///|
+fn sdr_unreadable_csv(sensor : @ipmi.SdrSensor) -> String {
+  let name = sensor.name.unwrap()
+  if sensor.event_type == 1 {
+    "\{name},,,ns\n"
+  } else {
+    "\{name},\{sensor.number.to_hex().to_upper()}h,ns,\{sensor.entity_id}.\{sensor.entity_instance},No Reading\n"
+  }
 }
 
 ///|
@@ -509,10 +528,8 @@ fn sdr_list_row(
       "\{sensor.name.unwrap()},\{sensor_engineering_number(sensor, value, false)},\{sdr_display_unit(sensor)},\{status}\n"
     }
     Discrete => sdr_discrete_csv(result)
-    Unavailable | ScanningDisabled if sensor.event_type != 1 =>
-      "\{sensor.name.unwrap()},\{sensor.number.to_hex().to_upper()}h,ns,\{sensor.entity_id}.\{sensor.entity_instance},No Reading\n"
-    Unavailable | ScanningDisabled | Unsupported(_) =>
-      "\{sensor.name.unwrap()},,,ns\n"
+    Unavailable | ScanningDisabled => sdr_unreadable_csv(sensor)
+    Unsupported(_) => "\{sensor.name.unwrap()},,,ns\n"
   }
 }
 

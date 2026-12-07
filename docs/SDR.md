@@ -962,6 +962,23 @@ controller and `ns` for a generic device or FRU. These fields come from the SDR;
 the command never reads the located device. Entity associations produce no row.
 An empty repository produces no rows and exits successfully.
 
+In `sdr elist all`, `sdr entity` and named `sdr type`, a local Get Sensor Reading
+reply containing only completion `CBh` keeps the sensor row and the rest of the
+inventory in repository order. The sensor reports `ns` and no value. The
+completion describes the requested sensor or data. Physical presence and FRU
+identity require their own evidence. Other failure completions, `CBh` with a
+payload, malformed readings, and repository or transport failures prevent
+inventory output. `sdr list`, plain `sdr elist`, `sdr elist full`,
+`sdr elist compact` and `sensor list` require successful sensor-reading
+completions. [IPMI E7 completion codes](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=70)
+
+在 `sdr elist all`、`sdr entity` 和指定类型的 `sdr type` 中，本地读数回复只有完成码
+`CBh` 时，仍按仓库顺序保留该传感器及其他清单项。该传感器显示 `ns`，没有测量值。
+完成码描述请求的传感器或数据，物理在位及 FRU 身份另需证据。其他失败完成码、带数据的
+`CBh`、畸形读数以及仓库或传输失败都会使清单无输出。`sdr list`、裸 `sdr elist`、
+`elist full`、`elist compact` 和 `sensor list` 要求读取完成码成功。合成回放入口为
+`python3 tools/sdr_inventory_missing_check.py`。
+
 `sdr elist fru` selects only FRU locator records in repository order, including
 aliases. Text includes the logical FRU ID; CSV ends with entity ID and instance.
 The command reads SDR metadata only, never sensors or FRU images.

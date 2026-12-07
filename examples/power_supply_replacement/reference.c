@@ -15,7 +15,7 @@ struct snapshot {
     struct blob reading, fru;
     uint8_t fru_completion, fru_word_access, fru_read_limit;
 };
-struct fixture_reading { uint8_t number; struct blob response; };
+struct fixture_reading { uint8_t number, completion; struct blob response; };
 #include "replacement_data.h"
 
 int verbose, csv_output;
@@ -152,6 +152,7 @@ static struct ipmi_rs *respond(struct ipmi_intf *intf, struct ipmi_rq *request) 
             require(sensor_reads < sizeof(sensor_list_readings) / sizeof(sensor_list_readings[0]));
             const struct fixture_reading *next = &sensor_list_readings[sensor_reads];
             require(data[0] == next->number);
+            reply.ccode = next->completion;
             reading = next->response;
         } else {
             require(data[0] == 0x31);
@@ -258,9 +259,13 @@ int main(int argc, char **argv) {
         csv_output = argc == 6;
         status = ipmi_sdr_main(&intf, 2, argv + 3);
     } else if (strcmp(argv[2], "sdr") == 0) {
-        require(argc == 5 && strcmp(argv[3], "elist") == 0 && strcmp(argv[4], "all") == 0);
+        require((argc == 5 || (argc == 6 && strcmp(argv[5], "-c") == 0)) &&
+                strcmp(argv[3], "elist") == 0 && strcmp(argv[4], "all") == 0);
+        const size_t expected_reads = sizeof(sensor_list_readings) / sizeof(sensor_list_readings[0]);
+        listing_sensors = expected_reads > 0;
+        csv_output = argc == 6;
         status = ipmi_sdr_main(&intf, 2, argv + 3);
-        require(sensor_reads == 1 && fru_info_reads == 0);
+        require(sensor_reads == (listing_sensors ? expected_reads : 1) && fru_info_reads == 0);
     } else if (argc == 5 && strcmp(argv[2], "sensor") == 0 &&
                strcmp(argv[3], "list") == 0 && strcmp(argv[4], "-c") == 0) {
         listing_sensors = 1;

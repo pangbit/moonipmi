@@ -32,9 +32,7 @@ async test "SDR elist all exports mixed records in wire order and reads only liv
       b'\x32' => b"\x81\x14\x6b\x20\x00\x2d\x00\x00\xc0\x02\x00\xf1"
       _ => fail("unexpected sensor read")
     }
-    @ipmi.ReadCommand::GetSensorReading(sensor.number)
-    .decode(raw, 0)
-    .sensor_reading()
+    @ipmi.ReadCommand::GetSensorReading(sensor.number).decode(raw, 0)
   }
   assert_eq(
     sdr_inventory_rows(records, None, read_sensor, csv=false),
@@ -131,7 +129,6 @@ async test "SDR entity follows local ID and instance before reading sensors" {
     reads.push(sensor.number)
     @ipmi.ReadCommand::GetSensorReading(sensor.number)
     .decode(b"\x81\x14\x6b\x20\x00\x2d\x00\x14\xc0\x00\x00\xdf", 0)
-    .sensor_reading()
   }
   let prefix = ["-E", "-Hfixture.invalid", "-Ufixture"]
   let matched = "Bay fan,1200,RPM,ok\nBay module,00h,ns,10.2\nBay alarm,39h,ns,10.2,Event-Only\nShelf right,00h,ns,10.2\n"

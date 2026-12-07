@@ -75,7 +75,7 @@ fn SdrEntitySelector::matches(
 async fn sdr_inventory_rows(
   records : Array[@ipmi.SdrRecord],
   type_id : Int32?,
-  read_sensor : async (@ipmi.SdrSensor) -> @ipmi.SensorReading,
+  read_sensor : async (@ipmi.SdrSensor) -> @ipmi.Response,
   csv~ : Bool,
   entity~ : SdrEntitySelector? = None,
 ) -> String {
@@ -90,14 +90,21 @@ async fn sdr_inventory_rows(
     match record.record_type {
       1 | 2 => {
         let sensor = checked_sdr_sensor(record)
-        let reading = read_sensor(sensor)
-        rows.push(
+        let response = read_sensor(sensor)
+        let row = if response.completion_code == 0xcb && response.data.is_empty() {
+          if csv {
+            sdr_unreadable_csv(sensor)
+          } else {
+            sdr_extended_row(sensor, "ns", "No Reading")
+          }
+        } else {
           sdr_list_row(
-            { sensor, reading, thresholds: None, },
+            { sensor, reading: response.sensor_reading(), thresholds: None, },
             csv~,
             extended=true,
-          ),
-        )
+          )
+        }
+        rows.push(row)
       }
       3 => rows.push(sdr_event_row(record.data, csv~, extended=true))
       0x10 | 0x11 | 0x12 => rows.push(sdr_locator_row(record, csv~))
@@ -118,7 +125,7 @@ async fn run_sdr_inventory(
     sdr_inventory_rows(
       client.sdr_records(max_records=64),
       type_id,
-      async fn(sensor) { client.read_sensor(sensor) },
+      async fn(sensor) { client.read(@ipmi.GetSensorReading(sensor.number)) },
       csv~,
       entity~,
     )

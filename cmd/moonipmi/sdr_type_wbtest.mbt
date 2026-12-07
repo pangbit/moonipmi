@@ -73,7 +73,7 @@ async test "SDR type preserves mixed record order and reads only matching live s
       b'\x30' => b"\x81\x14\x6b\x20\x00\x2d\x00\x1e\xc0\x00\x00\xd5"
       _ => fail("unexpected sensor read")
     }
-    command.decode(raw, 0).sensor_reading()
+    command.decode(raw, 0)
   }
   assert_eq(
     sdr_inventory_rows(records, Some(4), read_sensor, csv=false),

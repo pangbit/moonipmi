@@ -34,8 +34,10 @@ def build_reference(profile, work, fixture, info, *, require_bound_archives=Fals
         access = int(snapshot.get("fru_word_access", False))
         read_limit = int(snapshot.get("fru_read_limit", 0))
         snapshots.append(f"{{{reading}, {fru}, {snapshot['fru_info_completion']}, {access}, {read_limit}}}")
-    sensor_list_readings = [f"{{{number}, {blob(bytes.fromhex(data))}}}"
-                            for number, data in fixture.get("sensor_list_readings", [])]
+    sensor_list_readings = []
+    for number, data, *status in fixture.get("sensor_list_readings", []):
+        completion, = status or [0]
+        sensor_list_readings.append(f"{{{number}, {completion}, {blob(bytes.fromhex(data))}}}")
     (work / "replacement_data.h").write_text(
         "static const struct blob device_id = " + blob(bytes.fromhex(fixture["device_id"])) + ";\n"
         "static const struct blob repo_info = " + blob(info) + ";\n"
