@@ -126,6 +126,7 @@ let usage : String =
   #|       moonipmi [options] channel getciphers <ipmi|sol> [channel]
   #|       moonipmi [options] channel authcap <channel> <privilege>
   #|       moonipmi [options] dcmi discover
+  #|       moonipmi [options] dcmi asset_tag
   #|       moonipmi [options] dcmi get_temp_reading
   #|       moonipmi [options] session info active
   #|       moonipmi [options] session info all
@@ -543,6 +544,7 @@ async fn run_cli() -> Int32 {
         (ChannelAuthCapabilities(channel, privilege), _) =>
           run_authcap(client, channel, privilege)
         (DcmiDiscover, _) => run_dcmi_discover(client)
+        (DcmiAssetTag, _) => run_dcmi_asset_tag(client)
         (DcmiGetTempReading, _) => run_dcmi_get_temp_reading(client)
         (SessionAll, _) => run_session_all(client, options.csv)
         (SessionActive, _) =>

@@ -32,6 +32,41 @@ test "DCMI capabilities validate selector layouts conformance and revision" {
 }
 
 ///|
+test "DCMI asset tag pages require exact data and retain encoding completions" {
+  for code in [0, 0x80, 0x81, 0x82, 0x83] {
+    assert_eq(
+      Response::{ completion_code: code, data: b"\xdc\x3f", }.dcmi_asset_tag_length(
+        0,
+      ),
+      63,
+    )
+    assert_eq(
+      Response::{ completion_code: code, data: b"\xdc\x09tag", }.dcmi_asset_tag_length(
+        3,
+      ),
+      9,
+    )
+  }
+  for
+    raw in [
+      b"\xdc", b"\x57\x03tag", b"\xdc\x40tag", b"\xdc\x03ta", b"\xdc\x03tags",
+    ] {
+    rejected(() => {
+      ignore(
+        Response::{ completion_code: 0, data: raw, }.dcmi_asset_tag_length(3),
+      )
+    })
+  }
+  rejected(() => {
+    ignore(
+      Response::{ completion_code: 0xc1, data: b"\xdc\x03tag", }.dcmi_asset_tag_length(
+        3,
+      ),
+    )
+  })
+}
+
+///|
 test "DCMI temperature pages preserve sign magnitude instances and ranges" {
   let page = Response::{
     completion_code: 0,

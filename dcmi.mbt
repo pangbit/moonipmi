@@ -52,6 +52,64 @@ pub async fn Client::dcmi_capabilities(
 }
 
 ///|
+/// Platform asset tag bytes and the DCMI Get Asset Tag completion code. Codes
+/// 80h–83h describe FRU encodings and accompany the corresponding stored data.
+#derive(Eq, @debug.Debug)
+pub struct DcmiAssetTag {
+  raw : Bytes
+  completion_code : Int32
+}
+
+///|
+pub extend DcmiAssetTag with Eq::{equal, not_equal}
+
+///|
+pub extend DcmiAssetTag with @debug.Debug::{to_repr}
+
+///|
+fn Response::dcmi_asset_tag_length(
+  self : Response,
+  count : Int32,
+) -> Int32 raise ProtocolError {
+  let code = self.completion_code
+  guard code == 0 || (code >= 0x80 && code <= 0x83) else {
+    raise invalid("Get DCMI Asset Tag failed (completion code \{code})")
+  }
+  let data = self.data
+  guard data.length() == 2 + count && data[0] == 0xdc && data[1] <= 63 else {
+    raise invalid("DCMI asset tag response layout is invalid")
+  }
+  data[1].to_int()
+}
+
+///|
+/// Read the platform's DCMI asset tag (DCMI 1.5 §6.4.2). A length-only request
+/// precedes at most four 16-byte chunks. Return only a complete tag and retain
+/// the encoding completion code, including on FRU-backed implementations.
+pub async fn Client::dcmi_asset_tag(self : Client) -> DcmiAssetTag {
+  errdefer self.abort()
+  @async.with_timeout(10000, async fn() {
+    let header = self.exchange(0x2c, 0x06, b"\xdc\x00\x00")
+    let total = header.dcmi_asset_tag_length(0)
+    let raw = Buffer(capacity=total)
+    for offset = 0; offset < total; offset = offset + 16 {
+      let count = (total - offset).min(16)
+      let page = self.exchange(
+        0x2c,
+        0x06,
+        Bytes::from_array([0xdc, offset.to_byte(), count.to_byte()]),
+      )
+      let length = page.dcmi_asset_tag_length(count)
+      guard length == total && page.completion_code == header.completion_code else {
+        raise invalid("DCMI asset tag changed during read")
+      }
+      raw.write_bytesview(page.data[2:])
+    }
+    { raw: raw.contents(), completion_code: header.completion_code, }
+  })
+}
+
+///|
 #derive(Eq, @debug.Debug)
 pub struct DcmiTemperatureReading {
   entity : Int32

@@ -1,22 +1,20 @@
-# DCMI capability and temperature reads / DCMI 能力与温度读取
+# DCMI capabilities, temperature and asset tag / DCMI 能力、温度与资产标签
 
-The unreleased library and CLI add two read-only DCMI flows on the existing
-suite-17/User transport: `dcmi discover` and `dcmi get_temp_reading`. They use
-Get DCMI Capabilities (`2c/01`) and Get DCMI Temperature Readings (`2c/10`),
-without DCMI configuration, Node Manager policy or hardware controls. All
-acceptance evidence uses synthetic localhost peers and the pinned ipmitool
-1.8.19 source; no real BMC was contacted.
+The read-only DCMI CLI on the existing suite-17/User transport provides
+`dcmi discover` (`2c/01`), `dcmi get_temp_reading` (`2c/10`) and
+`dcmi asset_tag` (`2c/06`). Acceptance evidence comes from synthetic localhost
+peers and the pinned ipmitool 1.8.19 build.
 
-未发布库和 CLI 在既有 suite 17/User 传输上新增 `dcmi discover` 与
-`dcmi get_temp_reading` 两条只读流程，分别使用 Get DCMI Capabilities（`2c/01`）和
-Get DCMI Temperature Readings（`2c/10`）。不修改 DCMI 配置、Node Manager 策略或硬件状态。
-验收均使用本机合成对端与固定 ipmitool 1.8.19 源码，未访问真实 BMC。
+既有 suite 17/User 传输上提供 `dcmi discover`（`2c/01`）、`dcmi get_temp_reading`
+（`2c/10`）和 `dcmi asset_tag`（`2c/06`）三条只读流程。验收使用本机合成对端与
+固定 ipmitool 1.8.19。
 
 ```moonbit
 let capabilities = client.dcmi_capabilities(1)
 let inlet_page = client.dcmi_temperatures(0x40, entity_instance=0)
 let readings = client.dcmi_temperature_readings()
 let report = client.dcmi_temperature_report()
+let tag = client.dcmi_asset_tag()
 ```
 
 ## Capabilities / 能力读取
@@ -86,9 +84,34 @@ so a malformed later page produces no partial MoonBit list.
 CLI 输出参考实体标题及带符号摄氏温度。跳过实体时也在 stderr 输出参考 DCMI 完成码诊断，
 其他实体仍正常返回。读取完成后才渲染 stdout，因此后续坏页不会留下本库部分清单。
 
+## Platform asset tag / 平台资产标签
+
+`dcmi asset_tag` reads the platform label. A slot-specific Product Asset Tag
+comes from that slot's FRU capture. `Client::dcmi_asset_tag()` first requests
+the tag length with `dc 00 00`, then retrieves up to four chunks of at most
+16 bytes. It checks the group ID, exact chunk length, total of at most 63 bytes,
+and consistent length and completion code across replies. A failed or changed
+read reports an error without printing a partial tag. The overall deadline is
+10 seconds. [DCMI 1.5 §6.4.2](https://www.intel.com/content/dam/www/public/us/en/documents/technical-specifications/dcmi-v1-5-rev-spec.pdf#page=35)
+
+`DcmiAssetTag.raw` preserves the complete stored bytes. The SDK keeps
+`completion_code` 0x80–0x83 with the data for FRU-derived encodings. The CLI
+prints a printable ASCII tag with the ipmitool label and spacing. Other bytes
+or an encoding completion are shown in hex with the completion code. The
+reference prints a prefix when a later chunk fails and rejects an encoding
+completion on its initial length request. [Pinned ipmitool reader](https://github.com/ipmitool/ipmitool/blob/19d78782d795d0cf4ceefe655f616210c9143e62/lib/ipmi_dcmi.c#L1056-L1092)
+
+`dcmi asset_tag` 读取整台平台的标签。槽位部件的产品资产标签来自该槽位的 FRU 快照。
+`Client::dcmi_asset_tag()` 先用 `dc 00 00` 读取长度，随后最多读四块，每块至多 16 字节。
+检查组 ID、块长度、总长上限 63 字节，以及各回复的总长和完成码是否一致。读取失败或变化时
+报错，不输出一半标签。整体时限为 10 秒。SDK 保留完整 `raw` 字节及 FRU 编码用的
+`completion_code` 0x80–0x83。CLI 按参考格式显示可打印 ASCII，其余字节或带编码完成码的标签
+按十六进制显示并带上完成码。参考在后续分块失败时保留先前的输出，并在初次读取长度时拒绝编码完成码。
+
 ## Measured boundaries and differences / 实测边界与差异
 
-The direct checker records **34 actual CLI executions / 17 leaves per platform**.
+The capability and temperature checker records **34 actual CLI executions /
+17 leaves per platform**.
 Nine leaves match stdout, stderr, exit status and DCMI request sequences,
 including normal text/`-c`, DCMI 1.0/1.1 capabilities, empty masks, skipped
 entities, empty temperatures and two-page acquisition. The synthetic fixture
@@ -96,7 +119,7 @@ also models the reference's PICMG rejection followed by VSO discovery and its
 read-only IPMB-address query; these initialization requests are not MoonBit
 DCMI API calls.
 
-直接检查器每平台记录 **34 次真实 CLI 执行、17 个叶项**。九项完整对照 stdout、stderr、退出码
+能力和温度检查每平台记录 **34 次真实 CLI 执行、17 个叶项**。九项完整对照 stdout、stderr、退出码
 和 DCMI 请求序列，覆盖正常文本/`-c`、DCMI 1.0/1.1 能力、空掩码、跳过实体、空温度和两页读取。
 合成 fixture 还模拟参考先拒绝 PICMG、再发现 VSO 及只读 IPMB 地址查询；这些初始化请求不是
 MoonBit DCMI API 调用。
@@ -118,12 +141,12 @@ Eight leaves retain explicit safety/output differences:
 
 These are recorded in the [decision register](PARITY_DECISIONS.md), not approved
 as full-parity exceptions. C22 remains **partial/divergent**. `oob_discover`,
-`sensors`, asset/controller strings, configuration parameters, thermal policy,
+`sensors`, controller identifiers, configuration parameters, thermal policy,
 power limiting and all Node Manager commands remain absent. Other transports,
 default privileges, retries and real-device behavior are unverified.
 
 上述差异记录于[裁决汇总](PARITY_DECISIONS.md)，不是完整对齐的获准例外。C22 仍为
-**部分实现/存在差异**。`oob_discover`、`sensors`、资产/控制器字符串、配置参数、热策略、
+**部分实现/存在差异**。`oob_discover`、`sensors`、控制器标识、配置参数、热策略、
 功率限制及全部 Node Manager 命令仍未实现；其他传输、默认权限、重试及实机行为未验证。
 
 ## Reproduction / 复现

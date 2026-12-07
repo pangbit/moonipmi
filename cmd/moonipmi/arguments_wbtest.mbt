@@ -1577,6 +1577,9 @@ test "CLI parses authentication capabilities and rejects invalid privileges" {
 ///|
 test "CLI parses DCMI reads and rejects other operations" {
   let prefix = ["-E", "-H127.0.0.1", "-Utester"]
+  guard invocation(prefix + ["dcmi", "asset_tag"]) is Read(_, DcmiAssetTag) else {
+    fail("expected DCMI asset tag read")
+  }
   for args in [["dcmi", "discover"], ["dcmi", "get_temp_reading"]] {
     guard invocation(prefix + args)
       is Read(options, DcmiDiscover | DcmiGetTempReading) else {
@@ -1592,7 +1595,7 @@ test "CLI parses DCMI reads and rejects other operations" {
       ["dcmi", "power", "set_limit", "100"],
       ["dcmi", "power", "activate"],
       ["dcmi", "sensors"],
-      ["dcmi", "asset_tag"],
+      ["dcmi", "asset_tag", "ignored"],
       ["dcmi", "set_asset_tag", "tag"],
       ["dcmi", "set_mc_id_string", "id"],
     ] {

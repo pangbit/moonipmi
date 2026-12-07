@@ -385,6 +385,7 @@ pub async fn Client::close(Self) -> Unit
 pub async fn Client::close_response(Self) -> Response
 pub async fn Client::connect(@socket.Addr, Bytes, Bytes, timeout_ms? : Int32) -> Self
 pub async fn Client::controller_guid(Self) -> ControllerGuid
+pub async fn Client::dcmi_asset_tag(Self) -> DcmiAssetTag
 pub async fn Client::dcmi_capabilities(Self, Int32) -> DcmiCapabilities
 pub async fn Client::dcmi_temperature_readings(Self) -> Array[DcmiTemperatureReading]
 pub async fn Client::dcmi_temperature_report(Self) -> DcmiTemperatureReport
@@ -487,6 +488,15 @@ pub struct ControllerGuid {
 pub fn ControllerGuid::equal(Self, Self) -> Bool
 pub fn ControllerGuid::not_equal(Self, Self) -> Bool
 pub fn ControllerGuid::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct DcmiAssetTag {
+  raw : Bytes
+  completion_code : Int32
+}
+pub fn DcmiAssetTag::equal(Self, Self) -> Bool
+pub fn DcmiAssetTag::not_equal(Self, Self) -> Bool
+pub fn DcmiAssetTag::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct DcmiCapabilities {

@@ -158,6 +158,7 @@ Compact 离散传感器，适用时区分阈值来源。不支持阈值写入。
 完成码触发的一次回退，SDK 默认仍为单次查询，认证角色不变。
 [`dcmi discover` 与 `dcmi get_temp_reading`](docs/DCMI.md)新增能力文本、带符号温度和完成码跳过实体，
 分页请求与参考一致。
+`dcmi asset_tag` 读取整台平台的资产标签，SDK 保留原始标签字节。
 `chassis policy list` 及其[类型化查询 API](docs/POWER_RESTORE_POLICIES.md)通过固定 NO_CHANGE
 请求列出支持的电源恢复策略。
 `chassis restart_cause` [输出已存重启原因](docs/RESTART_CAUSE_CLI.md)，包含保留值文本，不发起重启。

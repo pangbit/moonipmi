@@ -220,6 +220,7 @@ reference text/CSV for valid session layouts and handle low-byte truncation.
 fallback without changing the SDK's single-query default or authenticated role.
 [`dcmi discover` and `dcmi get_temp_reading`](docs/DCMI.md) add capability text,
 signed temperatures and completion-only entity skips with reference pagination.
+`dcmi asset_tag` reads the platform's stored asset label and preserves the raw tag in the SDK.
 `chassis policy list` and its [typed query API](docs/POWER_RESTORE_POLICIES.md)
 list supported restore policies using the fixed NO_CHANGE request.
 `chassis restart_cause` [prints the stored cause](docs/RESTART_CAUSE_CLI.md),

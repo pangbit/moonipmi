@@ -186,6 +186,7 @@ enum ReadCommand {
   ChannelGetCiphers(@ipmi.CipherPayload, Int32)
   ChannelAuthCapabilities(Int32, Int32)
   DcmiDiscover
+  DcmiAssetTag
   DcmiGetTempReading
   SessionActive
   SessionAll
@@ -950,6 +951,10 @@ fn invocation(args : Array[String]) -> Invocation raise {
     DcmiDiscover
   } else if command.length() == 2 &&
     command[0] == "dcmi" &&
+    command[1] == "asset_tag" {
+    DcmiAssetTag
+  } else if command.length() == 2 &&
+    command[0] == "dcmi" &&
     command[1] == "get_temp_reading" {
     DcmiGetTempReading
   } else if command.length() == 3 &&
@@ -1409,6 +1414,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | ChannelGetCiphers(_, _)
     | ChannelAuthCapabilities(_, _)
     | DcmiDiscover
+    | DcmiAssetTag
     | DcmiGetTempReading
     | SessionActive
     | SessionAll

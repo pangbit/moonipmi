@@ -119,6 +119,20 @@ async fn run_dcmi_discover(client : @ipmi.Client) -> Unit {
 }
 
 ///|
+async fn run_dcmi_asset_tag(client : @ipmi.Client) -> Unit {
+  let tag = client.dcmi_asset_tag()
+  let output = if tag.completion_code == 0 &&
+    tag.raw.iter().all(byte => byte >= 0x20 && byte <= 0x7e) {
+    "\n Asset tag: \{@utf8.decode(tag.raw)}\n\n"
+  } else {
+    let code = tag.completion_code.to_byte().to_hex()
+    let hex = [ for byte in tag.raw => byte.to_hex() ].join("")
+    "\n Asset tag (raw hex, completion 0x\{code}): \{hex}\n"
+  }
+  @io.Writer::write(@stdio.stdout, output)
+}
+
+///|
 fn dcmi_temperature_text(
   readings : Array[@ipmi.DcmiTemperatureReading],
 ) -> String {
