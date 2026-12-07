@@ -22,6 +22,22 @@ recognized, never live reading/state; CSV contains ID, type and raw payload.
 The pure SDK entry is `decode_sdr_capture`. Pass the native CLI to
 `python3 tools/sdr_file_check.py` for a synthetic replay.
 
+`moonipmi [options] sdr dump <new-file>` saves the central repository in the
+same binary format. It takes up to 1024 records within the existing ten-second
+read budget, using repository info, reservation and Get SDR only. It preserves
+repository order, opaque records and the original ID, version, type and body.
+The destination is created only after complete acquisition and serialization, with
+owner-only permissions and a new pathname. A failed traversal leaves the
+destination untouched. An empty repository produces a zero-byte capture.
+Open the result offline with `sdr readraw`. In the SDK,
+`encode_sdr_capture(records[:])` produces the bytes from decoded records,
+including repeated occurrences in saved captures. [IPMI E7 §§33.12, 43](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=550)
+
+`sdr dump <新文件>` 将中央仓库保存为同一种二进制格式。命令在十秒内最多读取 1024 条，
+保留仓库顺序、原始记录头及不透明负载。完整取得数据后才创建仅所有者可访问的输出文件，
+目标已存在时拒绝覆盖，遍历失败时不留下目标文件。空仓库保存为零字节文件。
+可用 `sdr readraw` 离线查看，SDK 对应的编码入口为 `encode_sdr_capture(records[:])`。
+
 For saved type-3 IDs the text view also decodes valid one-byte Latin-1 names
 (§43.15), preserving the raw payload and suppressing controls. This does
 not change names used to select live sensors or FRUs. It also displays
@@ -718,13 +734,13 @@ sensor using standard dynamic conversion code `0x70`. It reads the sensor
 once and only requests factors for that actual byte if the reading is
 available and scanning is enabled. Those factors use the linear scaling
 formula without a second linearization. It does not follow the next-reading
-byte or fall back to the SDR's nominal factors. Existing reading commands
-do not gain implicit queries. SDK: `Client::read_dynamic_sensor_value(record)`;
-synthetic CLI: `python3 tools/sensor_dynamic_check.py`.
+byte or fall back to the SDR's nominal factors. Bulk listings use fixed
+conversion. The SDK entry is `Client::read_dynamic_sensor_value(record)`.
+Reproduce the synthetic CLI cases with `python3 tools/sensor_dynamic_check.py`.
 
 `sdr dynamic-value <name>` 显式选定本地标准 0x70 模拟阈值传感器；
 只有得到可用读数才请求对应的系数，不扫描系数表、不套用 SDR 的标称系数。
-现有 read/list/get 命令不偷偷增加请求，OEM 换算未实现。
+批量清单使用固定换算。
 
 `sdr dynamic-thresholds <name>` shows thresholds in engineering units for a
 standard local Full analog `0x70` sensor. Fixed values come from the SDR;

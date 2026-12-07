@@ -183,6 +183,8 @@ it lists both sensor types in repository order. `sdr list event` and
 For a whole-system inventory, `sdr elist all` also includes Event-Only records and
 generic device, FRU and management controller locators. Use `-c sdr elist all > inventory.csv`
 to save the reference CSV format. Only Full and Compact sensors are polled.
+`sdr dump <new-file>` saves the central repository's raw records for offline
+inspection with `sdr readraw`. The export reads only repository metadata.
 Use `sdr elist generic`, `sdr elist fru` or `sdr elist mcloc` to list one kind
 of locator using only SDR repository metadata.
 Use `sdr type Fan` to group Full, Compact and Event-Only fan records in repository order.

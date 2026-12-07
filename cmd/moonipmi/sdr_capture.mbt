@@ -308,6 +308,51 @@ async fn run_sdr_readraw(path : String, csv : Bool) -> Unit {
 }
 
 ///|
+async fn run_sdr_dump(client : @ipmi.Client, path : String) -> Int32 {
+  let capture = @async.with_timeout(10000, async fn() {
+    let records = client.sdr_records()
+    @ipmi.encode_sdr_capture(records[:])
+  })
+  // Write beside the destination so the completed file can be renamed without
+  // replacing an existing capture, even when two exports target the same name.
+  let directory = match path.rev_find("/") {
+    Some(separator) => path[:separator + 1].to_owned()
+    None => ""
+  }
+  let suffix = @crypto.random(12).to_array().map(b => b.to_hex()).join("")
+  let temporary = directory + ".moonipmi-sdr-" + suffix
+  try {
+    let file = @fs.create(temporary, allow_existing=false, permission=0o600)
+    errdefer (@fs.remove(temporary) catch { _ => () })
+    {
+      defer file.close()
+      @io.Writer::write(file, capture)
+      file.sync(only_data=true)
+    }
+    @fs.rename(temporary, path, replace=false)
+  } catch {
+    @os_error.OSError(_) as error => {
+      let reason = if error.is_EEXIST() {
+        "output already exists"
+      } else {
+        Show::to_string(error)
+      }
+      @io.Writer::write(
+        @stdio.stderr,
+        "moonipmi: cannot save SDR capture '\{path}': \{reason}\n",
+      )
+      return 1
+    }
+    error => raise error
+  }
+  @io.Writer::write(
+    @stdio.stdout,
+    "Dumping Sensor Data Repository to '\{path}'\n",
+  )
+  0
+}
+
+///|
 async fn run_sdr_compare_captures(before : String, after : String, as_json~ : Bool) -> Unit {
   let old = read_local_capture(before, 1064960L, "before SDR capture")
   let current = read_local_capture(after, 1064960L, "after SDR capture")

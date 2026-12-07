@@ -123,6 +123,8 @@ pub fn encode_handshake(Int32, Bytes) -> Bytes raise ProtocolError
 
 pub fn encode_request(Int32, Int32, Int32, Bytes) -> Bytes raise ProtocolError
 
+pub fn encode_sdr_capture(ArrayView[SdrRecord]) -> Bytes raise ProtocolError
+
 pub fn group_local_fru_locators(ArrayView[SdrRecord]) -> Array[SdrLocalFruLocatorGroup] raise ProtocolError
 
 pub fn inspect_saved_fru_slot(Bytes, Bytes, Bytes, Bytes, Bytes, image? : Bytes?) -> SavedSlotInventory raise ProtocolError

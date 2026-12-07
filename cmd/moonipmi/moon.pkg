@@ -1,5 +1,6 @@
 import {
   "pangbit/moonipmi" @ipmi,
+  "pangbit/moonipmi/native_crypto" @crypto,
   "moonbitlang/async",
   "moonbitlang/async/socket",
   "moonbitlang/async/fs",

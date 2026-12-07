@@ -145,6 +145,7 @@ enum ReadCommand {
   SdrType(String?)
   SdrEntity(SdrEntitySelector)
   SdrGet(String)
+  SdrDump(String)
   SdrHysteresis(String)
   SdrEventEnables(String)
   SdrEventStatus(String)
@@ -235,6 +236,7 @@ fn sdr_diagnostic_command(command : ArrayView[String]) -> ReadCommand? raise {
     ["sdr", verb, name] if !name.is_empty() =>
       match verb {
         "get" => Some(SdrGet(name))
+        "dump" => Some(SdrDump(name))
         "hysteresis" => Some(SdrHysteresis(name))
         "event-enables" => Some(SdrEventEnables(name))
         "event-status" => Some(SdrEventStatus(name))
@@ -1351,6 +1353,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | SdrType(_)
     | SdrEntity(_)
     | SdrGet(_)
+    | SdrDump(_)
     | SdrHysteresis(_)
     | SdrEventEnables(_)
     | SdrEventStatus(_)

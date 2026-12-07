@@ -41,6 +41,7 @@ let usage : String =
   #|       moonipmi [options] sdr type [list|<sensor type name>]
   #|       moonipmi [options] sdr entity <id>[.<instance>]
   #|       moonipmi [options] sdr get <name>
+  #|       moonipmi [options] sdr dump <new-file>
   #|       moonipmi [options] sdr hysteresis <name>
   #|       moonipmi [options] sdr event-enables <name>
   #|       moonipmi [options] sdr event-status <name>
@@ -469,6 +470,7 @@ async fn run_cli() -> Int32 {
             entity=Some(selector),
           )
         (SdrGet(name), _) => run_sdr_get(client, name, csv=options.csv)
+        (SdrDump(path), _) => exit_code = run_sdr_dump(client, path)
         (SdrHysteresis(name), _) => run_sdr_hysteresis(client, name)
         (SdrEventEnables(name), _) => run_sdr_event_enables(client, name)
         (SdrEventStatus(name), _) => run_sdr_event_status(client, name)

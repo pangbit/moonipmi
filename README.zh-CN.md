@@ -134,7 +134,8 @@ Full/Compact 传感器提供参考 CSV 格式及可读阈值设置值。`sdr lis
 省略选择器时按仓库顺序列出两类传感器。`sdr list event` 和 `sdr elist event` 以文本或 CSV
 显示 Event-Only 记录的元数据，无需读取传感器。用 `sdr elist all` 按仓库顺序导出整机清单，
 其中包含通用设备、FRU 和管理控制器定位记录。用 `-c sdr elist all > inventory.csv` 保存参考格式的 CSV。
-只有 Full 和 Compact 传感器需要读数。`sdr elist generic`、`sdr elist fru` 和 `sdr elist mcloc`
+只有 Full 和 Compact 传感器需要读数。`sdr dump <新文件>` 仅读取中央仓库原始记录，
+保存后可用 `sdr readraw` 离线查看。`sdr elist generic`、`sdr elist fru` 和 `sdr elist mcloc`
 仅读取 SDR 仓库元数据，分别列出一种定位记录。`sdr type Fan` 按仓库顺序汇总三类风扇记录，
 `-c sdr type Fan` 输出 CSV，只轮询匹配的 Full 和 Compact 传感器。`sensor reading <id>...`
 按名称输出参考文本或 CSV 模拟读数。`sensor get <name>` 读取一个支持的本地非共享 Full 模拟阈值或

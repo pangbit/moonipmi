@@ -66,6 +66,22 @@ pub fn decode_sdr_capture(
 }
 
 ///|
+/// Encode up to 4096 decoded 0x51 SDRs in the supplied order, keeping opaque
+/// record bodies and duplicate occurrences. An empty capture encodes to zero bytes.
+pub fn encode_sdr_capture(
+  records : ArrayView[SdrRecord],
+) -> Bytes raise ProtocolError {
+  guard records.length() <= 4096 else {
+    raise invalid("SDR capture exceeds record limit")
+  }
+  let output = Buffer()
+  for record in records {
+    output.write_bytesview(record.captured_bytes()[:])
+  }
+  output.contents()
+}
+
+///|
 /// Sensor type for a Full, Compact or Event-Only record, without reading a sensor.
 pub fn SdrRecord::sensor_type(self : SdrRecord) -> Int32? raise ProtocolError {
   let offset = match self.record_type {
