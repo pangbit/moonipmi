@@ -55,12 +55,21 @@ let inventory = client.fru_inventory(0, max_bytes=8192, timeout_ms=10000)
 The device ID is explicit; no automatic FRU locator discovery or bridging. Defaults
 are 8192 bytes and a 10-second overall deadline; accepted limits are 8..65535 bytes
 and 1..60000 ms. The deadline covers info, all reads and decoding, in addition to
-per-exchange deadlines. Fixed requests ask for at most 16 bytes. Inventory size is
+per-exchange deadlines. Requests start at up to 16 bytes. Inventory size is
 always bytes. On word-access devices the offset and returned count are words,
 while the requested count remains bytes, matching ipmitool 1.8.19. Short positive
 responses advance by the actual returned count; zero, overlong or inconsistent
-responses fail. There is no chunk-size retry or partial result. Failure aborts the
-session locally; the BMC may retain it until its inactivity timeout.
+responses fail. On a Read FRU Data `CAh` completion for a count greater than eight,
+the client lowers the limit to eight bytes for this attempt and reads the same
+offset. Accepted chunks remain in the current inventory buffer. The deadline,
+count checks and whole-image validation still apply. Failure aborts the local
+session without returning a partial inventory.
+
+`python3 tools/fru_chunk_check.py --reference-profile <profile.json>` reproduces
+the capped byte- and word-access reads against ipmitool 1.8.19. The fixed reference
+decreases the requested size in steps. MoonIPMI uses one reduction to eight bytes
+for `CAh`. The test also covers a limit reported after successful progress and
+rejection at the smaller size. [IPMI §34.2 and Table 5-2](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=477)
 
 Standard local FRU IDs are 0–254. The SDK rejects `FFh` before Area Info or
 inventory requests, and the CLI does not follow any locator with that reserved
@@ -165,7 +174,9 @@ SDK `FruProductIdentity::compare(other)` 返回同样的类型化结论，比较
 8..65535 字节与 1..60000 毫秒。整体时限覆盖信息、全部分块和解析，逐次超时仍生效。
 每次最多请求 16 字节。清单大小始终以字节计；字访问设备的偏移和返回计数以字计，
 请求计数仍以字节计，与 ipmitool 1.8.19 一致。有效短响应按实际长度推进；零长度、
-超长或不一致响应报错。不自动调整重试，不返回部分清单；失败时本地关闭会话。
+超长或不一致响应报错。读取数据请求超过 8 字节且设备返回 `CAh` 时，本次读取将分块上限降为
+8 字节，从原偏移继续，保留本次已接收的有效分块。整体时限和整份镜像校验继续适用。失败时关闭
+本地会话，不返回部分清单。
 BMC 可能保留远端会话直到其空闲超时。
 
 本地 FRU ID 为 0–254；SDK 在访问前拒绝保留的 `FFh`，CLI 也不跟随这类定位记录，
@@ -353,15 +364,15 @@ for an image held in memory.
 reports `81h` Device Busy (§34.2). It waits 30 ms, discards the incomplete
 inventory, then re-reads area information and starts at offset zero for the
 same local ID. Both attempts use one overall deadline and the same size
-limit. Other completion codes, malformed data and busy metadata reads do
-not trigger a retry. No discovery, write, stale-prefix merge or partial
-display is performed; a successful read is still not an atomic snapshot.
-Default reads are unchanged. SDK: `Client::fru_inventory_with_busy_retry()`;
+limit. Each attempt starts with the usual chunk limit and can reduce it on
+`CAh`. The standard inventory read reports `81h` as an error. A successful
+read is still not an atomic snapshot.
+SDK: `Client::fru_inventory_with_busy_retry()`;
 in-memory native check: `python3 tools/fru_busy_check.py`.
 
 `fru retry-busy <id>` 仅在读取数据返回规范的 `81h` 暂忙时等待 30 毫秒，并在同一整体截止时间内
-丢弃半成品、重新取得区信息、从同一 ID 的零偏移尝试一次。其他完成码、畸形报文及区信息暂忙
-不重试。不会拼接旧片段、显示部分结果、搜索或写入；成功也不是原子快照，原先命令行为不变。
+丢弃半成品、重新取得区信息、从同一 ID 的零偏移尝试一次。每次尝试均从常规大小开始，可在
+`CAh` 时缩小分块。普通库存读取收到 `81h` 时报告错误。
 
 ## SEL enumeration / SEL 枚举
 

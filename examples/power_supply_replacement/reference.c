@@ -11,13 +11,17 @@
 #include <ipmitool/ipmi_sensor.h>
 
 struct blob { const uint8_t *data; size_t size; };
-struct snapshot { struct blob reading, fru; uint8_t fru_completion; };
+struct snapshot {
+    struct blob reading, fru;
+    uint8_t fru_completion, fru_word_access, fru_read_limit;
+};
 struct fixture_reading { uint8_t number; struct blob response; };
 #include "replacement_data.h"
 
 int verbose, csv_output;
 static const struct snapshot *snapshot;
 static unsigned sensor_reads, fru_info_reads, chassis_status_reads;
+static unsigned fru_size_rejections;
 static int exporting_fru, printing_fru, exporting_sdr, repository_only, listing_sensors;
 static size_t exported_bytes;
 static size_t exported_records;
@@ -165,18 +169,26 @@ static struct ipmi_rs *respond(struct ipmi_intf *intf, struct ipmi_rq *request) 
         if (reply.ccode == 0) {
             reply.data[0] = snapshot->fru.size & 0xff;
             reply.data[1] = snapshot->fru.size >> 8;
+            reply.data[2] = snapshot->fru_word_access;
             reply.data_len = 3;
         }
         break;
     case 0x0a11: {
         require(length == 4 && data[0] == 10 && snapshot->fru_completion == 0);
-        unsigned offset = data[1] | ((unsigned)data[2] << 8);
+        const unsigned access_size = snapshot->fru_word_access ? 2 : 1;
+        unsigned offset = (data[1] | ((unsigned)data[2] << 8)) * access_size;
         require(offset + data[3] <= snapshot->fru.size);
+        if (snapshot->fru_read_limit && data[3] > snapshot->fru_read_limit) {
+            ++fru_size_rejections;
+            reply.ccode = 0xca;
+            break;
+        }
+        require(data[3] % access_size == 0);
         if (exporting_fru) {
             require(data[3] != 0 && exported_bytes == offset);
             exported_bytes += data[3];
         }
-        reply.data[0] = data[3];
+        reply.data[0] = data[3] / access_size;
         memcpy(reply.data + 1, snapshot->fru.data + offset, data[3]);
         reply.data_len = 1 + data[3];
         break;
@@ -259,6 +271,8 @@ int main(int argc, char **argv) {
         verbose = argc == 6;
         status = ipmi_fru_main(&intf, 2, argv + 3);
         require(fru_info_reads == 1);
+        if (snapshot->fru_read_limit)
+            require(fru_size_rejections > 0);
     } else {
         require(argc == 4 && strcmp(argv[2], "fru") == 0 && strcmp(argv[3], "print") == 0);
         status = ipmi_fru_main(&intf, 1, argv + 3);

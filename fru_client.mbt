@@ -39,8 +39,9 @@ async fn Client::fru_info_response(self : Client, device_id : Byte) -> Response 
 
 ///|
 /// Read one explicitly selected local FRU device. No SDR discovery or bridging.
-/// At most max_bytes (8..65535, default 8192), in 16-byte chunks, within an
-/// overall timeout (1..60000 ms, default 10000). No retries or partial results.
+/// At most max_bytes (8..65535, default 8192), within an overall timeout
+/// (1..60000 ms, default 10000). Requests start at up to 16 bytes and can
+/// fall back to 8 after a Read FRU Data CAh completion. No partial results.
 pub async fn Client::fru_inventory(
   self : Client,
   device_id : Byte,
@@ -54,7 +55,7 @@ pub async fn Client::fru_inventory(
 /// Opt in to one complete restart after a Read FRU Data 81h Device Busy
 /// completion. The original deadline still applies. The incomplete bytes
 /// are discarded before re-reading area info and starting again at offset 0.
-/// Other errors, including Area Info errors, do not retry.
+/// This restart does not apply to other completions or Area Info failures.
 pub async fn Client::fru_inventory_with_busy_retry(
   self : Client,
   device_id : Byte,
@@ -153,8 +154,9 @@ async fn Client::fru_read_attempt(
     raise invalid("word-access FRU size must be even")
   }
   let data : Array[Byte] = []
+  let mut chunk_limit = 16
   while data.length() < info.size_bytes {
-    let count = (info.size_bytes - data.length()).min(16)
+    let count = (info.size_bytes - data.length()).min(chunk_limit)
     let offset = if info.word_access {
       data.length() / 2
     } else {
@@ -167,6 +169,12 @@ async fn Client::fru_read_attempt(
       byte(count),
     ])
     let response = self.exchange(0x0a, 0x11, request)
+    if response.completion_code == 0xca && count > 8 {
+      // CAh reports a request-size limit. Continue at the same offset with
+      // an even count and keep the chunks already accepted in this attempt.
+      chunk_limit = 8
+      continue
+    }
     if pause_at_busy && response.completion_code == 0x81 {
       return ReadBusy
     }

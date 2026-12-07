@@ -142,7 +142,7 @@ let usage : String =
   #|  -C 17         Only supported cipher suite (default 17)
   #|  -L USER[+]    Fixed User privilege; RAKP role remains 0x02
   #|  -N seconds    Per-exchange timeout, 1..60 (default 2); multi-read LAN, SDR/sensor, FRU, SEL-list, user, channel-cipher, session-enumeration and DCMI-temperature acquisitions have a 10-second total
-  #|  -R 1          One attempt; no automatic retry
+  #|  -R 1          One transport attempt per request
   #|  -c            Use CSV for sdr list full/compact/event, sdr elist, sdr type, sdr entity, sdr get (Full/Compact), sdr readraw, sensor reading, sel list/elist/get/readraw, user summary/list, channel getciphers and session info. Bare sdr list and sdr list all already print CSV.
   #|  -h / -V       This help / moonipmi version
   #|  IPMI_IANA_FILE  Optional override; otherwise user then configured system registry
