@@ -199,6 +199,13 @@ static struct ipmi_rs *respond(struct ipmi_intf *intf, struct ipmi_rq *request) 
     return &reply;
 }
 
+static struct ipmi_rs *respond_sel_sdr(struct ipmi_intf *intf, struct ipmi_rq *request) {
+    if (request->msg.netfn == IPMI_NETFN_STORAGE &&
+        (request->msg.cmd == IPMI_CMD_GET_SEL_INFO || request->msg.cmd == IPMI_CMD_GET_SEL_ENTRY))
+        return respond_sel(intf, request);
+    return respond(intf, request);
+}
+
 int main(int argc, char **argv) {
     if (argc == 3 && strcmp(argv[1], "chassis") == 0 && strcmp(argv[2], "status") == 0) {
         struct ipmi_intf offline = {
@@ -220,10 +227,13 @@ int main(int argc, char **argv) {
     if (argc >= 4 && strcmp(argv[1], "sel") == 0 &&
         (strcmp(argv[2], "list") == 0 || strcmp(argv[2], "elist") == 0)) {
         require(argc == 4 || (argc == 5 && strcmp(argv[4], "-c") == 0));
+        const int extended = strcmp(argv[2], "elist") == 0;
         struct ipmi_intf offline = {
-            .name = "offline-sel", .fd = 0,
-            .open = deny_interface_open, .sendrecv = respond_sel,
+            .name = "offline-sel", .fd = 0, .my_addr = 0x20, .target_addr = 0x20,
+            .max_response_data_size = 32, .open = deny_interface_open,
+            .sendrecv = extended ? respond_sel_sdr : respond_sel,
         };
+        repository_only = extended;
         csv_output = argc == 5;
         return ipmi_sel_main(&offline, 2, argv + 2) < 0 ? 1 : 0;
     }

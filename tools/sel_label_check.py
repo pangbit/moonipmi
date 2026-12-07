@@ -1,5 +1,6 @@
 """Verify optional current SDR labels without a BMC or live sensor reads."""
 
+import argparse
 import csv
 import importlib.util
 import json
@@ -7,6 +8,7 @@ import os
 from pathlib import Path
 import struct
 import subprocess
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,7 +24,43 @@ def replace_name(raw, name):
     return bytes(record)
 
 
+def fixed_name(raw):
+    id_at = 47 if raw[3] == 1 else 31
+    length = raw[id_at] & 31
+    if not 2 <= length < 16 or len(raw) != id_at + 1 + length:
+        raise ValueError("expected a variable-length fixture name of 2..15 bytes")
+    record = bytearray(raw + bytes(16 - length))
+    record[:2] = b"\x01\x00"
+    record[4] = len(record) - 5
+    return bytes(record)
+
+
+def compare_padded_labels(profile, work, inventory, sources, labels, replay):
+    sys.path.insert(0, str(EXAMPLE))
+    from reference import build_reference
+
+    env = {"PATH": os.environ["PATH"], "LC_ALL": "C", "TZ": "UTC"}
+    for state, (kind, _, name) in labels.items():
+        event, records = sources[state]
+        fixture = {**inventory, "sel_records": [event.hex()], "sdr_records": [record.hex() for record in records]}
+        case_dir = work / state
+        case_dir.mkdir()
+        exe = build_reference(profile, case_dir, fixture, replay.repository_info(len(records)),
+                              require_bound_archives=True)
+        result = subprocess.run([exe, "sel", "elist", "1", "-c"],
+                                env=env, capture_output=True, text=True, timeout=15)
+        rows = list(csv.reader(result.stdout.splitlines()))
+        # The reference can append threshold detail after the common columns.
+        if (result.returncode or result.stderr or len(rows) != 1 or len(rows[0]) < 6
+                or rows[0][3] != f"{kind} {name}"):
+            raise SystemExit(f"ipmitool 1.8.19 / {state}: {result!r}")
+    print(f"Passed {len(labels)} in-memory ipmitool 1.8.19 fixed SDR label cases.", flush=True)
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--reference-profile", type=Path, help="compare padded SDR labels with the pinned reference")
+    args = parser.parse_args()
     spec = importlib.util.spec_from_file_location("offline_replay", EXAMPLE / "replay.py")
     replay = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(replay)
@@ -42,6 +80,16 @@ def main():
     zero = event[:11] + b"\0" + event[12:]
     zero_sdr = sensor[:7] + b"\0" + sensor[8:]
     zero_foreign = zero[:7] + b"\x22" + zero[8:]
+    fixtures = json.loads((ROOT / "tools/sdr_read_fixtures.json").read_text())
+    full = bytes.fromhex(fixtures["fixed-list-views"]["sdr_records"][0])
+    event_only = bytes.fromhex(fixtures["get-event-only"]["sdr_records"][1])
+    padded = fixed_name(sensor)
+    full_padded = fixed_name(full)
+    full_event = event[:10] + b"\x01\x42\x01\x09\xff\xff"
+    padded_labels = {
+        "padded-compact": ("Entity Presence", "31", "PSU 1 presence"),
+        "padded-full": ("Temperature", "42", "Outlet Temp"),
+    }
     sources = {
         "normal": (event, sdrs),
         "zero": (zero, [zero_sdr]),
@@ -59,6 +107,12 @@ def main():
         "duplicate": (event, [*sdrs, duplicate]),
         "opaque": (event, [*sdrs, opaque]),
         "shared": (event, [bytes(shared), *sdrs]),
+        "padded-compact": (event, [padded]),
+        "padded-full": (full_event, [full_padded]),
+        "nonzero-padding": (event, [padded[:-1] + b"X"]),
+        "padded-duplicate": (event, [padded, sensor]),
+        "padded-other-channel": (event, [padded[:6] + b"\x10" + padded[7:]]),
+        "event-only": (event[:10] + b"\x08\x09\x6f\x03\x00\x00", [event_only]),
         "wrong-type": (event, [wrong_type]),
         "quoted": (event, [quoted]),
         "foreign": (foreign, []),
@@ -80,7 +134,10 @@ def main():
     replay.exchanges = exchanges
     fixture = {"snapshots": {s: {"state": s} for s in sources}}
     with tempfile.TemporaryDirectory(prefix="moonipmi-sel-labels-") as tmp:
-        exe = replay.build_replay(Path(tmp), fixture)
+        work = Path(tmp)
+        if args.reference_profile:
+            compare_padded_labels(args.reference_profile, work, inventory, sources, padded_labels, replay)
+        exe = replay.build_replay(work, fixture)
 
         def run(command, state="normal", csv_mode=False, error=None):
             options = ["-c"] if csv_mode else []
@@ -101,7 +158,13 @@ def main():
         require("Entity Presence #0x31 | Present | Asserted" in basic and "current SDR:" not in basic, "basic list")
         named = run("sel elist first 1")
         require("Entity Presence #0x31 (current SDR: PSU 1 presence)" in named, "unique local sensor")
-        for state in ("duplicate", "opaque", "shared", "wrong-type", "foreign"):
+        for state, (kind, number, name) in padded_labels.items():
+            row, = csv.reader(run("sel elist first 1", state, csv_mode=True).splitlines())
+            require(len(row) == 6 and row[3] == f"{kind} #0x{number} (current SDR: {name})", f"{state}: {row!r}")
+        require("Power Supply #0x09 (current SDR: PSU Alarm)" in run("sel elist first 1", "event-only"),
+                "event-only label")
+        for state in ("duplicate", "opaque", "shared", "wrong-type", "foreign",
+                      "nonzero-padding", "padded-duplicate", "padded-other-channel"):
             require(run("sel elist last 1", state) == basic, state)
         row, = csv.reader(run("sel elist first 1", "quoted", csv_mode=True).splitlines())
         require(len(row) == 6 and row[3] == 'Entity Presence #0x31 (current SDR: Bay, "A")', "escaped CSV")
@@ -130,7 +193,7 @@ def main():
         for state in ("zero-unmatched", "zero-foreign"):
             text = run("sel elist first 1", state)
             require("Entity Presence #0x00 | Present | Asserted" in text and "current SDR:" not in text, state)
-    print("Passed 22 in-memory native SEL-label cases; no live sensor or FRU requests.")
+    print("Passed 28 in-memory native SEL-label cases; no live sensor or FRU requests.")
 
 
 if __name__ == "__main__":

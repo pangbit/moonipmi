@@ -813,7 +813,9 @@ to compare positional-count output against the ipmitool 1.8.19 handler.
 
 `sel elist` can add a `current SDR` label to a selected event, only when its
 local generator, sensor number, sensor and event types match one unshared
-current SDR. With no unambiguous match the numeric identity remains.
+current SDR. Full and Compact names use the same validation as `sdr get`,
+including supported zero-padded 16-byte ID fields. With no unambiguous match
+the numeric identity remains.
 The extended view also shows valid sensor number `0x00`; basic list keeps
 its existing formatting. This is
 current metadata, not a historical part identity; there are no live sensor
@@ -828,8 +830,10 @@ configuration errors, without guessing whether power was AC or DC. The SDK's
 `psu_configuration_issue()` and detailed text decode the five defined
 configuration reasons only when Event Data 3 is marked as a sensor-specific
 extension. Reserved or vendor bytes stay raw; basic list and CSV do not
-infer a reason. Replay the labels in memory:
-`python3 tools/sel_label_check.py`.
+infer a reason. Replay the labels in memory with `python3 tools/sel_label_check.py`.
+Add `--reference-profile <profile.json>` to compare the two fixed-length SDR
+name cases with ipmitool 1.8.19. The comparison checks the current name in the
+sensor column. [IPMI E7 Full and Compact SDR layouts](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=557)
 
 `sel get <id>` issues one Get SEL Entry for an exact ID in 1..65534. It checks
 that the complete reply contains that ID and prints the raw 16-byte record with

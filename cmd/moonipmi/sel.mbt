@@ -182,14 +182,14 @@ fn sel_raw_hex(raw : Bytes, start : Int32, end : Int32) -> String {
 fn sel_current_sdr_label(
   event : @ipmi.SelEvent,
   sdrs : Array[@ipmi.SdrRecord],
-) -> String? raise {
+) -> String? {
   guard event.revision == 4 && event.generator_id == 0x20 else { return None }
   let mut found = None
   for record in sdrs {
-    let (type_at, event_at, id_at, sharing_at) = match record.record_type {
-      1 => (7, 8, 42, None)
-      2 => (7, 8, 26, Some(18))
-      3 => (5, 6, 11, Some(7))
+    let (type_at, event_at, sharing_at) = match record.record_type {
+      1 => (7, 8, None)
+      2 => (7, 8, Some(18))
+      3 => (5, 6, Some(7))
       _ => continue
     }
     let data = record.data
@@ -211,29 +211,26 @@ fn sel_current_sdr_label(
     if offset != 0 {
       continue
     }
-    if found is Some(_) || data.length() <= id_at {
+    if found is Some(_) {
       return None
     }
-    let code = data[id_at].to_int()
-    let length = code & 31
-    if code >> 6 != 3 ||
-      length == 0 ||
-      length > 16 ||
-      data.length() != id_at + 1 + length {
-      return None
-    }
-    let name = data[id_at + 1:]
-    let printable = for i in 0..<name.length() {
-      if name[i] < 0x20 || name[i] > 0x7e {
-        break false
+    let name = if record.record_type == 3 {
+      sdr_metadata_name(data, 11, "Event-Only", "sensor") catch {
+        _ => return None
       }
-    } nobreak {
-      true
+    } else {
+      let decoded = record.sensor() catch {
+        _ => return None
+      }
+      guard decoded is Some(sensor) && sensor.name is Some(name) else {
+        return None
+      }
+      name
     }
-    if !printable {
+    if name.is_empty() {
       return None
     }
-    found = Some(@utf8.decode(name))
+    found = Some(name)
   }
   found
 }
