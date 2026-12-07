@@ -8,14 +8,14 @@ Protocol and session logic are written in MoonBit; a small C adapter calls
 OpenSSL 3 for HMAC-SHA256, raw AES-CBC, constant-time comparison and secure randomness.
 
 **Status: an early, tested subset, not a complete IPMI implementation.**
-Earlier toolchains passed native builds on Linux and macOS and read-only exchanges with a synthetic loopback BMC. The RC1 migration is in progress. CI is configured for the [offline review checks](docs/QUICKSTART.md#offline-review) on both platforms.
+Earlier toolchains passed native builds on Linux and macOS and read-only exchanges with a synthetic loopback BMC. CI pins RC1 for the [offline review checks](docs/QUICKSTART.md#offline-review) on both platforms.
 No real hardware BMC has been tested, and this is not a security-audited client.
 Use only on explicitly authorised systems and isolated management networks.
 
 ## Quickstart
 
-- Install the published `0.1.0` SDK in a new module and run an offline example. [Native SDK quickstart](docs/QUICKSTART.md).
-- Run the offline example from either source ZIP. The current checkout's ZIP also includes the CLI. [Local package quickstart](docs/QUICKSTART.md#local-package).
+- Install the published `0.2.0` SDK in a new module and run an offline example. [Native SDK quickstart](docs/QUICKSTART.md).
+- Run the offline example or view CLI help from the Mooncakes 0.2.0 ZIP or a package built from the current checkout. [Local package quickstart](docs/QUICKSTART.md#local-package).
 - Follow a power supply through replacement using two in-memory CLI reads. The saved inventory example distinguishes a reported absence from an inaccessible presence sensor. [Offline asset inventory replay](examples/power_supply_replacement/README.md).
 - Build the current Git checkout and try the synthetic BMC. [Read-only CLI walkthrough](docs/DEMO.md).
 
@@ -149,7 +149,7 @@ the compiler version. Use the native target for the SDK and its C stubs.
 
 ## Use
 
-The unreleased checkout also builds a [management CLI with explicit chassis power controls](docs/CLI.md)
+The [management CLI with explicit chassis power controls](docs/CLI.md) builds
 with `moon build cmd/moonipmi --target native`. It supports `lan print`/`printconf`,
 `lan stats get [channel]` and `lan alert print [channel [destination]]`.
 `lan6 print <channel> support` shows IPv4/IPv6 capabilities on an explicit channel.
@@ -266,10 +266,11 @@ A completion-code failure is returned as `Response.completion_code`; typed
 successful-result decoders reject it. Network, framing, authentication or replay
 failures close the client, preventing uncertain retransmissions. `abort()` is
 idempotent and sends nothing; after it, the BMC session may remain until timeout.
-This checkout builds the local **0.2.0** candidate. See the [unreleased changes](CHANGELOG.md)
-and the [local ZIP quickstart](docs/QUICKSTART.md#local-package).
+Install the published SDK with `moon add pangbit/moonipmi@0.2.0`. See the
+[SDK migration notes](CHANGELOG.md#sdk-020-migration) and the
+[local ZIP quickstart](docs/QUICKSTART.md#local-package).
 In 0.1.0, use plain IPv4: mapped IPv6 forms can bypass non-peer destination checks.
-Install the original experimental release with `moon add pangbit/moonipmi@0.1.0`.
+To reproduce that earlier release, use `moon add pangbit/moonipmi@0.1.0`.
 Run the [read-only loopback CLI demo](docs/DEMO.md) from a Git source checkout.
 
 ## Design, evidence and references
@@ -301,7 +302,7 @@ the common Python fixture's three-read matrix with status boundaries and two
 error classes. The address-only change does not copy ipmitool's tolerance of
 other malformed fields. See [policy, risks and comparison](docs/COMPARISON.md),
 [evidence and limitations](docs/STATUS.md) and [NOTICE](NOTICE).
-These are validation tools, not runtime dependencies. The change is unreleased;
-Mooncakes 0.1.0 retains its old requester-address check.
+These are validation tools, not runtime dependencies. The requester-address
+compatibility change shipped in 0.2.0. Mooncakes 0.1.0 retains the original check.
 
 Apache-2.0. Personally maintained; APIs may change before the first stable release.

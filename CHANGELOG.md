@@ -1,6 +1,6 @@
 # Changelog / 更新记录
 
-## 0.2.0 (unreleased / 未发布)
+## 0.2.0
 
 <a id="sdk-020-migration"></a>
 

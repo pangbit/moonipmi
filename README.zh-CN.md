@@ -7,13 +7,13 @@
 协议与会话逻辑使用 MoonBit；薄 C 适配层调用 OpenSSL 3 提供 HMAC-SHA256、
 原始 AES-CBC、常量时间比较和安全随机数。
 
-**当前是经过测试的早期子集，不是完整 IPMI 实现。** 旧工具链通过了 Linux 和 macOS 的原生构建及合成回环 BMC 的只读交互。RC1 迁移仍在进行，本分支在两个平台配置了[离线审阅检查](docs/QUICKSTART.md#offline-review)。
+**当前是经过测试的早期子集，不是完整 IPMI 实现。** 旧工具链通过了 Linux 和 macOS 的原生构建及合成回环 BMC 的只读交互。CI 固定 RC1，并在两个平台配置了[离线审阅检查](docs/QUICKSTART.md#offline-review)。
 未测试真实硬件 BMC，未经过安全审计。仅用于明确授权的系统和隔离管理网络。
 
 ## 快速入门
 
-- 在新模块中安装已发布的 `0.1.0` SDK 并运行离线示例。[原生 SDK 快速入门](docs/QUICKSTART.md)。
-- 两种源码 ZIP 都可以运行离线示例，从当前源码打出的 ZIP 还包含 CLI。[本地包快速入门](docs/QUICKSTART.md#local-package)。
+- 在新模块中安装已发布的 `0.2.0` SDK 并运行离线示例。[原生 SDK 快速入门](docs/QUICKSTART.md)。
+- 从 Mooncakes 0.2.0 ZIP 或当前源码打出的包运行离线示例、查看 CLI 帮助。[本地包快速入门](docs/QUICKSTART.md#local-package)。
 - 用两条只读命令核对电源的原件、空槽和更换件。保存数据示例分别呈现明确缺席、在位传感器读不到和 FRU 读取失败。[离线资产盘点示例](examples/power_supply_replacement/README.md)。
 - 构建当前 Git 源码并体验合成 BMC。[只读 CLI 演示](docs/DEMO.md)。
 
@@ -109,7 +109,7 @@ moon build --target native --deny-warn --frozen
 
 ## 使用
 
-未发布源码也可用 `moon build cmd/moonipmi --target native` 构建[含显式机箱电源控制的管理 CLI](docs/CLI.md)，
+用 `moon build cmd/moonipmi --target native` 构建[含显式机箱电源控制的管理 CLI](docs/CLI.md)，
 支持 `lan print`/`printconf`、`lan stats get [channel]` 和
 `lan alert print [channel [destination]]`。`lan6 print <channel> support` 显示指定通道的 IPv4/IPv6 支持能力，
 `lan6 print <channel> enables` 显示配置的地址启用模式。
@@ -185,7 +185,6 @@ Device SDR 与 SDR 仓库是不同能力，这些只是设备自报信息，不�
 `client.read_sensor(sensor)`，再调用 `sensor.value(reading)`、`state(reading)` 与 `unit()`。
 枚举区分缺失、不支持与数值零，读取前可检查 `sensor.read_support()`。
 [SDR 示例与边界](docs/SDR.md) 实际运行 ipmitool `sdr`/`sensor` 对同一合成仓库进行对照。
-这些新增入口尚未发布到 Mooncakes。
 
 用 `sdr decode-reading` 可复放已保存的 Compact 传感器读数，也支持使用六位压缩 ASCII 名称的记录。`fru inspect-slot` 匹配槽位的在位读数时也支持这种名称。[保存的传感器读数](docs/SDR.md)。
 
@@ -194,9 +193,10 @@ Device SDR 与 SDR 仓库是不同能力，这些只是设备自报信息，不�
 失败完成码保留在 `Response.completion_code`，类型化成功结果解析器会拒绝失败响应。
 网络、报文、认证或重放错误会关闭客户端，避免不确定状态下重发。
 `abort()` 可重复调用且不发送报文；BMC 端会话可能保留到其超时。
-从本源码可构建本地 **0.2.0** 候选包。参见[未发布记录](CHANGELOG.md)和[本地 ZIP 快速入门](docs/QUICKSTART.md#local-package)。
+使用 `moon add pangbit/moonipmi@0.2.0` 安装已发布的 SDK。
+参见 [SDK 迁移说明](CHANGELOG.md#sdk-020-migration)和[本地 ZIP 快速入门](docs/QUICKSTART.md#local-package)。
 0.1.0 请使用普通 IPv4 地址：映射式 IPv6 表示可能绕过非单一对端地址限制。
-使用 `moon add pangbit/moonipmi@0.1.0` 安装原始实验性版本。
+如需复现原始实验性版本，使用 `moon add pangbit/moonipmi@0.1.0`。
 可在 Git 源码检出中运行[只读 CLI 回环演示](docs/DEMO.md)。
 
 ## 设计、证据与对照
@@ -219,6 +219,6 @@ Mooncakes 包不含 ipmitool 二进制。包内的 OEM 产品名称表改编自�
 **尚未与该 go-ipmi BMC 完整三读互通**。另已通过三客户端对共同 Python 模拟器的
 三项读取、代表性状态边界与两类错误对照。本次仅调整请求者地址，不照搬 ipmitool 对其他畸形字段的宽容行为。
 详见[策略、风险与对照](docs/COMPARISON.md)、[证据与限制](docs/STATUS.md)和 [NOTICE](NOTICE)。
-这些实现仅用于验证，不是运行时依赖。改动尚未发布，Mooncakes 0.1.0 仍保留原请求者地址校验。
+这些实现仅用于验证，不是运行时依赖。请求者地址兼容改动已随 0.2.0 发布，Mooncakes 0.1.0 仍保留原校验。
 
 Apache-2.0。个人维护；首次稳定发布前 API 可能变化。

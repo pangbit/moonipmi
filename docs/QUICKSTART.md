@@ -31,15 +31,15 @@ the `openssl@3` formula prefix. It never installs a missing dependency.
 
 ## Run the published SDK offline / 离线运行已发布的 SDK
 
-Create an independent module and install the published `0.1.0` SDK. With an
-empty cache, `moon add` downloads dependencies from Mooncakes.
+Create an independent module and install the published `0.2.0` SDK. With an
+empty cache, `moon add` downloads the SDK and its dependencies from Mooncakes.
 
-创建独立模块并安装已发布的 `0.1.0` SDK。缓存为空时，`moon add` 会从 Mooncakes 下载依赖。
+创建独立模块并安装已发布的 `0.2.0` SDK。缓存为空时，`moon add` 会从 Mooncakes 下载 SDK 和依赖。
 
 ```sh
 moon new moonipmi-offline --user demo
 cd moonipmi-offline
-moon add pangbit/moonipmi@0.1.0
+moon add pangbit/moonipmi@0.2.0
 ```
 
 Replace `cmd/main/moon.pkg` with the following package definition.
@@ -91,9 +91,10 @@ discovers OpenSSL 3 and supplies the native link settings.
 
 <a id="local-package"></a>
 
-## Run from a local source ZIP / 从本地源码 ZIP 运行
+## Run from a local SDK ZIP / 从本地 SDK ZIP 运行
 
-The published 0.1.0 archive and the local 0.2.0 candidate both contain the SDK and its offline example.
+Both the published Mooncakes 0.2.0 ZIP and a ZIP made with `moon package` from
+the current checkout contain the SDK, its offline example and the CLI sources.
 If you are updating an existing application instead of starting the example,
 check the [SDK migration notes](../CHANGELOG.md#sdk-020-migration) for exhaustive
 `ReadCommand` matches and complete `DeviceId` patterns.
@@ -101,7 +102,8 @@ From the directory containing your ZIP, set `archive` to its filename and unpack
 it into a new directory. Moon fetches `moonbitlang/async` if it is missing from
 the cache.
 
-已发布的 0.1.0 包和从当前源码打出的本地 0.2.0 候选包都包含 SDK 和离线示例。
+已发布的 Mooncakes 0.2.0 ZIP 和从当前源码用 `moon package` 打出的 ZIP
+都包含 SDK、离线示例和 CLI 源码。
 已有应用升级时，请看 [SDK 迁移说明](../CHANGELOG.md#sdk-020-migration)，核对
 `ReadCommand` 穷尽匹配和 `DeviceId` 完整解构。
 在 ZIP 所在目录将 `archive` 设为实际文件名，再解包到新目录。缓存中缺少 `moonbitlang/async` 时，Moon 会下载它。
@@ -113,14 +115,12 @@ cd moonipmi-local
 moon run examples/offline --target native --deny-warn
 ```
 
-The example prints a 32-byte Open Session payload. To try CLI help, check the
-unpacked directory for `cmd/moonipmi/moon.pkg`. The checkout ZIP includes this
-entry point. With the Mooncakes 0.1.0 ZIP, continue directly to the application
-import steps below. Both paths run offline once dependencies are installed.
+The example prints a 32-byte Open Session payload. The following command
+builds the packaged CLI and displays help. If you are using a saved Mooncakes
+0.1.0 ZIP, continue to the application import steps below.
 
-示例会打印 32 字节的 Open Session 载荷长度。要查看 CLI 帮助，请检查解包目录中是否有
-`cmd/moonipmi/moon.pkg`。当前源码包包含这个入口。使用 Mooncakes 0.1.0 下载包时，直接继续下方的
-仓外应用导入步骤。依赖就绪后，两条路径均可离线运行。
+示例会打印 32 字节的 Open Session 载荷长度。以下命令构建包内的 CLI 并显示帮助。
+如果使用先前保存的 Mooncakes 0.1.0 ZIP，请继续下方的仓外应用导入步骤。
 
 ```sh
 moon run cmd/moonipmi --target native --deny-warn -- -h
@@ -144,16 +144,16 @@ moon new moonipmi-offline --user demo
 moon work init moonipmi-offline moonipmi-local
 ```
 
-For the local candidate, add `import { "pangbit/moonipmi@0.2.0" }` to the new application's `moon.mod`
-(use `@0.1.0` for the registry archive)
-and use the two `cmd/main` files shown above. The workspace resolves
-`pangbit/moonipmi` to the unpacked directory. From `moonipmi-offline`,
-run `moon run cmd/main --target native --deny-warn`.
+For either 0.2.0 ZIP, add `import { "pangbit/moonipmi@0.2.0" }` to the new
+application's `moon.mod` and use the two `cmd/main` files shown above.
+Use `@0.1.0` when importing an old 0.1.0 ZIP. The workspace resolves
+`pangbit/moonipmi` to the unpacked directory. From `moonipmi-offline`, run
+`moon run cmd/main --target native --deny-warn`.
 
-使用本地候选包时，在新应用的 `moon.mod` 中加入 `import { "pangbit/moonipmi@0.2.0" }`
-（使用已发布的包时填写 `@0.1.0`），并使用上面的两个
+使用任一 0.2.0 ZIP 时，在新应用的 `moon.mod` 中加入 `import { "pangbit/moonipmi@0.2.0" }`，
+并使用上面的两个
 `cmd/main` 文件。工作区会从解包目录解析 SDK。在 `moonipmi-offline` 中执行
-`moon run cmd/main --target native --deny-warn` 即可运行。
+`moon run cmd/main --target native --deny-warn` 即可运行。导入旧的 0.1.0 ZIP 时填写 `@0.1.0`。
 
 <a id="offline-review"></a>
 
