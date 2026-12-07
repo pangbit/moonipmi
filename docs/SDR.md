@@ -536,8 +536,9 @@ configuration, verify a channel or use a route. SDK:
   `sensor.engineering_value(raw)` provides the fixed conversion without an
   availability state; `sensor.linear_value(raw)` remains linear-only. Invalid
   domains, overflow and exponential underflow do not become readings. Compact,
-  discrete and unavailable data do not invent values. Normal readings still
-  do not apply dynamic or OEM factors automatically.
+  discrete and unavailable data do not invent values.
+  `Client::read_dynamic_sensor_value()` retrieves the factors for one standard
+  `0x70` reading.
 - `sensor.state(reading)` returns the six threshold bits or the 15-bit discrete
   event mask. A missing status byte is not a healthy state; the optional high
   discrete byte defaults to zero. Unavailable and scanning-disabled results remain
@@ -566,7 +567,8 @@ configuration, verify a channel or use a route. SDK:
   复用线性换算。不提供阈值设置命令。
 - Full 模拟阈值记录支持在 M/B 和指数换算后应用 0x00–0x0B 固定函数，并按无符号/反码/补码处理原始值。
   `engineering_value` 可单独换算；`linear_value` 仍只处理线性。无效定义域、溢出和指数下溢
-  不会产生读数；Compact、离散及不可用内容不伪造模拟量，正常读数不会自动应用动态/OEM 换算因子。
+  不会产生读数；Compact、离散及不可用内容不伪造模拟量。标准 `0x70` 单次读数的系数由
+  `Client::read_dynamic_sensor_value()` 获取。
 - 状态保留六位阈值或十五位离散掩码；缺少状态不等于正常，可选离散高字节缺失按零处理。
   不可用与停扫分开，只有事件消息关闭仍可读。阈值严重度保留完整掩码；通用离散偏移以及常见入侵、电源事件
   可查询名称，未知返回 `None`。离散状态不能直接等同整体健康。
@@ -1074,8 +1076,8 @@ For the compared linear cases, default text and `-c` CSV match the reference. A 
 error, continues with later names and produces a failing final exit. Compact,
 unavailable and scanning-disabled readings produce no row; a readable Full
 discrete sensor produces the reference diagnostic without changing a successful
-exit. Completion failures and short Full readings are skipped like the reference;
-transport errors remain fail-closed and extra reading bytes are a strict local
+exit. In the fixed-conversion path, completion failures and short Full readings
+are skipped like the reference. Transport errors remain fail-closed and extra reading bytes are a strict local
 boundary. Empty repositories return no rows and are never rebuilt, deliberately
 avoiding ipmitool 1.8.19's rebuild attempt. In synthetic checks, named analog
 reads also support the fixed formulas with the same Get Sensor Reading request.
@@ -1085,11 +1087,24 @@ and `sensor list` views use the same fixed conversion. Undefined readings
 do not report a healthy status. `sdr get` uses the same fixed conversion
 for readings and static SDR fields without adding a live threshold query.
 
+An explicitly named local Full analog threshold sensor with standard `0x70`
+conversion uses two reads. Get Sensor Reading supplies the actual byte and
+Get Sensor Reading Factors supplies the coefficients for that sensor number
+and byte. Repeating a name samples it again and uses factors for the new byte.
+The numeric output preserves small nonzero values such as `0.0003`.
+Unavailable and scanning-disabled readings produce no row or factors request.
+A failed or malformed dynamic reply stops the command with a diagnostic naming
+the sensor. [IPMI E7 §§35.5, 36.2](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=512)
+
+对明确按名选中的本地 Full 模拟阈值传感器，标准 `0x70` 换算先取原始读数，再按同一传感器号和
+原始字节读取系数。重复名称会重新采样、重新取系数。读数不可用或停扫时跳过该项；动态读取或系数
+回复失败、格式不正确时，命令报出传感器名称并退出。
+
 `cmd/moonipmi` 支持 `sdr info`、`sdr list [all|full|compact|event]`、`sdr elist [all|full|compact|event|fru|mcloc|generic]`、`sdr type [name]`、`sdr entity <id>[.<instance>]`、`sdr get <name>`、`sensor list` 与
 `sensor reading <id>...`。`sdr info` 单次读取并输出全部参考字段，包括空间特殊值、操作位和
 依赖能力的时间戳。清单命令在 10 秒内验证完整仓库（最多 64 条记录）并读取所选传感器，再输出结果。
 仓库、路由或换算失败时不输出半份清单。读取 Full/Compact 传感器要求 owner=`0x20`、channel=0、
-LUN=0、本地非共享记录、可打印 ASCII 名称和已知单位。模拟量 Full 记录还须使用线性换算。
+LUN=0、本地非共享记录、可打印 ASCII 名称和已知单位。清单对模拟量 Full 记录使用固定换算。
 
 `sdr list full` 选择类型 `0x01`，`sdr list compact` 选择类型 `0x02`。两者均按仓库顺序
 仅读取对应传感器，默认输出文本简表，`-c` 输出 CSV。无匹配记录时无输出。Compact 读数不可用时，

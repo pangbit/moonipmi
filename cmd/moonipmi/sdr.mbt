@@ -129,7 +129,10 @@ fn discrete_reading_hex(reading : @ipmi.SensorReading) -> String {
 }
 
 ///|
-fn checked_sdr_sensor(record : @ipmi.SdrRecord) -> @ipmi.SdrSensor raise {
+fn checked_sdr_sensor(
+  record : @ipmi.SdrRecord,
+  allow_dynamic~ : Bool = false,
+) -> @ipmi.SdrSensor raise {
   guard record.sensor() is Some(sensor) else {
     raise CliError("unsupported SDR sensor layout")
   }
@@ -140,7 +143,11 @@ fn checked_sdr_sensor(record : @ipmi.SdrRecord) -> @ipmi.SdrSensor raise {
     raise CliError("unsupported sensor ID encoding")
   }
   if sensor.conversion is Some(conversion) &&
-    (conversion.linearization < 0 || conversion.linearization > 11) {
+    (conversion.linearization < 0 || conversion.linearization > 11) &&
+    !(allow_dynamic &&
+    conversion.linearization == 0x70 &&
+    sensor.analog_format != 3 &&
+    sensor.event_type == 1) {
     raise CliError("nonlinear/OEM sensor conversion is not implemented")
   }
   if sensor.unit() is None {
@@ -678,7 +685,9 @@ async fn run_sensor_reading(
         // A known matching metadata-only record owns the first name.
         continue
       }
-      let checked = Ok(checked_sdr_sensor(record)) catch { error => Err(error) }
+      let checked = Ok(checked_sdr_sensor(record, allow_dynamic=true)) catch {
+        error => Err(error)
+      }
       let sensor = match checked {
         Ok(sensor) => sensor
         Err(CliError(reason)) => {
@@ -688,15 +697,28 @@ async fn run_sensor_reading(
         }
         Err(error) => raise error
       }
-      let response = client.read(@ipmi.GetSensorReading(sensor.number))
-      if response.completion_code != 0 || response.data.length() < 2 {
-        continue
+      let value = if sensor.conversion is Some(conversion) &&
+        conversion.linearization == 0x70 {
+        let sample = client.read_dynamic_sensor_value(record) catch {
+          @ipmi.ProtocolError(reason) => {
+            @io.Writer::write(@stdio.stderr, "Sensor \"\{name}\": \{reason}\n")
+            return 1
+          }
+          error => raise error
+        }
+        sample.value
+      } else {
+        let response = client.read(@ipmi.GetSensorReading(sensor.number))
+        if response.completion_code != 0 || response.data.length() < 2 {
+          continue
+        }
+        let reading = response.sensor_reading()
+        if sensor.record_type != 1 {
+          continue
+        }
+        sensor.value(reading)
       }
-      let reading = response.sensor_reading()
-      if sensor.record_type != 1 {
-        continue
-      }
-      match sensor.value(reading) {
+      match value {
         Numeric(value) => {
           let value = sensor_engineering_number(sensor, value, false)
           if csv {
