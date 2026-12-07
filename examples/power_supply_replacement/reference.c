@@ -18,7 +18,7 @@ struct fixture_reading { uint8_t number; struct blob response; };
 int verbose, csv_output;
 static const struct snapshot *snapshot;
 static unsigned sensor_reads, fru_info_reads, chassis_status_reads;
-static int exporting_fru, exporting_sdr, repository_only, listing_sensors;
+static int exporting_fru, printing_fru, exporting_sdr, repository_only, listing_sensors;
 static size_t exported_bytes;
 static size_t exported_records;
 
@@ -94,7 +94,7 @@ static struct ipmi_rs *respond(struct ipmi_intf *intf, struct ipmi_rq *request) 
     int length = request->msg.data_len;
     require(intf->target_addr == 0x20 && intf->target_channel == 0 &&
             intf->target_lun == 0 && request->msg.lun == 0);
-    if (exporting_fru)
+    if (exporting_fru || printing_fru)
         require(request->msg.netfn == 0x0a &&
                 (request->msg.cmd == 0x10 || request->msg.cmd == 0x11));
     if (exporting_sdr || repository_only || listing_sensors) {
@@ -252,6 +252,13 @@ int main(int argc, char **argv) {
         exporting_fru = 1;
         status = ipmi_fru_main(&intf, 3, argv + 3);
         require(sensor_reads == 0 && fru_info_reads == 1 && exported_bytes == snapshot->fru.size);
+    } else if (argc >= 5 && strcmp(argv[2], "fru") == 0 &&
+               strcmp(argv[3], "print") == 0 && strcmp(argv[4], "10") == 0) {
+        require(argc == 5 || (argc == 6 && strcmp(argv[5], "-v") == 0));
+        printing_fru = 1;
+        verbose = argc == 6;
+        status = ipmi_fru_main(&intf, 2, argv + 3);
+        require(fru_info_reads == 1);
     } else {
         require(argc == 4 && strcmp(argv[2], "fru") == 0 && strcmp(argv[3], "print") == 0);
         status = ipmi_fru_main(&intf, 1, argv + 3);

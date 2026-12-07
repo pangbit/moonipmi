@@ -1,5 +1,6 @@
 """Exercise the normal native CLI on synthetic local FRU files."""
 
+import argparse
 import json
 import os
 from pathlib import Path
@@ -11,6 +12,91 @@ import tempfile
 from fru_power_check import image, payload, rail, record
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples/power_supply_replacement"
+
+
+def file_id_inventory(board_id, product_id):
+    header = bytearray([1, 0, 0, 0, 0, 0, 0, 0])
+    body = bytearray()
+
+    def add_area(index, start, fields):
+        area = bytearray(start)
+        for value in fields:
+            text = value.encode("ascii")
+            area.extend(bytes([0xc0 | len(text)]) + text)
+        area.append(0xc1)
+        area.extend(bytes((-len(area) - 1) % 8))
+        area[1] = (len(area) + 1) // 8
+        area.append(-sum(area) % 256)
+        header[index] = 1 + len(body) // 8
+        body.extend(area)
+
+    if board_id is not None:
+        add_area(3, b"\x01\x00\x00\x00\x00\x00", ["LabCo", "Board", "BSN-001", "BOARD-PN", board_id])
+    if product_id is not None:
+        add_area(4, b"\x01\x00\x00", ["LabCo", "Shelf", "SHELF-PN", "v1", "PSN-002", "AT-SHELF", product_id])
+    header[7] = -sum(header) % 256
+    return bytes(header + body)
+
+
+def compare_reference_file_ids(profile, cases, work):
+    sys.path.insert(0, str(EXAMPLE))
+    from reference import build_reference
+    from replay import repository_info
+
+    fixture = json.loads((EXAMPLE / "snapshots.json").read_text())
+    fixture["snapshots"] = {
+        name: {"sensor_reading": "", "fru_image": image.hex(), "fru_info_completion": 0}
+        for name, image, _ in cases
+    }
+    adapter = build_reference(profile, work, fixture, repository_info(len(fixture["sdr_records"])),
+                              require_bound_archives=True)
+    env = {"PATH": os.environ["PATH"], "LC_ALL": "C", "TZ": "UTC"}
+    labels = (" Board FRU ID ", " Product FRU ID ")
+    defaults = {}
+    for index, (name, _, expected) in enumerate(cases):
+        for flags in ([], ["-v"]):
+            result = subprocess.run([adapter, str(index), "fru", "print", "10", *flags],
+                                    env=env, capture_output=True, text=True, timeout=10)
+            file_ids = "".join(line for line in result.stdout.splitlines(keepends=True) if line.startswith(labels))
+            if (result.returncode, result.stderr, file_ids) != (0, "", expected if flags else ""):
+                raise SystemExit(f"ipmitool 1.8.19 / FRU file IDs / {name}: {result!r}")
+            if not flags:
+                defaults[name] = result.stdout
+    print(f"Passed {len(cases)} normal and {len(cases)} verbose in-memory ipmitool 1.8.19 FRU cases.", flush=True)
+    return defaults
+
+
+def check_file_ids(cli, work, profile):
+    cases = (
+        ("both-file-ids", file_id_inventory("BOARD-R5", "SHELF-R2"),
+         " Board FRU ID          : BOARD-R5\n Product FRU ID        : SHELF-R2\n"),
+        ("empty-board-id", file_id_inventory("", "SHELF-R2"), " Product FRU ID        : SHELF-R2\n"),
+        ("empty-board-no-product-area", file_id_inventory("", None), ""),
+    )
+    env = {"PATH": os.environ["PATH"], "LC_ALL": "C", "TZ": "UTC"}
+    defaults = compare_reference_file_ids(profile, cases, work) if profile else {}
+    for name, image, expected in cases:
+        path = work / f"{name}.fru"
+        path.write_bytes(image)
+        result = subprocess.run([cli, "fru", "decode", path, "file-ids"],
+                                env=env, capture_output=True, text=True, timeout=10)
+        if (result.returncode, result.stdout, result.stderr) != (0, expected, ""):
+            raise SystemExit(f"MoonIPMI / FRU file IDs / {name}: {result!r}")
+        if name in defaults:
+            plain = subprocess.run([cli, "fru", "decode", path],
+                                   env=env, capture_output=True, text=True, timeout=10)
+            if (plain.returncode, plain.stdout, plain.stderr) != (0, defaults[name], ""):
+                raise SystemExit(f"MoonIPMI / default FRU inventory / {name}: {plain!r}")
+
+    invalid = bytearray(cases[0][1])
+    invalid[-1] ^= 1
+    invalid_path = work / "invalid-file-id-area-checksum.fru"
+    invalid_path.write_bytes(invalid)
+    result = subprocess.run([cli, "fru", "decode", invalid_path, "file-ids"],
+                            env=env, capture_output=True, text=True, timeout=10)
+    if (result.returncode, result.stdout, result.stderr) != (1, "", "moonipmi: invalid FRU area checksum\n"):
+        raise SystemExit(f"FRU file IDs must validate all areas before output: {result!r}")
+    print(f"Passed {len(cases)} saved FRU file-ID cases and invalid-image rejection.")
 
 
 def localized_product(language, manufacturer, serial, asset):
@@ -91,9 +177,11 @@ def check_internal_use(cli, fixture, absent, work):
 
 
 def main():
-    if len(sys.argv) != 2:
-        raise SystemExit("Usage: python3 tools/fru_file_check.py <native-moonipmi-executable>")
-    cli = Path(sys.argv[1]).resolve(strict=True)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("executable", type=Path, help="native MoonIPMI CLI")
+    parser.add_argument("--reference-profile", type=Path, help="also compare file IDs with the pinned reference")
+    args = parser.parse_args()
+    cli = args.executable.resolve(strict=True)
     snapshots = json.loads((EXAMPLE / "snapshots.json").read_text())["snapshots"]
     original = bytes.fromhex(snapshots["original"]["fru_image"])
     replacement = bytes.fromhex(snapshots["replacement"]["fru_image"])
@@ -110,6 +198,7 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix="moonipmi-fru-file-") as tmp:
         tmp = Path(tmp)
+        check_file_ids(cli, tmp, args.reference_profile)
 
         def make(name, data):
             out = tmp / name

@@ -155,6 +155,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `fru power <id>` | Advertised PSU capacity, optional peak ratings and hot-swap flag from the local FRU, not live measurement / 从指定本地 FRU 读取标称功率、可选峰值和热插拔标志，不是实时测量 |
 | `fru rails <id>` | Nominal voltages, current and ripple ratings for standard/extended DC output and load records, not sensor readings / 指定 FRU 中普通与扩展 DC 输出/负载的标称电压、电流和纹波，不读取实时传感器值 |
 | `fru decode <file> internal-use raw` | Extract the recorded Internal Use Area as binary for offline comparisons / 从已保存的 FRU 镜像中提取内部使用区原始字节。[Example / 示例](DIAGNOSTICS.md#extract-the-internal-use-area-from-a-saved-fru-image) |
+| `fru decode <file> file-ids` | Display the stored Board and Product FRU File IDs / 离线查看已保存的板卡与产品 FRU 文件 ID |
 | `fru decode <file> [inventory\|power\|input\|power-signals\|rails\|rail-voltage\|system-guid\|management-names\|compatibility]` | Decode saved FRU inventory, ratings and declarations without a session or inferred asset identity / 离线解析清单、标称参数和声明，不建立会话或推断资产身份 |
 | `fru compare-identity [--json] <before-file> <after-file>` | Compare readable Product Area serial and asset tag in two saved images; unavailable fields are not comparable / 离线对照两份镜像中可读的产品序列号与资产标签，缺失或不可读不算未变 |
 | `fru inspect-slot [--json] <sdr-file> <sensor-request> <sensor-reply> <fru-request> <fru-reply> [<fru-image>]` | [Inspect one saved slot](../examples/power_supply_replacement/README.md#inspect-one-slot) as text or JSON, with separate presence and FRU observations; no event or asset attribution / 用文本或 JSON 查看一个槽位的独立在位与清单证据，不关联事件与资产 |

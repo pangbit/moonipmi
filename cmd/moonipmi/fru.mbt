@@ -134,6 +134,18 @@ fn fru_print_text(
 }
 
 ///|
+fn fru_file_ids_text(inventory : @ipmi.FruInventory) -> Bytes raise {
+  let output : Array[Byte] = []
+  if inventory.board is Some(area) {
+    fru_field_line(output, "Board FRU ID", area.fields[4])
+  }
+  if inventory.product is Some(area) {
+    fru_field_line(output, "Product FRU ID", area.fields[6])
+  }
+  Bytes::from_array(output)
+}
+
+///|
 async fn run_fru_print(client : @ipmi.Client, argument : String) -> Int32 {
   if argument == "help" {
     @io.Writer::write(@stdio.stderr, "fru print [fru id] - print information about FRU(s)\n")
@@ -365,6 +377,7 @@ async fn run_fru_decode(path : String, view : FruImageView) -> Unit {
         fields
       }
     }
+    FileIds => fru_file_ids_text(inventory)
     InternalUseRaw =>
       match inventory.internal_use {
         Some(area) => area

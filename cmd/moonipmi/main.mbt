@@ -89,7 +89,7 @@ let usage : String =
   #|       moonipmi [options] fru print [id] | fru list <id>
   #|       moonipmi [options] fru info <0..254>
   #|       moonipmi [options] fru power <id> | fru rails <id>
-  #|       moonipmi fru decode <file> [inventory|power|input|power-signals|rails|rail-voltage|system-guid|management-names|compatibility|internal-use raw]
+  #|       moonipmi fru decode <file> [inventory|file-ids|power|input|power-signals|rails|rail-voltage|system-guid|management-names|compatibility|internal-use raw]
   #|       moonipmi fru decode-info <info-reply>
   #|       moonipmi fru compare-image-length --same-record-and-capture <info-reply> <image-file>
   #|       moonipmi fru reassemble <file> [raw]

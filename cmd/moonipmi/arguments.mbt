@@ -78,6 +78,7 @@ enum Invocation {
 ///|
 priv enum FruImageView {
   InventoryFields
+  FileIds
   InternalUseRaw
   PowerSupplies
   PowerInput
@@ -812,7 +813,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     return CompareSdrCaptures(before, after, as_json~)
   }
   if command.length() >= 2 && command[0] == "fru" && command[1] == "decode" {
-    let usage = "expected fru decode <file> [inventory|power|input|power-signals|rails|rail-voltage|system-guid|management-names|compatibility|internal-use raw]"
+    let usage = "expected fru decode <file> [inventory|file-ids|power|input|power-signals|rails|rail-voltage|system-guid|management-names|compatibility|internal-use raw]"
     let internal_raw = command.length() == 5 && command[3] == "internal-use" && command[4] == "raw"
     guard (command.length() == 3 || command.length() == 4 || internal_raw) &&
       !command[2].is_empty() else {
@@ -823,6 +824,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     }
     let view : FruImageView = match command.get(3) {
       None | Some("inventory") => InventoryFields
+      Some("file-ids") => FileIds
       Some("internal-use") if internal_raw => InternalUseRaw
       Some("power") => PowerSupplies
       Some("input") => PowerInput

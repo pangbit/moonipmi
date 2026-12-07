@@ -133,6 +133,19 @@ them, or treat them as operating or measured limits. SDK:
 `fru decode <file> rail-voltage` 只显示普通和扩展 DC 输出/负载记录中的三个带符号电压字段，
 单位均为 10 mV 步长；不据措辞差异将其与标称值相加减，也不推断实际范围。原有 `rails` 输出不变。
 
+`fru decode <file> file-ids` shows the stored Board and Product FRU File IDs
+using the same field labels as verbose `fru print` in ipmitool 1.8.19. It
+validates the entire saved image first. An absent area or empty field emits
+no row. If both IDs are unavailable because the fields are empty or absent,
+the command exits successfully with empty stdout. A decoding error reports
+failure before any rows appear. These are distinct stored fields alongside the
+inventory's serial numbers and asset tags. Reproduce the comparison with
+`python3 tools/fru_file_check.py <native-cli> --reference-profile <profile.json>`.
+
+`fru decode <file> file-ids` 离线显示 Board 和 Product 的 FRU 文件 ID，先校验整份镜像。
+区域缺失或字段为空时省略对应行。两项均为空或缺失时成功退出且输出为空。若解码失败，则在
+输出任何行之前报错。FRU 文件 ID 与序列号及资产标签是各自独立的库存字段。
+
 `FruInventory::product_identity()` returns nonempty Product Area serial
 number and asset-tag text without substituting a Board or Chassis serial.
 `fru compare-identity <before-file> <after-file>` validates both local FRU
