@@ -1596,6 +1596,9 @@ test "CLI parses DCMI reads and rejects other operations" {
   guard invocation(prefix + ["dcmi", "power", "reading"]) is Read(_, DcmiPowerReading) else {
     fail("expected DCMI system power reading")
   }
+  guard invocation(prefix + ["dcmi", "power", "get_limit"]) is Read(_, DcmiPowerLimit) else {
+    fail("expected DCMI power limit read")
+  }
   for args in [["dcmi", "discover"], ["dcmi", "get_temp_reading"]] {
     guard invocation(prefix + args)
       is Read(options, DcmiDiscover | DcmiGetTempReading) else {
@@ -1608,8 +1611,10 @@ test "CLI parses DCMI reads and rejects other operations" {
       ["dcmi", "discover", "ignored"],
       ["dcmi", "get_temp_reading", "ignored"],
       ["dcmi", "power", "reading", "1_sec"],
+      ["dcmi", "power", "get_limit", "ignored"],
       ["dcmi", "power", "set_limit", "100"],
       ["dcmi", "power", "activate"],
+      ["dcmi", "power", "deactivate"],
       ["dcmi", "sensors"],
       ["dcmi", "asset_tag", "ignored"],
       ["dcmi", "set_asset_tag", "tag"],

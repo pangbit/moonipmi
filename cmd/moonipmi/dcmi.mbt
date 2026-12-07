@@ -180,6 +180,38 @@ async fn run_dcmi_power_reading(client : @ipmi.Client) -> Unit {
 }
 
 ///|
+fn dcmi_power_limit_text(limit : @ipmi.DcmiPowerLimit) -> String {
+  let (state, settings) = match limit {
+    Active(settings) => ("Power Limit Active", Some(settings))
+    Inactive(settings) => ("No Active Power Limit", settings)
+  }
+  let header = "\n    Current Limit State: \{state}\n"
+  guard settings is Some(value) else {
+    return header + "    Limit settings:       unavailable\n\n\n"
+  }
+  let action = match value.exception_action {
+    0 => "No Action"
+    1 => "Hard Power Off & Log Event to SEL"
+    0x11 => "Log Event to SEL"
+    code if code >= 0x02 && code <= 0x10 => "OEM reserved (\{code.to_hex()}h)"
+    code => "Unknown (0x\{code.to_hex()})"
+  }
+  header +
+  "    Exception actions:   \{action}\n" +
+  "    Power Limit:         \{value.limit_watts} Watts\n" +
+  "    Correction time:     \{value.correction_time_ms} milliseconds\n" +
+  "    Sampling period:     \{value.sampling_period_seconds} seconds\n\n\n"
+}
+
+///|
+async fn run_dcmi_power_limit(client : @ipmi.Client) -> Unit {
+  @io.Writer::write(
+    @stdio.stdout,
+    dcmi_power_limit_text(client.dcmi_power_limit()),
+  )
+}
+
+///|
 fn dcmi_temperature_text(
   readings : Array[@ipmi.DcmiTemperatureReading],
 ) -> String {

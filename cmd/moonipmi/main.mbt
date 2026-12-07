@@ -129,6 +129,7 @@ let usage : String =
   #|       moonipmi [options] dcmi asset_tag
   #|       moonipmi [options] dcmi get_mc_id_string
   #|       moonipmi [options] dcmi power reading
+  #|       moonipmi [options] dcmi power get_limit
   #|       moonipmi [options] dcmi get_temp_reading
   #|       moonipmi [options] session info active
   #|       moonipmi [options] session info all
@@ -549,6 +550,7 @@ async fn run_cli() -> Int32 {
         (DcmiAssetTag, _) => run_dcmi_asset_tag(client)
         (DcmiControllerId, _) => run_dcmi_controller_id(client)
         (DcmiPowerReading, _) => run_dcmi_power_reading(client)
+        (DcmiPowerLimit, _) => run_dcmi_power_limit(client)
         (DcmiGetTempReading, _) => run_dcmi_get_temp_reading(client)
         (SessionAll, _) => run_session_all(client, options.csv)
         (SessionActive, _) =>

@@ -3,12 +3,13 @@
 The read-only DCMI CLI on the existing suite-17/User transport provides
 `dcmi discover` (`2c/01`), `dcmi get_temp_reading` (`2c/10`),
 `dcmi asset_tag` (`2c/06`), `dcmi get_mc_id_string` (`2c/09`) and
-`dcmi power reading` (`2c/02`, mode 01). Acceptance evidence comes from
+`dcmi power reading` (`2c/02`, mode 01) and `dcmi power get_limit` (`2c/03`).
+Acceptance evidence comes from
 synthetic localhost peers and the pinned ipmitool 1.8.19 build.
 
 既有 suite 17/User 传输上提供 `dcmi discover`（`2c/01`）、`dcmi get_temp_reading`
-（`2c/10`）、`dcmi asset_tag`（`2c/06`）、`dcmi get_mc_id_string`（`2c/09`）和
-`dcmi power reading`（`2c/02`，模式 01）只读入口。
+（`2c/10`）、`dcmi asset_tag`（`2c/06`）、`dcmi get_mc_id_string`（`2c/09`）、
+`dcmi power reading`（`2c/02`，模式 01）及 `dcmi power get_limit`（`2c/03`）只读入口。
 验收使用本机合成对端与固定 ipmitool 1.8.19。
 
 ```moonbit
@@ -168,6 +169,26 @@ supplement a maintenance snapshot and the FRU fields still supply part identity.
 状态。命令不支持或完成码失败时返回错误。仓外复盘可将保存的直接 LUN-0 模式 01 请求和回复交给
 `decode_saved_dcmi_power_reading`，并与同一来源声明下的 SDR、FRU、SEL 一同保存。
 功率时间戳是设备报告值，整机功率可作为盘点背景，部件身份仍来自 FRU 字段。
+
+<a id="reported-power-limit"></a>
+
+## Reported power limit / 报告的功率上限
+
+`dcmi power get_limit` and `client.dcmi_power_limit()` query the current peer
+with one Get Power Limit request (`2c/03`, data `dc 00 00`). The SDK reports
+`Active(settings)` on completion `00` and `Inactive(Some(settings))` when
+completion `80` includes the complete stored configuration. The settings
+contain watts, correction time in milliseconds, sampling period in seconds,
+the reported exception-action byte and the raw response data.
+With `80` and only the `dc` group identifier, the SDK returns `Inactive(None)`
+and the CLI marks the settings unavailable. Other completions and incomplete
+settings are errors. [DCMI 1.5, Table 6-17](https://www.intel.com/content/dam/www/public/us/en/documents/technical-specifications/dcmi-v1-5-rev-spec.pdf#page=43)
+
+`dcmi power get_limit` 与 `client.dcmi_power_limit()` 向当前对端发送一次
+Get Power Limit（`2c/03`，数据 `dc 00 00`）。完成码 `00` 表示上限已生效，`80`
+表示未激活。完整配置保留瓦数、校正时间（毫秒）、采样周期（秒）、例外动作编号及原始响应。
+若 `80` 仅附组标识 `dc`，SDK 返回 `Inactive(None)`，CLI 显示配置不可用。
+其他完成码和残缺配置报错。
 
 ## Measured boundaries and differences / 实测边界与差异
 

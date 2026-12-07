@@ -141,6 +141,47 @@ test "saved DCMI system power verifies mode and preserves measurement availabili
 }
 
 ///|
+test "DCMI power limit distinguishes active and inactive stored settings" {
+  let raw = b"\xdc\x00\x00\x11\x2c\x01\xc4\x09\x00\x80\x00\x00\x1e\x00"
+  let settings : DcmiPowerLimitSettings = {
+    exception_action: 0x11,
+    limit_watts: 300,
+    correction_time_ms: 0x800009c4U,
+    sampling_period_seconds: 30,
+    raw,
+  }
+  assert_eq(
+    Response::{ completion_code: 0, data: raw, }.dcmi_power_limit(),
+    Active(settings),
+  )
+  assert_eq(
+    Response::{ completion_code: 0x80, data: raw, }.dcmi_power_limit(),
+    Inactive(Some(settings)),
+  )
+  assert_eq(
+    Response::{ completion_code: 0x80, data: b"\xdc", }.dcmi_power_limit(),
+    Inactive(None),
+  )
+}
+
+///|
+test "DCMI power limit rejects failures and incomplete settings" {
+  for
+    (completion_code, data) in [
+      (0, b"\xdc"),
+      (0x80, b""),
+      (0x80, b"\xdc\x00"),
+      (0x80, b"\x00"),
+      (0, b"\xdc" + Bytes::make(14, 0)),
+      (0xc1, b"\xdc"),
+    ] {
+    rejected(() => {
+      ignore(Response::{ completion_code, data, }.dcmi_power_limit())
+    })
+  }
+}
+
+///|
 test "DCMI temperature pages preserve sign magnitude instances and ranges" {
   let page = Response::{
     completion_code: 0,

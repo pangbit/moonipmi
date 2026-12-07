@@ -392,6 +392,7 @@ pub async fn Client::controller_guid(Self) -> ControllerGuid
 pub async fn Client::dcmi_asset_tag(Self) -> DcmiAssetTag
 pub async fn Client::dcmi_capabilities(Self, Int32) -> DcmiCapabilities
 pub async fn Client::dcmi_controller_id(Self) -> Bytes
+pub async fn Client::dcmi_power_limit(Self) -> DcmiPowerLimit
 pub async fn Client::dcmi_power_reading(Self) -> DcmiPowerReading
 pub async fn Client::dcmi_temperature_readings(Self) -> Array[DcmiTemperatureReading]
 pub async fn Client::dcmi_temperature_report(Self) -> DcmiTemperatureReport
@@ -524,6 +525,27 @@ pub struct DcmiEntityCompletion {
 pub fn DcmiEntityCompletion::equal(Self, Self) -> Bool
 pub fn DcmiEntityCompletion::not_equal(Self, Self) -> Bool
 pub fn DcmiEntityCompletion::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum DcmiPowerLimit {
+  Active(DcmiPowerLimitSettings)
+  Inactive(DcmiPowerLimitSettings?)
+}
+pub fn DcmiPowerLimit::equal(Self, Self) -> Bool
+pub fn DcmiPowerLimit::not_equal(Self, Self) -> Bool
+pub fn DcmiPowerLimit::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct DcmiPowerLimitSettings {
+  exception_action : Byte
+  limit_watts : Int32
+  correction_time_ms : UInt32
+  sampling_period_seconds : Int32
+  raw : Bytes
+}
+pub fn DcmiPowerLimitSettings::equal(Self, Self) -> Bool
+pub fn DcmiPowerLimitSettings::not_equal(Self, Self) -> Bool
+pub fn DcmiPowerLimitSettings::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct DcmiPowerReading {
@@ -1680,6 +1702,7 @@ pub fn Response::chassis_capabilities(Self) -> ChassisCapabilities raise Protoco
 pub fn Response::chassis_status(Self) -> ChassisStatus raise ProtocolError
 pub fn Response::controller_guid(Self) -> ControllerGuid raise ProtocolError
 pub fn Response::dcmi_capabilities(Self, Int32) -> DcmiCapabilities raise ProtocolError
+pub fn Response::dcmi_power_limit(Self) -> DcmiPowerLimit raise ProtocolError
 pub fn Response::dcmi_temperatures(Self, Int32, Int32) -> DcmiTemperaturePage raise ProtocolError
 pub fn Response::device_guid(Self) -> DeviceGuid raise ProtocolError
 pub fn Response::device_id(Self) -> DeviceId raise ProtocolError
