@@ -17,8 +17,8 @@ five-byte headers and length-delimited record bodies, as written by
 Only record format `0x51` is accepted. The command requires a regular local
 file, reads at most 4096 records, and never uses credentials or a BMC session.
 It keeps file order, duplicate IDs and opaque payloads. Partial headers or
-bodies fail without output. Text shows stored names or local FRU IDs where
-recognized, never live reading/state; CSV contains ID, type and raw payload.
+bodies fail without output. Text shows recognized names and stored FRU locator
+fields. CSV contains ID, type and raw payload.
 The pure SDK entry is `decode_sdr_capture`. Pass the native CLI to
 `python3 tools/sdr_file_check.py` for a synthetic replay.
 
@@ -71,8 +71,8 @@ not treated as a known manufacturer. No registry or vendor decoder is used.
 CSV still preserve the complete raw record data.
 
 `moonipmi [-c] sdr readraw <file>` 离线读取已有的 0x51 二进制 SDR 记录，最多 4096 条；
-保留顺序、重复 ID 和未知记录，不需要凭据或设备。文本可显示保存的名称和本地 FRU ID，
-不表示实时在位或读数；CSV 仅给出记录 ID、类型及原始负载。尾部短记录会拒绝整个文件。
+保留顺序、重复 ID 和未知记录，不需要凭据或设备。文本可显示保存的名称和 FRU 定位字段。
+CSV 仅给出记录 ID、类型及原始负载。尾部短记录会拒绝整个文件。
 离线文本可显示合法 type‑3 Latin‑1，及 Full、Compact、Event‑Only 和设备定位记录中的
 压缩六位 ASCII；按声明字符数显示，填充不是名称，原始字节仍保留。不改变实时传感器/FRU 名称选择，
 不猜测 BCD Plus、Unicode 或保留及歧义格式。
@@ -865,19 +865,27 @@ readings (`0x09`) are not classified as presence.
 在位/缺席位序。读数不可用、停扫、缺失状态、零掩码、互相冲突或未知的位不等同于空槽；
 实体禁用也独立保留。不额外读取或查询资产，不把单独的启用/禁用码当作在位证据。
 
-`SdrRecord::fru_locator()` decodes stored type `0x11` FRU Device Locator data
-(IPMI v2.0 §43.8). It distinguishes a logical ID from a physical address,
-keeps unreadable names raw, and does not turn addresses into requests.
-In `sdr readraw` the text view labels a local FRU ID only for the strict
-standard direct/local subset (zero bus, LUN and recorded channel fields).
-Physical, routed, legacy device types, and malformed locators remain visible
-as raw data, never as inferred local IDs. The raw CSV and live inventory are
-unchanged.
+`SdrRecord::fru_locator()` decodes stored type `0x11` FRU Device Locator data.
+It distinguishes a logical ID from a physical address and keeps unreadable
+names raw. `SdrFruLocator::channel()` reads the high nibble of the recorded
+channel byte. [IPMI v2.0 E7 §43.8](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=571)
+
+`sdr readraw` text shows the stored access address byte, channel, access LUN,
+and logical FRU ID for FRU Device Locators that declare logical device type
+`0x10` and a nonreserved ID. Compare those fields
+within a capture when the device-relative slot, name or FRU ID is reused.
+`Local FRU ID` identifies the supported direct subset. Other eligible records
+show `Recorded FRU ID`. The fields describe the locator in this repository.
+File origins and historical SEL associations require independent evidence.
+CSV continues to preserve the raw record data.
 
 `SdrRecord::fru_locator()` 解析保存的标准 `0x11` 定位记录，区分逻辑 ID 和物理地址，
-不可读名称保留原始数据，不根据地址发请求。`sdr readraw` 的文本仅在明确匹配标准直连
-范围时标注本地 FRU ID；物理地址、带路由或旧式设备类型、结构异常的记录仍保留原始内容，
-不据此推断本地设备。原始 CSV 和实时清单行为不变。
+不可读名称保留原始数据。`SdrFruLocator::channel()` 从通道字节的高四位读取记录值。
+`sdr readraw` 文本显示设备类型为 `0x10`、ID 非保留值的逻辑 FRU 定位记录中的
+访问地址、通道、LUN 和 FRU ID。
+同一份采集中槽号、名称或 FRU ID 重复时，可以用这些字段区分记录。`Local FRU ID` 表示
+受支持的直连子集，其余符合上述条件的记录显示 `Recorded FRU ID`。文件来源与历史事件归属
+仍需独立证据。CSV 保留原始数据。
 
 `group_local_fru_locators(records[:])` groups strict standard direct/local
 locators by the advertised logical FRU ID within **one controller's one

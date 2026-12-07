@@ -25,6 +25,7 @@ test "stored local FRU locator names and entity identity are typed" {
   }
   assert_eq(loc.device, LogicalId(0x0a))
   assert_eq(loc.access_address, 0x20)
+  assert_eq(loc.channel(), 0)
   assert_eq(loc.local_standard_id(), Some(0x0a))
   assert_eq(
     (loc.entity_id, loc.entity_instance, loc.logical_entity),
@@ -46,6 +47,7 @@ test "physical FRU locator address does not become a local logical ID" {
   }
   assert_eq(loc.device, PhysicalAddress(0xa2))
   assert_eq((loc.access_lun, loc.private_bus, loc.channel_byte), (2, 1, 0x30))
+  assert_eq(loc.channel(), 3)
   assert_eq(loc.routing_extension, 0x40)
   assert_eq(
     (loc.entity_id, loc.entity_instance, loc.logical_entity),
@@ -141,6 +143,37 @@ test "FRU locator grouping retains aliases, repeat rows and first-seen order" {
   ])
   assert_eq(groups[0].sources.map(s => s.locator.entity_instance), [1, 3, 1])
   assert_eq(groups[1].sources.map(s => s.record_id), [2])
+}
+
+///|
+test "saved logical FRU locators distinguish the same name and device ID by address and channel" {
+  let by_address = synthetic_fru_locator(
+    b"\x22\x0a\x80\x00\x00\x10\x00\x0a\x61\x00\xc4PSU1",
+    id=1,
+  )
+  let by_channel = synthetic_fru_locator(
+    b"\x22\x0a\x80\x10\x00\x10\x00\x0a\x61\x00\xc4PSU1",
+    id=2,
+  )
+  let direct = synthetic_fru_locator(
+    b"\x20\x0a\x80\x00\x00\x10\x00\x0a\x61\x00\xc4PSU1",
+    id=3,
+  )
+  let records = [by_address, by_channel, direct]
+  let scopes = []
+  for record in records {
+    guard record.fru_locator() is Some(locator) else {
+      fail("expected a saved FRU locator")
+    }
+    assert_eq(locator.device, LogicalId(0x0a))
+    assert_eq(locator.name, Some("PSU1"))
+    assert_eq(locator.entity_instance, 0x61)
+    scopes.push((locator.access_address, locator.channel(), locator.access_lun))
+  }
+  assert_eq(scopes, [(0x22, 0, 0), (0x22, 1, 0), (0x20, 0, 0)])
+  let groups = group_local_fru_locators(records[:])
+  assert_eq(groups.length(), 1)
+  assert_eq(groups[0].sources.map(source => source.record_id), [3])
 }
 
 ///|

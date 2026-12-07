@@ -98,6 +98,12 @@ pub fn SdrRecord::fru_locator(self : SdrRecord) -> SdrFruLocator? raise Protocol
 }
 
 ///|
+/// Channel field recorded in byte 9 of a type 0x11 SDR (IPMI E7 Table 43-7).
+pub fn SdrFruLocator::channel(self : SdrFruLocator) -> Int32 {
+  (self.channel_byte >> 4).to_int()
+}
+
+///|
 /// A stored direct logical FRU ID within this client's standard local subset.
 /// This is not proof of presence, ownership or permission. Never follows routes.
 pub fn SdrFruLocator::local_standard_id(self : SdrFruLocator) -> Byte? {

@@ -248,8 +248,21 @@ fn sdr_capture_bytes(records : Array[@ipmi.SdrRecord], csv : Bool) -> Bytes {
         output.push(
           "FRU Entity       : \{locator.entity_id}.\{locator.entity_instance}\n",
         )
-        if locator.local_standard_id() is Some(id) {
-          output.push("Local FRU ID     : 0x\{id.to_hex()}\n")
+        if locator.device is LogicalId(id) &&
+          locator.device_type == 0x10 &&
+          id != 0xff {
+          output.push(
+            "FRU Access Address Byte: 0x\{locator.access_address.to_hex()}\n",
+          )
+          output.push(
+            "FRU Channel      : \{locator.channel()} (raw 0x\{locator.channel_byte.to_hex()})\n",
+          )
+          output.push("FRU Access LUN   : \{locator.access_lun}\n")
+          if locator.local_standard_id() is Some(_) {
+            output.push("Local FRU ID     : 0x\{id.to_hex()}\n")
+          } else {
+            output.push("Recorded FRU ID  : 0x\{id.to_hex()}\n")
+          }
         }
       }
       let association = record.system_entity_association() catch { _ => None }

@@ -361,6 +361,36 @@ def main():
         def framed(record_id, kind, body):
             return record_id.to_bytes(2, "little") + bytes([0x51, kind, len(body)]) + body
 
+        locations = (
+            (0x22, 0x00, 0, 10, "Recorded FRU ID  "),
+            (0x22, 0x10, 0, 10, "Recorded FRU ID  "),
+            (0x20, 0x00, 1, 10, "Recorded FRU ID  "),
+            (0x20, 0x00, 0, 10, "Local FRU ID     "),
+            (0x20, 0x00, 0, 11, "Local FRU ID     "),
+        )
+        scoped = [
+            framed(0x400 + index, 0x11, bytes([
+                address, id_, 0x80 | (lun << 3), channel, 0, 0x10, 0, 0x0A, 0x61, 0, 0xC5,
+            ]) + b"PSU 1")
+            for index, (address, channel, lun, id_, _) in enumerate(locations)
+        ]
+        scoped_file = make("FRU locator scopes.sdr", b"".join(scoped))
+        scoped_summary = run(scoped_file)
+        paragraphs = scoped_summary.stdout.strip().split("\n\n")
+        require((scoped_summary.returncode, scoped_summary.stderr, len(paragraphs)) ==
+                (0, "", len(locations)), scoped_summary)
+        for index, (paragraph, (address, channel, lun, id_, label)) in enumerate(zip(paragraphs, locations)):
+            require(f"SDR Record ID    : 0x{0x400 + index:04x}" in paragraph and
+                    "Stored Name      : PSU 1" in paragraph and "FRU Entity       : 10.97" in paragraph and
+                    f"FRU Access Address Byte: 0x{address:02x}" in paragraph and
+                    f"FRU Channel      : {channel >> 4} (raw 0x{channel:02x})" in paragraph and
+                    f"FRU Access LUN   : {lun}" in paragraph and f"{label}: 0x{id_:02x}" in paragraph,
+                    scoped_summary)
+        scoped_csv = run(scoped_file, "-c")
+        require((scoped_csv.returncode, scoped_csv.stderr, scoped_csv.stdout.splitlines()) ==
+                (0, "", [f"0x{0x400 + i:04x},0x11,{row[5:].hex()}" for i, row in enumerate(scoped)]) and
+                scoped_file.read_bytes() == b"".join(scoped), scoped_csv)
+
         def packed_record(number, kind, code, payload):
             id_offset = {1: 42, 2: 26, 3: 11, 0x10: 10, 0x11: 10, 0x12: 10}[kind]
             return framed(number, kind, bytes(id_offset) + bytes([code]) + payload)
@@ -842,7 +872,7 @@ def main():
         assert dump.read_bytes() == total and names_file.read_bytes() == b"".join(named_rows)
         assert oem_file.read_bytes() == b"".join(oems) and legacy_file.read_bytes() == legacy
         assert fixed_file.read_bytes() == b"".join(fixed_names)
-    print("Passed 98 native SDR file cases; no credentials, live sensor reads, or input changes.")
+    print("Passed 100 native SDR file cases; no credentials, live sensor reads, or input changes.")
 
 
 if __name__ == "__main__":

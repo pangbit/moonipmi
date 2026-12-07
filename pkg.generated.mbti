@@ -2141,6 +2141,7 @@ pub struct SdrFruLocator {
   raw_name : Bytes
   name : String?
 }
+pub fn SdrFruLocator::channel(Self) -> Int32
 pub fn SdrFruLocator::equal(Self, Self) -> Bool
 pub fn SdrFruLocator::local_standard_id(Self) -> Byte?
 pub fn SdrFruLocator::not_equal(Self, Self) -> Bool
