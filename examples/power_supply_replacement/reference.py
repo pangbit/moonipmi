@@ -25,6 +25,7 @@ def build_reference(profile, work, fixture, info, *, require_bound_archives=Fals
     if require_bound_archives and "static_archives" not in evidence:
         raise SystemExit("Build a new reference profile with hash-bound static archives.")
     records = [blob(bytes.fromhex(row)) for row in fixture["sdr_records"]]
+    sel = blob(b"".join(bytes.fromhex(row) for row in fixture.get("sel_records", [])))
     snapshots = []
     for snapshot in fixture["snapshots"].values():
         reading = blob(bytes.fromhex(snapshot["sensor_reading"]))
@@ -34,6 +35,7 @@ def build_reference(profile, work, fixture, info, *, require_bound_archives=Fals
         "static const struct blob device_id = " + blob(bytes.fromhex(fixture["device_id"])) + ";\n"
         "static const struct blob repo_info = " + blob(info) + ";\n"
         "static const struct blob records[] = {" + ",\n".join(records) + "};\n"
+        "static const struct blob saved_sel = " + sel + ";\n"
         "static const struct snapshot snapshots[] = {" + ",\n".join(snapshots) + "};\n"
     )
     libraries = [base / name for name in STATIC_ARCHIVES]

@@ -550,6 +550,14 @@ test "CLI parses SEL reads and rejects mutations" {
     is Read(_, SelList(Last(0), extended=true)) else {
     fail("expected SEL tail")
   }
+  guard invocation(prefix + ["sel", "list", "2"])
+    is Read(_, SelList(First(2), extended=false)) else {
+    fail("expected positional SEL prefix")
+  }
+  guard invocation(prefix + ["sel", "elist", "-2"])
+    is Read(_, SelList(Last(2), extended=true)) else {
+    fail("expected positional SEL tail")
+  }
   guard invocation(prefix + ["-c", "sel", "get", "0xfffe"])
     is Read(options, SelGet(65534)) else {
     fail("expected an exact SEL record")

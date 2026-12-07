@@ -39,6 +39,40 @@ static struct ipmi_rs *deny_interface_exchange(struct ipmi_intf *intf, struct ip
     exit(2);
 }
 
+static struct ipmi_rs *respond_sel(struct ipmi_intf *intf, struct ipmi_rq *request) {
+    static struct ipmi_rs reply;
+    static size_t position;
+    const size_t entries = saved_sel.size / 16;
+    (void)intf;
+    require(saved_sel.size % 16 == 0 && entries <= 256 &&
+            request->msg.netfn == IPMI_NETFN_STORAGE && request->msg.lun == 0);
+    memset(&reply, 0, sizeof(reply));
+    if (request->msg.cmd == IPMI_CMD_GET_SEL_INFO) {
+        require(request->msg.data_len == 0);
+        reply.data[0] = 0x51;
+        reply.data[1] = entries & 0xff;
+        reply.data[2] = entries >> 8;
+        reply.data_len = 14;
+        return &reply;
+    }
+    require(request->msg.cmd == IPMI_CMD_GET_SEL_ENTRY &&
+            request->msg.data_len == 6 && position < entries);
+    const uint8_t *data = request->msg.data;
+    const uint8_t *record = saved_sel.data + position * 16;
+    require(data[0] == 0 && data[1] == 0 && data[4] == 0 && data[5] == 0xff);
+    require(data[2] == (position ? record[0] : 0) &&
+            data[3] == (position ? record[1] : 0));
+    ++position;
+    if (position == entries) {
+        reply.data[0] = reply.data[1] = 0xff;
+    } else {
+        memcpy(reply.data, record + 16, 2);
+    }
+    memcpy(reply.data + 2, record, 16);
+    reply.data_len = 18;
+    return &reply;
+}
+
 static struct ipmi_rs *respond(struct ipmi_intf *intf, struct ipmi_rq *request) {
     static struct ipmi_rs reply;
     const uint8_t *data = request->msg.data;
@@ -134,6 +168,16 @@ int main(int argc, char **argv) {
             .name = "offline-sel", .fd = 0,
             .open = deny_interface_open, .sendrecv = deny_interface_exchange,
         };
+        return ipmi_sel_main(&offline, 2, argv + 2) < 0 ? 1 : 0;
+    }
+    if (argc >= 4 && strcmp(argv[1], "sel") == 0 &&
+        (strcmp(argv[2], "list") == 0 || strcmp(argv[2], "elist") == 0)) {
+        require(argc == 4 || (argc == 5 && strcmp(argv[4], "-c") == 0));
+        struct ipmi_intf offline = {
+            .name = "offline-sel", .fd = 0,
+            .open = deny_interface_open, .sendrecv = respond_sel,
+        };
+        csv_output = argc == 5;
         return ipmi_sel_main(&offline, 2, argv + 2) < 0 ? 1 : 0;
     }
     require(argc >= 4);

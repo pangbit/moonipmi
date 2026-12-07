@@ -1054,13 +1054,24 @@ fn invocation(args : Array[String]) -> Invocation raise {
     command[0] == "sel" &&
     (command[1] == "list" || command[1] == "elist") {
     let extended = command[1] == "elist"
-    match command[2:] {
-      [] => SelList(All, extended~)
-      ["first", count] =>
-        SelList(First(number(count, 0, 2147483647)), extended~)
-      ["last", count] => SelList(Last(number(count, 0, 2147483647)), extended~)
-      _ => raise CliError("expected sel list|elist [first|last <count>]")
+    let selection : SelSelection = match command[2:] {
+      [] => All
+      ["first", count] => First(number(count, 0, 2147483647))
+      ["last", count] => Last(number(count, 0, 2147483647))
+      [count] if count != "first" && count != "last" => {
+        let count = number(count, -2147483647, 2147483647)
+        if count < 0 {
+          Last(-count)
+        } else {
+          First(count)
+        }
+      }
+      _ =>
+        raise CliError(
+          "expected sel list|elist [<count>|first <count>|last <count>]",
+        )
     }
+    SelList(selection, extended~)
   } else if command.length() == 3 && command[0] == "sel" && command[1] == "get" {
     SelGet(number(command[2], 1, 65534))
   } else if command.length() == 3 && command[0] == "sel" && command[1] == "time" {

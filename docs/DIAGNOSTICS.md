@@ -779,9 +779,13 @@ repository prints `SEL has no entries` to stderr and exits successfully.
 
 `sel list first N` stops after the selected prefix, and `sel list last N`
 validates the complete bounded traversal before rendering the tail. Both retain
-repository order; zero requests all entries. The 256-entry limit on the
+repository order. Both `list` and `elist` accept a single signed count.
+For example, `sel list 2` selects the first two entries, `sel list -2` selects
+the last two, and zero selects all entries. The 256-entry limit on the
 advertised size and final consistency check still apply. The SDK prefix API is
 `Client::sel_first_records`. Reproduce in memory with `python3 tools/sel_selection_check.py`.
+Add `--reference-profile` and the path to a [pinned reference profile](IPMITOOL_REFERENCE.md)
+to compare positional-count output against the ipmitool 1.8.19 handler.
 
 `sel elist` can add a `current SDR` label to a selected event, only when its
 local generator, sensor number, sensor and event types match one unshared
@@ -1001,8 +1005,11 @@ byte/word 访问沿用有界整仓读取；不支持的编码和畸形区域在 
 空仓库在 stderr 输出 `SEL has no entries`，成功退出。
 
 `sel list first N` 只读取所选前缀；`sel list last N` 校验完整遍历后输出尾部。
-均按仓库顺序输出，零表示全部。继续检查仓库一致性，仓库声明的记录数上限仍为 256。
-无需连接设备，`python3 tools/sel_selection_check.py` 可用进程内合成响应复验。
+两种方式都按仓库顺序输出。`list` 和 `elist` 也接受单个带符号计数。
+例如 `sel list 2` 选前两条，`sel list -2` 选最后两条，零表示全部。
+仓库一致性检查和 256 条记录上限继续适用。
+`python3 tools/sel_selection_check.py` 可用进程内合成响应复验。
+加 `--reference-profile` 和[固定版本对照配置](IPMITOOL_REFERENCE.md)的路径可核对 ipmitool 1.8.19 的输出。
 
 `sel elist` 仅为生成器、传感器编号和类型均可唯一匹配的本地事件追加当前 SDR 名称，保留原数字编号（包括 0x00）。
 不读取当前传感器值或 FRU，也不据此判断历史部件身份。SDR 读取失败（包括超过 64 条）不输出部分结果。

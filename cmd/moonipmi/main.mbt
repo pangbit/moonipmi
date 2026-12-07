@@ -97,7 +97,7 @@ let usage : String =
   #|       moonipmi fru inspect-slot [--json] <sdr-file> <sensor-request> <sensor-reply> <fru-request> <fru-reply> [<fru-image>]
   #|       moonipmi [options] fru retry-busy <0..254>
   #|       moonipmi [options] sel [info]
-  #|       moonipmi [options] sel list|elist [first|last <count>]
+  #|       moonipmi [options] sel list|elist [<count>|first <count>|last <count>]
   #|       moonipmi [options] sel get <1..65534>
   #|       moonipmi [options] sel time get
   #|       moonipmi [options] sel time utc-offset
