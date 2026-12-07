@@ -443,6 +443,7 @@ pub async fn Client::read(Self, ReadCommand) -> Response
 pub async fn Client::read_advertised_sensor_thresholds(Self, SdrRecord) -> SensorThresholdSource
 pub async fn Client::read_dynamic_sensor_thresholds(Self, SdrRecord) -> DynamicSensorThresholds
 pub async fn Client::read_dynamic_sensor_value(Self, SdrRecord) -> DynamicSensorSample
+pub async fn Client::read_dynamic_sensor_value_result(Self, SdrRecord) -> Result[DynamicSensorSample, DynamicSensorFailure]
 pub async fn Client::read_sensor(Self, SdrSensor) -> SensorReading
 pub async fn Client::read_sensor_event_enables(Self, SdrRecord) -> SensorEventEnables
 pub async fn Client::read_sensor_event_status(Self, SdrRecord) -> SensorEventStatus
@@ -669,6 +670,11 @@ pub struct DeviceSdrRecord {
 pub fn DeviceSdrRecord::equal(Self, Self) -> Bool
 pub fn DeviceSdrRecord::not_equal(Self, Self) -> Bool
 pub fn DeviceSdrRecord::to_repr(Self) -> @debug.Repr
+
+pub(all) enum DynamicSensorFailure {
+  ReadingNotPresent
+  FactorsUnavailable(Int32)
+}
 
 #derive(Eq, @debug.Debug)
 pub struct DynamicSensorSample {

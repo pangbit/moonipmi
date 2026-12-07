@@ -11,7 +11,6 @@ extern "C" fn double_text_ffi(
 priv struct SensorResult {
   sensor : @ipmi.SdrSensor
   reading : @ipmi.SensorReading
-  thresholds : @ipmi.SensorThresholds?
 }
 
 ///|
@@ -129,6 +128,15 @@ fn discrete_reading_hex(reading : @ipmi.SensorReading) -> String {
 }
 
 ///|
+fn uses_dynamic_factors(sensor : @ipmi.SdrSensor) -> Bool {
+  sensor.conversion is Some(conversion) &&
+  conversion.linearization == 0x70 &&
+  sensor.record_type == 1 &&
+  sensor.analog_format != 3 &&
+  sensor.event_type == 1
+}
+
+///|
 fn checked_sdr_sensor(
   record : @ipmi.SdrRecord,
   allow_dynamic~ : Bool = false,
@@ -144,10 +152,7 @@ fn checked_sdr_sensor(
   }
   if sensor.conversion is Some(conversion) &&
     (conversion.linearization < 0 || conversion.linearization > 11) &&
-    !(allow_dynamic &&
-    conversion.linearization == 0x70 &&
-    sensor.analog_format != 3 &&
-    sensor.event_type == 1) {
+    !(allow_dynamic && uses_dynamic_factors(sensor)) {
     raise CliError("nonlinear/OEM sensor conversion is not implemented")
   }
   if sensor.unit() is None {
@@ -157,10 +162,11 @@ fn checked_sdr_sensor(
 }
 
 ///|
-async fn read_sdr_sensors(
+async fn read_sdr_sensor_records(
   client : @ipmi.Client,
   filter~ : SdrFilter = All,
-) -> Array[@ipmi.SdrSensor] {
+  allow_dynamic~ : Bool = false,
+) -> Array[(@ipmi.SdrRecord, @ipmi.SdrSensor)] {
   let records = client.sdr_records(max_records=64)
   let sensors = []
   for record in records {
@@ -174,7 +180,7 @@ async fn read_sdr_sensors(
       }
       raise CliError("unsupported SDR record type \{record.record_type}")
     }
-    sensors.push(checked_sdr_sensor(record))
+    sensors.push((record, checked_sdr_sensor(record, allow_dynamic~)))
   }
   sensors
 }
@@ -182,27 +188,13 @@ async fn read_sdr_sensors(
 ///|
 async fn read_sensor_results(
   client : @ipmi.Client,
-  read_thresholds~ : Bool = false,
   filter~ : SdrFilter = All,
 ) -> Array[SensorResult] {
   @async.with_timeout(10000, async fn() {
-    let sensors = read_sdr_sensors(client, filter~)
     let results = []
-    for sensor in sensors {
-      let reading = client.read_sensor(sensor)
-      let thresholds = if read_thresholds &&
-        sensor.record_type == 1 &&
-        sensor.event_type == 1 {
-        let response = client.read(@ipmi.GetSensorThresholds(sensor.number))
-        if response.completion_code != 0 || response.data.length() == 0 {
-          None
-        } else {
-          Some(response.sensor_thresholds())
-        }
-      } else {
-        None
-      }
-      results.push({ sensor, reading, thresholds, })
+    for pair in read_sdr_sensor_records(client, filter~) {
+      let (_, sensor) = pair
+      results.push({ sensor, reading: client.read_sensor(sensor), })
     }
     results
   })
@@ -213,7 +205,16 @@ fn sdr_status(result : SensorResult, missing~ : String = "ns") -> String {
   if result.sensor.value(result.reading) is Unsupported(_) {
     return "ns"
   }
-  match result.sensor.state(result.reading) {
+  sensor_reading_status(result.sensor, result.reading, missing~)
+}
+
+///|
+fn sensor_reading_status(
+  sensor : @ipmi.SdrSensor,
+  reading : @ipmi.SensorReading,
+  missing~ : String = "ns",
+) -> String {
+  match sensor.state(reading) {
     Threshold(mask) =>
       @ipmi.SensorState::Threshold(mask).threshold_status().unwrap_or("ok")
     Unavailable | ScanningDisabled => "ns"
@@ -557,39 +558,24 @@ fn sensor_threshold_text(
 }
 
 ///|
-fn sensor_thresholds_text(result : SensorResult) -> String raise {
-  guard result.thresholds is Some(thresholds) else {
-    return "na,na,na,na,na,na"
-  }
+fn sensor_thresholds_text(
+  sensor : @ipmi.SdrSensor,
+  thresholds : @ipmi.SensorThresholds?,
+) -> String raise {
+  guard thresholds is Some(thresholds) else { return "na,na,na,na,na,na" }
   let mask = thresholds.readable_mask
   [
     sensor_threshold_text(
-      result.sensor,
+      sensor,
       (mask & 4) != 0,
       thresholds.lower_nonrecoverable,
     ),
+    sensor_threshold_text(sensor, (mask & 2) != 0, thresholds.lower_critical),
+    sensor_threshold_text(sensor, (mask & 1) != 0, thresholds.lower_noncritical),
+    sensor_threshold_text(sensor, (mask & 8) != 0, thresholds.upper_noncritical),
+    sensor_threshold_text(sensor, (mask & 16) != 0, thresholds.upper_critical),
     sensor_threshold_text(
-      result.sensor,
-      (mask & 2) != 0,
-      thresholds.lower_critical,
-    ),
-    sensor_threshold_text(
-      result.sensor,
-      (mask & 1) != 0,
-      thresholds.lower_noncritical,
-    ),
-    sensor_threshold_text(
-      result.sensor,
-      (mask & 8) != 0,
-      thresholds.upper_noncritical,
-    ),
-    sensor_threshold_text(
-      result.sensor,
-      (mask & 16) != 0,
-      thresholds.upper_critical,
-    ),
-    sensor_threshold_text(
-      result.sensor,
+      sensor,
       (mask & 32) != 0,
       thresholds.upper_nonrecoverable,
     ),
@@ -597,36 +583,81 @@ fn sensor_thresholds_text(result : SensorResult) -> String raise {
 }
 
 ///|
+fn sensor_list_row(
+  sensor : @ipmi.SdrSensor,
+  sample : (@ipmi.SensorReading, @ipmi.SensorValue)?,
+  thresholds : @ipmi.SensorThresholds?,
+) -> String raise {
+  let non_analog_threshold = sensor.event_type == 1 &&
+    (sensor.record_type == 2 || sensor.analog_format == 3)
+  let compact_discrete = sensor.record_type == 2 && sensor.event_type != 1
+  let (reading_text, unit, status) = match sample {
+    Some((reading, Numeric(value))) =>
+      (
+        sensor_engineering_number(sensor, value, true),
+        sdr_display_unit(sensor),
+        sensor_reading_status(sensor, reading),
+      )
+    Some((reading, Discrete)) if non_analog_threshold =>
+      (
+        "0x" + sensor_hex(reading.raw_reading, 1),
+        "",
+        sensor_reading_status(sensor, reading),
+      )
+    Some((reading, Discrete)) =>
+      (
+        "0x" + sensor_hex(reading.raw_reading, 1),
+        "discrete",
+        discrete_reading_hex(reading),
+      )
+    None | Some((_, Unavailable | ScanningDisabled)) if compact_discrete =>
+      ("na", "discrete", "na")
+    Some((_, Unavailable)) if !non_analog_threshold =>
+      ("na", sdr_display_unit(sensor), "na")
+    _ => ("na", "", "na")
+  }
+  "\{sensor.name.unwrap()},\{reading_text},\{unit},\{status},\{sensor_thresholds_text(sensor, thresholds)}\n"
+}
+
+///|
 async fn run_sensor_list(client : @ipmi.Client) -> Unit {
-  let results = read_sensor_results(client, read_thresholds=true)
-  for result in results {
-    let sensor = result.sensor
-    let non_analog_threshold = sensor.event_type == 1 &&
-      (sensor.record_type == 2 || sensor.analog_format == 3)
-    let (reading_text, unit, status) = match sensor.value(result.reading) {
-      Numeric(value) =>
-        (
-          sensor_engineering_number(sensor, value, true),
-          sdr_display_unit(sensor),
-          sdr_status(result),
-        )
-      Discrete if non_analog_threshold =>
-        ("0x" + sensor_hex(result.reading.raw_reading, 1), "", sdr_status(result))
-      Discrete =>
-        (
-          "0x" + sensor_hex(result.reading.raw_reading, 1),
-          "discrete",
-          discrete_reading_hex(result.reading),
-        )
-      Unavailable | ScanningDisabled if non_analog_threshold => ("na", "", "na")
-      Unavailable | ScanningDisabled if sensor.record_type == 2 &&
-        sensor.event_type != 1 => ("na", "discrete", "na")
-      Unavailable => ("na", sdr_display_unit(sensor), "na")
-      ScanningDisabled | Unsupported(_) => ("na", "", "na")
+  let rows = @async.with_timeout(10000, async fn() {
+    let rows = []
+    for pair in read_sdr_sensor_records(client, allow_dynamic=true) {
+      let (record, sensor) = pair
+      if uses_dynamic_factors(sensor) {
+        let sample = match client.read_dynamic_sensor_value_result(record) {
+          Ok(sample) => Some((sample.reading, sample.value))
+          Err(_) => None
+        }
+        // The current sample's factors cannot convert a different raw threshold.
+        rows.push(sensor_list_row(sensor, sample, None))
+        continue
+      }
+      let response = client.read(@ipmi.GetSensorReading(sensor.number))
+      let sample = if response.completion_code == 0xcb &&
+        response.data.is_empty() {
+        None
+      } else {
+        let reading = response.sensor_reading()
+        Some((reading, sensor.value(reading)))
+      }
+      let thresholds = if sensor.record_type == 1 && sensor.event_type == 1 {
+        let response = client.read(@ipmi.GetSensorThresholds(sensor.number))
+        if response.completion_code != 0 || response.data.is_empty() {
+          None
+        } else {
+          Some(response.sensor_thresholds())
+        }
+      } else {
+        None
+      }
+      rows.push(sensor_list_row(sensor, sample, thresholds))
     }
-    @io.Writer::write(@stdio.stdout,
-      "\{sensor.name.unwrap()},\{reading_text},\{unit},\{status},\{sensor_thresholds_text(result)}\n",
-    )
+    rows
+  })
+  for row in rows {
+    @io.Writer::write(@stdio.stdout, row)
   }
 }
 
@@ -697,8 +728,7 @@ async fn run_sensor_reading(
         }
         Err(error) => raise error
       }
-      let value = if sensor.conversion is Some(conversion) &&
-        conversion.linearization == 0x70 {
+      let value = if uses_dynamic_factors(sensor) {
         let sample = client.read_dynamic_sensor_value(record) catch {
           @ipmi.ProtocolError(reason) => {
             @io.Writer::write(@stdio.stderr, "Sensor \"\{name}\": \{reason}\n")

@@ -46,7 +46,7 @@ test "Compact Entity Presence records render short, extended and CSV rows" {
   assert_eq(command.encode(0), b"\x20\x10\xd0\x81\x00\x2d\x31\x21")
   for (mask, label) in [(0, ""), (1, "Present"), (2, "Absent"), (4, "Disabled")] {
     let reading = compact_test_reading(command, mask)
-    let result : SensorResult = { sensor, reading, thresholds: None, }
+    let result : SensorResult = { sensor, reading, }
     assert_eq(
       sdr_list_text(result),
       "Bay              | 0x00              | ok\n",
@@ -91,7 +91,7 @@ test "Compact Drive Slot rows cover standard states and preserve unknown bits" {
   }
   for (mask, events) in cases {
     let reading = compact_test_reading(command, mask)
-    let result : SensorResult = { sensor, reading, thresholds: None, }
+    let result : SensorResult = { sensor, reading, }
     assert_eq(
       sdr_list_text(result),
       "Bay              | 0x00              | ok\n",

@@ -955,8 +955,9 @@ capability-dependent timestamps. List commands validate up to 64 repository reco
 and acquire the selected readings before writing output, within a 10-second overall
 acquisition limit. Repository, routing or conversion failures produce no partial
 inventory. Full/Compact sensor reads require local owner `0x20`, channel 0/LUN 0,
-non-shared records, printable ASCII names and known units. Analog Full records
-must use linear conversion.
+non-shared records, printable ASCII names and known units. The SDR list views
+use fixed conversion. `sensor list` also supports standard `0x70` Full analog
+threshold sensors.
 
 `sdr list full` selects type `0x01` and `sdr list compact` selects type `0x02`.
 Both read only matching sensors in repository order, print the short text table
@@ -986,15 +987,15 @@ inventory in repository order. The sensor reports `ns` and no value. The
 completion describes the requested sensor or data. Physical presence and FRU
 identity require their own evidence. Other failure completions, `CBh` with a
 payload, malformed readings, and repository or transport failures prevent
-inventory output. `sdr list`, plain `sdr elist`, `sdr elist full`,
-`sdr elist compact` and `sensor list` require successful sensor-reading
-completions. [IPMI E7 completion codes](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=70)
+inventory output. `sdr list`, plain `sdr elist`, `sdr elist full` and
+`sdr elist compact` require successful sensor-reading completions.
+[IPMI E7 completion codes](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=70)
 
 在 `sdr elist all`、`sdr entity` 和指定类型的 `sdr type` 中，本地读数回复只有完成码
 `CBh` 时，仍按仓库顺序保留该传感器及其他清单项。该传感器显示 `ns`，没有测量值。
 完成码描述请求的传感器或数据，物理在位及 FRU 身份另需证据。其他失败完成码、带数据的
 `CBh`、畸形读数以及仓库或传输失败都会使清单无输出。`sdr list`、裸 `sdr elist`、
-`elist full`、`elist compact` 和 `sensor list` 要求读取完成码成功。合成回放入口为
+`elist full` 和 `elist compact` 要求读取完成码成功。合成回放入口为
 `python3 tools/sdr_inventory_missing_check.py`。
 
 `sdr elist fru` selects only FRU locator records in repository order, including
@@ -1052,14 +1053,34 @@ case-insensitive name, quoting names with spaces, for example `sdr type "Power S
 In ipmitool 1.8.19 the catalog includes `FRU State`, but the name lookup ends at
 `Version Change`. Unknown names and numeric strings such as `0x04` print a diagnostic and the catalog.
 
-`sensor list` prints three-decimal analog values and reads threshold settings for
-local Full threshold sensors through `04/27`. The columns use LNR/bit 2,
+`sensor list` uses CSV and reads threshold settings for local Full threshold
+sensors with fixed conversion through `04/27`. The columns use LNR/bit 2,
 LCR/bit 1, LNC/bit 0, UNC/bit 3, UCR/bit 4 and UNR/bit 5 in that output order,
 using the record's fixed conversion. Ordinary values keep three decimals;
 large or small fixed values keep their exponent when needed. A clear mask bit,
 undefined conversion, failed completion or empty response gives
-`na`; malformed nonempty responses are strict errors with no partial list. No
-threshold setting is sent. `sdr list` never issues threshold queries.
+`na`. Malformed nonempty responses fail with no partial list. Only read
+requests are sent. `sdr list` never issues threshold queries.
+
+For each standard dynamic `0x70` sample, the list uses the factors for that
+sensor number and available raw byte. A measured zero is numeric. An unavailable
+or scanning-disabled sample requires no factors lookup. The row stays in
+repository order with `na` for its value and status when no sample is available,
+Get Sensor Reading replies with completion-only `CBh`, or the factors command
+returns a completion-only failure. Other reading failures, malformed replies and
+transport failures still stop the list before it prints rows.
+
+Dynamic threshold columns are `na`. ipmitool 1.8.19 fetches thresholds and can
+apply the current reading's coefficients to a different raw threshold. Use
+`sdr dynamic-thresholds <name>` to request factors for the individual advertised
+threshold bytes. The synthetic comparison checks request order and display.
+Actual calibration requires evidence from the device.
+
+SDK callers can use `Client::read_dynamic_sensor_value_result(record)` to
+retain `ReadingNotPresent` and `FactorsUnavailable(code)` during a batch.
+Successful samples carry the reading flags and any factors used. The strict
+`Client::read_dynamic_sensor_value(record)` raises for those two completion
+failures.
 
 For a non-analog threshold Full or Compact record, `sensor list` prints the
 raw reading byte in hex and the reported comparison severity (`ok`, `nc`,
@@ -1120,7 +1141,8 @@ the sensor. [IPMI E7 §§35.5, 36.2](https://www.intel.com/content/dam/www/publi
 `sensor reading <id>...`。`sdr info` 单次读取并输出全部参考字段，包括空间特殊值、操作位和
 依赖能力的时间戳。清单命令在 10 秒内验证完整仓库（最多 64 条记录）并读取所选传感器，再输出结果。
 仓库、路由或换算失败时不输出半份清单。读取 Full/Compact 传感器要求 owner=`0x20`、channel=0、
-LUN=0、本地非共享记录、可打印 ASCII 名称和已知单位。清单对模拟量 Full 记录使用固定换算。
+LUN=0、本地非共享记录、可打印 ASCII 名称和已知单位。SDR 清单使用固定换算。
+`sensor list` 另支持标准 `0x70` Full 模拟阈值传感器。
 
 `sdr list full` 选择类型 `0x01`，`sdr list compact` 选择类型 `0x02`。两者均按仓库顺序
 仅读取对应传感器，默认输出文本简表，`-c` 输出 CSV。无匹配记录时无输出。Compact 读数不可用时，
@@ -1164,11 +1186,17 @@ Full 或 Compact 传感器读一次，Event-Only 行只取元数据。默认输�
 带空格时加引号，如 `sdr type "Power Supply"`。固定参考的目录列出 `FRU State`，
 名称查找止于 `Version Change`。无法识别的名称和 `0x04` 等数字字符串会输出诊断和类型目录。
 
-`sensor list` 模拟量固定三位小数，并通过 `04/27` 读取本地 Full 阈值传感器的设置值。
+`sensor list` 输出 CSV，通过 `04/27` 读取使用固定换算的本地 Full 阈值传感器的设置值。
 六列依次为 LNR/位 2、LCR/位 1、LNC/位 0、UNC/位 3、UCR/位 4、UNR/位 5，
 按 SDR 固定换算，普通值保留三位小数，必要时保留科学记数的指数。
-掩码未声明、换算无定义、完成码失败或空响应输出 `na`；非空畸形响应严格报错且不输出部分清单，不发送阈值设置。
+掩码未声明、换算无定义、完成码失败或空响应输出 `na`。非空畸形响应报错且不输出部分清单。
 `sdr list` 不发送阈值查询。
+
+标准动态 `0x70` 样本按同一传感器号与有效原始字节取得系数，有效零值正常显示。
+读数不可用或停扫时不查系数。读数命令仅返回 `CBh`，或系数命令仅返回失败完成码时，
+仍按仓库顺序保留该行，读数和状态为 `na`。其他读数失败、畸形响应或传输失败仍使清单无输出。
+动态阈值列显示 `na`，取得各阈值字节的换算可用 `sdr dynamic-thresholds <name>`。
+SDK 可通过 `Client::read_dynamic_sensor_value_result(record)` 区分上述单项失败。
 
 `sensor list` 的非阈值 Compact 行在读数不可用或停扫时仍保留 `discrete` 列，读数和状态均为 `na`。
 `compact-list-unavailable` 用例一次对照可读、不可用与停扫三种行，每行读取一次且不查询阈值。
@@ -1229,6 +1257,9 @@ no-match repositories. It checks header traversal order and zero sensor or thres
 the short and extended Full tables, their CSV output and `sensor list` CSV.
 The CLI displays the base unit and its modifier (e.g. `Joules` or `Watts/Volts`).
 The SDK also includes the encoded rate in `sensor.unit()` (e.g. `Joules/s`).
+`--dynamic-sensor-list` compares the ordered fixed and dynamic CSV rows,
+including zero, unavailable samples and missing factors. It also verifies the
+request differences and the strict response boundaries.
 
 将 `--sdr-full` 换为 `--sdr-compact`，可对照混合仓库的 Compact 文本和 CSV，以及仅含 Full
 记录时的空输出。检查器验证传感器读取顺序和阈值请求数为零。

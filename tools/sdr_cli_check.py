@@ -11,6 +11,55 @@ import sdr_fixture
 from sdr_check import FAULTS, verify_trace
 
 
+class DynamicSensorBatch(sdr_fixture.Repository):
+    """One non-sorted repository with healthy, unavailable and rejected samples."""
+
+    def __init__(self, case):
+        super().__init__()
+        records = [
+            sdr_fixture.full(9, 0x30, "Inlet Temp"),
+            sdr_fixture.full(3, 0x31, "Outlet Temp", fmt=2, linear=0x70, m=99, b=17),
+            sdr_fixture.full(16, 0x32, "Idle Power", unit=6, sensor_type=0x0B, linear=0x70, m=99, b=17),
+            sdr_fixture.full(5, 0x33, "Missing Temp", linear=0x70, m=99, b=17),
+            sdr_fixture.full(7, 0x34, "Failed Temp", linear=0x70, m=99, b=17),
+            sdr_fixture.full(11, 0x35, "Disabled Temp", linear=0x70, m=99, b=17),
+            sdr_fixture.full(4, 0x36, "Fan", unit=18, sensor_type=4, m=60),
+        ]
+        self.records = {int.from_bytes(record[:2], "little"): record for record in records}
+        self.ids = list(self.records)
+        self.readings = {
+            0x30: bytes.fromhex("1e c0 00"),
+            0x31: bytes.fromhex("fe c0 10"),
+            0x32: bytes.fromhex("00 40 00"),
+            0x33: bytes.fromhex("fb e0 10"),
+            0x34: bytes.fromhex("12 c0 10"),
+            0x35: bytes.fromhex("fc 80 10"),
+            0x36: bytes.fromhex("28 c0 00"),
+        }
+        self.factors = {
+            b"\x31\xfe": (bytes.fromhex("f0 03 00 fd c0 00 f0"), 0),  # (3*x - 3) / 10
+            b"\x32\x00": (bytes.fromhex("30 04 00 00 00 00 f0"), 0),
+            b"\x33\x00": (bytes.fromhex("fa 05 00 00 00 00 f0"), 0),  # reference's unavailable lookup
+            b"\x34\x12": (b"", 0xC1),
+        }
+        self.threshold_responses = {
+            0x30: (bytes.fromhex("3f 14 10 0a 28 32 3c"), 0),
+            0x31: (bytes.fromhex("10 00 00 00 00 64 00"), 0),
+        }
+        if case == "absent":
+            self.reading_responses = {0x30: (b"", 0xCB), 0x33: (b"", 0xCB)}
+        elif case == "reading-error":
+            self.reading_responses[0x31] = (b"", 0xC1)
+        elif case == "short-factors":
+            payload, _ = self.factors[b"\x31\xfe"]
+            self.factors[b"\x31\xfe"] = (payload[:-1], 0)
+
+    def command(self, netfn, command, data):
+        if (netfn, command) == (4, 0x23):
+            return self.factors[data]
+        return super().command(netfn, command, data)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     listing = parser.add_mutually_exclusive_group()
@@ -21,6 +70,7 @@ def main():
     listing.add_argument("--sdr-event", action="store_true", help="compare Event-Only metadata listings")
     listing.add_argument("--unit-labels", action="store_true", help="compare sensor unit labels with rate flags")
     listing.add_argument("--listing-states", action="store_true", help="check Processor events, missing threshold status and CSV defaults")
+    listing.add_argument("--dynamic-sensor-list", action="store_true", help="check mixed fixed and dynamic sensor list rows")
     parser.add_argument("--moon-client", required=True)
     parser.add_argument("--output", required=True)
     reference_profile.add_arguments(parser)
@@ -32,6 +82,8 @@ def main():
         result, trace, elapsed = execute_cli(args.moon_client if moon else ipmitool, model, command,
                                              options=options, timezone=timezone)
         allowed = {(0x0a, 0x20), (0x0a, 0x22), (0x0a, 0x23), (4, 0x27), (4, 0x2d), (6, 0x3b), (6, 0x3c)}
+        if args.dynamic_sensor_list:
+            allowed.add((4, 0x23))
         if not moon:
             allowed |= {(6, 1), (0x2c, 0), (0x2c, 0x3e)}
         assert all((row["netfn"], row["command"]) in allowed for row in trace["commands"])
@@ -94,6 +146,68 @@ def main():
             command.append(selector)
         compare_table(f"sdr {action}.{name}", models, command, None if selector == "all" else options,
                       options, reads, [], len(reads) if rows is None else rows)
+
+    if args.dynamic_sensor_list:
+        command = ["sensor", "list"]
+        no_settings = ",na,na,na,na,na,na\n"
+        options = ["-N3" if option == "-N1" else option for option in COMPACT]
+        read, factors, settings = 0x2D, 0x23, 0x27
+        prefix = [(read, "30"), (settings, "30"), (read, "31"), (factors, "31fe")]
+        native_reads = prefix + [
+            (read, "32"), (factors, "3200"), (read, "33"), (read, "34"),
+            (factors, "3412"), (read, "35"), (read, "36"), (settings, "36"),
+        ]
+
+        def check(case, moon, cli_options, *, output="", error="", code=0, expected):
+            result, index = run(DynamicSensorBatch(case), moon, command, options=cli_options)
+            assert (result.returncode, result.stdout, result.stderr) == (
+                code, output.encode(), error.encode(),
+            ), (case, moon, result)
+            trace = executions[index]["trace"]
+            assert trace["authenticated"] and (code != 0 or trace["closed"])
+            actual = [(row["command"], row["request_data"])
+                      for row in trace["commands"] if row["netfn"] == 4]
+            assert actual == expected, (case, moon, actual)
+            return index
+
+        for case in ("mixed", "absent"):
+            inlet = "Inlet Temp,na,,na" if case == "absent" else "Inlet Temp,30.000,degrees C,ok"
+            absent_unit = "" if case == "absent" else "degrees C"
+            outlet = "Outlet Temp,-0.900,degrees C,cr"
+            beginning = inlet + ",10.000,16.000,20.000,40.000,50.000,60.000\n"
+            ending = "".join(row + no_settings for row in (
+                "Idle Power,0.000,Watts,ok", f"Missing Temp,na,{absent_unit},na",
+                "Failed Temp,na,,na", "Disabled Temp,na,,na", "Fan,2400.000,RPM,ok",
+            ))
+            native_output = beginning + outlet + no_settings + ending
+            reference_output = beginning + outlet + ",na,na,na,na,29.700,na\n" + ending
+            reference_reads = prefix + [
+                (settings, "31"), (read, "32"), (factors, "3200"), (settings, "32"), (read, "33"),
+                *([] if case == "absent" else [(factors, "3300")]),
+                (settings, "33"), (read, "34"), (factors, "3412"), (settings, "34"),
+                (read, "35"), (settings, "35"), (read, "36"), (settings, "36"),
+            ]
+            mid = check(case, True, options, output=native_output, expected=native_reads)
+            rid = check(case, False, options, output=reference_output, expected=reference_reads)
+            record("sensor list.dynamic-" + case, "DOCUMENTED_DISPLAY_AND_READ_DIFFERENCE", [mid, rid],
+                   reason="no dynamic threshold extrapolation or factors for an unavailable sample")
+            if case == "mixed":
+                mid = check(case, True, ["-E", *options[1:]], output=native_output, expected=native_reads)
+                record("sensor list.dynamic-default-csv", "PASS_CSV_DEFAULT", [mid])
+
+        for case, reason, expected in (
+            ("reading-error", "Get Sensor Reading failed (completion code 193)", prefix[:3]),
+            ("short-factors", "Get Sensor Reading Factors payload must contain 7 bytes", prefix),
+        ):
+            mid = check(case, True, options, error=f"moonipmi: {reason}\n", code=1, expected=expected)
+            record("sensor list.dynamic-" + case, "PASS_NO_PARTIAL_INVENTORY", [mid])
+        result, mid = run(DynamicSensorBatch("mixed"), True, ["sdr", "list", "all"], options=options)
+        assert result.returncode == 1 and not result.stdout
+        assert b"nonlinear/OEM sensor conversion is not implemented" in result.stderr
+        assert not any(row["netfn"] == 4 for row in executions[mid]["trace"]["commands"])
+        record("sdr list.dynamic-outside-scope", "PASS_SAFE_LOCAL_BOUNDARY", [mid])
+        finish("Mixed fixed and standard dynamic sensor inventory over isolated loopback")
+        return
 
     if args.listing_states:
         def check(name, record_data, reading, command, options, moon_row, ref_row=None):
@@ -487,11 +601,10 @@ def main():
                        for row in executions[mid]["trace"]["commands"])
         record("unsupported." + name, "PASS_SAFE_LOCAL_BOUNDARY", [mid])
 
-    nonlinear_repo = sdr_fixture.Repository()
-    nonlinear_repo.records = {1: sdr_fixture.full(1, 0x30, "Nonlinear", linear=1)}
-    nonlinear_repo.ids = [1]
-    nonlinear_repo.readings = {0x30: bytes([42, 0xc0, 0, 0])}
-    local_unsupported("nonlinear", nonlinear_repo)
+    oem_repo = sdr_fixture.Repository()
+    oem_repo.records = {1: sdr_fixture.full(1, 0x30, "OEM Temp", linear=0x71)}
+    oem_repo.ids = [1]
+    local_unsupported("oem-conversion", oem_repo)
     owner_record = bytearray(sdr_fixture.full(1, 0x30, "Temp"))
     owner_record[5] = 0x22
     owner_repo = sdr_fixture.Repository()

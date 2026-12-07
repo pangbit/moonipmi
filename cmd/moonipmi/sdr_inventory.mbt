@@ -99,7 +99,7 @@ async fn sdr_inventory_rows(
           }
         } else {
           sdr_list_row(
-            { sensor, reading: response.sensor_reading(), thresholds: None, },
+            { sensor, reading: response.sensor_reading(), },
             csv~,
             extended=true,
           )

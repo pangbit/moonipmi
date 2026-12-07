@@ -54,11 +54,14 @@ fn command_data(
   command : String,
 ) -> Bytes raise ProtocolError {
   guard response.completion_code == 0 else {
-    raise invalid(
-      "\{command} failed (completion code \{response.completion_code})",
-    )
+    raise command_completion_error(command, response.completion_code)
   }
   response.data
+}
+
+///|
+fn command_completion_error(command : String, code : Int32) -> ProtocolError {
+  invalid("\{command} failed (completion code \{code})")
 }
 
 ///|
@@ -727,7 +730,16 @@ pub async fn Client::read_sensor_reading_factors(
     (conversion.linearization <= 11 || conversion.linearization == 0x70) else {
     raise invalid(error)
   }
-  self.exchange(4, 0x23, Bytes::from_array([sensor.number, raw])).sensor_reading_factors()
+  self.sensor_reading_factors_response(sensor, raw).sensor_reading_factors()
+}
+
+///|
+async fn Client::sensor_reading_factors_response(
+  self : Client,
+  sensor : SdrSensor,
+  raw : Byte,
+) -> Response {
+  self.exchange(4, 0x23, Bytes::from_array([sensor.number, raw]))
 }
 
 ///|
@@ -744,6 +756,13 @@ pub extend DynamicSensorSample with Eq::{equal, not_equal}
 
 ///|
 pub extend DynamicSensorSample with @debug.Debug::{to_repr}
+
+///|
+/// Completion-only errors that leave other sensor reads possible.
+pub(all) enum DynamicSensorFailure {
+  ReadingNotPresent
+  FactorsUnavailable(Int32)
+}
 
 ///|
 fn dynamic_sensor_for_read(
@@ -786,19 +805,45 @@ pub async fn Client::read_dynamic_sensor_value(
   self : Client,
   record : SdrRecord,
 ) -> DynamicSensorSample {
+  match self.read_dynamic_sensor_value_result(record) {
+    Ok(sample) => sample
+    Err(ReadingNotPresent) =>
+      raise command_completion_error("Get Sensor Reading", 0xcb)
+    Err(FactorsUnavailable(code)) =>
+      raise command_completion_error("Get Sensor Reading Factors", code)
+  }
+}
+
+///|
+/// Read one standard dynamic sample for a batch that can retain unreadable
+/// sensors. Report a completion-only CBh reading reply or factors failure as a
+/// per-sensor result. Other reading failures, malformed replies and exchange
+/// errors still raise. Valid unavailable or disabled flags stay in the sample.
+pub async fn Client::read_dynamic_sensor_value_result(
+  self : Client,
+  record : SdrRecord,
+) -> Result[DynamicSensorSample, DynamicSensorFailure] {
   let error = "dynamic value requires a standard 0x70 Full analog threshold sensor"
   let sensor = dynamic_sensor_for_read(record, error)
-  let reading = self.read(GetSensorReading(sensor.number)).sensor_reading()
+  let reply = self.read(GetSensorReading(sensor.number))
+  if reply.completion_code == 0xcb && reply.data.is_empty() {
+    return Err(ReadingNotPresent)
+  }
+  let reading = reply.sensor_reading()
   if !reading.reading_available {
-    return { reading, value: Unavailable, factors: None, }
+    return Ok({ reading, value: Unavailable, factors: None, })
   }
   if !reading.scanning_enabled {
-    return { reading, value: ScanningDisabled, factors: None, }
+    return Ok({ reading, value: ScanningDisabled, factors: None, })
   }
   let raw = reading.raw_reading.to_byte()
-  let factors = self.read_sensor_reading_factors(record, raw)
+  let reply = self.sensor_reading_factors_response(sensor, raw)
+  if reply.completion_code != 0 && reply.data.is_empty() {
+    return Err(FactorsUnavailable(reply.completion_code))
+  }
+  let factors = reply.sensor_reading_factors()
   let value = value_with_reading_factors(sensor, factors, raw)
-  {
+  Ok({
     reading,
     value: if value.is_finite() {
       Numeric(value)
@@ -806,7 +851,7 @@ pub async fn Client::read_dynamic_sensor_value(
       Unsupported("dynamic sensor value is out of range")
     },
     factors: Some(factors),
-  }
+  })
 }
 
 ///|
