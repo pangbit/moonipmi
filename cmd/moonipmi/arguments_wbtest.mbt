@@ -500,6 +500,11 @@ test "CLI parses local FRU inventory and explicit reads" {
   guard invocation(prefix + ["fru", "print"]) is Read(_, FruPrintAll) else {
     fail("expected the local FRU asset list")
   }
+  guard invocation(prefix + ["fru", "read", "0x0a", "inventory backup.bin"])
+    is Read(options, FruRead(b'\x0a', "inventory backup.bin")) else {
+    fail("expected an explicit local FRU image export")
+  }
+  assert_eq(options.channel, None)
   guard invocation(prefix + ["fru", "power", "0xfe"])
     is Read(options, FruPower(b'\xfe')) else {
     fail("expected the explicit FRU power read")
@@ -522,7 +527,10 @@ test "CLI parses local FRU inventory and explicit reads" {
       ["fru", "rails", "0xff"],
       ["fru", "rails", "-1"],
       ["fru", "rails", "1", "2"],
-      ["fru", "read", "0", "inventory.bin"],
+      ["fru", "read", "0"],
+      ["fru", "read", "0", ""],
+      ["fru", "read", "0xff", "inventory.bin"],
+      ["fru", "read", "0", "inventory.bin", "extra"],
       ["fru", "write", "0", "inventory.bin"],
       ["fru", "internaluse", "info", "0"],
     ] {

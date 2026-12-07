@@ -143,6 +143,8 @@ Compact 离散传感器，适用时区分阈值来源。不支持阈值写入。
 `fru print` 汇总设备声明支持的内建 FRU 和 SDR 中的本地逻辑 FRU，
 可查看产品序列号和资产标签。定位名称支持可打印的 ASCII 和 Latin-1。`fru print/list <id>` 显示 BCD Plus、可打印和压缩 6 位 ASCII 清单字段，并以十六进制显示二进制字段。
 无参数 `fru print` 的资产清单，以及 `fru decode` 和 `fru reassemble` 的保存清单，都会在二进制产品序列号和资产标签的字段名后标出 `(raw hex)`。
+`fru read <编号> <新文件>` 保存一份完整的本地 FRU 镜像，可用 `fru decode` 或
+`fru compare-identity` 离线核对。
 `sel info` 与 `sel list`
 提供分配信息及受限阈值/离散/OEM 输出。用 `sel readraw <file>` 查看保存的日志时，第 4 版事件会在已定义的标准传感器类型码旁显示名称，例如 `0x25` 对应 `Entity Presence`。冗余降级事件区分此前为完全冗余（偏移 `0x06`）或无冗余（`0x07`）。`sel time get` 读取 BMC 的 SEL 时钟。
 跨设备发现、完整编码/事件表和所有 FRU/SEL 写入仍不支持。

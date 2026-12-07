@@ -199,6 +199,8 @@ Locator headings support printable ASCII and Latin-1.
 `fru print/list <id>` renders BCD Plus, printable and packed 6-bit ASCII fields,
 and shows binary fields in hexadecimal. The `fru print` asset list and the saved inventory views
 (`fru decode` and `fru reassemble`) label binary Product Serial and Product Asset Tag fields `(raw hex)`.
+`fru read <id> <new-file>` saves one complete local FRU image for offline
+`fru decode` or `fru compare-identity`.
 `sel info` and `sel list` provide allocation metadata and
 restricted threshold/discrete/OEM output. In saved logs, `sel readraw <file>` shows the
 standard sensor type name alongside its code for revision-4 events, such as

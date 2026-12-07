@@ -744,7 +744,30 @@ produces no line regardless of the area's language. Other fields and subsequent
 local locators still appear. The CLI also prints
 the standard chassis type and reference manufacturing time. Byte and word access use the existing bounded
 whole-inventory reader. Unsupported encodings and malformed areas fail before
-stdout. FRU export, internal-use semantics and all writes remain absent.
+stdout.
+
+`fru read <0..254> <new-file>` reads the inventory for a single explicit local
+ID and saves the unchanged image. Get FRU Inventory Area Info supplies the total
+byte length. Read FRU Data advances by the bytes actually returned, honoring
+byte or word offsets. The command uses the existing 8192-byte and ten-second
+limits. It checks the complete image with the SDK inventory parser before
+creating an owner-only file. An existing destination is refused, and a read or
+validation error leaves the destination untouched. The saved bytes match the
+complete-image output of ipmitool 1.8.19 on the byte- and word-access fixtures.
+[IPMI E7 §§34.1–2](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=477)
+
+Use `fru decode` to inspect the image and `fru compare-identity` with two
+separately saved images to compare readable serial numbers and asset tags.
+`fru inspect-slot` also accepts the image alongside the same snapshot's SDR
+and logical replies. The application remains responsible for associating the
+files with the correct slot and capture time. The SDK's `FruInventory.raw`
+contains the original image bytes.
+
+`fru read <0..254> <新文件>` 只读取指定的本地 FRU，按设备声明的长度和字节或字访问方式
+完整采集。沿用 8192 字节和十秒上限，校验通过后才将原始镜像存为仅所有者可访问的新文件。
+已有目标、采集中断或校验失败均报错。用 `fru decode` 查看一份镜像，用
+`fru compare-identity` 核对两份镜像的序列号和资产标签。槽位复盘还需要同一期的 SDR 和逻辑回复，
+文件间的归属由调用者确认。
 
 `fru power <id>` uses the same bounded whole-inventory read for a single
 explicit local ID. It reports the advertised capacity, optional peak ratings

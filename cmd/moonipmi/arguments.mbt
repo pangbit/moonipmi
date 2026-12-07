@@ -162,6 +162,7 @@ enum ReadCommand {
   SensorGet(String)
   FruPrint(String)
   FruPrintAll
+  FruRead(Byte, String)
   FruAreaInfo(Byte)
   FruRetryBusy(Byte)
   FruPower(Byte)
@@ -1102,6 +1103,12 @@ fn invocation(args : Array[String]) -> Invocation raise {
     command[0] == "sel" &&
     (command.length() == 1 || command[1] == "info") {
     SelInfo
+  } else if command.length() >= 2 && command[0] == "fru" && command[1] == "read" {
+    match command[2:] {
+      [id, path] if !path.is_empty() =>
+        FruRead(number(id, 0, 254).to_byte(), path)
+      _ => raise CliError("expected fru read <0..254> <new-file>")
+    }
   } else if command.length() == 3 && command[0] == "fru" && command[1] == "info" {
     FruAreaInfo(number(command[2], 0, 254).to_byte())
   } else if command.length() == 3 &&
@@ -1370,6 +1377,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | SensorGet(_)
     | FruPrint(_)
     | FruPrintAll
+    | FruRead(_, _)
     | FruAreaInfo(_)
     | FruRetryBusy(_)
     | FruPower(_)

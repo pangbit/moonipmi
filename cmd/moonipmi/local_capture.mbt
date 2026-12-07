@@ -67,6 +67,47 @@ async fn read_local_capture(
 }
 
 ///|
+async fn save_new_local_capture(
+  path : String,
+  capture : Bytes,
+  label : String,
+) -> Bool {
+  // Write beside the destination so the completed file can be renamed without
+  // replacing an existing capture, even when two exports target the same name.
+  let directory = match path.rev_find("/") {
+    Some(separator) => path[:separator + 1].to_owned()
+    None => ""
+  }
+  let suffix = @crypto.random(12).to_array().map(b => b.to_hex()).join("")
+  let temporary = directory + ".moonipmi-" + suffix
+  try {
+    let file = @fs.create(temporary, allow_existing=false, permission=0o600)
+    errdefer (@fs.remove(temporary) catch { _ => () })
+    {
+      defer file.close()
+      @io.Writer::write(file, capture)
+      file.sync(only_data=true)
+    }
+    @fs.rename(temporary, path, replace=false)
+  } catch {
+    @os_error.OSError(_) as error => {
+      let reason = if error.is_EEXIST() {
+        "output already exists"
+      } else {
+        Show::to_string(error)
+      }
+      @io.Writer::write(
+        @stdio.stderr,
+        "moonipmi: cannot save \{label} '\{path}': \{reason}\n",
+      )
+      return false
+    }
+    error => raise error
+  }
+  true
+}
+
+///|
 // Derived option fields are omitted by default. These schemas keep explicit
 // nulls so a missing value cannot be confused with an omitted schema field.
 fn[T : @json.ToJson] capture_json_nullable(value : T?) -> Json {

@@ -186,6 +186,19 @@ fn fru_power_text(
 }
 
 ///|
+async fn run_fru_read(client : @ipmi.Client, id : Byte, path : String) -> Int32 {
+  let image = client.fru_inventory(id).raw
+  if !save_new_local_capture(path, image, "FRU image") {
+    return 1
+  }
+  @io.Writer::write(
+    @stdio.stdout,
+    "Fru Size         : \{image.length()} bytes\nDone\n",
+  )
+  0
+}
+
+///|
 async fn run_fru_power(client : @ipmi.Client, id : Byte) -> Unit {
   let inventory = client.fru_inventory(id)
   @io.Writer::write(@stdio.stdout,

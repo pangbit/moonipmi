@@ -88,6 +88,7 @@ let usage : String =
   #|       moonipmi [options] sensor reading <id>...
   #|       moonipmi [options] sensor get <name>
   #|       moonipmi [options] fru print [id] | fru list <id>
+  #|       moonipmi [options] fru read <0..254> <new-file>
   #|       moonipmi [options] fru info <0..254>
   #|       moonipmi [options] fru power <id> | fru rails <id>
   #|       moonipmi fru decode <file> [inventory|file-ids|power|input|power-signals|rails|rail-voltage|system-guid|management-names|compatibility|internal-use raw]
@@ -494,6 +495,7 @@ async fn run_cli() -> Int32 {
         (SensorGet(name), _) => run_sensor_get(client, name)
         (FruPrint(argument), _) => exit_code = run_fru_print(client, argument)
         (FruPrintAll, _) => exit_code = run_fru_print_all(client)
+        (FruRead(id, path), _) => exit_code = run_fru_read(client, id, path)
         (FruAreaInfo(id), _) =>
           @io.Writer::write(@stdio.stdout, fru_area_info_text(id, client.fru_info(id)))
         (FruRetryBusy(id), _) =>
