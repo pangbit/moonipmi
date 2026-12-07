@@ -1,0 +1,10 @@
+import {
+  "pangbit/moonipmi" @ipmi,
+  "moonbitlang/core/env",
+}
+
+pkgtype(kind: "executable")
+
+options(
+  supported_targets: "native",
+)

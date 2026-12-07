@@ -4,12 +4,11 @@ The SDK adds `Client.boot_mailbox_block(block)` and
 `BootParameter.boot_mailbox_block()`, returning `BootMailboxBlock`. This is one
 explicitly selected binary block, including block zero and its IANA number.
 It reuses the existing Get System Boot Options read. A later [explicit hex CLI](BOOT_MAILBOX_CLI.md)
-extends the current CLI range to 0..7 and adds `bootmbox get block n`; text and
-enumeration remain missing. The evidence below retains this SDK batch's identity.
+extends the current CLI range to 0..7 and adds `bootmbox get block n` for
+single-block reads.
 
 SDK 新增上述单块读取和解码接口，覆盖零号块及其 IANA 数值与其他块的二进制内容，复用既有读取。
-后续[显式十六进制 CLI](BOOT_MAILBOX_CLI.md)将当前范围扩至参数 0–7，并加入 `bootmbox get block n`；
-文本/枚举仍缺，下文保持本 SDK 批次证据身份。
+后续[显式十六进制 CLI](BOOT_MAILBOX_CLI.md)将当前范围扩至参数 0–7，并加入 `bootmbox get block n` 单块读取。
 
 ## Fixed reference behavior / 固定参考行为
 
@@ -114,5 +113,33 @@ Operator hardware permission remains unverified.
 
 边界包括必需字段、响应布局、完成码诊断、本地中止与远端关闭差异及会话 lookup 位。
 Operator 实机权限仍待验证。
+
+## Replay saved blocks offline / 离线回放已保存的块
+
+`examples/boot_mailbox_replay` uses six synthetic saved IPMI request/reply pairs
+with sequence numbers and checksums. The public SDK decodes five successful
+blocks in selector order and retains each payload and its full boot-parameter
+response. The example prints the block-zero IANA number and checks that the
+sixth reply records completion code `C9` at selector 5. A missing reply, a
+different failure or a mismatched selector stops the replay with an error.
+
+```sh
+moon run examples/boot_mailbox_replay --target native --frozen
+moon run examples/boot_mailbox_replay --target native --frozen -- --text
+moon test examples/boot_mailbox_replay --target native --deny-warn --frozen
+```
+
+Hex mode keeps all content bytes including padding. With `--text`, the example
+also shows a text view for the fixture's declared printable ASCII format with
+optional zero padding. A nonzero byte after the first NUL or a nonprintable
+byte leaves only the hex view. The manufacturer's format determines whether
+real mailbox content is text. The example runs entirely in memory.
+
+示例通过公开 SDK 按编号读取五个已保存的合成块，保留原始响应和内容，并显示零号块的 IANA 数值。
+第六条回复是编号 5 的 `C9`；这个回放要求保存这一结束回复，遇到缺失、其他失败或编号不符会报错。
+十六进制输出保留填充。只有显式加 `--text` 才按夹具约定显示可打印 ASCII；NUL 后还有非零字节或存在
+不可打印字符时只保留十六进制。实际邮箱须由厂商定义内容格式。示例在进程内完成。
+
+See [IPMI v2.0 Rev. 1.1 E7, Table 28-14](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=427) for the mailbox block layout.
 
 Pinned reference: [mailbox layout, parser and read commands](https://github.com/ipmitool/ipmitool/blob/19d78782d795d0cf4ceefe655f616210c9143e62/lib/ipmi_chassis.c).
