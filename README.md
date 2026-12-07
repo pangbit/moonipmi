@@ -207,6 +207,7 @@ original SEL records in repository order for offline review. In saved logs, `sel
 standard sensor type name alongside its code for revision-4 events, such as
 `Entity Presence` for `0x25`. Redundancy events distinguish degradation from a fully
 redundant state (offset `0x06`) or a non-redundant state (`0x07`).
+For an ipmitool 1.8.19 archive, see [the OEM manufacturer field in imported SEL files](docs/DIAGNOSTICS.md#ipmitool-sel-migration).
 `sel time get` reads the BMC's SEL clock.
 Cross-device discovery, full encodings/event tables and FRU/SEL device writes remain unsupported. `user summary`, `user list` and `channel getaccess` add reference
 user/access output, both enumeration modes and matching read sequences for

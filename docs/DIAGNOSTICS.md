@@ -882,15 +882,9 @@ is refused, and a failed read leaves no partial export. The command reports
 the saved count on success. Use `sel readraw` to interpret the file offline.
 [IPMI E7 §31.5](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=453)
 
-The pinned ipmitool 1.8.19 output matches the standard and untimed OEM
-record bytes in the synthetic comparison. On the timestamped OEM sample,
-the reference reverses the three manufacturer bytes. MoonIPMI preserves
-their original order as received.
-
 `sel writeraw <新文件>` 在十秒内按仓库顺序采集最多 256 条 SEL，每条保留原始 16 字节，
 包括 OEM 和未识别类型。完整读取并复核仓库元数据后才创建仅所有者可访问的本地文件。
-空仓库不生成文件，已有路径拒绝覆盖，采集失败不留下部分文件。固定参考在带时间戳的 OEM
-样本中反转了三个厂商字节，MoonIPMI 保留收到的顺序。用 `sel readraw` 离线复盘。
+空仓库不生成文件，已有路径拒绝覆盖，采集失败不留下部分文件。用 `sel readraw` 离线复盘。
 
 `moonipmi [-c] sel readraw <file>` opens a local regular file, not a BMC
 session. It accepts up to 4096 consecutive 16-byte records, the binary framing
@@ -922,6 +916,46 @@ current state, sensor/asset correlation or verified capture origin.
 数字记录号、类型和记录分类。存在时间戳时保留数值和分类，不校准时钟；未识别说明及缺失时间戳
 为 `null`。OEM/保留字节不解释。空文件是空列表且无提示，默认文本/CSV 行为不变。
 条目截断时不输出 JSON，`--json` 不与 `-c` 混用，不关联传感器或资产，也不证明来源。
+
+<a id="ipmitool-sel-migration"></a>
+
+#### Review an ipmitool 1.8.19 SEL archive / 复核 ipmitool 1.8.19 SEL 档案
+
+```sh
+moonipmi sel readraw archive.sel
+moonipmi sel readraw --json archive.sel
+```
+
+Keep the original file and record its producing tool and version. In the
+synthetic comparison on macOS arm64 and Linux x86_64, ipmitool 1.8.19 saved
+the standard and untimed OEM records byte-for-byte. For timestamped OEM
+records (`0xc0`–`0xdf`), ipmitool reverses the three bytes at record offsets
+7–9 when it decodes the Get SEL Entry reply. `writeraw` writes the resulting
+event structure. Its offline reader prints these three bytes in stored order.
+[Reply decoding](https://github.com/ipmitool/ipmitool/blob/19d78782d795d0cf4ceefe655f616210c9143e62/lib/ipmi_sel.c#L1715-L1723),
+[binary writing](https://github.com/ipmitool/ipmitool/blob/19d78782d795d0cf4ceefe655f616210c9143e62/lib/ipmi_sel.c#L2349-L2355),
+[OEM display](https://github.com/ipmitool/ipmitool/blob/19d78782d795d0cf4ceefe655f616210c9143e62/lib/ipmi_sel.c#L1842-L1858)
+
+In the sample, the reply contained `34 12 00`. The ipmitool file contains
+`00 12 34`, and its offline handler displays `001234`. MoonIPMI text and the
+SDK's `manufacturer_raw` from `SelRecord::oem_body()` interpret the stored
+field as little-endian and yield `0x341200` from that file. CSV, JSON `raw_hex` and
+the SDK's `SelRecord.raw` preserve the saved bytes. JSON also keeps the record
+kind and timestamp. Both archives lack a producer marker. To check a
+manufacturer number, consult the known producer's display or a preserved
+Get SEL Entry reply. Treat the field as unverified when provenance is unknown.
+`sel compare-captures` reports the two encodings as different rows even when
+they came from the same event.
+
+保留原档案并记录导出工具和版本。在 macOS arm64 与 Linux x86_64 的合成对照中，
+ipmitool 1.8.19 的标准记录和无时间戳 OEM 记录逐字节吻合。带时间戳的 OEM 记录
+（`0xc0`–`0xdf`）在解析 Get SEL Entry 回复并填入事件结构时反转偏移 7–9 的三个厂商字节，
+`writeraw` 写入该结构，离线处理器按存储顺序显示。样本回复中的 `34 12 00` 在参考档案中
+是 `00 12 34`，其离线输出为 `001234`。MoonIPMI 文本和 SDK `manufacturer_raw` 按小端读取
+该字段，得到 `0x341200`。CSV、JSON 的 `raw_hex` 和 SDK 的 `SelRecord.raw` 保留档案字节，
+JSON 同时保留分类和时间戳。两种档案都没有来源标记。确认厂商需要已知的导出来源或保留的
+Get SEL Entry 回复。来源未知时将厂商视为未核实。`sel compare-captures` 会将同一事件的两种
+编码视为不同记录。
 
 `sel decode-entry <request-file> <reply-file> [raw]` checks one previously saved
 direct LUN-0, whole Get SEL Entry exchange (IPMI §31.5). Use logical
