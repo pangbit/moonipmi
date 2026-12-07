@@ -1,6 +1,7 @@
 """Check the three synthetic power-supply scenarios with a separately built SDK caller."""
 
 import argparse
+from hashlib import sha256
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -221,6 +222,69 @@ def verify_missing_image(reader, captures, env, original, replacement):
            "failed saved FRU Area Info reply has unexpected data or image")
 
 
+def require_capture_files(directory, recorded_digests):
+    changed = [name for name, digest in recorded_digests.items()
+               if sha256((directory / name).read_bytes()).digest() != digest]
+    if changed:
+        raise ValueError("Files differ from capture evidence: " + ", ".join(changed))
+
+
+def verify_independent_captures(reader, captures, env, original, replacement):
+    # The collector supplies the controller and capture IDs. Directory names
+    # and the labels inside their files only make these fixtures readable.
+    first = ("fixture-controller-a", "capture-a")
+    second = ("fixture-controller-b", "capture-b")
+    left = captures / first[1]
+    right = captures / second[1]
+    for (controller, role), source in ((first, "original"), (second, "replacement")):
+        directory = captures / role
+        shutil.copytree(captures / source, directory)
+        (directory / "controller.txt").write_text(controller, encoding="utf-8")
+
+    # Keep the locator and SEL IDs, slot, and FRU image sizes identical.
+    repository = bytearray((right / "sdr.bin").read_bytes())
+    if repository[3] != 0x11:
+        raise SystemExit("Expected a FRU locator first in the synthetic SDR data.")
+    repository[14] ^= 1  # OEM byte of the first locator.
+    (right / "sdr.bin").write_bytes(repository)
+    event = dict(original["events"][0], timestamp=original["events"][0]["timestamp"] + 1)
+    record = bytearray.fromhex(event["raw_hex"])
+    record[3:7] = event["timestamp"].to_bytes(4, "little")
+    (right / "sel.bin").write_bytes(record)
+    event["raw_hex"] = record.hex()
+
+    # Save digests while the file-to-capture relationship is known. Keep this
+    # caller-owned evidence separate from the directories being inspected.
+    evidence = {scope: {item.name: sha256(item.read_bytes()).digest()
+                        for item in directory.iterdir()}
+                for scope, directory in ((first, left), (second, right))}
+    for scope, directory in ((first, left), (second, right)):
+        require_capture_files(directory, evidence[scope])
+    rows = observe(reader, captures, env, left.name, right.name)
+    expected_left = dict(original, controller=first[0])
+    expected_right = dict(replacement, controller=second[0], events=[event])
+    if rows != {left.name: expected_left, right.name: expected_right}:
+        raise SystemExit("Separately verified captures produced unexpected rows.")
+
+    # Each substitution preserves the protocol fields that the SDK can check.
+    for name, changed in (("sdr.bin", {}),
+                          ("fru.bin", {"serial": replacement["serial"], "tag": replacement["tag"]}),
+                          ("sel.bin", {"events": [event]})):
+        mixed = captures / ("substituted-" + name)
+        shutil.copytree(left, mixed)
+        shutil.copyfile(right / name, mixed / name)
+        try:
+            require_capture_files(mixed, evidence[first])
+        except ValueError as error:
+            if str(error) != "Files differ from capture evidence: " + name:
+                raise
+        else:
+            raise SystemExit("Capture evidence accepted substituted " + name)
+        # Intentionally bypass the caller's check to demonstrate the SDK boundary.
+        if observe(reader, captures, env, mixed.name)[mixed.name] != dict(expected_left, **changed):
+            raise SystemExit("Unexpected unchecked observation for " + name)
+
+
 def verify(known, missing, captures):
     if set(known) != {"empty-slot", "original", "replacement"} or set(missing) != {
         "original-fru-unreadable", "replacement",
@@ -269,12 +333,14 @@ def main():
     parser.add_argument("--dependency-cache", type=Path, default=ROOT / ".mooncakes",
                         help="preinstalled MoonBit dependencies (default: this checkout's .mooncakes)")
     parser.add_argument("--json-result", action="store_true", help="write the three scenario results as JSON")
+    parser.add_argument("--check-capture-scope", action="store_true",
+                        help="also replay two independent captures with colliding local IDs")
     parser.add_argument("--write-fixtures", type=Path, metavar="NEW_DIR",
                         help="write only the bundled synthetic snapshots without building anything")
     args = parser.parse_args()
     if args.write_fixtures is not None:
-        if args.sdk_zip is not None or args.json_result:
-            parser.error("--write-fixtures does not take an SDK ZIP or --json-result")
+        if args.sdk_zip is not None or args.json_result or args.check_capture_scope:
+            parser.error("--write-fixtures does not take an SDK ZIP, --json-result or --check-capture-scope")
         try:
             write_saved_inputs(args.write_fixtures, create_root=True)
         except FileExistsError:
@@ -303,10 +369,15 @@ def main():
         scenarios = verify(known, missing, captures)
         verify_missing_image(reader, captures, env, known["original"], known["replacement"])
         verify_presence_replies(reader, captures, env, known["original"])
+        if args.check_capture_scope:
+            verify_independent_captures(reader, captures, env, known["original"], known["replacement"])
     print("PASS: saved sensor completions distinguish an inaccessible presence sensor from missing evidence.",
           file=sys.stderr if args.json_result else sys.stdout)
     print("PASS: absent earlier FRU image keeps the raw SEL and unknown identity; invalid image inputs are rejected.",
           file=sys.stderr if args.json_result else sys.stdout)
+    if args.check_capture_scope:
+        print("PASS: two independent captures preserve their own FRU identity and raw SEL; capture evidence rejects each substituted SDR, FRU or SEL file.",
+              file=sys.stderr if args.json_result else sys.stdout)
     for _, description in SCENARIOS:
         print("PASS: " + description, file=sys.stderr if args.json_result else sys.stdout)
     if args.json_result:

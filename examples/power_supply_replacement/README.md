@@ -106,6 +106,36 @@ Area Info 成功但未保存 `fru.bin` 时，SDK 示例将 `fru_status` 标为 `
 有效镜像标为 `image_supplied`。空镜像、无效镜像和文件缺失之外的读入错误仍会报错。
 事件按保存顺序输出，每条用 `raw_hex` 保留原始 16 字节，事件行不包含资产身份。
 
+### Verify the inputs to each capture / 校验各期快照的输入
+
+After building the SDK ZIP, add the optional capture check to the same
+independent consumer:
+
+```sh
+python3 examples/power_supply_replacement/replay_saved_inventory.py \
+  _build/publish/pangbit-moonipmi-0.2.0.zip --check-capture-scope
+```
+
+Two synthetic controllers reuse the same slot, local FRU ID, SDR and SEL
+record IDs, and filenames. Their recorded event times are one second apart.
+The caller retains a controller ID, capture ID and file digests when it
+collects each set. It checks its own evidence before passing the files from
+each capture to the reader. Substituting an SDR, FRU or SEL file can satisfy
+the SDK's protocol checks. In the example, the caller's evidence rejects
+each substitution, including a FRU image with the same declared size.
+
+`group_local_fru_locators` and `inspect_saved_fru_slot` take caller-selected
+inputs from one capture. `decode_sel_capture` reads the independently saved
+history. Keep the collector's source record separate from display labels,
+record IDs and timestamps. Digests establish agreement with recorded bytes.
+An event without contemporaneous FRU evidence keeps its asset identity unknown.
+
+两台合成控制器复用槽位、本地 FRU ID、SDR 和 SEL 记录号及文件名，事件时间仅差一秒。
+调用者在采集时记录控制器、批次与各文件摘要，交给 SDK 前按各自批次核对。单独替换 SDR、
+FRU 或 SEL 仍可能满足协议字段校验，示例用采集证据拒绝这三种误配，包括长度相同的 FRU 镜像。
+SDK 按调用者选择的同期输入解析槽位，SEL 独立读取。摘要用来比对已记录的字节，实际来源由采集
+记录提供；缺同期 FRU 的旧事件保留未知身份。
+
 ## Inspect the saved binary files with the CLI / 用 CLI 查看已保存的二进制文件
 
 Build the native CLI and point the synthetic replay at that executable:
