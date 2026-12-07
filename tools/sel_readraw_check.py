@@ -478,17 +478,19 @@ def main():
         health_prefix = raw[:10] + b"\x28\x36\x6f"
         health_reports = [health_prefix + payload for payload in (
             b"\x02\xff\xff", b"\x03\xff\xff", b"\xc0\x45\xff", b"\xc4\x46\xff",
-            b"\x84\x47\xff", b"\xf5\x98\xfe", b"\xf5\x18\x64",
-            b"\xf5\x99\x65", b"\xf5\x98\xff", b"\xc6\x41\xff",
+            b"\x84\x47\xff", b"\xf5\x98\xfe", b"\xf5\x00\xa4", b"\xf5\x1d\xa6",
+            b"\xf5\x20\xa4", b"\xf5\x00\xa5", b"\xf5\x99\x65", b"\xf5\x98\xff", b"\xc6\x41\xff",
         )]
         health = run(make("management-health-history.bin", b"".join(health_reports)))
         check((health.returncode, health.stderr) == (0, "") and
               [line for line in health.stdout.splitlines() if line.startswith(("Affected Sensor", "Reported FRU"))] ==
               ["Affected Sensor   : 0x45 (reported)", "Affected Sensor   : 0x46 (reported)",
-               "Reported FRU ID   : 0xfe (LUN 3, event controller only)"] and
+               "Reported FRU ID   : 0xfe (LUN 3, event controller only)",
+               "Reported FRU Address: 0x52 (7-bit, LUN 0, private bus field 0)",
+               "Reported FRU Address: 0x53 (7-bit, LUN 3, private bus field 5)"] and
               "Description      : Management controller intentionally offline" in health.stdout and
               "Description      : Management controller unavailable due to an error" in health.stdout and
-              health.stdout.count("Description      : FRU failure reported") == 4 and
+              health.stdout.count("Description      : FRU failure reported") == 7 and
               all(row.hex() in health.stdout for row in health_reports), health)
         sources = (
             (0x1222, 4, "IPMB address 0x11 (7-bit), channel 1, LUN 2", True),

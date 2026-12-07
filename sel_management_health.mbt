@@ -27,6 +27,22 @@ pub extend SelLogicalFruFailure with Eq::{equal, not_equal}
 pub extend SelLogicalFruFailure with @debug.Debug::{to_repr}
 
 ///|
+/// The stored address and access fields of a reported non-intelligent FRU.
+/// A zero private-bus field alone does not identify the bus.
+#derive(Eq, @debug.Debug)
+pub struct SelPhysicalFruFailure {
+  address_7bit : Byte
+  lun : Byte
+  private_bus_id : Byte
+}
+
+///|
+pub extend SelPhysicalFruFailure with Eq::{equal, not_equal}
+
+///|
+pub extend SelPhysicalFruFailure with @debug.Debug::{to_repr}
+
+///|
 fn SelEvent::management_health_event_data(
   self : SelEvent,
 ) -> Bytes? {
@@ -54,20 +70,42 @@ pub fn SelEvent::reported_affected_sensor_number(self : SelEvent) -> Byte? {
 }
 
 ///|
+fn SelEvent::management_health_fru_data(self : SelEvent) -> Bytes? {
+  guard self.management_health_event_data() is Some(data) &&
+    data[0] == 0xf5 &&
+    self.generator_source() is Some(IpmbGenerator(address_7bit=_, channel=_, lun=_)) else {
+    return None
+  }
+  Some(data)
+}
+
+///|
 /// Read a well-formed logical FRU failure extension with an IPMB generator.
-/// Physical FRU, software sources and unknown layouts remain available as raw
-/// event data.
 pub fn SelEvent::reported_logical_fru_failure(
   self : SelEvent,
 ) -> SelLogicalFruFailure? {
-  guard self.management_health_event_data() is Some(data) else { return None }
-  // Both extension tags; logical bit set, reserved and private-bus bits zero.
-  if data[0] == 0xf5 &&
-    (data[1] & 0xe7) == 0x80 &&
-    data[2] != 0xff &&
-    self.generator_source() is Some(IpmbGenerator(address_7bit=_, channel=_, lun=_)) {
+  guard self.management_health_fru_data() is Some(data) else { return None }
+  // Logical bit set, reserved and private-bus bits zero.
+  if (data[1] & 0xe7) == 0x80 && data[2] != 0xff {
     Some({ device_id: data[2], lun: (data[1] >> 3) & 3 })
   } else {
     None
   }
+}
+
+///|
+/// Read the physical FRU fields of a tagged report with an IPMB generator
+/// (IPMI E7 Table 42-3). The fields carry no verified route or asset identity.
+pub fn SelEvent::reported_physical_fru_failure(
+  self : SelEvent,
+) -> SelPhysicalFruFailure? {
+  guard self.management_health_fru_data() is Some(data) &&
+    (data[1] & 0xe0) == 0 && (data[2] & 1) == 0 else {
+    return None
+  }
+  Some({
+    address_7bit: data[2] >> 1,
+    lun: (data[1] >> 3) & 3,
+    private_bus_id: data[1] & 7,
+  })
 }

@@ -379,7 +379,7 @@ async fn run_sel_time_utc_offset(client : @ipmi.Client) -> Unit {
 fn sel_get_text(
   record : @ipmi.SelRecord,
   csv : Bool,
-  show_generator_source~ : Bool = false,
+  show_capture_details~ : Bool = false,
 ) -> Bytes raise {
   let id = "0x" + sensor_hex(record.record_id, 4)
   let kind = "0x" + sensor_hex(record.record_type, 2)
@@ -402,7 +402,7 @@ fn sel_get_text(
       "Timestamp class  : \{ipmi_timestamp_class(event.timestamp)}\n",
     )
     sel_text(output, "Generator ID     : \{generator}\n")
-    if show_generator_source {
+    if show_capture_details {
       match event.generator_source() {
         Some(IpmbGenerator(address_7bit~, channel~, lun~)) =>
           sel_text(
@@ -592,6 +592,16 @@ fn sel_get_text(
         "Reported FRU ID   : 0x\{id} (LUN \{lun}, event controller only)\n",
       )
     }
+    if show_capture_details &&
+      event.reported_physical_fru_failure() is Some(target) {
+      let address = target.address_7bit.to_hex()
+      let lun = target.lun.to_int()
+      let bus = target.private_bus_id.to_int()
+      sel_text(
+        output,
+        "Reported FRU Address: 0x\{address} (7-bit, LUN \{lun}, private bus field \{bus})\n",
+      )
+    }
     if event.version_change_context() is Some(context) {
       if context.change_type_code is Some(code) {
         let label = context.change_type_label().unwrap_or("unrecognized")
@@ -616,7 +626,7 @@ fn sel_get_text(
 
 ///|
 fn sel_capture_record_text(record : @ipmi.SelRecord, csv : Bool) -> Bytes raise {
-  let base = sel_get_text(record, csv, show_generator_source=true)
+  let base = sel_get_text(record, csv, show_capture_details=true)
   if csv {
     return base
   }

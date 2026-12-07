@@ -43,20 +43,30 @@ test "management history reports only tagged affected sensor numbers" {
 }
 
 ///|
-test "management history keeps physical and malformed FRU extensions raw" {
+test "management history distinguishes logical FRU IDs from physical addresses" {
   for second in 0..<256 {
-    let data = Bytes::from_array([0xf5, second.to_byte(), 0xfe])
+    let data = Bytes::from_array([0xf5, second.to_byte(), 0xa4])
     let event = health_report(0x28, 4, 0x6f, data)
-    let detail = event.reported_logical_fru_failure()
-    assert_eq(detail is Some(_), (second & 0xe7) == 0x80)
-    if detail is Some(record) {
-      assert_eq(record.device_id, 0xfe)
-      assert_eq(record.lun, ((second >> 3) & 3).to_byte())
-    }
+    let lun = ((second >> 3) & 3).to_byte()
+    assert_eq(event.reported_logical_fru_failure(), if (second & 0xe7) == 0x80 {
+      Some({ device_id: 0xa4, lun })
+    } else {
+      None
+    })
+    assert_eq(event.reported_physical_fru_failure(), if (second & 0xe0) == 0 {
+      Some({ address_7bit: 0x52, lun, private_bus_id: (second & 7).to_byte() })
+    } else {
+      None
+    })
     assert_eq(event.event_data, data)
   }
   for data in [b"\xf5\x80\xff", b"\xe5\x80\x05", b"\xc5\x80\x05", b"\x35\x80\x05", b"\xf6\x80\x05"] {
     assert_eq(health_report(0x28, 4, 0x6f, data).reported_logical_fru_failure(), None)
+  }
+  for data in [b"\xf5\x00\xa5", b"\xe5\x00\xa4", b"\xc5\x00\xa4", b"\x35\x00\xa4", b"\xf6\x00\xa4"] {
+    let event = health_report(0x28, 4, 0x6f, data)
+    assert_eq(event.reported_physical_fru_failure(), None)
+    assert_eq(event.event_data, data)
   }
 }
 
@@ -89,5 +99,14 @@ test "historical FRU failure needs a recorded IPMB generator" {
     assert_eq(event.reported_logical_fru_failure(), expected_fru)
     assert_eq(event.generator_id, generator)
     assert_eq(event.event_data, data)
+    let physical_data = b"\xf5\x1d\xa6"
+    let physical = health_report(0x28, revision, 0x6f, physical_data, generator~)
+    assert_eq(physical.reported_physical_fru_failure(), if expected_fru is Some(_) {
+      Some({ address_7bit: 0x53, lun: 3, private_bus_id: 5 })
+    } else {
+      None
+    })
+    assert_eq(physical.reported_logical_fru_failure(), None)
+    assert_eq(physical.event_data, physical_data)
   }
 }

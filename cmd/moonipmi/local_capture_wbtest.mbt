@@ -26,3 +26,14 @@ test "local capture compare detects both size and same-size metadata changes" {
     }
   }
 }
+
+///|
+test "physical FRU address details are scoped to saved SEL text" {
+  let record = @ipmi.decode_sel_record(
+    b"\x21\x00\x02\x00\x00\x00\x20\x20\x00\x04\x28\x31\x6f\xf5\x00\xa4",
+  )
+  let regular = @utf8.decode(sel_get_text(record, false))
+  let saved = @utf8.decode(sel_capture_record_text(record, false))
+  assert_false(regular.contains("Reported FRU Address"))
+  assert_true(saved.contains("Reported FRU Address: 0x52 (7-bit, LUN 0, private bus field 0)"))
+}

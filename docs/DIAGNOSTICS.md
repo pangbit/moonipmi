@@ -672,17 +672,22 @@ Watchdog 2 历史事件可显示到期、动作和中断类别。只解释明确
 Management Subsystem Health (`0x28/0x6F`) distinguishes a deliberately
 offline controller from error-related unavailability and separates sensor
 and FRU failures. A tagged affected sensor number describes the sensor
-reported in the event data. The SDK and CLI expose a tagged logical FRU
-number and LUN when the event has a standard IPMB generator. Software
-generators and unknown source layouts retain the FRU data as raw bytes.
-The reported number has the scope of the recorded controller.
+reported in the event data. With a standard IPMB generator, a tagged logical
+FRU failure describes the reported ID and LUN within the event controller.
+A tagged physical FRU failure describes a separate seven-bit address, access
+LUN and private-bus field. Zero in the bus field leaves the bus unresolved.
+The SDK exposes `reported_logical_fru_failure()` and
+`reported_physical_fru_failure()` on `SelEvent`. `sel readraw` text displays
+these fields for recognized reports. Software generators, reserved layouts
+and untagged fields retain the raw bytes in the existing views.
 Historical asset identity still requires a contemporaneous FRU image
 and capture provenance. [IPMI E7 Table 42-3](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=545)
 
 管理子系统历史健康状态区分主动离线和故障不可用，以及传感器和 FRU 故障。受影响传感器编号
-来自事件数据。只有生成器是标准 IPMB 地址时，才显示带标准标签的逻辑 FRU 编号和 LUN。
-软件生成器或来源格式不明时保留 FRU 事件数据的原始字节。历史资产归属仍需要同期 FRU 镜像和
-采集来源证据。
+来自事件数据。生成器为标准 IPMB 地址且扩展字节具备标准标签时，逻辑故障显示该控制器记录的
+FRU ID 和 LUN，物理故障显示单独的七位地址、LUN 和私有总线字段。总线字段为零时保留其
+作用域未明。软件生成器、保留编码或未标记字段仍保留原始字节。历史资产归属仍需要同期 FRU
+镜像和采集来源证据。
 
 Version Change (`0x2B/0x6F`) separates detection, incompatibility and
 invalid-version events from results. Only the two result offsets interpret

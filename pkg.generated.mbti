@@ -2536,6 +2536,7 @@ pub fn SelEvent::reported_affected_sensor_number(Self) -> Byte?
 pub fn SelEvent::reported_clock_sync_marker(Self) -> SelClockSyncMarker?
 pub fn SelEvent::reported_logical_fru_failure(Self) -> SelLogicalFruFailure?
 pub fn SelEvent::reported_memory_spare_module(Self) -> Byte?
+pub fn SelEvent::reported_physical_fru_failure(Self) -> SelPhysicalFruFailure?
 pub fn SelEvent::restart_context(Self) -> SelRestartContext?
 pub fn SelEvent::session_audit_kind(Self) -> SelSessionAuditKind?
 pub fn SelEvent::slot_context(Self) -> SelSlotContext?
@@ -2640,6 +2641,16 @@ pub(all) enum SelPefPreparedAction {
 pub fn SelPefPreparedAction::equal(Self, Self) -> Bool
 pub fn SelPefPreparedAction::not_equal(Self, Self) -> Bool
 pub fn SelPefPreparedAction::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct SelPhysicalFruFailure {
+  address_7bit : Byte
+  lun : Byte
+  private_bus_id : Byte
+}
+pub fn SelPhysicalFruFailure::equal(Self, Self) -> Bool
+pub fn SelPhysicalFruFailure::not_equal(Self, Self) -> Bool
+pub fn SelPhysicalFruFailure::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub(all) enum SelPsuConfigurationIssue {
