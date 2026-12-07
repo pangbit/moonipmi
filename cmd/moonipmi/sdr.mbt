@@ -372,7 +372,7 @@ fn sdr_metadata_rows(
     match (filter, record.record_type) {
       (EventOnly(extended~), 3) =>
         rows.push(sdr_event_row(record.data, extended~, csv~))
-      (FruLocators, 0x11) | (McLocators, 0x12) =>
+      (GenericLocators, 0x10) | (FruLocators, 0x11) | (McLocators, 0x12) =>
         rows.push(sdr_locator_row(record, csv~))
       _ => continue
     }

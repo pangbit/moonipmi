@@ -102,6 +102,7 @@ priv enum SdrMetadataFilter {
   EventOnly(extended~ : Bool)
   FruLocators
   McLocators
+  GenericLocators
 }
 
 ///|
@@ -1189,6 +1190,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
       ["event"] => SdrMetadataList(EventOnly(extended=true))
       ["fru"] => SdrMetadataList(FruLocators)
       ["mcloc"] => SdrMetadataList(McLocators)
+      ["generic"] => SdrMetadataList(GenericLocators)
       _ => raise CliError("unsupported read command; see -h")
     }
   } else if (command.length() == 2 || command.length() == 3) &&
