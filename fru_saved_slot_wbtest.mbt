@@ -3,21 +3,24 @@ fn saved_slot_sensor(
   record_id~ : Byte = 2,
   owner~ : Byte = 0x20,
   channel_lun~ : Byte = 0,
+  number~ : Byte = 0x31,
   entity~ : Byte = 1,
   sensor_type~ : Byte = 0x25,
   event_type~ : Byte = 0x6f,
   sharing~ : Byte = 0,
+  modifier~ : Byte = 0,
   id_field~ : Bytes = b"\xc2PS",
 ) -> Bytes {
   let body : Array[Byte] = Array::make(26, 0)
   body[0] = owner
   body[1] = channel_lun
-  body[2] = 0x31
+  body[2] = number
   body[3] = 0x0a
   body[4] = entity
   body[7] = sensor_type
   body[8] = event_type
   body[18] = sharing
+  body[19] = modifier
   let data = Bytes::from_array(body) + id_field
   Bytes::from_array([record_id, 0, 0x51, 2, data.length().to_byte()]) + data
 }
@@ -90,6 +93,27 @@ test "a packed Compact presence ID retains slot and FRU observations" {
 }
 
 ///|
+test "saved slot resolves a uniquely declared shared Compact member" {
+  let shared = saved_slot_sensor(
+    number=0x30, entity=7, sharing=0x13, modifier=0x99, id_field=b"\xc4PSU ",
+  )
+  let records = shared + saved_slot_locator(entity=8) +
+    saved_slot_sensor(record_id=4, owner=0x24, entity=20)
+  let result = inspect_saved_fru_slot(
+    records, b"\x10\x2d\x31", b"\x14\x2d\x00\x00\xc0\x01\x00",
+    b"\x28\x10\x0a", b"\x2c\x10\x00\x08\x00\x00",
+  )
+  assert_eq(result.sensor_record_id, 2)
+  assert_eq(result.sensor.name, Some("PSU AA"))
+  assert_eq(
+    (result.sensor.number, result.sensor.entity_id, result.sensor.entity_instance),
+    (0x31, 10, 8),
+  )
+  assert_eq(result.presence, Reported(Present))
+  assert_eq(result.locator_sources.map(source => source.record_id), [1])
+}
+
+///|
 test "saved slot rejects ambiguous metadata and unrelated or inconsistent requests" {
   let sensor = saved_slot_sensor()
   let locator = saved_slot_locator()
@@ -99,10 +123,14 @@ test "saved slot rejects ambiguous metadata and unrelated or inconsistent reques
   let request = b"\x28\x10\x0a"
   let inaccessible = b"\x2c\x10\xcb"
   let image = b"\x01\x00\x00\x00\x00\x00\x00\xff"
+  let shared = saved_slot_sensor(record_id=4, number=0x30, sharing=2, entity=2)
+  let overlap = "multiple direct SDRs match the saved presence sensor"
   for entry in [
-    (sdr + saved_slot_sensor(record_id=4), sense, present, request, inaccessible, None, "multiple direct SDRs match the saved presence sensor"),
+    (sdr + saved_slot_sensor(record_id=4), sense, present, request, inaccessible, None, overlap),
+    (sdr + shared, sense, present, request, inaccessible, None, overlap),
+    (shared + sdr, sense, present, request, inaccessible, None, overlap),
     (saved_slot_sensor(channel_lun=1) + locator, sense, present, request, inaccessible, None, "no direct Full/Compact SDR matches the saved presence sensor"),
-    (saved_slot_sensor(sharing=2) + locator, sense, present, request, inaccessible, None, "shared Compact Sensor expansion is not implemented"),
+    (saved_slot_sensor(sharing=0x22) + locator, sense, present, request, inaccessible, None, "reserved Compact Sensor ID modifier"),
     (saved_slot_sensor(entity=0x81) + locator, sense, present, request, inaccessible, None, "selected SDR does not describe presence for a physical entity"),
     (saved_slot_sensor(event_type=9) + locator, sense, present, request, inaccessible, None, "selected SDR does not describe presence for a physical entity"),
     (sensor + saved_slot_locator(access=0), sense, present, request, inaccessible, None, "no saved direct local FRU locator matches the selected physical entity"),

@@ -218,23 +218,24 @@ moon run cmd/moonipmi --target native --frozen -- fru inspect-slot \
 | FRU request and reply / FRU 区信息请求及回复 | `28 10 <local-fru-id>` and `2c 10 <completion> [size-lo size-hi access]`; only a successful reply carries the three data bytes / 仅成功回复包含三字节数据 |
 | Optional image / 可选镜像 | Complete bytes of the declared size, as in `fru decode` / 与 `fru decode` 相同、大小符合声明的完整镜像 |
 
-These are logical message bytes, not IPMB/RMCP packets or hex text. The sensor
-number must select one direct local, unshared Full/Compact presence SDR;
-the requested FRU must have direct local locator records for the same
-physical entity. Matching aliases keep their order. Multiple matching sensor
-records or conflicting physical aliases are errors, not a guess. A failed
-reading, missing status, failed FRU query, and successful FRU size declaration
-without an image remain distinct. A supplied image is checked for size and
-structure; its fields stay separate from presence, even if they disagree.
-Neither matching selectors nor a valid decode verifies where or when any file
-was captured. The command does not accept SEL, scan devices or identify a
-replacement. The SDK operation is `inspect_saved_fru_slot`.
+These files contain the binary logical messages shown above. The sensor number
+must select one direct local Full/Compact presence sensor, which may be a
+member of a shared Compact SDR. The requested FRU must have direct local locator
+records for the same physical entity. Matching aliases keep their order.
+Overlapping sensor number declarations or conflicting physical aliases are errors.
 
-文件保存逻辑报文字节，不是 IPMB/RMCP 外层包或十六进制文本。传感器编号须指向唯一、直连、
-非共享的本地 Full/Compact 在位 SDR；FRU 请求须指向同一物理实体的本地定位记录。
-别名保持原顺序；重复传感器或互相冲突的物理定位会报错。读取失败、缺状态、FRU 请求失败、
-成功声明大小但没镜像都不混为一谈。镜像校验大小及格式，其字段始终与在位状态分开，
-即使两者矛盾。匹配或解码成功不证明采集来源或时间，不读 SEL、不识别换件。
+A failed reading, missing status, failed FRU query, and successful FRU size
+declaration without an image remain distinct. A supplied image is checked for
+size and structure. FRU fields and presence are reported independently. The
+caller supplies the capture provenance and compares observations across
+captures. The SDK operation is `inspect_saved_fru_slot`.
+
+文件保存上表所示的逻辑报文字节。传感器编号须指向唯一、直连的本地 Full/Compact
+在位传感器，可为共享 Compact SDR 的单个成员。FRU 请求须指向同一物理实体的本地定位记录。
+别名保持原顺序。编号声明重叠或物理定位冲突会报错。
+
+读取失败、缺状态、FRU 请求失败、成功声明大小但缺少镜像，各有独立结果。镜像校验大小及格式。
+FRU 字段和在位状态分别报告。调用者负责确认采集来源及时间，开展跨快照对比。
 SDK 对应入口为 `inspect_saved_fru_slot`。
 
 ### Use one slot observation in scripts / 在脚本中读取一个槽位

@@ -53,8 +53,10 @@ pub extend SavedSlotInventory with @debug.Debug::{to_repr}
 ///|
 /// Inspect already saved direct LUN-0 Get Sensor Reading and Get FRU
 /// Inventory Area Info exchanges. The requests select the sensor and FRU;
-/// a matching SDR entity only corroborates stored metadata. This does not
-/// identify a physical part or prove that the files share a controller/time.
+/// the sensor number must belong to one Full/Compact declaration, including
+/// the members of a shared Compact SDR. A matching SDR entity corroborates
+/// stored metadata. Capture provenance and physical identity remain the
+/// caller's responsibility.
 pub fn inspect_saved_fru_slot(
   sdr : Bytes,
   presence_request : Bytes,
@@ -65,21 +67,26 @@ pub fn inspect_saved_fru_slot(
 ) -> SavedSlotInventory raise ProtocolError {
   let number = saved_sensor_reading_number(presence_request)
   let records = decode_sdr_capture(sdr)
-  let mut selected : (Int32, SdrSensor)? = None
+  let mut selected : (SdrRecord, SdrSensor, Int32)? = None
   for record in records {
-    guard record.saved_reading_sensor() is Some(sensor) && sensor.number == number &&
+    guard record.saved_reading_sensor() is Some(sensor) &&
       sensor.owner_id == 0x20 && sensor.owner_channel == 0 &&
       sensor.owner_lun == 0 else { continue }
+    let offset = number.to_int() - sensor.number.to_int()
+    guard offset >= 0 && offset < sensor.sharing_count.max(1) else { continue }
     guard selected is None else {
       raise invalid("multiple direct SDRs match the saved presence sensor")
     }
-    selected = Some((record.record_id, sensor))
+    selected = Some((record, sensor, offset))
   }
-  guard selected is Some((sensor_record_id, sensor)) else {
+  guard selected is Some((record, base, offset)) else {
     raise invalid("no direct Full/Compact SDR matches the saved presence sensor")
   }
-  if sensor.read_support() is Some(reason) {
-    raise invalid(reason)
+  let sensor_record_id = record.record_id
+  let sensor = if base.sharing_count > 1 {
+    record.sensor_instances()[offset]
+  } else {
+    base
   }
   guard !sensor.logical_entity && supports_entity_presence(sensor) else {
     raise invalid("selected SDR does not describe presence for a physical entity")
