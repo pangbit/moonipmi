@@ -222,6 +222,7 @@ fallback without changing the SDK's single-query default or authenticated role.
 signed temperatures and completion-only entity skips with reference pagination.
 `dcmi asset_tag` reads the platform's stored asset label and preserves the raw tag in the SDK.
 `dcmi get_mc_id_string` reads the controller name reported for DHCP discovery.
+`dcmi power reading` reads the optional system input power statistics in mode 01.
 `chassis policy list` and its [typed query API](docs/POWER_RESTORE_POLICIES.md)
 list supported restore policies using the fixed NO_CHANGE request.
 `chassis restart_cause` [prints the stored cause](docs/RESTART_CAUSE_CLI.md),

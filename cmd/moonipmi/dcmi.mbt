@@ -146,6 +146,40 @@ async fn run_dcmi_controller_id(client : @ipmi.Client) -> Unit {
 }
 
 ///|
+fn dcmi_power_reading_text(reading : @ipmi.DcmiPowerReading) -> Bytes raise {
+  guard reading.measurement_active() else {
+    return b"\n    Power reading state is:                   deactivated\n\n\n"
+  }
+  let current = reading.current_watts.to_string().pad_start(8, ' ')
+  let minimum = reading.minimum_watts.to_string().pad_start(8, ' ')
+  let maximum = reading.maximum_watts.to_string().pad_start(8, ' ')
+  let average = reading.average_watts.to_string().pad_start(8, ' ')
+  let seconds = (reading.sampling_period_ms / 1000U)
+    .to_string()
+    .pad_start(8, '0')
+  @utf8.encode(
+    "\n    Instantaneous power reading:              \{current} Watts\n" +
+    "    Minimum during sampling period:           \{minimum} Watts\n" +
+    "    Maximum during sampling period:           \{maximum} Watts\n" +
+    "    Average power reading over sample period: \{average} Watts\n" +
+    "    IPMI timestamp:                           ",
+  ) +
+  boot_timestamp(reading.timestamp_raw, context="DCMI power") +
+  @utf8.encode(
+    "    Sampling period:                          \{seconds} Seconds.\n" +
+    "    Power reading state is:                   activated\n\n\n",
+  )
+}
+
+///|
+async fn run_dcmi_power_reading(client : @ipmi.Client) -> Unit {
+  @io.Writer::write(
+    @stdio.stdout,
+    dcmi_power_reading_text(client.dcmi_power_reading()),
+  )
+}
+
+///|
 fn dcmi_temperature_text(
   readings : Array[@ipmi.DcmiTemperatureReading],
 ) -> String {

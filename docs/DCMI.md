@@ -2,11 +2,13 @@
 
 The read-only DCMI CLI on the existing suite-17/User transport provides
 `dcmi discover` (`2c/01`), `dcmi get_temp_reading` (`2c/10`),
-`dcmi asset_tag` (`2c/06`) and `dcmi get_mc_id_string` (`2c/09`). Acceptance
-evidence comes from synthetic localhost peers and the pinned ipmitool 1.8.19 build.
+`dcmi asset_tag` (`2c/06`), `dcmi get_mc_id_string` (`2c/09`) and
+`dcmi power reading` (`2c/02`, mode 01). Acceptance evidence comes from
+synthetic localhost peers and the pinned ipmitool 1.8.19 build.
 
 既有 suite 17/User 传输上提供 `dcmi discover`（`2c/01`）、`dcmi get_temp_reading`
-（`2c/10`）、`dcmi asset_tag`（`2c/06`）和 `dcmi get_mc_id_string`（`2c/09`）只读入口。
+（`2c/10`）、`dcmi asset_tag`（`2c/06`）、`dcmi get_mc_id_string`（`2c/09`）和
+`dcmi power reading`（`2c/02`，模式 01）只读入口。
 验收使用本机合成对端与固定 ipmitool 1.8.19。
 
 ```moonbit
@@ -33,19 +35,27 @@ accepted. Invalid selectors fail before a request.
 八字节，选择器 5 严格要求十六字节；接受 1.0/1.1/1.5（线上 `0001/0101/0501`）及参数修订
 1/2。非法选择器在请求前失败。
 
-The direct `discover` CLI follows the reference's table and reads only selectors
-1–4. Selector 5's decoder is available to SDK callers, but the CLI does not add
-a Node Manager section that the reference `discover` table does not request.
+The direct `discover` CLI follows the reference's table and reads selectors
+1–4. The SDK also exposes the accepted raw layout for selector 5, which
+describes the reporting periods for enhanced power statistics.
 Normal output includes all reported mandatory, optional, identification,
 temperature and manageability bits, SEL rollover/entry counts, power-controller
 address/channel/revision, and LAN/serial availability. It preserves reference
 labels such as `Managebility` and `inlet/cpu/baseboard`, spacing and final blank
 line. `-c` does not change this command's output.
 
-直接 `discover` CLI 按参考表只读取选择器 1–4。SDK 可解码选择器 5，但 CLI 不额外输出参考
-`discover` 未请求的 Node Manager 段落。正常输出覆盖强制/可选/标识/温度/可管理性位、SEL
+直接 `discover` CLI 按参考表读取选择器 1–4。SDK 也能保留受支持布局下的选择器 5 原始数据，
+该选择器描述增强功率统计的报告周期。正常输出覆盖强制/可选/标识/温度/可管理性位、SEL
 滚动与条目数、功率控制器地址/通道/修订以及 LAN/串口可用性，保留 `Managebility`、
 `inlet/cpu/baseboard` 等参考标签、空格和末尾空行。`-c` 不改变该命令输出。
+
+The optional `Power management available` line is the device's advertised
+capability. Selector 3 describes its reported location. Use `dcmi power reading`
+when this capability applies to the addressed peer. The mode-01 reply
+supplies measurement availability separately.
+
+`Power management available` 是设备声明的可选能力，选择器 3 给出报告的控制器位置。
+对当前直接连接的控制器用 `dcmi power reading` 读取时，以模式 01 回复中的状态判断本次是否有读数。
 
 ## Temperature readings / 温度读取
 
@@ -134,6 +144,31 @@ Get Device ID 提供固件和设备信息，DCMI 资产标签标识整台平台�
 页长、总长和重复读取到的首字节。整次读取限时十秒。CLI 按参考格式展示可打印 ASCII，其余字节显示
 为十六进制。后续页面失败时参考可能保留前段输出，MoonIPMI 报错且 stdout 为空。
 
+## System input power / 整机输入功率
+
+`dcmi power reading` and `Client::dcmi_power_reading()` issue one direct
+`2c/02` mode-01 request to the current peer. `DcmiPowerReading` preserves the
+four reported watt fields, raw IPMI timestamp, sampling period in milliseconds
+and raw state byte. Use the watt values when `measurement_active()` is true.
+The CLI matches ipmitool's active text, including its conversion of the
+sampling period to whole seconds. With measurement inactive the CLI reports
+the state and omits the watt values. An unsupported command or other failed
+completion is an error. [DCMI 1.5 §6.6.1](https://www.intel.com/content/dam/www/public/us/en/documents/technical-specifications/dcmi-v1-5-rev-spec.pdf#page=42)
+
+For offline use, pass the saved direct LUN-0 mode-01 request and reply to
+`decode_saved_dcmi_power_reading`. The request begins with logical NetFn/LUN
+and command bytes `b0 02`, and the reply begins with `b4 02` and completion.
+Keep the pair alongside saved SDR, FRU and SEL from the same declared capture.
+The reported timestamp is the device's power timestamp. Platform watts can
+supplement a maintenance snapshot and the FRU fields still supply part identity.
+
+`dcmi power reading` 与 `Client::dcmi_power_reading()` 向当前控制器发送一次直接的
+`2c/02` 模式 01 请求。SDK 保留四个瓦数原字段、IPMI 时间戳原值、以毫秒计的采样周期及原始状态字节。
+`measurement_active()` 为真时才使用瓦数。CLI 对可用读数沿用参考文本和整秒显示；测量不可用时只显示
+状态。命令不支持或完成码失败时返回错误。仓外复盘可将保存的直接 LUN-0 模式 01 请求和回复交给
+`decode_saved_dcmi_power_reading`，并与同一来源声明下的 SDR、FRU、SEL 一同保存。
+功率时间戳是设备报告值，整机功率可作为盘点背景，部件身份仍来自 FRU 字段。
+
 ## Measured boundaries and differences / 实测边界与差异
 
 The capability and temperature checker records **34 actual CLI executions /
@@ -168,12 +203,12 @@ Eight leaves retain explicit safety/output differences:
 These are recorded in the [decision register](PARITY_DECISIONS.md), not approved
 as full-parity exceptions. C22 remains **partial/divergent**. `oob_discover`,
 `sensors`, configuration parameters, thermal policy,
-power limiting and all Node Manager commands remain absent. Other transports,
+enhanced power statistics, power limiting and all Node Manager commands remain absent. Other transports,
 default privileges, retries and real-device behavior are unverified.
 
 上述差异记录于[裁决汇总](PARITY_DECISIONS.md)，不是完整对齐的获准例外。C22 仍为
 **部分实现/存在差异**。`oob_discover`、`sensors`、配置参数、热策略、
-功率限制及全部 Node Manager 命令仍未实现；其他传输、默认权限、重试及实机行为未验证。
+增强功率统计、功率限制及全部 Node Manager 命令仍未实现；其他传输、默认权限、重试及实机行为未验证。
 
 ## Reproduction / 复现
 

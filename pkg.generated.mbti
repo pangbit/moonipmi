@@ -57,6 +57,8 @@ pub fn decode_saved_chassis_power_status(Bytes) -> SavedChassisPowerStatus raise
 
 pub fn decode_saved_chassis_status(Bytes) -> ChassisStatus raise ProtocolError
 
+pub fn decode_saved_dcmi_power_reading(Bytes, Bytes) -> DcmiPowerReading raise ProtocolError
+
 pub fn decode_saved_device_sdr_info(Bytes, Bytes) -> DeviceSdrInfo raise ProtocolError
 
 pub fn decode_saved_fru_area_info(Bytes) -> FruInfo raise ProtocolError
@@ -388,6 +390,7 @@ pub async fn Client::controller_guid(Self) -> ControllerGuid
 pub async fn Client::dcmi_asset_tag(Self) -> DcmiAssetTag
 pub async fn Client::dcmi_capabilities(Self, Int32) -> DcmiCapabilities
 pub async fn Client::dcmi_controller_id(Self) -> Bytes
+pub async fn Client::dcmi_power_reading(Self) -> DcmiPowerReading
 pub async fn Client::dcmi_temperature_readings(Self) -> Array[DcmiTemperatureReading]
 pub async fn Client::dcmi_temperature_report(Self) -> DcmiTemperatureReport
 pub async fn Client::dcmi_temperatures(Self, Int32, entity_instance? : Int32) -> DcmiTemperaturePage
@@ -518,6 +521,21 @@ pub struct DcmiEntityCompletion {
 pub fn DcmiEntityCompletion::equal(Self, Self) -> Bool
 pub fn DcmiEntityCompletion::not_equal(Self, Self) -> Bool
 pub fn DcmiEntityCompletion::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct DcmiPowerReading {
+  current_watts : Int32
+  minimum_watts : Int32
+  maximum_watts : Int32
+  average_watts : Int32
+  timestamp_raw : UInt32
+  sampling_period_ms : UInt32
+  state_raw : Byte
+}
+pub fn DcmiPowerReading::equal(Self, Self) -> Bool
+pub fn DcmiPowerReading::measurement_active(Self) -> Bool
+pub fn DcmiPowerReading::not_equal(Self, Self) -> Bool
+pub fn DcmiPowerReading::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct DcmiTemperaturePage {

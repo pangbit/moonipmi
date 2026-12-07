@@ -163,6 +163,84 @@ pub async fn Client::dcmi_controller_id(self : Client) -> Bytes {
 }
 
 ///|
+/// Reported system input power statistics for DCMI mode 01h (§6.6.1).
+/// Watt fields represent a measurement only when measurement_active() is true.
+#derive(Eq, @debug.Debug)
+pub struct DcmiPowerReading {
+  current_watts : Int32
+  minimum_watts : Int32
+  maximum_watts : Int32
+  average_watts : Int32
+  timestamp_raw : UInt32
+  sampling_period_ms : UInt32
+  state_raw : Byte
+}
+
+///|
+pub extend DcmiPowerReading with Eq::{equal, not_equal}
+
+///|
+pub extend DcmiPowerReading with @debug.Debug::{to_repr}
+
+///|
+pub fn DcmiPowerReading::measurement_active(self : DcmiPowerReading) -> Bool {
+  (self.state_raw & 0x40) != 0
+}
+
+///|
+let dcmi_system_power_request : Bytes = b"\xdc\x01\x00\x00"
+
+///|
+fn Response::dcmi_system_power(
+  self : Response,
+) -> DcmiPowerReading raise ProtocolError {
+  let data = command_data(self, "Get DCMI Power Reading")
+  guard data.length() == 18 && data[0] == 0xdc else {
+    raise invalid("DCMI power reading response layout is invalid")
+  }
+  {
+    current_watts: u16(data, 1),
+    minimum_watts: u16(data, 3),
+    maximum_watts: u16(data, 5),
+    average_watts: u16(data, 7),
+    timestamp_raw: u32(data, 9),
+    sampling_period_ms: u32(data, 13),
+    state_raw: data[17],
+  }
+}
+
+///|
+/// Read mode-01 system power statistics from the current direct peer.
+pub async fn Client::dcmi_power_reading(self : Client) -> DcmiPowerReading {
+  self.exchange(0x2c, 0x02, dcmi_system_power_request).dcmi_system_power()
+}
+
+///|
+/// Decode a saved direct LUN-0 mode-01 request and reply. The request supplies
+/// the mode because mode 02h uses a different unit for the sampling period.
+pub fn decode_saved_dcmi_power_reading(
+  request : Bytes,
+  reply : Bytes,
+) -> DcmiPowerReading raise ProtocolError {
+  guard request == b"\xb0\x02" + dcmi_system_power_request else {
+    raise invalid(
+      "expected a saved direct mode-01 Get DCMI Power Reading request",
+    )
+  }
+  guard reply.length() >= 3 &&
+    reply.length() <= 21 &&
+    reply[0] == 0xb4 &&
+    reply[1] == 2 else {
+    raise invalid("expected a saved direct Get DCMI Power Reading reply")
+  }
+  let response : Response = {
+    completion_code: reply[2].to_int(),
+    data: slice(reply, 3, reply.length()),
+  }
+  response.dcmi_system_power()
+}
+
+///|
 #derive(Eq, @debug.Debug)
 pub struct DcmiTemperatureReading {
   entity : Int32

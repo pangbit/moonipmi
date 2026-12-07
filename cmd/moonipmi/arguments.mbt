@@ -188,6 +188,7 @@ enum ReadCommand {
   DcmiDiscover
   DcmiAssetTag
   DcmiControllerId
+  DcmiPowerReading
   DcmiGetTempReading
   SessionActive
   SessionAll
@@ -958,6 +959,11 @@ fn invocation(args : Array[String]) -> Invocation raise {
     command[0] == "dcmi" &&
     command[1] == "get_mc_id_string" {
     DcmiControllerId
+  } else if command.length() == 3 &&
+    command[0] == "dcmi" &&
+    command[1] == "power" &&
+    command[2] == "reading" {
+    DcmiPowerReading
   } else if command.length() == 2 &&
     command[0] == "dcmi" &&
     command[1] == "get_temp_reading" {
@@ -1421,6 +1427,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | DcmiDiscover
     | DcmiAssetTag
     | DcmiControllerId
+    | DcmiPowerReading
     | DcmiGetTempReading
     | SessionActive
     | SessionAll

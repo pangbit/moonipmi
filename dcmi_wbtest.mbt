@@ -99,6 +99,48 @@ test "DCMI controller identifier counts non-NUL bytes" {
 }
 
 ///|
+test "saved DCMI system power verifies mode and preserves measurement availability" {
+  let request = b"\xb0\x02\xdc\x01\x00\x00"
+  let reply = b"\xb4\x02\x00\xdc\xa4\x01\x36\x01\x12\x02\x92\x01\x00\xf1\x53\x65\x5c\x44\x00\x00\x40"
+  let active = decode_saved_dcmi_power_reading(request, reply)
+  assert_eq(active, {
+    current_watts: 420,
+    minimum_watts: 310,
+    maximum_watts: 530,
+    average_watts: 402,
+    timestamp_raw: 1700000000U,
+    sampling_period_ms: 17500U,
+    state_raw: 0x40,
+  })
+  assert_true(active.measurement_active())
+  let inactive = decode_saved_dcmi_power_reading(
+    request,
+    reply[:20].to_owned() + b"\x00",
+  )
+  assert_false(inactive.measurement_active())
+  assert_eq(inactive.current_watts, 420)
+  let zero = decode_saved_dcmi_power_reading(
+    request,
+    b"\xb4\x02\x00\xdc" + Bytes::make(16, 0) + b"\x40",
+  )
+  assert_true(zero.measurement_active())
+  assert_eq(zero.current_watts, 0)
+  rejected(() => {
+    ignore(decode_saved_dcmi_power_reading(b"\xb0\x02\xdc\x02\x05\x00", reply))
+  })
+  for
+    invalid in [
+      b"\xb4\x02\xc1",
+      b"\xb0" + reply[1:].to_owned(),
+      b"\xb4\x02\x00\x57" + reply[4:].to_owned(),
+      reply[:20].to_owned(),
+      reply + b"\x00",
+    ] {
+    rejected(() => ignore(decode_saved_dcmi_power_reading(request, invalid)))
+  }
+}
+
+///|
 test "DCMI temperature pages preserve sign magnitude instances and ranges" {
   let page = Response::{
     completion_code: 0,
