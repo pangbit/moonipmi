@@ -202,11 +202,38 @@ fn full_sdr_get_text(
 }
 
 ///|
+fn sdr_get_event_only_text(
+  sensor : @ipmi.SdrEventOnlySensor,
+  name : String,
+) -> String raise {
+  let id = sensor.entity_id.to_int()
+  let instance = sensor.entity_instance.to_int() & 0x7f
+  let entity = "\{id}.\{instance}"
+  let label = sdr_get_entity_label(id)
+  let entity_text = if label == "" { entity } else { "\{entity} (\{label})" }
+  let code = sensor.sensor_type.to_int()
+  let kind = sel_sensor_type(code)
+  [
+    "Sensor ID              : \{name} (0x\{sensor_hex(sensor.number.to_int(), 1)})\n",
+    "Entity ID              : \{entity_text}\n",
+    "Sensor Type            : \{kind} (0x\{sensor_hex(code, 2)})\n\n",
+  ].join("")
+}
+
+///|
 async fn run_sdr_get(client : @ipmi.Client, name : String, csv~ : Bool) -> Unit {
   @async.with_timeout(10000, async fn() {
     let records = client.sdr_records(max_records=64)
     guard named_sdr_record(records, name) is Some(record) else {
       @io.Writer::write(@stdio.stderr, "Unable to find sensor id '\{name}'\n")
+      return
+    }
+    if record.record_type == 3 {
+      guard record.event_only_sensor() is Some(sensor) &&
+        sensor.name == Some(name) else {
+        raise CliError("sdr get requires a printable Event-Only sensor name")
+      }
+      @io.Writer::write(@stdio.stdout, sdr_get_event_only_text(sensor, name))
       return
     }
     if record.record_type == 1 {
@@ -233,7 +260,7 @@ async fn run_sdr_get(client : @ipmi.Client, name : String, csv~ : Bool) -> Unit 
       sensor.sensor_type > 0 &&
       sensor.sensor_type < sensor_type_names.length() else {
       raise CliError(
-        "sdr get supports local Full analog threshold or Compact discrete sensors only",
+        "sdr get requires a local Full analog threshold sensor, a local Compact discrete sensor, or an Event-Only record",
       )
     }
     let reading = client.read_sensor(sensor)

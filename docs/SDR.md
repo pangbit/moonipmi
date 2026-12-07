@@ -631,6 +631,17 @@ CSV, and a missing comparison byte does not imply `ok`.
 
 同一命令也支持本地 Full 模拟阈值传感器；详细文本只显示线性容差。CSV 的范围与阈值从 SDR 换算，只发一次读数，不另查询当前阈值。缺失比较字节或无法换算读数均不记为正常。
 
+For a named Event-Only record, `sdr get "PSU Alarm"` displays its stored name,
+sensor number, entity and sensor type. Entity IDs and instances are numeric,
+with labels for Power Supply and Disk or Disk Bay. The command reads
+only the SDR repository and displays the same detail text with `-c`, as in
+ipmitool 1.8.19. Use `-c sdr elist event` for CSV. The first exact name still
+wins if a later Full or Compact record has the same name.
+
+按名查看 Event-Only 记录时，只从 SDR 读取已保存的名称、编号、实体与传感器类型。
+实体 ID 和实例以数字表示，电源和磁盘槽位附带名称。`-c` 仍显示详情文本。
+导出 CSV 可用 `-c sdr elist event`。后续同名 Full 或 Compact 记录不会触发读数。
+
 `sdr hysteresis <name>` explicitly reads only one local unshared Full or
 Compact threshold sensor's advertised hysteresis. The first exact name wins.
 Fixed values come from the SDR; an unadvertised value is not guessed. A

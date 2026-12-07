@@ -13,11 +13,12 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 REPLAY = ROOT / "examples/power_supply_replacement/replay.py"
 FIXTURE = Path(__file__).with_name("sdr_read_fixtures.json")
-LOCATOR_SCENARIOS = (
+METADATA_SCENARIOS = (
     "mc-locator-list",
     "mc-locator-no-match",
     "generic-locator-list",
     "generic-locator-no-match",
+    "get-event-only",
 )
 
 
@@ -27,14 +28,14 @@ def check_output(output, expected, label):
         raise SystemExit(f"{label}: {output}")
 
 
-def check_locator_reference(profile, work, scenarios, replay):
+def check_metadata_reference(profile, work, scenarios, replay):
     sys.path.insert(0, str(REPLAY.parent))
     from reference import build_reference
 
     base = json.loads((REPLAY.parent / "snapshots.json").read_text())
     env = {"PATH": os.environ["PATH"], "LC_ALL": "C", "TZ": "UTC"}
     verified = 0
-    for name in LOCATOR_SCENARIOS:
+    for name in METADATA_SCENARIOS:
         if name not in scenarios:
             continue
         scenario = scenarios[name]
@@ -51,7 +52,7 @@ def check_locator_reference(profile, work, scenarios, replay):
                                     capture_output=True, timeout=15)
             check_output(output, expected, f"ipmitool 1.8.19 / {name} / {cli}")
             verified += 1
-    print(f"Passed {verified} in-memory ipmitool 1.8.19 locator command cases.", flush=True)
+    print(f"Passed {verified} in-memory ipmitool 1.8.19 SDR metadata command cases.", flush=True)
 
 
 def main():
@@ -60,12 +61,12 @@ def main():
     parser.add_argument("--scenario", action="append", choices=scenarios,
                         help="run a named fixture scenario (repeat to select several)")
     parser.add_argument("--reference-profile", type=Path,
-                        help="also compare selected locator scenarios with a pinned reference profile")
+                        help="also compare selected SDR metadata scenarios with a pinned reference profile")
     args = parser.parse_args()
     if args.scenario:
         scenarios = {name: scenarios[name] for name in args.scenario}
-    if args.reference_profile and not any(name in scenarios for name in LOCATOR_SCENARIOS):
-        parser.error("--reference-profile requires a selected locator scenario")
+    if args.reference_profile and not any(name in scenarios for name in METADATA_SCENARIOS):
+        parser.error("--reference-profile requires a selected SDR metadata scenario")
     spec = importlib.util.spec_from_file_location("offline_replay", REPLAY)
     replay = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(replay)
@@ -84,7 +85,7 @@ def main():
     verified = 0
     with tempfile.TemporaryDirectory(prefix="moonipmi-sdr-reads-") as tmp:
         if args.reference_profile:
-            check_locator_reference(args.reference_profile, Path(tmp), scenarios, replay)
+            check_metadata_reference(args.reference_profile, Path(tmp), scenarios, replay)
         exe = replay.build_replay(Path(tmp), {"snapshots": scenarios})
         for name, scenario in scenarios.items():
             for cli, expected in scenario["commands"].items():

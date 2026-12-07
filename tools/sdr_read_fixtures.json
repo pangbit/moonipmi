@@ -1069,6 +1069,51 @@
       }
     }
   },
+  "get-event-only": {
+    "sdr_records": [
+      "01 00 51 11 14 20 0a 80 00 00 10 00 0a 01 00 c9 53 68 65 6c 66 20 46 52 55",
+      "02 00 51 03 15 20 00 09 0a 81 08 6f 00 00 00 00 c9 50 53 55 20 41 6c 61 72 6d",
+      "03 00 51 02 24 20 00 31 0a 01 63 40 25 6f 07 00 07 00 07 00 c0 00 00 00 00 00 00 00 00 00 00 c9 50 53 55 20 41 6c 61 72 6d",
+      "04 00 51 03 15 41 00 2a 04 02 0d 6f 00 00 00 00 c9 42 61 79 20 61 6c 61 72 6d"
+    ],
+    "commands": {
+      "sdr get \"PSU Alarm\"": {
+        "stdout": [
+          "Sensor ID              : PSU Alarm (0x9)\n",
+          "Entity ID              : 10.1 (Power Supply)\n",
+          "Sensor Type            : Power Supply (0x08)\n\n"
+        ],
+        "exit": 0,
+        "reads": []
+      },
+      "-c sdr get \"PSU Alarm\"": {
+        "stdout": [
+          "Sensor ID              : PSU Alarm (0x9)\n",
+          "Entity ID              : 10.1 (Power Supply)\n",
+          "Sensor Type            : Power Supply (0x08)\n\n"
+        ],
+        "exit": 0,
+        "reads": []
+      },
+      "sdr get \"Bay alarm\"": {
+        "stdout": [
+          "Sensor ID              : Bay alarm (0x2a)\n",
+          "Entity ID              : 4.2 (Disk or Disk Bay)\n",
+          "Sensor Type            : Drive Slot / Bay (0x0d)\n\n"
+        ],
+        "exit": 0,
+        "reads": []
+      },
+      "sdr get \"psu alarm\"": {
+        "stdout": [],
+        "stderr": [
+          "Unable to find sensor id 'psu alarm'\n"
+        ],
+        "exit": 0,
+        "reads": []
+      }
+    }
+  },
   "named-mixed-opaque": {
     "sdr_records": [
       "63 00 51 c0 03 01 02 03",
