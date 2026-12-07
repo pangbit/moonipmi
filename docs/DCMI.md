@@ -1,13 +1,13 @@
-# DCMI capabilities, temperature and asset tag / DCMI 能力、温度与资产标签
+# DCMI capabilities, temperature and identification / DCMI 能力、温度与标识
 
 The read-only DCMI CLI on the existing suite-17/User transport provides
-`dcmi discover` (`2c/01`), `dcmi get_temp_reading` (`2c/10`) and
-`dcmi asset_tag` (`2c/06`). Acceptance evidence comes from synthetic localhost
-peers and the pinned ipmitool 1.8.19 build.
+`dcmi discover` (`2c/01`), `dcmi get_temp_reading` (`2c/10`),
+`dcmi asset_tag` (`2c/06`) and `dcmi get_mc_id_string` (`2c/09`). Acceptance
+evidence comes from synthetic localhost peers and the pinned ipmitool 1.8.19 build.
 
 既有 suite 17/User 传输上提供 `dcmi discover`（`2c/01`）、`dcmi get_temp_reading`
-（`2c/10`）和 `dcmi asset_tag`（`2c/06`）三条只读流程。验收使用本机合成对端与
-固定 ipmitool 1.8.19。
+（`2c/10`）、`dcmi asset_tag`（`2c/06`）和 `dcmi get_mc_id_string`（`2c/09`）只读入口。
+验收使用本机合成对端与固定 ipmitool 1.8.19。
 
 ```moonbit
 let capabilities = client.dcmi_capabilities(1)
@@ -15,6 +15,7 @@ let inlet_page = client.dcmi_temperatures(0x40, entity_instance=0)
 let readings = client.dcmi_temperature_readings()
 let report = client.dcmi_temperature_report()
 let tag = client.dcmi_asset_tag()
+let controller_id = client.dcmi_controller_id()
 ```
 
 ## Capabilities / 能力读取
@@ -108,6 +109,31 @@ completion on its initial length request. [Pinned ipmitool reader](https://githu
 `completion_code` 0x80–0x83。CLI 按参考格式显示可打印 ASCII，其余字节或带编码完成码的标签
 按十六进制显示并带上完成码。参考在后续分块失败时保留先前的输出，并在初次读取长度时拒绝编码完成码。
 
+## Management controller identifier / 管理控制器标识
+
+Use `dcmi get_mc_id_string` to compare the reported controller name with the
+expected DHCP Option 12 name in a management inventory. Get Device ID supplies
+firmware and device information. The DCMI asset tag labels the platform, and a
+saved FRU image supplies that area's asset fields. The controller name read
+only supplies the reported name string. [DCMI 1.5 §6.4.6.1, Table 6-10](https://www.intel.com/content/dam/www/public/us/en/documents/technical-specifications/dcmi-v1-5-rev-spec.pdf#page=37)
+
+`Client::dcmi_controller_id()` first requests one byte at offset zero and
+uses the accompanying reported length to read up to four chunks of 16 bytes
+or less. The returned `Bytes` contain the 0–63 counted bytes, excluding the
+terminator. A zero-length reply yields an empty name. The read verifies the
+group, completion, chunk lengths, reported total and the repeated first byte.
+It has a ten-second deadline and returns a complete name or an error. The CLI
+matches ipmitool's label and spacing for printable ASCII and shows other bytes
+in hex. If a later page fails, ipmitool may print a prefix. MoonIPMI reports
+the error with empty stdout. [Pinned ipmitool reader](https://github.com/ipmitool/ipmitool/blob/19d78782d795d0cf4ceefe655f616210c9143e62/lib/ipmi_dcmi.c#L1193-L1231)
+
+用 `dcmi get_mc_id_string` 将控制器报告的名称与盘点清单里预期的 DHCP Option 12 名称核对。
+Get Device ID 提供固件和设备信息，DCMI 资产标签标识整台平台，FRU 镜像提供相应区域的资产字段。
+`Client::dcmi_controller_id()` 先从偏移 0 读 1 字节，按返回的总长再读取最多四块，每块至多
+16 字节。SDK 返回 0–63 个原始字节，计数排除结尾 NUL，长度为零时返回空名称。检查组 ID、完成码、
+页长、总长和重复读取到的首字节。整次读取限时十秒。CLI 按参考格式展示可打印 ASCII，其余字节显示
+为十六进制。后续页面失败时参考可能保留前段输出，MoonIPMI 报错且 stdout 为空。
+
 ## Measured boundaries and differences / 实测边界与差异
 
 The capability and temperature checker records **34 actual CLI executions /
@@ -141,12 +167,12 @@ Eight leaves retain explicit safety/output differences:
 
 These are recorded in the [decision register](PARITY_DECISIONS.md), not approved
 as full-parity exceptions. C22 remains **partial/divergent**. `oob_discover`,
-`sensors`, controller identifiers, configuration parameters, thermal policy,
+`sensors`, configuration parameters, thermal policy,
 power limiting and all Node Manager commands remain absent. Other transports,
 default privileges, retries and real-device behavior are unverified.
 
 上述差异记录于[裁决汇总](PARITY_DECISIONS.md)，不是完整对齐的获准例外。C22 仍为
-**部分实现/存在差异**。`oob_discover`、`sensors`、控制器标识、配置参数、热策略、
+**部分实现/存在差异**。`oob_discover`、`sensors`、配置参数、热策略、
 功率限制及全部 Node Manager 命令仍未实现；其他传输、默认权限、重试及实机行为未验证。
 
 ## Reproduction / 复现

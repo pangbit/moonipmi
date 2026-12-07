@@ -1580,6 +1580,9 @@ test "CLI parses DCMI reads and rejects other operations" {
   guard invocation(prefix + ["dcmi", "asset_tag"]) is Read(_, DcmiAssetTag) else {
     fail("expected DCMI asset tag read")
   }
+  guard invocation(prefix + ["dcmi", "get_mc_id_string"]) is Read(_, DcmiControllerId) else {
+    fail("expected DCMI controller identifier read")
+  }
   for args in [["dcmi", "discover"], ["dcmi", "get_temp_reading"]] {
     guard invocation(prefix + args)
       is Read(options, DcmiDiscover | DcmiGetTempReading) else {
@@ -1597,6 +1600,7 @@ test "CLI parses DCMI reads and rejects other operations" {
       ["dcmi", "sensors"],
       ["dcmi", "asset_tag", "ignored"],
       ["dcmi", "set_asset_tag", "tag"],
+      ["dcmi", "get_mc_id_string", "ignored"],
       ["dcmi", "set_mc_id_string", "id"],
     ] {
     let result = Ok(invocation(prefix + args)) catch { error => Err(error) }

@@ -187,6 +187,7 @@ enum ReadCommand {
   ChannelAuthCapabilities(Int32, Int32)
   DcmiDiscover
   DcmiAssetTag
+  DcmiControllerId
   DcmiGetTempReading
   SessionActive
   SessionAll
@@ -955,6 +956,10 @@ fn invocation(args : Array[String]) -> Invocation raise {
     DcmiAssetTag
   } else if command.length() == 2 &&
     command[0] == "dcmi" &&
+    command[1] == "get_mc_id_string" {
+    DcmiControllerId
+  } else if command.length() == 2 &&
+    command[0] == "dcmi" &&
     command[1] == "get_temp_reading" {
     DcmiGetTempReading
   } else if command.length() == 3 &&
@@ -1415,6 +1420,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | ChannelAuthCapabilities(_, _)
     | DcmiDiscover
     | DcmiAssetTag
+    | DcmiControllerId
     | DcmiGetTempReading
     | SessionActive
     | SessionAll

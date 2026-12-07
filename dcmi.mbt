@@ -110,6 +110,59 @@ pub async fn Client::dcmi_asset_tag(self : Client) -> DcmiAssetTag {
 }
 
 ///|
+fn Response::dcmi_controller_id_page(
+  self : Response,
+  count : Int32,
+) -> (Int32, BytesView) raise ProtocolError {
+  let data = command_data(
+    self, "Get DCMI Management Controller Identifier String",
+  )
+  guard data.length() >= 2 && data[0] == 0xdc && data[1] <= 63 else {
+    raise invalid("DCMI controller identifier response layout is invalid")
+  }
+  let length = data[1].to_int()
+  let chunk = data[2:]
+  if length == 0 && (chunk.is_empty() || (chunk.length() == 1 && chunk[0] == 0)) {
+    return (0, chunk[:0])
+  }
+  guard count <= length &&
+    chunk.length() == count &&
+    chunk.iter().all(b => b != 0) else {
+    raise invalid("DCMI controller identifier response layout is invalid")
+  }
+  (length, chunk)
+}
+
+///|
+/// Read the controller name used by DCMI for DHCP Option 12 (§6.4.6.1).
+/// The result contains the reported non-NUL bytes, including an empty result
+/// when the reported length is zero. No name or address is synthesized.
+pub async fn Client::dcmi_controller_id(self : Client) -> Bytes {
+  errdefer self.abort()
+  @async.with_timeout(10000, async fn() {
+    let (total, first) = self
+      .exchange(0x2c, 0x09, b"\xdc\x00\x01")
+      .dcmi_controller_id_page(1)
+    let raw = Buffer(capacity=total)
+    for offset = 0; offset < total; offset = offset + 16 {
+      let count = (total - offset).min(16)
+      let (length, chunk) = self
+        .exchange(
+          0x2c,
+          0x09,
+          Bytes::from_array([0xdc, offset.to_byte(), count.to_byte()]),
+        )
+        .dcmi_controller_id_page(count)
+      guard length == total && (offset != 0 || chunk[0] == first[0]) else {
+        raise invalid("DCMI controller identifier changed during read")
+      }
+      raw.write_bytesview(chunk)
+    }
+    raw.contents()
+  })
+}
+
+///|
 #derive(Eq, @debug.Debug)
 pub struct DcmiTemperatureReading {
   entity : Int32

@@ -387,6 +387,7 @@ pub async fn Client::connect(@socket.Addr, Bytes, Bytes, timeout_ms? : Int32) ->
 pub async fn Client::controller_guid(Self) -> ControllerGuid
 pub async fn Client::dcmi_asset_tag(Self) -> DcmiAssetTag
 pub async fn Client::dcmi_capabilities(Self, Int32) -> DcmiCapabilities
+pub async fn Client::dcmi_controller_id(Self) -> Bytes
 pub async fn Client::dcmi_temperature_readings(Self) -> Array[DcmiTemperatureReading]
 pub async fn Client::dcmi_temperature_report(Self) -> DcmiTemperatureReport
 pub async fn Client::dcmi_temperatures(Self, Int32, entity_instance? : Int32) -> DcmiTemperaturePage

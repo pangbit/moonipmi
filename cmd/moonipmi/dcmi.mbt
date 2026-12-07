@@ -133,6 +133,19 @@ async fn run_dcmi_asset_tag(client : @ipmi.Client) -> Unit {
 }
 
 ///|
+async fn run_dcmi_controller_id(client : @ipmi.Client) -> Unit {
+  let raw = client.dcmi_controller_id()
+  let label = "Get Management Controller Identifier String"
+  let output = if raw.iter().all(byte => byte >= 0x20 && byte <= 0x7e) {
+    "\n \{label}: \{@utf8.decode(raw)}\n\n"
+  } else {
+    let hex = [ for byte in raw => byte.to_hex() ].join("")
+    "\n \{label} (raw hex): \{hex}\n"
+  }
+  @io.Writer::write(@stdio.stdout, output)
+}
+
+///|
 fn dcmi_temperature_text(
   readings : Array[@ipmi.DcmiTemperatureReading],
 ) -> String {

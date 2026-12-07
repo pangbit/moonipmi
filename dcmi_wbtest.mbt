@@ -67,6 +67,38 @@ test "DCMI asset tag pages require exact data and retain encoding completions" {
 }
 
 ///|
+test "DCMI controller identifier counts non-NUL bytes" {
+  for raw in [b"\xdc\x00", b"\xdc\x00\x00"] {
+    let reply : Response = { completion_code: 0, data: raw, }
+    let (length, chunk) = reply.dcmi_controller_id_page(1)
+    assert_eq(length, 0)
+    assert_true(chunk.is_empty())
+  }
+  let reply : Response = { completion_code: 0, data: b"\xdc\x3fb", }
+  let (length, chunk) = reply.dcmi_controller_id_page(1)
+  assert_eq(length, 63)
+  assert_eq(chunk.to_owned(), b"b")
+  for
+    raw in [
+      b"\xdc", b"\x57\x01b", b"\xdc\x40b", b"\xdc\x01", b"\xdc\x01\x00", b"\xdc\x01b\x00",
+      b"\xdc\x00b",
+    ] {
+    rejected(() => {
+      ignore(
+        Response::{ completion_code: 0, data: raw, }.dcmi_controller_id_page(1),
+      )
+    })
+  }
+  rejected(() => {
+    ignore(
+      Response::{ completion_code: 0x82, data: b"\xdc\x01b", }.dcmi_controller_id_page(
+        1,
+      ),
+    )
+  })
+}
+
+///|
 test "DCMI temperature pages preserve sign magnitude instances and ranges" {
   let page = Response::{
     completion_code: 0,
