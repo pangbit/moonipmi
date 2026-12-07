@@ -21,7 +21,7 @@ let usage : String =
   #|       moonipmi [options] mc watchdog get
   #|       moonipmi [options] mc selftest | chassis selftest
   #|       moonipmi [options] chassis status
-  #|       moonipmi chassis decode-status <status-reply>
+  #|       moonipmi chassis decode-status <status-reply> [full]
   #|       moonipmi chassis decode-restart-cause <reply-file>
   #|       moonipmi chassis decode-poh <reply-file>
   #|       moonipmi chassis compare-poh [--same-device-in-order] <first-reply> <second-reply>
@@ -212,8 +212,8 @@ async fn run_cli() -> Int32 {
       run_saved_poh_counter(reply)
       0
     }
-    ReadSavedChassisPowerStatus(reply) => {
-      run_saved_chassis_power_status(reply)
+    ReadSavedChassisStatus(reply, full~) => {
+      run_saved_chassis_status(reply, full~)
       0
     }
     ReadSavedSelInfo(reply) => {

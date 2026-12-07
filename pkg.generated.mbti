@@ -55,6 +55,8 @@ pub fn decode_response(Bytes, Int32, Int32, Int32) -> Response raise ProtocolErr
 
 pub fn decode_saved_chassis_power_status(Bytes) -> SavedChassisPowerStatus raise ProtocolError
 
+pub fn decode_saved_chassis_status(Bytes) -> ChassisStatus raise ProtocolError
+
 pub fn decode_saved_device_sdr_info(Bytes, Bytes) -> DeviceSdrInfo raise ProtocolError
 
 pub fn decode_saved_fru_area_info(Bytes) -> FruInfo raise ProtocolError

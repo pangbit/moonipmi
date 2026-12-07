@@ -100,9 +100,17 @@ pub fn compare_saved_poh_counters(
 }
 
 ///|
+/// Decode one saved direct LUN-0 Get Chassis Status reply (§28.2).
+pub fn decode_saved_chassis_status(
+  reply : Bytes,
+) -> ChassisStatus raise ProtocolError {
+  saved_chassis_response(reply, 0x01, "Get Chassis Status", max_size=7).chassis_status()
+}
+
+///|
 /// Read the power fields of one saved direct LUN-0 §28.2 reply.
 pub fn decode_saved_chassis_power_status(reply : Bytes) -> SavedChassisPowerStatus raise ProtocolError {
-  let status = saved_chassis_response(reply, 0x01, "Get Chassis Status", max_size=7).chassis_status()
+  let status = decode_saved_chassis_status(reply)
   let events : Array[SavedChassisPowerEvent] = []
   let flags = status.last_power_event
   if (flags & 0x01) != 0 { events.push(AcFailed) }

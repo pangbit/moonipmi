@@ -33,6 +33,25 @@ For the same fields in an application, call `decode_saved_chassis_power_status(r
 The `restore_policy` codes 0 through 3 mean always-off, previous, always-on and
 unknown respectively. [IPMI Table 28-3](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=416) · [ipmitool 1.8.19](https://github.com/ipmitool/ipmitool/blob/19d78782d795d0cf4ceefe655f616210c9143e62/lib/ipmi_chassis.c#L390-L417)
 
+Add `full` to use the `chassis status` field layout for the same saved reply.
+
+```sh
+moonipmi chassis decode-status examples/chassis_status/off-after-fault.rsp full
+```
+
+The full report includes the stored power and control faults, intrusion,
+lockout, drive and cooling/fan status, and optional front-panel button
+permissions and states. If the fourth data byte is absent, the report has no
+front-panel rows. A reported zero byte displays `Front Panel Control  : none`.
+The `Saved Get Chassis Status` heading identifies the report as a capture.
+The SDK entry `decode_saved_chassis_status(reply)` returns the validated
+`ChassisStatus`. Reproduce the fixed reference comparison with
+`python3 tools/saved_chassis_status_check.py <native-cli> --reference-profile <profile.json>`.
+
+在保存的回包后加 `full`，可查看采集时报告的电源及控制故障、机箱入侵、面板锁定、盘和风扇状态。
+第四个数据字节缺省时省略按钮行，明确返回零时显示 `none`。SDK
+`decode_saved_chassis_status(reply)` 返回同一份已校验的完整状态。
+
 ## Read a saved restart cause or power-on counter
 
 Each command takes one saved direct LUN-0 logical reply. Run these examples

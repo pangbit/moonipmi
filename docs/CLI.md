@@ -83,7 +83,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `chassis decode-restart-cause <reply-file>` | Read the reported restart cause and its four-bit code / 离线查看自报重启原因和四位原码。 [Example / 示例](CHASSIS_CLI.md#read-a-saved-restart-cause-or-power-on-counter) |
 | `chassis compare-poh [--same-device-in-order] <first-reply> <second-reply>` | Compare two saved POH counts and their counted minutes / 对照两份保存的 POH 计数和计入分钟数。 [Example / 示例](CHASSIS_CLI.md#compare-two-saved-power-on-counters) |
 | `chassis decode-poh <reply-file>` | Read the cumulative power-on count, minutes per count and exact product / 离线查看累计通电计数、单位与精确分钟数。 [Example / 示例](CHASSIS_CLI.md#read-a-saved-restart-cause-or-power-on-counter) |
-| `chassis decode-status <status-reply>` | Inspect power when captured, last power events and the reported restore policy / 离线区分采集时电源、历史电源事件与自报恢复策略。 [Example / 示例](CHASSIS_CLI.md#inspect-a-saved-chassis-power-report) |
+| `chassis decode-status <status-reply> [full]` | Inspect the saved power summary. Add `full` for reported faults, intrusion and optional front-panel fields. / 离线查看电源简报。加 `full` 查看回包报告的故障、入侵和可选面板字段。 [Example / 示例](CHASSIS_CLI.md#inspect-a-saved-chassis-power-report) |
 | `chassis status` | One empty-payload `00/01` read; complete status text including optional front-panel controls / 一次无参数读取，输出完整状态文本及可选前面板控制状态 |
 | `chassis capabilities` | One empty-payload `00/00` read; shows advertised capabilities and raw address metadata without following it / 一次无参数读取，只显示声明的能力和原始地址元数据，不访问所报告地址 |
 | `chassis poh` | Reference single-precision POH text; exact SDK counter retained / 参考单精度通电计数文本，SDK 仍保留精确计数 |

@@ -26,6 +26,7 @@ def build_reference(profile, work, fixture, info, *, require_bound_archives=Fals
         raise SystemExit("Build a new reference profile with hash-bound static archives.")
     records = [blob(bytes.fromhex(row)) for row in fixture["sdr_records"]]
     sel = blob(b"".join(bytes.fromhex(row) for row in fixture.get("sel_records", [])))
+    chassis = blob(bytes.fromhex(fixture.get("chassis_status", "")))
     snapshots = []
     for snapshot in fixture["snapshots"].values():
         reading = blob(bytes.fromhex(snapshot["sensor_reading"]))
@@ -38,6 +39,7 @@ def build_reference(profile, work, fixture, info, *, require_bound_archives=Fals
         "static const struct blob repo_info = " + blob(info) + ";\n"
         "static const struct blob records[] = {" + ",\n".join(records) + "};\n"
         "static const struct blob saved_sel = " + sel + ";\n"
+        "static const struct blob saved_chassis_status = " + chassis + ";\n"
         "static const struct snapshot snapshots[] = {" + ",\n".join(snapshots) + "};\n"
         "static const struct fixture_reading sensor_list_readings[] = {" + ",\n".join(sensor_list_readings) + "};\n"
     )

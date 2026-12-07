@@ -19,7 +19,7 @@ enum Invocation {
   Version
   ReadSelCapture(String, csv~ : Bool, as_json~ : Bool)
   CompareSavedFirmware(String, String, as_json~ : Bool)
-  ReadSavedChassisPowerStatus(String)
+  ReadSavedChassisStatus(String, full~ : Bool)
   ReadSavedRestartCause(String)
   ReadSavedPohCounter(String)
   CompareSavedPohCounters(String, String, same_device_in_order~ : Bool)
@@ -388,13 +388,14 @@ fn invocation(args : Array[String]) -> Invocation raise {
     }
   }
   if command.length() >= 2 && command[0] == "chassis" && command[1] == "decode-status" {
-    guard command.length() == 3 && !command[2].is_empty() else {
-      raise CliError("expected chassis decode-status <status-reply>")
+    let full = command.length() == 4 && command[3] == "full"
+    guard (command.length() == 3 || full) && !command[2].is_empty() else {
+      raise CliError("expected chassis decode-status <status-reply> [full]")
     }
     guard !remote_options && !csv else {
       raise CliError("chassis decode-status accepts no BMC or CSV options")
     }
-    return ReadSavedChassisPowerStatus(command[2])
+    return ReadSavedChassisStatus(command[2], full~)
   }
   if command.length() >= 2 && command[0] == "host" && command[1] == "decode-interface-status" {
     guard command.length() == 4 && !command[3].is_empty() else {

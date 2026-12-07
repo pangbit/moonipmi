@@ -1,5 +1,8 @@
-"""Verify the saved Get Chassis Status power view with ordinary local files."""
+"""Verify saved chassis status and compare the full view to ipmitool in memory."""
 
+import argparse
+import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -34,6 +37,86 @@ def check_saved_chassis_status(cli, fixtures, work):
     expected_error = "moonipmi: Get Chassis Status failed (completion code 193)\n"
     if run(reply) != (1, "", expected_error):
         raise SystemExit("Expected the saved completion code and empty stdout")
+
+
+def chassis_report(power, policy, events, *, faults=False, buttons=()):
+    fault = "true" if faults else "false"
+    active = "active" if faults else "inactive"
+    fields = [
+        ("System Power", power), ("Power Overload", fault), ("Power Interlock", active),
+        ("Main Power Fault", fault), ("Power Control Fault", fault),
+        ("Power Restore Policy", policy), ("Last Power Event", events),
+        ("Chassis Intrusion", active), ("Front-Panel Lockout", active),
+        ("Drive Fault", fault), ("Cooling/Fan Fault", fault), *buttons,
+    ]
+    return "".join(f"{label:<21}: {value}\n" for label, value in fields)
+
+
+def check_full_reference(profile, work, cases):
+    example = Path(__file__).resolve().parents[1] / "examples/power_supply_replacement"
+    sys.path.insert(0, str(example))
+    from reference import build_reference
+    from replay import repository_info
+
+    base = json.loads((example / "snapshots.json").read_text())
+    info = repository_info(len(base["sdr_records"]))
+    env = {"PATH": os.environ["PATH"], "LC_ALL": "C", "TZ": "UTC"}
+    for name, reply, expected in cases:
+        case_dir = work / name
+        case_dir.mkdir()
+        fixture = {**base, "chassis_status": reply[3:].hex()}
+        adapter = build_reference(profile, case_dir, fixture, info, require_bound_archives=True)
+        result = subprocess.run([adapter, "chassis", "status"], env=env,
+                                capture_output=True, text=True, timeout=10)
+        if (result.returncode, result.stdout, result.stderr) != (0, expected, ""):
+            raise SystemExit(f"ipmitool 1.8.19 / {name}: {result!r}")
+    print(f"Passed {len(cases)} in-memory ipmitool 1.8.19 chassis status cases.", flush=True)
+
+
+def check_saved_full_status(cli, fixtures, work, reference_profile):
+    cases = (
+        ("no-panel-byte", (fixtures / "on-after-loss.rsp").read_bytes(),
+         chassis_report("on", "previous", "ac-failed ")),
+        ("zero-panel-byte", (fixtures / "off-after-fault.rsp").read_bytes(),
+         chassis_report("off", "always-on", "fault ", buttons=(("Front Panel Control", "none"),))),
+        ("faults-and-buttons", bytes.fromhex("04 01 00 3f 1f 0f a8"),
+         chassis_report("on", "previous", "ac-failed overload interlock fault command", faults=True, buttons=(
+             ("Sleep Button Disable", "allowed"), ("Diag Button Disable", "not allowed"),
+             ("Reset Button Disable", "allowed"), ("Power Button Disable", "not allowed"),
+             ("Sleep Button Disabled", "true"), ("Diag Button Disabled", "false"),
+             ("Reset Button Disabled", "false"), ("Power Button Disabled", "false"),
+         ))),
+    )
+    if reference_profile is not None:
+        check_full_reference(reference_profile, work, cases)
+
+    path = work / "full status.rsp"
+
+    def run(*args, options=()):
+        result = subprocess.run([cli, *options, "chassis", "decode-status", path, *args],
+                                capture_output=True, text=True, timeout=10)
+        return result.returncode, result.stdout, result.stderr
+
+    for name, reply, expected in cases:
+        path.write_bytes(reply)
+        observed = run("full")
+        if observed != (0, "Saved Get Chassis Status\n" + expected, ""):
+            raise SystemExit(f"MoonIPMI full status / {name}: {observed!r}")
+
+    for reply, error in (
+        ("04 01 c1", "Get Chassis Status failed (completion code 193)"),
+        ("04 01 00 21 01", "Get Chassis Status payload must contain 3 or 4 bytes"),
+        ("04 07 00 21 01 00", "expected a saved direct LUN-0 Get Chassis Status reply"),
+    ):
+        path.write_bytes(bytes.fromhex(reply))
+        if run("full") != (1, "", f"moonipmi: {error}\n"):
+            raise SystemExit(f"Unexpected full status error for {reply}")
+    for flag in ("-E", "-c"):
+        if run("full", options=(flag,)) != (1, "", "moonipmi: chassis decode-status accepts no BMC or CSV options\n"):
+            raise SystemExit(f"The saved full status command must reject {flag}")
+    if run("other") != (1, "", "moonipmi: expected chassis decode-status <status-reply> [full]\n"):
+        raise SystemExit("The saved full status command must reject an unknown mode")
+    print(f"Passed {len(cases)} saved full chassis reports and six rejection cases.")
 
 
 def check_saved_restart_and_poh(cli, fixtures, work):
@@ -97,11 +180,14 @@ def check_saved_poh_comparison(cli, fixtures, work):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        raise SystemExit("Usage: python3 tools/saved_chassis_status_check.py <native-moonipmi-executable>")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("executable", type=Path, help="native MoonIPMI CLI")
+    parser.add_argument("--reference-profile", type=Path, help="pinned reference profile with hash-bound static archives")
+    args = parser.parse_args()
     examples = Path(__file__).resolve().parents[1] / "examples/chassis_status"
     with tempfile.TemporaryDirectory(prefix="moonipmi-chassis-status-") as tmp:
-        cli = Path(sys.argv[1]).resolve(strict=True)
+        cli = args.executable.resolve(strict=True)
         check_saved_chassis_status(cli, examples, Path(tmp))
+        check_saved_full_status(cli, examples, Path(tmp), args.reference_profile)
         check_saved_restart_and_poh(cli, examples, Path(tmp))
         check_saved_poh_comparison(cli, examples, Path(tmp))

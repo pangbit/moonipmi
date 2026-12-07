@@ -61,8 +61,16 @@ async fn run_saved_poh_comparison(
 }
 
 ///|
-async fn run_saved_chassis_power_status(path : String) -> Unit {
+async fn run_saved_chassis_status(path : String, full~ : Bool) -> Unit {
   let reply = read_local_capture(path, 7L, "saved Get Chassis Status reply")
+  if full {
+    let status = @ipmi.decode_saved_chassis_status(reply)
+    @io.Writer::write(
+      @stdio.stdout,
+      "Saved Get Chassis Status\n" + chassis_text(status, power_only=false),
+    )
+    return
+  }
   let status = @ipmi.decode_saved_chassis_power_status(reply)
   let power = if status.power_on { "on" } else { "off" }
   let events = status.last_power_events.map(event => match event {

@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <ipmitool/ipmi_chassis.h>
 #include <ipmitool/ipmi_fru.h>
 #include <ipmitool/ipmi_intf.h>
 #include <ipmitool/ipmi_sdr.h>
@@ -16,7 +17,7 @@ struct fixture_reading { uint8_t number; struct blob response; };
 
 int verbose, csv_output;
 static const struct snapshot *snapshot;
-static unsigned sensor_reads, fru_info_reads;
+static unsigned sensor_reads, fru_info_reads, chassis_status_reads;
 static int exporting_fru, exporting_sdr, repository_only, listing_sensors;
 static size_t exported_bytes;
 static size_t exported_records;
@@ -39,6 +40,18 @@ static struct ipmi_rs *deny_interface_exchange(struct ipmi_intf *intf, struct ip
     (void)request;
     fputs("offline SEL adapter attempted a request\n", stderr);
     exit(2);
+}
+
+static struct ipmi_rs *respond_chassis_status(struct ipmi_intf *intf, struct ipmi_rq *request) {
+    static struct ipmi_rs reply;
+    (void)intf;
+    require(chassis_status_reads == 0 && request->msg.netfn == IPMI_NETFN_CHASSIS &&
+            request->msg.cmd == 1 && request->msg.lun == 0 && request->msg.data_len == 0);
+    require(saved_chassis_status.size == 3 || saved_chassis_status.size == 4);
+    ++chassis_status_reads;
+    memcpy(reply.data, saved_chassis_status.data, saved_chassis_status.size);
+    reply.data_len = saved_chassis_status.size;
+    return &reply;
 }
 
 static struct ipmi_rs *respond_sel(struct ipmi_intf *intf, struct ipmi_rq *request) {
@@ -175,6 +188,14 @@ static struct ipmi_rs *respond(struct ipmi_intf *intf, struct ipmi_rq *request) 
 }
 
 int main(int argc, char **argv) {
+    if (argc == 3 && strcmp(argv[1], "chassis") == 0 && strcmp(argv[2], "status") == 0) {
+        struct ipmi_intf offline = {
+            .name = "offline-chassis", .open = deny_interface_open, .sendrecv = respond_chassis_status,
+        };
+        const int status = ipmi_chassis_main(&offline, 1, argv + 2);
+        require(chassis_status_reads == 1);
+        return status < 0 ? 1 : 0;
+    }
     if (argc == 4 && strcmp(argv[1], "sel") == 0 && strcmp(argv[2], "readraw") == 0) {
         /* The zero fd is the handler's no-controller mode. Do not dispatch
            through ipmitool's main, which opens and probes interfaces first. */
