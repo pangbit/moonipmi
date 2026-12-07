@@ -344,7 +344,7 @@ pub extend SelThresholdSamples with @debug.Debug::{to_repr}
 pub fn SelEvent::threshold_samples(self : SelEvent) -> SelThresholdSamples? {
   guard self.threshold_description() is Some(_) else { return None }
   let flags = self.event_data[0]
-  // IPMI v2.0 rev. 1.1 section 29.7: a threshold needs a trigger reading.
+  // This sample view requires an explicitly tagged trigger reading.
   guard (flags & 0xc0) == 0x40 else { return None }
   Some({
     trigger_reading: self.event_data[1],

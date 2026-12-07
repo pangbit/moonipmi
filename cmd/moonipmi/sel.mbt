@@ -255,6 +255,7 @@ fn sel_list_threshold_data_supported(event : @ipmi.SelEvent) -> Bool {
   let absent = fn(raw : Byte) { raw == 0 || raw == 0xff }
   match (reading_kind, threshold_kind) {
     (0, 0) => absent(event.event_data[1]) && absent(event.event_data[2])
+    (0, 1) => event.event_data[1] == 0xff
     (1, 0) => absent(event.event_data[2])
     (1, 1) => true
     _ => false

@@ -824,8 +824,10 @@ fields before writing stdout. Allocation completion failures therefore produce
 no base-info output, unlike the reference's already-printed prefix. `sel list`
 buffers the bounded traversal and its final repository consistency check. It
 supports revision-4 threshold transitions with absent or standard-tagged
-trigger data. Use `sel get` or `sel readraw` to see the raw samples.
-List rows show only the basic transition, not an inferred historical value.
+trigger data. A tagged threshold with the reading marked unspecified (`FFh`
+in Event Data 2) still yields its recorded transition. Use `sel get` or
+`sel readraw` to see the original bytes. List rows show the transition alone.
+[IPMI E7 Table 29-6](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=434)
 List also supports
 standard generic discrete codes `0x02..0x0C`, defined Physical Security,
 Entity Presence and Power Supply base offsets, and raw timestamped/non-timestamped
@@ -864,8 +866,12 @@ configuration reasons only when Event Data 3 is marked as a sensor-specific
 extension. Reserved or vendor bytes stay raw; basic list and CSV do not
 infer a reason. Replay the labels in memory with `python3 tools/sel_label_check.py`.
 Add `--reference-profile <profile.json>` to compare the two fixed-length SDR
-name cases with ipmitool 1.8.19. The comparison checks the current name in the
-sensor column. [IPMI E7 Full and Compact SDR layouts](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=557)
+name cases and six mixed-history views with ipmitool 1.8.19. The mixed
+fixture includes relative and unspecified times, a missing SDR match and
+both timestamped and untimed OEM rows. The pinned extended output shows
+`Reading 0` for its unspecified trigger reading. MoonIPMI displays the
+recorded transition and labels any match as current SDR metadata.
+[IPMI E7 Full and Compact SDR layouts](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=557)
 
 `sel get <id>` issues one Get SEL Entry for an exact ID in 1..65534. It checks
 that the complete reply contains that ID and prints the raw 16-byte record with
@@ -1144,8 +1150,8 @@ FRU 的额定容量、可选峰值和热插拔标志。
 `sel` 与 `sel info` 输出全部基础字段，包括计算的百分比、能力时间和支持命令文本。
 声明分配能力时，还通过只读 `0a/41` 获取全部五个分配字段，然后才写 stdout；分配完成码失败时
 不输出基本信息，与参考已输出的前缀不同。`sel list` 缓存有界遍历及最终仓库一致性检查，
-支持 revision-4 阈值转换（无附加数据或存在标准标记的触发数据；原始数据用 `sel get/readraw` 查看）、
-通用离散 0x02..0x0C、全部已定义 Physical Security
+支持 revision-4 阈值转换。阈值有标准标记且读数字节为未指定的 `FFh` 时也保留该事件的转换描述。
+原始数据可用 `sel get/readraw` 查看。列表还支持通用离散 0x02..0x0C、全部已定义 Physical Security
 偏移、实体在位和电源基础事件、带/不带时间戳的原始 OEM 布局及文本/`-c` CSV。不支持的版本、事件语义、附加数据和 Linux panic 记录均不输出部分清单。
 空仓库在 stderr 输出 `SEL has no entries`，成功退出。
 

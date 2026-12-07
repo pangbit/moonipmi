@@ -203,7 +203,7 @@ Operator 实机权限、更多平台参考构建及完整命令族兼容性仍�
 | 建议叶 ID | 输入/故障 | 必须比较的结果 | 当前状态 |
 |---|---|---|---|
 | C12.print.word.short-count | 同一 word-access FRU，设备返回有效短读 | offset/count 单位、进度、全部区域输出、后续请求/重试和关闭；现有 fixture 可扩充，不能只看字段集合 | PARTIAL |
-| C14.elist.oem.relative-time | 混合标准/OEM SEL、相对/未指定时间、SDR 缺项 | 顺序、时间文本、OEM 描述、stderr/exit、额外 SDR 请求和空结果语义 | PARTIAL；组合场景尚未与参考对照 |
+| C14.elist.oem.relative-time | 混合标准/OEM SEL、相对/未指定时间、SDR 缺项 | 顺序、时间文本、OEM 描述、stderr/exit、额外 SDR 请求和空结果语义 | PARTIAL。已对照含未指定触发读数的[混合文本与 CSV](DIAGNOSTICS.md)。 |
 | C10.fill.file.mid-failure | 可重置仓库，写入第 N 块失败 | 失败前后记录、保留/清除/提交状态、重试次数、已写部分、退出；不假定回滚 | NOT_IMPLEMENTED；当前禁止开发 |
 | T07.auto-cipher.no-17 | 隔离 peer 仅报告 suite 3，另测能力查询失败 | 参考的套件选择/回退、握手与错误；本库是否改变策略须先裁决 K01 | BLOCKED_DECISION |
 | X01.response.checksum | 有效 HMAC、故意错误 IPMI checksum | 接受/拒绝、是否继续等待、输出和关闭；现有差异原样登记 | DIVERGENT |

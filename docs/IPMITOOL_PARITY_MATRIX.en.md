@@ -205,7 +205,7 @@ These are future test designs, not results from this task. Every record also nee
 | Proposed leaf ID | Input/fault | Required comparisons | Current status |
 |---|---|---|---|
 | C12.print.word.short-count | Same word-access FRU with a valid short read | Offset/count units, progress, all areas/output, subsequent requests/retries/close; extend the fixture beyond field sets | PARTIAL |
-| C14.elist.oem.relative-time | Standard/OEM SEL, relative/unspecified times, absent SDR | Order/time text/OEM interpretation/stderr/exit/extra SDR requests/empty-result semantics | PARTIAL; mixed reference comparison remains open |
+| C14.elist.oem.relative-time | Standard/OEM SEL, relative/unspecified times, absent SDR | Order/time text/OEM interpretation/stderr/exit/extra SDR requests/empty-result semantics | PARTIAL. [Mixed text and CSV](DIAGNOSTICS.md) compared for a threshold event with the reading unspecified. |
 | C10.fill.file.mid-failure | Resettable repository; fail chunk N | Before/after records, reservation/clear/commit, retries, partial writes/exit; no assumed rollback | NOT_IMPLEMENTED; development prohibited now |
 | T07.auto-cipher.no-17 | Isolated suite-3-only peer; separately fail capability query | Reference selection/fallback/handshake/error; decide K01 before changing moonipmi policy | BLOCKED_DECISION |
 | X01.response.checksum | Valid HMAC with deliberately wrong IPMI checksum | Acceptance/rejection, continued waiting/output/close; retain the known difference | DIVERGENT |

@@ -13,7 +13,8 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE = ROOT / "examples/power_supply_replacement"
-COMMANDS = ("sel list first 1", "sel elist first 1", "sel elist last 1")
+COMMANDS = ("sel list first 1", "sel elist first 1", "sel elist last 1",
+            "sel list 0", "sel elist 0", "sel elist -3")
 
 
 def replace_name(raw, name):
@@ -36,7 +37,6 @@ def fixed_name(raw):
 
 
 def compare_padded_labels(profile, work, inventory, sources, labels, replay):
-    sys.path.insert(0, str(EXAMPLE))
     from reference import build_reference
 
     env = {"PATH": os.environ["PATH"], "LC_ALL": "C", "TZ": "UTC"}
@@ -57,9 +57,30 @@ def compare_padded_labels(profile, work, inventory, sources, labels, replay):
     print(f"Passed {len(labels)} in-memory ipmitool 1.8.19 fixed SDR label cases.", flush=True)
 
 
+def compare_mixed_history(profile, work, inventory, history, sdr, views, replay):
+    from reference import build_reference
+
+    work.mkdir()
+    fixture = {**inventory, "sel_records": [row.hex() for row in history], "sdr_records": [sdr.hex()]}
+    exe = build_reference(profile, work, fixture, replay.repository_info(1), require_bound_archives=True)
+    env = {"PATH": os.environ["PATH"], "LC_ALL": "C", "TZ": "UTC"}
+    for command, csv_mode, output in views:
+        wanted = output
+        if command.startswith("sel elist"):
+            separator = "," if csv_mode else " | "
+            wanted = wanted.replace("Temperature #0x42 (current SDR: Outlet Temp)", "Temperature Outlet Temp", 1)
+            transition = f"Upper Critical going high{separator}Asserted"
+            wanted = wanted.replace(transition + "\n", f"{transition}{separator}Reading 0 > Threshold 2 degrees C\n", 1)
+        result = subprocess.run([exe, *command.split(), *(["-c"] if csv_mode else [])],
+                                env=env, capture_output=True, text=True, timeout=15)
+        if (result.returncode, result.stdout, result.stderr) != (0, wanted, ""):
+            raise SystemExit(f"ipmitool 1.8.19 / {command}: {result!r}")
+    print(f"Passed {len(views)} in-memory ipmitool 1.8.19 mixed SEL comparisons.", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--reference-profile", type=Path, help="compare padded SDR labels with the pinned reference")
+    parser.add_argument("--reference-profile", type=Path, help="compare fixed SDR labels and mixed history with the pinned reference")
     args = parser.parse_args()
     spec = importlib.util.spec_from_file_location("offline_replay", EXAMPLE / "replay.py")
     replay = importlib.util.module_from_spec(spec)
@@ -86,6 +107,13 @@ def main():
     padded = fixed_name(sensor)
     full_padded = fixed_name(full)
     full_event = event[:10] + b"\x01\x42\x01\x09\xff\xff"
+    current = b"\x01\x00" + full[2:]
+    history = (
+        struct.pack("<HBI", 0x32, 2, 0xffffffff) + event[7:],
+        struct.pack("<HBI", 0x17, 2, 7) + full_event[7:13] + b"\x19\xff\x64",
+        struct.pack("<HBI", 0x52, 0xc0, 9) + b"\x57\x01\x00\x01\x02\x03\x04\x05\x06",
+        struct.pack("<HB", 0x31, 0xe0) + bytes(range(13)),
+    )
     padded_labels = {
         "padded-compact": ("Entity Presence", "31", "PSU 1 presence"),
         "padded-full": ("Temperature", "42", "Outlet Temp"),
@@ -103,7 +131,8 @@ def main():
         "threshold-both": (event[:10] + b"\x01\x31\x01\x59\x80\x00", []),
         "threshold-oem": (event[:10] + b"\x01\x31\x01\x89\x00\x00", []),
         "threshold-untagged": (event[:10] + b"\x01\x31\x01\x09\x15\xff", []),
-        "threshold-missing-reading": (event[:10] + b"\x01\x31\x01\x19\x00\x00", []),
+        "threshold-bad-placeholder": (event[:10] + b"\x01\x31\x01\x19\x00\x00", []),
+        "mixed-history": (b"".join(history), [current]),
         "duplicate": (event, [*sdrs, duplicate]),
         "opaque": (event, [*sdrs, opaque]),
         "shared": (event, [bytes(shared), *sdrs]),
@@ -121,9 +150,13 @@ def main():
 
     def exchanges(_fixture, snapshot, command):
         raw, records = sources[snapshot["state"]]
-        info = struct.pack("<BHHIIB", 0x51, 1, 0xffff, 60, 30, 0)
+        info = struct.pack("<BHHIIB", 0x51, len(raw) // 16, 0xffff, 60, 30, 0)
         yield 10, 0x40, b"", 0, info
-        yield 10, 0x43, b"\0\0\0\0\0\xff", 0, b"\xff\xff" + raw
+        selector = b"\0\0"
+        for offset in range(0, len(raw), 16):
+            next_id = raw[offset + 16:offset + 18] or b"\xff\xff"
+            yield 10, 0x43, b"\0\0" + selector + b"\0\xff", 0, next_id + raw[offset:offset + 16]
+            selector = next_id
         yield 10, 0x40, b"", 0, info
         if command.startswith("sel elist") and len(records) > 64:
             yield 10, 0x20, b"", 0, replay.repository_info(len(records))
@@ -136,6 +169,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="moonipmi-sel-labels-") as tmp:
         work = Path(tmp)
         if args.reference_profile:
+            sys.path.insert(0, str(EXAMPLE))
             compare_padded_labels(args.reference_profile, work, inventory, sources, padded_labels, replay)
         exe = replay.build_replay(work, fixture)
 
@@ -183,8 +217,33 @@ def main():
                 "Trigger" not in base, "base threshold transition")
         for state in ("threshold-reading", "threshold-both"):
             require(run("sel list first 1", state) == base, state)
-        for state in ("threshold-oem", "threshold-untagged", "threshold-missing-reading"):
+        for state in ("threshold-oem", "threshold-untagged", "threshold-bad-placeholder"):
             run("sel list first 1", state, error="unsupported SEL threshold event data")
+        # The threshold byte is recorded, while the reading is marked unspecified.
+        basic_text = (
+            "  32 | Unspecified | Unspecified | Entity Presence #0x31 | Present | Asserted\n",
+            "  17 |  Pre-Init  |0000000007| Temperature #0x42 | Upper Critical going high | Asserted\n",
+            "  52 |  Pre-Init  |0000000009| OEM record c0 | 000157 | 010203040506\n",
+            "  31 | OEM record e0 | 000102030405060708090a0b0c\n",
+        )
+        basic_csv = (
+            "32,Unspecified,Unspecified,Entity Presence #0x31,Present,Asserted\n",
+            "17, Pre-Init ,0000000007,Temperature #0x42,Upper Critical going high,Asserted\n",
+            "52, Pre-Init ,0000000009,OEM record c0,000157,010203040506\n",
+            "31,,,OEM record e0,000102030405060708090a0b0c\n",
+        )
+        views = []
+        for csv_mode, rows in ((False, basic_text), (True, basic_csv)):
+            label = rows[1].replace("Temperature #0x42", "Temperature #0x42 (current SDR: Outlet Temp)")
+            tail = label + "".join(rows[2:])
+            views.append(("sel list 0", csv_mode, "".join(rows)))
+            views.append(("sel elist 0", csv_mode, rows[0] + tail))
+            views.append(("sel elist -3", csv_mode, tail))
+        for command, csv_mode, output in views:
+            require(run(command, "mixed-history", csv_mode=csv_mode) == output, "mixed threshold history")
+        if args.reference_profile:
+            compare_mixed_history(args.reference_profile, work / "mixed-history", inventory,
+                                  history, current, views, replay)
         unnumbered = run("sel list first 1", "zero")
         require("Entity Presence | Present | Asserted" in unnumbered and "#0x00" not in unnumbered,
                 "basic zero-number output remains compatible")
@@ -193,7 +252,7 @@ def main():
         for state in ("zero-unmatched", "zero-foreign"):
             text = run("sel elist first 1", state)
             require("Entity Presence #0x00 | Present | Asserted" in text and "current SDR:" not in text, state)
-    print("Passed 28 in-memory native SEL-label cases; no live sensor or FRU requests.")
+    print("Passed 34 in-memory native SEL-label cases; no live sensor or FRU requests.")
 
 
 if __name__ == "__main__":
