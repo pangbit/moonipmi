@@ -855,6 +855,34 @@ synthetic CLI: `python3 tools/device_sdr_record_check.py`.
 不支持整条读取、记录变化或回包无效时不输出半条记录，不重试、不遍历、不分片、
 不预留、不读传感器，也不改用其他路径。
 
+`sdr device-dump <new-file>` captures the Device SDRs of the addressed target
+as raw `51h` records in next-record order. It checks the Device SDR declaration
+in Get Device ID and requests the device's record count explicitly. A nonempty
+capture uses Reserve Device SDR Repository (`04/22`) and chunks of at most
+16 bytes. The five-byte header request uses reservation zero. Each
+continuation uses the reservation and the record ID returned in the header.
+Before saving, the client checks the terminating ID, count, and the final
+Device SDR Info, including any raw population indicator. The CLI uses its
+existing ten-second acquisition limit. A zero count produces an empty file
+without a reservation or record request. A read failure leaves the output
+path untouched. An existing file is preserved. The SDK entry point is
+`Client::device_sdr_records()`. Read the resulting file with `sdr readraw`.
+[IPMI E7 §§35.2–35.4](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=481)
+
+`sdr device-dump <新文件>` 按下一条 ID 顺序采集当前目标的原始 `51h` Device SDR。
+先检查 Get Device ID 的 Device SDR 声明，再显式查询设备记录总数。非空仓库使用
+`04/22` 获得分段读取所需的预留 ID。首个五字节头使用零预留号，后续每段最多 16 字节，
+使用预留号及头部返回的实际记录 ID。保存前核对结束标记、记录数和最后一次 Device SDR Info，
+包括原始群体变化标记。CLI 沿用十秒总时限。零条记录成功生成空文件，直接跳过预留和记录读取。
+读取失败不生成文件，已有文件保留。SDK 入口为 `Client::device_sdr_records()`，用
+`sdr readraw` 离线查看结果。
+
+Run `python3 tools/device_sdr_dump_check.py` to replay one target in memory.
+On the same synthetic records, the pinned ipmitool 1.8.19 `sdr dump` selected
+Device SDRs and produced the same bytes. Its header-read failure case
+published the prefix with a successful exit. MoonIPMI requires the advertised
+complete chain before publication.
+
 `sdr repository-header <first|last|1..65534>` instead inspects the **central
 SDR repository**. It checks repository info first and, if nonempty, uses Get
 SDR (`0A/23`, §33.12) at offset zero for exactly five header bytes. The

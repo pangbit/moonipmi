@@ -359,13 +359,35 @@ pub async fn Client::device_sdr_record(self : Client, id : Int32) -> DeviceSdrRe
 }
 
 ///|
+/// Read the directly addressed device's advertised Device SDR inventory in
+/// next-record order (§§35.2–35.4). The device record count bounds the
+/// traversal to 255 records. The count, LUN mask and raw population indicator
+/// must agree before and after the reads. Callers can apply an overall timeout.
+pub async fn Client::device_sdr_records(self : Client) -> Array[SdrRecord] {
+  let identity = self.read(GetDeviceId).device_id()
+  guard identity.provides_device_sdrs else {
+    raise invalid("target does not advertise Device SDRs")
+  }
+  let before = self.device_sdr_info(DeviceRecords)
+  if before.count == 0 {
+    return []
+  }
+  let records = self.read_partial_sdrs(before.count.to_int(), device=true)
+  guard self.device_sdr_info(DeviceRecords) == before else {
+    raise invalid("Device SDR Info changed during collection")
+  }
+  records
+}
+
+///|
 fn sdr_chunk(
   response : Response,
   count : Int32,
+  label~ : String = "Get SDR",
 ) -> (Int32, Bytes) raise ProtocolError {
-  let d = command_data(response, "Get SDR")
+  let d = command_data(response, label)
   guard d.length() == 2 + count else {
-    raise invalid("Get SDR chunk length mismatch")
+    raise invalid("\{label} chunk length mismatch")
   }
   (u16(d, 0), slice(d, 2, d.length()))
 }
@@ -393,24 +415,40 @@ pub async fn Client::sdr_records(
   guard (info.operations & 2) != 0 else {
     raise invalid("SDR reservation support is required for partial reads")
   }
+  self.read_partial_sdrs(info.record_count, device=false)
+}
+
+///|
+async fn Client::read_partial_sdrs(
+  self : Client,
+  record_count : Int32,
+  device~ : Bool,
+) -> Array[SdrRecord] {
+  let (netfn, command, reservation_label, read_label) = if device {
+    (0x04, 0x21, "Reserve Device SDR Repository", "Get Device SDR")
+  } else {
+    (0x0a, 0x23, "Reserve SDR Repository", "Get SDR")
+  }
   let reserved = command_data(
-    self.exchange(0x0a, 0x22, b""),
-    "Reserve SDR Repository",
+    self.exchange(netfn, 0x22, b""),
+    reservation_label,
   )
   guard reserved.length() == 2 && u16(reserved, 0) != 0 else {
     raise invalid("invalid SDR reservation ID")
   }
   let reservation = u16(reserved, 0)
+  let header_reservation = if device { 0 } else { reservation }
   let result : Array[SdrRecord] = []
   let seen : Map[Int32, Bool] = Map([])
   let mut id = 0
   while id != 0xffff {
-    guard result.length() < info.record_count else {
+    guard result.length() < record_count else {
       raise invalid("SDR record count changed or chain is cyclic")
     }
     let (next, header) = sdr_chunk(
-      self.exchange(0x0a, 0x23, sdr_request(reservation, id, 0, 5)),
+      self.exchange(netfn, command, sdr_request(header_reservation, id, 0, 5)),
       5,
+      label=read_label,
     )
     let actual_id = u16(header, 0)
     guard actual_id != 0xffff &&
@@ -426,11 +464,12 @@ pub async fn Client::sdr_records(
       let count = (length - offset).min(16)
       let (chunk_next, chunk) = sdr_chunk(
         self.exchange(
-          0x0a,
-          0x23,
+          netfn,
+          command,
           sdr_request(reservation, actual_id, offset, count),
         ),
         count,
+        label=read_label,
       )
       guard chunk_next == next else {
         raise invalid("SDR next-record ID changed during read")
@@ -440,7 +479,7 @@ pub async fn Client::sdr_records(
     result.push(decode_sdr_record(Bytes::from_array(data)))
     id = next
   }
-  guard result.length() == info.record_count else {
+  guard result.length() == record_count else {
     raise invalid("SDR chain ended before advertised record count")
   }
   result

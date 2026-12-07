@@ -402,6 +402,7 @@ pub async fn Client::device_guid(Self) -> DeviceGuid
 pub async fn Client::device_guid_response(Self) -> Response
 pub async fn Client::device_sdr_info(Self, DeviceSdrCount) -> DeviceSdrInfo
 pub async fn Client::device_sdr_record(Self, Int32) -> DeviceSdrRecord
+pub async fn Client::device_sdr_records(Self) -> Array[SdrRecord]
 pub async fn Client::find_lan_channel(Self, start? : Byte, timeout_ms? : Int32) -> Int32?
 pub async fn Client::fru_info(Self, Byte) -> FruInfo
 pub async fn Client::fru_inventory(Self, Byte, max_bytes? : Int32, timeout_ms? : Int32) -> FruInventory

@@ -35,6 +35,7 @@ let usage : String =
   #|       moonipmi [options] sdr time get
   #|       moonipmi [options] sdr device-info [sensors|records]
   #|       moonipmi [options] sdr device-record <first|1..65534>
+  #|       moonipmi [options] sdr device-dump <new-file>
   #|       moonipmi [options] sdr repository-header <first|last|1..65534>
   #|       moonipmi [options] sdr list [all|full|compact|event]
   #|       moonipmi [options] sdr elist [all|full|compact|event|fru|mcloc|generic]
@@ -465,6 +466,7 @@ async fn run_cli() -> Int32 {
         (SdrTimeGet, _) => run_sdr_time_get(client)
         (SdrDeviceInfo(scope), _) => run_device_sdr_info(client, scope)
         (SdrDeviceRecord(id), _) => run_device_sdr_record(client, id)
+        (SdrDeviceDump(path), _) => exit_code = run_sdr_dump(client, path, device=true)
         (SdrRepositoryHeader(id), _) => run_sdr_repository_header(client, id)
         (SdrType(name), _) =>
           exit_code = run_sdr_type(client, name, csv=options.csv)

@@ -321,18 +321,21 @@ async fn run_sdr_readraw(path : String, csv : Bool) -> Unit {
 }
 
 ///|
-async fn run_sdr_dump(client : @ipmi.Client, path : String) -> Int32 {
+async fn run_sdr_dump(
+  client : @ipmi.Client,
+  path : String,
+  device~ : Bool = false,
+) -> Int32 {
   let capture = @async.with_timeout(10000, async fn() {
-    let records = client.sdr_records()
+    let records = if device { client.device_sdr_records() } else { client.sdr_records() }
     @ipmi.encode_sdr_capture(records[:])
   })
-  if !save_new_local_capture(path, capture, "SDR capture") {
+  let label = if device { "Device SDR capture" } else { "SDR capture" }
+  if !save_new_local_capture(path, capture, label) {
     return 1
   }
-  @io.Writer::write(
-    @stdio.stdout,
-    "Dumping Sensor Data Repository to '\{path}'\n",
-  )
+  let name = if device { "Device SDRs" } else { "Sensor Data Repository" }
+  @io.Writer::write(@stdio.stdout, "Dumping \{name} to '\{path}'\n")
   0
 }
 

@@ -147,6 +147,7 @@ enum ReadCommand {
   SdrTimeGet
   SdrDeviceInfo(@ipmi.DeviceSdrCount)
   SdrDeviceRecord(Int32)
+  SdrDeviceDump(String)
   SdrRepositoryHeader(Int32)
   SdrType(String?)
   SdrEntity(SdrEntitySelector)
@@ -249,6 +250,7 @@ fn sdr_diagnostic_command(command : ArrayView[String]) -> ReadCommand? raise {
       match verb {
         "get" => Some(SdrGet(name))
         "dump" => Some(SdrDump(name))
+        "device-dump" => Some(SdrDeviceDump(name))
         "hysteresis" => Some(SdrHysteresis(name))
         "event-enables" => Some(SdrEventEnables(name))
         "event-status" => Some(SdrEventStatus(name))
@@ -1400,6 +1402,7 @@ fn invocation(args : Array[String]) -> Invocation raise {
     | SdrTimeGet
     | SdrDeviceInfo(_)
     | SdrDeviceRecord(_)
+    | SdrDeviceDump(_)
     | SdrRepositoryHeader(_)
     | SdrType(_)
     | SdrEntity(_)
