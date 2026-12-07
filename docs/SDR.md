@@ -38,6 +38,18 @@ including repeated occurrences in saved captures. [IPMI E7 §§33.12, 43](https:
 目标已存在时拒绝覆盖，遍历失败时不留下目标文件。空仓库保存为零字节文件。
 可用 `sdr readraw` 离线查看，SDK 对应的编码入口为 `encode_sdr_capture(records[:])`。
 
+`sdr dump` and `sdr device-dump` write the same plain `51h` record format.
+Keep the producing command, the independently identified controller, and the
+capture batch alongside each file, including when it is copied or renamed.
+`sdr readraw` and `decode_sdr_capture` describe the stored records. Equal file
+hashes establish byte equality. Leave the repository and controller origin
+unknown when the acquisition context is missing.
+
+`sdr dump` 与 `sdr device-dump` 都保存相同格式的原始 `51h` 记录。采集时另行记录
+实际命令、独立确认的控制器和采集批次，复制或改名时保留这份关联。
+`sdr readraw` 与 `decode_sdr_capture` 解析保存的记录。相同哈希只证明字节相同。
+缺少采集上下文时，仓库类别与控制器来源保持未知。
+
 For saved type-3 IDs the text view also decodes valid one-byte Latin-1 names
 (§43.15), preserving the raw payload and suppressing controls. This does
 not change names used to select live sensors or FRUs. It also displays
