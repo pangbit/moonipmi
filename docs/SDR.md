@@ -920,7 +920,7 @@ stored address.
 GUID 仅保留原始字节；异常版本码不解释成有效版本。不据此确认当前设备、发现或访问地址。
 
 `cmd/moonipmi` supports `sdr info`, `sdr list [all|full|compact|event]`,
-`sdr elist [all|full|compact|event|fru]`, `sdr type [name]`, `sdr entity <id>[.<instance>]`, `sdr get <name>`, `sensor list` and `sensor reading <id>...`. `sdr info` uses one repository-info request and
+`sdr elist [all|full|compact|event|fru|mcloc]`, `sdr type [name]`, `sdr entity <id>[.<instance>]`, `sdr get <name>`, `sensor list` and `sensor reading <id>...`. `sdr info` uses one repository-info request and
 prints all reference fields, including free-space sentinels, operation flags and
 capability-dependent timestamps. List commands validate up to 64 repository records
 and acquire the selected readings before writing output, within a 10-second overall
@@ -954,6 +954,21 @@ An empty repository produces no rows and exits successfully.
 `sdr elist fru` selects only FRU locator records in repository order, including
 aliases. Text includes the logical FRU ID; CSV ends with entity ID and instance.
 The command reads SDR metadata only, never sensors or FRU images.
+
+`sdr elist mcloc` selects Management Controller Locator records (type `0x12`)
+in repository order. The text table includes the stored static or dynamic flag
+and controller address. CSV contains the name, `00h`, `ok` and entity ID/instance.
+The address and displayed status describe the locator. The command reads only
+the SDR repository. A selection with no matching records exits successfully
+with empty output. The synthetic comparison covers both formats and the empty
+selection.
+
+```sh
+python3 tools/sdr_read_check.py --scenario mc-locator-list --scenario mc-locator-no-match
+```
+
+To also run the ipmitool 1.8.19 handler in memory, add
+`--reference-profile` with the path to a [pinned reference profile](IPMITOOL_REFERENCE.md).
 
 `sdr entity 10.1` filters the same inventory to one SDR entity instance before
 reading a sensor. The decimal entity ID is 0–255; an omitted instance or 127
@@ -1018,7 +1033,7 @@ and `sensor list` views use the same fixed conversion. Undefined readings
 do not report a healthy status. `sdr get` uses the same fixed conversion
 for readings and static SDR fields without adding a live threshold query.
 
-`cmd/moonipmi` 支持 `sdr info`、`sdr list [all|full|compact|event]`、`sdr elist [all|full|compact|event|fru]`、`sdr type [name]`、`sdr entity <id>[.<instance>]`、`sdr get <name>`、`sensor list` 与
+`cmd/moonipmi` 支持 `sdr info`、`sdr list [all|full|compact|event]`、`sdr elist [all|full|compact|event|fru|mcloc]`、`sdr type [name]`、`sdr entity <id>[.<instance>]`、`sdr get <name>`、`sensor list` 与
 `sensor reading <id>...`。`sdr info` 单次读取并输出全部参考字段，包括空间特殊值、操作位和
 依赖能力的时间戳。清单命令在 10 秒内验证完整仓库（最多 64 条记录）并读取所选传感器，再输出结果。
 仓库、路由或换算失败时不输出半份清单。读取 Full/Compact 传感器要求 owner=`0x20`、channel=0、
@@ -1041,6 +1056,10 @@ Full 和 Compact 传感器需要读数。文本列出通用设备地址、逻辑
 
 `sdr elist fru` 仅读取 SDR 元数据，按仓库顺序列出 FRU 定位记录及别名，不读取传感器或 FRU 镜像。
 文本包含逻辑 FRU ID，CSV 末列为实体 ID 和实例。
+
+`sdr elist mcloc` 只读 SDR 仓库，按顺序列出管理控制器定位记录（类型 `0x12`）。
+文本包含记录中的静态或动态标志及控制器地址，CSV 输出名称、`00h`、`ok` 和实体 ID/实例。
+地址和状态来自定位记录。没有匹配项时输出为空并成功退出。上方合成用例覆盖文本、CSV 和无匹配场景。
 
 `sdr entity 10.1` 先按 SDR 槽位过滤，再按仓库顺序读取命中的 Full/Compact 传感器。
 实体 ID 为十进制 0–255，实例取 0–126；省略或填 127 时匹配该实体全部实例。

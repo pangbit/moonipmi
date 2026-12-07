@@ -37,7 +37,7 @@ let usage : String =
   #|       moonipmi [options] sdr device-record <first|1..65534>
   #|       moonipmi [options] sdr repository-header <first|last|1..65534>
   #|       moonipmi [options] sdr list [all|full|compact|event]
-  #|       moonipmi [options] sdr elist [all|full|compact|event|fru]
+  #|       moonipmi [options] sdr elist [all|full|compact|event|fru|mcloc]
   #|       moonipmi [options] sdr type [list|<sensor type name>]
   #|       moonipmi [options] sdr entity <id>[.<instance>]
   #|       moonipmi [options] sdr get <name>
