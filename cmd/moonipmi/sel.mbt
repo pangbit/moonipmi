@@ -179,68 +179,6 @@ fn sel_raw_hex(raw : Bytes, start : Int32, end : Int32) -> String {
 }
 
 ///|
-fn sel_current_sdr_label(
-  event : @ipmi.SelEvent,
-  sdrs : Array[@ipmi.SdrRecord],
-) -> String? {
-  guard event.revision == 4 && event.generator_id == 0x20 else { return None }
-  let mut found = None
-  for record in sdrs {
-    let (type_at, event_at, sharing_at) = match record.record_type {
-      1 => (7, 8, None)
-      2 => (7, 8, Some(18))
-      3 => (5, 6, Some(7))
-      _ => continue
-    }
-    let data = record.data
-    if data.length() <= event_at ||
-      data[0] != 0x20 ||
-      (data[1] & 0xf3) != 0 ||
-      data[type_at].to_int() != event.sensor_type ||
-      data[event_at].to_int() != event.event_type {
-      continue
-    }
-    let offset = event.sensor_number - data[2].to_int()
-    let count = match sharing_at {
-      Some(i) if data.length() > i => (data[i].to_int() & 15).max(1)
-      _ => 1
-    }
-    if offset < 0 || offset >= count {
-      continue
-    }
-    if found is Some(_) {
-      return None
-    }
-    let name = if record.record_type == 3 {
-      guard count == 1 else { return None }
-      sdr_metadata_name(data, 11, "Event-Only", "sensor") catch {
-        _ => return None
-      }
-    } else {
-      let decoded = try {
-        if count > 1 {
-          Some(record.sensor_instances()[offset])
-        } else {
-          record.sensor()
-        }
-      } catch {
-        _ => return None
-      }
-      guard decoded is Some(sensor) && !sensor.raw_name.is_empty() &&
-        sensor.name is Some(name) else {
-        return None
-      }
-      name
-    }
-    if name.is_empty() {
-      return None
-    }
-    found = Some(name)
-  }
-  found
-}
-
-///|
 fn sel_csv_sensor_cell(value : String) -> String {
   if !value.contains(",") && !value.contains("\"") {
     return value
@@ -685,12 +623,20 @@ async fn run_sel_readraw(
   path : String,
   csv : Bool,
   json~ : SelCaptureJsonMode?,
+  saved_sdr~ : String? = None,
 ) -> Unit {
   let raw = read_local_capture(path, 65536L, "SEL capture")
   let records = @ipmi.decode_sel_capture(raw)
   if json is Some(mode) {
     @io.Writer::write(@stdio.stdout, saved_sel_json(records, mode))
     return
+  }
+  let labels = match saved_sdr {
+    Some(sdr_path) => {
+      let sdr = read_local_capture(sdr_path, 1064960L, "SDR capture")
+      saved_sel_sdr_labels(@ipmi.decode_sdr_capture(sdr))
+    }
+    None => Map([])
   }
   if records.is_empty() {
     @io.Writer::write(@stdio.stderr, "SEL capture is empty\n")
@@ -702,6 +648,14 @@ async fn run_sel_readraw(
       sel_append(output, b"\n")
     }
     sel_append(output, sel_capture_record_text(record, csv))
+    if saved_sdr is Some(_) && record.event() is Some(event) &&
+      saved_sel_sdr_name(event, labels) is Some(name) {
+      let quoted = Json::string(name).stringify()
+      sel_text(
+        output,
+        "Saved SDR name   : \{quoted} (same controller and batch declared)\n",
+      )
+    }
   }
   @io.Writer::write(@stdio.stdout, Bytes::from_array(output))
 }

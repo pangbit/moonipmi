@@ -24,6 +24,7 @@ enum Invocation {
   Help
   Version
   ReadSelCapture(String, csv~ : Bool, json~ : SelCaptureJsonMode?)
+  ReadExtendedSelCapture(String, String?)
   CompareSavedFirmware(String, String, as_json~ : Bool)
   ReadSavedChassisStatus(String, full~ : Bool)
   ReadSavedRestartCause(String)
@@ -773,6 +774,21 @@ fn invocation(args : Array[String]) -> Invocation raise {
       return ReadSelCapture(command[path_index], csv~, json~)
     }
     return ReadSdrCapture(command[2], csv~)
+  }
+  if command.length() >= 2 && command[0] == "sel" && command[1] == "ereadraw" {
+    guard !remote_options && !csv else {
+      raise CliError("sel ereadraw accepts no BMC or CSV options")
+    }
+    return match command[2:] {
+      [path] if !path.is_empty() && !path.has_prefix("--") =>
+        ReadExtendedSelCapture(path, None)
+      ["--same-controller-and-batch", sdr, sel] if !sdr.is_empty() && !sel.is_empty() =>
+        ReadExtendedSelCapture(sel, Some(sdr))
+      _ =>
+        raise CliError(
+          "expected sel ereadraw [--same-controller-and-batch <sdr-file>] <sel-file>",
+        )
+    }
   }
   if command.length() >= 2 && command[0] == "sel" && command[1] == "decode-time" {
     guard command.length() == 4 && command[2:].all(path => !path.is_empty()) else {

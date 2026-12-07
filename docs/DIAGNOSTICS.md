@@ -966,6 +966,24 @@ field set.
 无法解码时该字段为 `null`，OEM 及未识别记录的 `event` 仍为 `null`。原始记录、生成器编号
 与顺序均保留。历史资产归属需要独立证据。普通 `--json` 继续输出字段形状原样的 v1。
 
+`sel ereadraw <sel-file>` displays the saved SEL text. To add annotations,
+pass `sel ereadraw --same-controller-and-batch <sdr-file> <sel-file>` with
+the matching saved SDR. The flag is the caller's declaration based on
+independent capture evidence. A revision-4 local LUN-0 event can carry a
+`Saved SDR name` when its recorded generator, sensor number, sensor type and
+event type match. Full, Compact and unshared Event-Only records use the same
+name validation as `sel elist`. Shared Compact members resolve by their
+declared number range. Reused local numbers and duplicate display names leave
+the event unannotated. The result retains its raw SEL record and describes
+the declared capture metadata. Historical asset identity requires separate
+evidence. The command accepts local files and emits text.
+
+`sel ereadraw <sel-file>` 显示保存的 SEL 文本。调用者已独立确认控制器及采集批次时，
+可用 `sel ereadraw --same-controller-and-batch <sdr-file> <sel-file>` 加载同期 SDR。
+仅为生成器、传感器编号及类型均可唯一匹配的本地 LUN 0 事件标注 `Saved SDR name`。
+共享 Compact 按声明的编号范围解析成员。编号或显示名称冲突时保留原事件。
+标注描述调用者声明的同期元数据，历史资产身份需独立证据。
+
 <a id="ipmitool-sel-migration"></a>
 
 #### Review an ipmitool 1.8.19 SEL archive / 复核 ipmitool 1.8.19 SEL 档案

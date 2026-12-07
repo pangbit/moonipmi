@@ -109,6 +109,7 @@ let usage : String =
   #|       moonipmi [options] sel receiver get
   #|       moonipmi [-c] sel readraw <file>
   #|       moonipmi sel readraw --json|--json-with-source <file>
+  #|       moonipmi sel ereadraw [--same-controller-and-batch <sdr-file>] <sel-file>
   #|       moonipmi sel compare-captures [--json] <before-file> <after-file>
   #|       moonipmi sel decode-entry <request-file> <reply-file> [raw]
   #|       moonipmi sel decode-entry-chain --same-log-and-batch [--raw] <request> <reply> [<request> <reply> ...]
@@ -190,6 +191,10 @@ async fn run_cli() -> Int32 {
     }
     ReadSelCapture(path, csv~, json~) => {
       run_sel_readraw(path, csv, json~)
+      0
+    }
+    ReadExtendedSelCapture(path, saved_sdr) => {
+      run_sel_readraw(path, false, json=None, saved_sdr~)
       0
     }
     ReadSavedSelAllocation(reply) => {
