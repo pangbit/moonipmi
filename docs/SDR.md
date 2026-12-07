@@ -1026,6 +1026,12 @@ undefined conversion, failed completion or empty response gives
 `na`; malformed nonempty responses are strict errors with no partial list. No
 threshold setting is sent. `sdr list` never issues threshold queries.
 
+For non-threshold Compact sensors in `sensor list` CSV, `discrete` describes
+the sensor even when its reading is unavailable or scanning is disabled.
+The value and status columns both show `na`. The in-memory
+`compact-list-unavailable` fixture compares readable, unavailable and disabled
+rows with ipmitool 1.8.19 and verifies one reading per row and no threshold queries.
+
 `sensor reading` traverses once and reads only named sensors. Lookup is
 case-sensitive, with repeated names and the first duplicate record preserved.
 Full and Compact sensors may coexist with Event-Only, standard locators and
@@ -1104,6 +1110,9 @@ Full 或 Compact 传感器读一次，Event-Only 行只取元数据。默认输�
 按 SDR 固定换算，普通值保留三位小数，必要时保留科学记数的指数。
 掩码未声明、换算无定义、完成码失败或空响应输出 `na`；非空畸形响应严格报错且不输出部分清单，不发送阈值设置。
 `sdr list` 不发送阈值查询。
+
+`sensor list` 的非阈值 Compact 行在读数不可用或停扫时仍保留 `discrete` 列，读数和状态均为 `na`。
+`compact-list-unavailable` 用例一次对照可读、不可用与停扫三种行，每行读取一次且不查询阈值。
 
 `sensor reading` 一次遍历且仅读取命名传感器，名称大小写敏感，保留重复名称及首个同名记录。
 Full/Compact 传感器可与 Event-Only、标准定位和未知记录并存。若首个同名项仅是元数据，

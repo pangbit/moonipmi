@@ -577,21 +577,23 @@ async fn run_sensor_list(client : @ipmi.Client) -> Unit {
   let results = read_sensor_results(client, read_thresholds=true)
   for result in results {
     let sensor = result.sensor
-    let (reading_text, status) = match sensor.value(result.reading) {
+    let (reading_text, unit, status) = match sensor.value(result.reading) {
       Numeric(value) =>
-        (sensor_engineering_number(sensor, value, true), sdr_status(result))
+        (
+          sensor_engineering_number(sensor, value, true),
+          sdr_display_unit(sensor),
+          sdr_status(result),
+        )
       Discrete =>
         (
           "0x" + sensor_hex(result.reading.raw_reading, 1),
+          "discrete",
           discrete_reading_hex(result.reading),
         )
-      Unavailable | ScanningDisabled | Unsupported(_) => ("na", "na")
-    }
-    let unit = match sensor.value(result.reading) {
-      Numeric(_) | Unavailable => sdr_display_unit(sensor)
-      ScanningDisabled => ""
-      Discrete => "discrete"
-      Unsupported(_) => ""
+      Unavailable | ScanningDisabled if sensor.record_type == 2 &&
+        sensor.event_type != 1 => ("na", "discrete", "na")
+      Unavailable => ("na", sdr_display_unit(sensor), "na")
+      ScanningDisabled | Unsupported(_) => ("na", "", "na")
     }
     @io.Writer::write(@stdio.stdout,
       "\{sensor.name.unwrap()},\{reading_text},\{unit},\{status},\{sensor_thresholds_text(result)}\n",

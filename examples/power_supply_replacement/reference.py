@@ -31,12 +31,15 @@ def build_reference(profile, work, fixture, info, *, require_bound_archives=Fals
         reading = blob(bytes.fromhex(snapshot["sensor_reading"]))
         fru = blob(bytes.fromhex(snapshot["fru_image"] or ""))
         snapshots.append(f"{{{reading}, {fru}, {snapshot['fru_info_completion']}}}")
+    sensor_list_readings = [f"{{{number}, {blob(bytes.fromhex(data))}}}"
+                            for number, data in fixture.get("sensor_list_readings", [])]
     (work / "replacement_data.h").write_text(
         "static const struct blob device_id = " + blob(bytes.fromhex(fixture["device_id"])) + ";\n"
         "static const struct blob repo_info = " + blob(info) + ";\n"
         "static const struct blob records[] = {" + ",\n".join(records) + "};\n"
         "static const struct blob saved_sel = " + sel + ";\n"
         "static const struct snapshot snapshots[] = {" + ",\n".join(snapshots) + "};\n"
+        "static const struct fixture_reading sensor_list_readings[] = {" + ",\n".join(sensor_list_readings) + "};\n"
     )
     libraries = [base / name for name in STATIC_ARCHIVES]
     flags = shlex.split(subprocess.check_output(["pkg-config", "--libs", "libcrypto"], text=True))

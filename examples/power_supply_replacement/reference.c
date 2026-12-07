@@ -7,15 +7,17 @@
 #include <ipmitool/ipmi_intf.h>
 #include <ipmitool/ipmi_sdr.h>
 #include <ipmitool/ipmi_sel.h>
+#include <ipmitool/ipmi_sensor.h>
 
 struct blob { const uint8_t *data; size_t size; };
 struct snapshot { struct blob reading, fru; uint8_t fru_completion; };
+struct fixture_reading { uint8_t number; struct blob response; };
 #include "replacement_data.h"
 
 int verbose, csv_output;
 static const struct snapshot *snapshot;
 static unsigned sensor_reads, fru_info_reads;
-static int exporting_fru, exporting_sdr, repository_only;
+static int exporting_fru, exporting_sdr, repository_only, listing_sensors;
 static size_t exported_bytes;
 static size_t exported_records;
 
@@ -82,10 +84,11 @@ static struct ipmi_rs *respond(struct ipmi_intf *intf, struct ipmi_rq *request) 
     if (exporting_fru)
         require(request->msg.netfn == 0x0a &&
                 (request->msg.cmd == 0x10 || request->msg.cmd == 0x11));
-    if (exporting_sdr || repository_only) {
+    if (exporting_sdr || repository_only || listing_sensors) {
         unsigned command = request->msg.netfn << 8 | request->msg.cmd;
         require(command == 0x0601 || command == 0x0a20 ||
-                command == 0x0a22 || command == 0x0a23);
+                command == 0x0a22 || command == 0x0a23 ||
+                (listing_sensors && command == 0x042d));
     }
     memset(&reply, 0, sizeof(reply));
     switch (request->msg.netfn << 8 | request->msg.cmd) {
@@ -125,12 +128,23 @@ static struct ipmi_rs *respond(struct ipmi_intf *intf, struct ipmi_rq *request) 
         reply.data_len = 2 + data[5];
         break;
     }
-    case 0x042d:
-        require(length == 1 && data[0] == 0x31);
+    case 0x042d: {
+        require(length == 1);
+        struct blob reading = snapshot->reading;
+        if (listing_sensors) {
+            require(sensor_reads < sizeof(sensor_list_readings) / sizeof(sensor_list_readings[0]));
+            const struct fixture_reading *next = &sensor_list_readings[sensor_reads];
+            require(data[0] == next->number);
+            reading = next->response;
+        } else {
+            require(data[0] == 0x31);
+        }
+        require(reading.size <= sizeof(reply.data));
         ++sensor_reads;
-        memcpy(reply.data, snapshot->reading.data, snapshot->reading.size);
-        reply.data_len = snapshot->reading.size;
+        memcpy(reply.data, reading.data, reading.size);
+        reply.data_len = reading.size;
         break;
+    }
     case 0x0a10:
         require(length == 1 && data[0] == 10);
         ++fru_info_reads;
@@ -204,6 +218,12 @@ int main(int argc, char **argv) {
         require(argc == 5 && strcmp(argv[3], "elist") == 0 && strcmp(argv[4], "all") == 0);
         status = ipmi_sdr_main(&intf, 2, argv + 3);
         require(sensor_reads == 1 && fru_info_reads == 0);
+    } else if (argc == 5 && strcmp(argv[2], "sensor") == 0 &&
+               strcmp(argv[3], "list") == 0 && strcmp(argv[4], "-c") == 0) {
+        listing_sensors = 1;
+        csv_output = 1;
+        status = ipmi_sensor_main(&intf, 1, argv + 3);
+        require(sensor_reads == sizeof(sensor_list_readings) / sizeof(sensor_list_readings[0]));
     } else if (argc == 6 && strcmp(argv[2], "fru") == 0 &&
                strcmp(argv[3], "read") == 0 && strcmp(argv[4], "10") == 0) {
         /* The runner supplies a new temporary output path and a complete
