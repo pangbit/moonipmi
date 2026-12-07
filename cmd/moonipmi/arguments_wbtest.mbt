@@ -420,6 +420,12 @@ test "CLI parses SDR info and sensor list reads" {
       fail("expected complete extended SDR list")
     }
     assert_eq(options.csv, csv)
+    guard invocation(prefix + extra + ["sdr", "elist", "generic"])
+      is Read(options, SdrMetadataList(GenericLocators)) else {
+      fail("expected generic SDR locator list")
+    }
+    assert_eq(options.channel, None)
+    assert_eq(options.csv, csv)
     for (action, expected) in [("list", false), ("elist", true)] {
       guard invocation(prefix + extra + ["sdr", action, "event"])
         is Read(options, SdrMetadataList(EventOnly(extended~))) else {
@@ -462,7 +468,7 @@ test "CLI parses SDR info and sensor list reads" {
   assert_eq(options.csv, true)
   for
     args in [
-      ["sdr", "elist", "generic"],
+      ["sdr", "list", "generic"],
       ["sdr", "list", "event", "all"],
       ["sdr", "list", "compact", "all"],
       ["sdr", "fill", "sensors"],
