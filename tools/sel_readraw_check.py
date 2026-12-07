@@ -158,6 +158,7 @@ def main():
     no_reading_tag = threshold[:13] + b"\x19\xff\x00"
     context = generic[:13] + b"\x46\x20\xa5"
     no_context = generic[:13] + b"\x86\x20\xa5"
+    no_severity = generic[:13] + b"\x46\xf2\xff"
     raw_rows = "0x0021,0x02," + raw.hex() + "\n0x0017,0xf0," + opaque.hex() + "\n"
 
     with tempfile.TemporaryDirectory(prefix="moonipmi-sel-readraw-") as tmp:
@@ -265,18 +266,34 @@ def main():
               qualification.stdout.count("Event Qualifier  : Supply wattage rating mismatch") == 1 and
               qualification.stdout.count("Description      : PSU configuration error") == 2 and
               qualified.hex() in qualification.stdout and vendor.hex() in qualification.stdout, qualification)
-        threshold_details = run(make("threshold-samples.bin", threshold + no_reading_tag))
-        check((threshold_details.returncode, threshold_details.stderr) == (0, "") and
-              threshold_details.stdout.count("Description      : Upper Critical going high") == 2 and
-              threshold_details.stdout.count("Trigger Reading Raw   : 0xff") == 1 and
-              threshold_details.stdout.count("Trigger Threshold Raw : 0x00") == 1 and
-              threshold.hex() in threshold_details.stdout and no_reading_tag.hex() in threshold_details.stdout,
+        zero_threshold = "Trigger Threshold Raw : 0x00"
+        threshold_cases = (
+            (threshold, True, ["Trigger Reading Raw   : 0xff", zero_threshold]),
+            (no_reading_tag, True, [zero_threshold]),
+            (threshold[:13] + b"\x49\x00\xff", True, ["Trigger Reading Raw   : 0x00"]),
+            (threshold[:13] + b"\x09\xff\xff", True, []),
+            (threshold[:13] + b"\x19\x00\x00", True, []),
+            (threshold[:13] + b"\x99\xa5\x00", True, []),
+            (threshold[:13] + b"\x1c\xff\x00", False, []),
+            (opaque, False, []),
+        )
+        threshold_details = run(make("threshold-samples.bin", b"".join(row for row, _, _ in threshold_cases)))
+        blocks = threshold_details.stdout.strip().split("\n\n")
+        check((threshold_details.returncode, threshold_details.stderr, len(blocks)) == (0, "", len(threshold_cases)),
               threshold_details)
-        contextual_details = run(make("generic-context.bin", context + no_context))
+        for block, (row, known, fields) in zip(blocks, threshold_cases):
+            lines = block.splitlines()
+            check("Raw Record       : " + row.hex() in lines and
+                  ("Description      : Upper Critical going high" in lines) == known and
+                  [line for line in lines if line.startswith("Trigger ")] == fields,
+                  threshold_details)
+        contextual_details = run(make("generic-context.bin", context + no_context + no_severity))
         check((contextual_details.returncode, contextual_details.stderr) == (0, "") and
               contextual_details.stdout.count("Previous State   : Redundancy: full") == 1 and
-              contextual_details.stdout.count("Event Severity   : Severity: rose to critical") == 1 and
-              context.hex() in contextual_details.stdout and no_context.hex() in contextual_details.stdout,
+              contextual_details.stdout.count("Previous State   : Redundancy: partial") == 1 and
+              [line for line in contextual_details.stdout.splitlines() if line.startswith("Event Severity")] ==
+              ["Event Severity   : Severity: rose to critical"] and
+              all(row.hex() in contextual_details.stdout for row in (context, no_context, no_severity)),
               contextual_details)
         stamps = (0, 0x1fffffff, 0x20000000, 0xffffffff)
         records = [raw[:3] + stamp.to_bytes(4, "little") + raw[7:] for stamp in stamps]

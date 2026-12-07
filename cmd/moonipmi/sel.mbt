@@ -248,6 +248,12 @@ fn sel_csv_sensor_cell(value : String) -> String {
 }
 
 ///|
+fn sel_trigger_threshold_without_reading(data : Bytes) -> Byte? {
+  guard (data[0] & 0xf0) == 0x10 && data[1] == 0xff else { return None }
+  Some(data[2])
+}
+
+///|
 fn sel_list_threshold_data_supported(event : @ipmi.SelEvent) -> Bool {
   let flags = event.event_data[0].to_int()
   let reading_kind = flags >> 6
@@ -255,7 +261,7 @@ fn sel_list_threshold_data_supported(event : @ipmi.SelEvent) -> Bool {
   let absent = fn(raw : Byte) { raw == 0 || raw == 0xff }
   match (reading_kind, threshold_kind) {
     (0, 0) => absent(event.event_data[1]) && absent(event.event_data[2])
-    (0, 1) => event.event_data[1] == 0xff
+    (0, 1) => sel_trigger_threshold_without_reading(event.event_data) is Some(_)
     (1, 0) => absent(event.event_data[2])
     (1, 1) => true
     _ => false
@@ -444,17 +450,20 @@ fn sel_get_text(
     if description is Some(text) {
       sel_text(output, "Description      : \{text}\n")
     }
-    if event.threshold_samples() is Some(samples) {
-      sel_text(
-        output,
-        "Trigger Reading Raw   : 0x\{samples.trigger_reading.to_hex()}\n",
-      )
-      if samples.trigger_threshold is Some(raw_threshold) {
+    let trigger_threshold = match event.threshold_samples() {
+      Some(samples) => {
         sel_text(
           output,
-          "Trigger Threshold Raw : 0x\{raw_threshold.to_hex()}\n",
+          "Trigger Reading Raw   : 0x\{samples.trigger_reading.to_hex()}\n",
         )
+        samples.trigger_threshold
       }
+      None if event.event_type == 1 && description is Some(_) =>
+        sel_trigger_threshold_without_reading(event.event_data)
+      None => None
+    }
+    if trigger_threshold is Some(raw_threshold) {
+      sel_text(output, "Trigger Threshold Raw : 0x\{raw_threshold.to_hex()}\n")
     }
     if event.generic_context() is Some(context) {
       if context.severity is Some(severity) {

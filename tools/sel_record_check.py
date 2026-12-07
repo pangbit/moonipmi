@@ -22,6 +22,7 @@ def main():
     opaque = raw[:2] + b"\xf0" + raw[3:]
     qualified = raw[:10] + b"\x08\x31\x6f\x36\xff\x04"
     raw_threshold = raw[:10] + b"\x01\x31\x01\x59\x00\xff"
+    threshold_only = raw_threshold[:13] + b"\x19\xff\x00"
     raw_context = raw[:10] + b"\x08\x31\x8b\x46\x20\xa5"
     unspecified_time = raw[:3] + b"\xff\xff\xff\xff" + raw[7:]
     assert len(raw) == 16 and raw[2] == 2
@@ -30,6 +31,7 @@ def main():
         "raw-only": (0, opaque),
         "qualified": (0, qualified),
         "threshold": (0, raw_threshold),
+        "threshold-only": (0, threshold_only),
         "context": (0, raw_context),
         "unspecified-time": (0, unspecified_time),
         "missing": (0xcb, b""),
@@ -105,6 +107,9 @@ def main():
         check((threshold.returncode, threshold.stderr) == (0, "") and raw_threshold.hex() in threshold.stdout and
               "Trigger Reading Raw   : 0x00" in threshold.stdout and
               "Trigger Threshold Raw : 0xff" in threshold.stdout, threshold)
+        only = run(COMMANDS[0], "threshold-only")
+        check((only.returncode, only.stderr) == (0, "") and threshold_only.hex() in only.stdout and
+              "Trigger Threshold Raw : 0x00" in only.stdout and "Trigger Reading Raw" not in only.stdout, only)
         context = run(COMMANDS[0], "context")
         check((context.returncode, context.stderr) == (0, "") and raw_context.hex() in context.stdout and
               "Previous State   : Redundancy: full" in context.stdout and
@@ -132,7 +137,7 @@ def main():
         for state, (_code, _data, message) in offset_errors.items():
             result = run(CLOCK_OFFSET, state)
             check(result.returncode == 1 and not result.stdout and message in result.stderr, result)
-    print("Passed 15 in-memory native single-SEL cases; exactly one read and no asset lookup.")
+    print("Passed 16 in-memory native single-SEL cases; exactly one read and no asset lookup.")
     print("Passed 11 in-memory native SEL UTC-offset cases; no clock fallback or writes.")
 
 

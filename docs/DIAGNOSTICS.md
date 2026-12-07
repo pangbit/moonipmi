@@ -878,11 +878,12 @@ that the complete reply contains that ID and prints the raw 16-byte record with
 supported standard fields, without SDR/FRU reads or asset attribution. Text
 labels the stored timestamp class as relative, Unix seconds or unspecified,
 retaining the numeric raw value and never inventing a relative calendar date.
-For
-a defined threshold event, `threshold_samples()` and detailed text show the
-explicitly tagged trigger reading and optional threshold as raw bytes only.
-An untagged or OEM byte is not interpreted; current SDR calibration is not
-applied to an old event. The detailed text and `generic_context()` also show
+For a defined threshold event, detailed text displays the tagged trigger
+reading and threshold as raw bytes. With the threshold tagged and Event Data 2
+marked unspecified as `FFh`, the text displays the raw threshold alone.
+An explicitly tagged `00h` is a recorded zero. `threshold_samples()` remains
+the SDK view for events with a tagged reading. These details are historical
+raw values. The detailed text and `generic_context()` also show
 defined previous-state and severity offsets when a generic discrete event
 explicitly tags that context. These do not identify current health; unknown,
 reserved and OEM bytes remain raw. `-c` prints one ID/type/raw-bytes row; unrecognized record types remain raw. Reproduce
@@ -1170,7 +1171,8 @@ FRU 的额定容量、可选峰值和热插拔标志。
 输出完整的 16 字节原始记录和能识别的标准字段，不查询 SDR/FRU 或推断资产归属。详细文本保留原始时间值，
 分开标注相对时间、Unix 秒和未指定，不把相对时间当成日期。CSV 只输出 ID、类型和原始字节。
 电源配置事件的详细文本只在第三事件数据字节被标记为标准扩展时显示已定义原因；厂商或保留编码保持原样。
-阈值事件只显示明确标记的原始触发读数和可选原始阈值，不用当前 SDR 换算历史记录。
+阈值事件显示明确标记的原始触发读数和阈值。阈值有标记且读数字节为未指定的 `FFh` 时，详情只列
+原始阈值。带标记的 `00h` 保留为实际记录的零。`threshold_samples()` 用于带读数标记的事件。
 通用离散事件也只在标准标记录入时显示已定义的历史前状态和严重度，不推断现在的健康状态。
 
 `moonipmi [-c] sel readraw <file>` 不建立会话、不要凭据，只接受本地普通文件。最多读取 4096 条
