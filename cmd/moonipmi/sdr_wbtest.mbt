@@ -163,6 +163,44 @@ test "SDR get selects one exact name and preserves the first record" {
   }
   assert_eq(named_sdr_record([first, second], "Bay 1"), Some(first))
   assert_eq(named_sdr_record([second, first], "Bay 1"), Some(second))
+  assert_eq(named_sdr_get([first, second], "Bay 1"), Some((first, None)))
+  assert_eq(named_sdr_get([second, first], "Bay 1"), Some((second, None)))
+}
+
+///|
+fn named_shared_compact_fixture(
+  number : Byte,
+  base : Bytes,
+  offset : Byte,
+  instance : Byte,
+) -> @ipmi.SdrRecord raise {
+  let stored = type_test_record(2, 0x0d, number, base, entity=4, instance~)
+  let data = stored.data.to_array()
+  data[18] = 0x12
+  data[19] = 0x80 | offset
+  let header = Bytes::from_array([number, 0, 0x51, 2, data.length().to_byte()])
+  @ipmi.decode_sdr_record(header + Bytes::from_array(data))
+}
+
+///|
+test "SDR get resolves a shared member and rejects the same name from another declaration" {
+  let first = named_shared_compact_fixture(0x40, b"Bay ", 25, 7)
+  let other = named_shared_compact_fixture(0x63, b"Bay A", 0, 20)
+  let ordinary = type_test_record(2, 0x0d, 0x68, b"Bay AA", entity=4, instance=24)
+  guard named_sdr_get([first], "Bay AA") is Some((source, Some(sensor))) else {
+    fail("expected a shared member")
+  }
+  assert_eq(source, first)
+  assert_eq((sensor.name, sensor.number, sensor.entity_instance), (Some("Bay AA"), 0x41, 8))
+  assert_eq(named_sdr_get([first], "Bay "), None)
+  for records in [[first, other], [other, first], [first, ordinary], [ordinary, first]] {
+    try named_sdr_get(records, "Bay AA") catch {
+      CliError(message) => assert_true(message.has_prefix("Ambiguous SDR name 'Bay AA'"))
+      error => raise error
+    } noraise {
+      _ => fail("accepted a name with two source declarations")
+    }
+  }
 }
 
 ///|

@@ -621,8 +621,9 @@ Do not silently rerun an inconsistent snapshot.
 
 ## Look up a named local sensor / 按名查看本地传感器
 
-`sdr get "PSU 1 presence"` selects the first exact, case-sensitive SDR name
-in repository order, then reads one local, unshared Compact discrete sensor.
+`sdr get "PSU 1 presence"` selects an exact, case-sensitive SDR name, then
+reads one local Compact discrete sensor. Ordinary stored names use the first
+match in repository order.
 Text shows its raw reading and asserted states; CSV includes its status and
 entity. Disabled and unavailable readings do not reuse old asserted bits.
 Missing status bytes remain missing, and unknown asserted offsets preserve
@@ -633,9 +634,26 @@ event enables/status or infer a part's identity. The verbose fields not yet
 implemented by this command are not claimed as full ipmitool output parity.
 Reproduce the synthetic cases with `python3 tools/sdr_read_check.py`.
 
-按仓库顺序选择第一个完整同名记录，区分大小写。只读取本地非共享的 Compact 离散传感器；
+按完整名称选择一条记录，区分大小写。普通名称按仓库顺序取第一个同名记录。
+每次只读取一个本地 Compact 离散传感器；
 停采、无有效读数或缺少状态字节时，不沿用旧状态。无法解释的断言偏移保留完整掩码。
 无同名项时输出诊断并退出 0；不查询事件使能或推断部件身份。
+
+Copy a shared Compact member name from the inventory, for example
+`sdr get "Bay AA"`. The command resolves the name using
+`SdrRecord::sensor_instances()`, then reads the selected member's number.
+The entity and status describe that member of the original SDR. If two
+declarations produce the same exact member name, including a collision with
+an ordinary stored name, the command reports both SDR record IDs and exits
+with an error before sending a sensor read. The fixed ipmitool 1.8.19
+lookup compares stored names, so the synthetic derived `Bay AA` lookup
+reports a missing sensor on that reference. [E7 Table 43-2](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=562)
+· [Fixed lookup source](https://github.com/ipmitool/ipmitool/blob/19d78782d795d0cf4ceefe655f616210c9143e62/lib/ipmi_sdr.c#L3877)
+
+共享 Compact 成员可直接复制清单里的名称，例如 `sdr get "Bay AA"`。命令按
+`SdrRecord::sensor_instances()` 解析，然后只读取原记录中该成员的编号并显示它的实体和状态。
+两个声明产生完全同名的成员时，包括与普通存储名称相同的情况，会在读数前报告两条 SDR 记录编号并退出。
+固定 ipmitool 1.8.19 按存储名称查找，同一合成夹具中的衍生名称 `Bay AA` 查找失败。
 
 For a local Full analog threshold sensor, `sdr get "Outlet Temp"` prints the
 converted reading and its threshold status. Text prints a nonnegative tolerance
@@ -653,12 +671,12 @@ For a named Event-Only record, `sdr get "PSU Alarm"` displays its stored name,
 sensor number, entity and sensor type. Entity IDs and instances are numeric,
 with labels for Power Supply and Disk or Disk Bay. The command reads
 only the SDR repository and displays the same detail text with `-c`, as in
-ipmitool 1.8.19. Use `-c sdr elist event` for CSV. The first exact name still
-wins if a later Full or Compact record has the same name.
+ipmitool 1.8.19. Use `-c sdr elist event` for CSV. Among ordinary stored
+names, the first exact match wins if a later Full or Compact record has the same name.
 
 按名查看 Event-Only 记录时，只从 SDR 读取已保存的名称、编号、实体与传感器类型。
 实体 ID 和实例以数字表示，电源和磁盘槽位附带名称。`-c` 仍显示详情文本。
-导出 CSV 可用 `-c sdr elist event`。后续同名 Full 或 Compact 记录不会触发读数。
+导出 CSV 可用 `-c sdr elist event`。普通存储名称同名时，以第一个匹配的记录为准。
 
 `sdr hysteresis <name>` explicitly reads only one local unshared Full or
 Compact threshold sensor's advertised hysteresis. The first exact name wins.

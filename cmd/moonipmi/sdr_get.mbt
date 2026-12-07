@@ -42,6 +42,47 @@ fn named_sdr_record(
 }
 
 ///|
+fn named_sdr_get(
+  records : Array[@ipmi.SdrRecord],
+  name : String,
+) -> (@ipmi.SdrRecord, @ipmi.SdrSensor?)? raise {
+  let ordinary = []
+  let members = []
+  for record in records {
+    let sharing = record.stored_compact_sharing() catch { _ => None }
+    guard sharing is Some(sharing) && sharing.share_count > 1 else {
+      ordinary.push(record)
+      continue
+    }
+    let instances = record.sensor_instances() catch {
+      _ => continue
+    }
+    for sensor in instances {
+      if sensor.name == Some(name) {
+        members.push((record, sensor))
+      }
+    }
+  }
+  // Preserve first-match order among ordinary names. A resolved member needs
+  // a unique declaration, since its name was derived from another identifier.
+  if members.is_empty() {
+    return named_sdr_record(ordinary, name).map(record => (record, None))
+  }
+  let (record, sensor) = members[0]
+  let other = if members.length() > 1 {
+    Some(members[1].0)
+  } else {
+    named_sdr_record(ordinary, name)
+  }
+  if other is Some(other) {
+    raise CliError(
+      "Ambiguous SDR name '\{name}' in records 0x\{sensor_hex(record.record_id, 4)} and 0x\{sensor_hex(other.record_id, 4)}",
+    )
+  }
+  Some((record, Some(sensor)))
+}
+
+///|
 fn sdr_get_entity_label(id : Int32) -> String {
   match id {
     0x0a => "Power Supply"
@@ -224,7 +265,7 @@ fn sdr_get_event_only_text(
 async fn run_sdr_get(client : @ipmi.Client, name : String, csv~ : Bool) -> Unit {
   @async.with_timeout(10000, async fn() {
     let records = client.sdr_records(max_records=64)
-    guard named_sdr_record(records, name) is Some(record) else {
+    guard named_sdr_get(records, name) is Some((record, resolved)) else {
       @io.Writer::write(@stdio.stderr, "Unable to find sensor id '\{name}'\n")
       return
     }
@@ -250,8 +291,9 @@ async fn run_sdr_get(client : @ipmi.Client, name : String, csv~ : Bool) -> Unit 
       @io.Writer::write(@stdio.stdout, full_sdr_get_text(record, sensor, reading, csv~))
       return
     }
+    let selected = if resolved is Some(_) { resolved } else { record.sensor() }
     guard record.record_type == 2 &&
-      record.sensor() is Some(sensor) &&
+      selected is Some(sensor) &&
       sensor.name == Some(name) &&
       (
         (sensor.event_type >= 2 && sensor.event_type <= 0x0c) ||
