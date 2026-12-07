@@ -144,6 +144,15 @@ fn checked_sdr_sensor(
   guard record.sensor() is Some(sensor) else {
     raise CliError("unsupported SDR sensor layout")
   }
+  check_sdr_sensor(sensor, allow_dynamic~)
+  sensor
+}
+
+///|
+fn check_sdr_sensor(
+  sensor : @ipmi.SdrSensor,
+  allow_dynamic~ : Bool = false,
+) -> Unit raise {
   if sensor.read_support() is Some(reason) {
     raise CliError(reason)
   }
@@ -158,7 +167,13 @@ fn checked_sdr_sensor(
   if sensor.unit() is None {
     raise CliError("unsupported sensor unit")
   }
-  sensor
+}
+
+///|
+priv struct ListedSensor {
+  record : @ipmi.SdrRecord
+  sensor : @ipmi.SdrSensor
+  shared : Bool
 }
 
 ///|
@@ -166,7 +181,7 @@ async fn read_sdr_sensor_records(
   client : @ipmi.Client,
   filter~ : SdrFilter = All,
   allow_dynamic~ : Bool = false,
-) -> Array[(@ipmi.SdrRecord, @ipmi.SdrSensor)] {
+) -> Array[ListedSensor] {
   let records = client.sdr_records(max_records=64)
   let sensors = []
   for record in records {
@@ -180,24 +195,33 @@ async fn read_sdr_sensor_records(
       }
       raise CliError("unsupported SDR record type \{record.record_type}")
     }
-    sensors.push((record, checked_sdr_sensor(record, allow_dynamic~)))
+    let instances = record.sensor_instances()
+    let shared = instances.length() > 1
+    for sensor in instances {
+      check_sdr_sensor(sensor, allow_dynamic~)
+      sensors.push({ record, sensor, shared, })
+    }
   }
   sensors
 }
 
 ///|
-async fn read_sensor_results(
-  client : @ipmi.Client,
-  filter~ : SdrFilter = All,
-) -> Array[SensorResult] {
-  @async.with_timeout(10000, async fn() {
-    let results = []
-    for pair in read_sdr_sensor_records(client, filter~) {
-      let (_, sensor) = pair
-      results.push({ sensor, reading: client.read_sensor(sensor), })
-    }
-    results
-  })
+fn listed_sensor_reading(
+  response : @ipmi.Response,
+  shared~ : Bool,
+  allow_missing~ : Bool = false,
+) -> @ipmi.SensorReading? raise {
+  let code = response.completion_code
+  if response.data.is_empty() &&
+    ((code == 0xcb && (shared || allow_missing)) || (code == 0xcd && shared)) {
+    return None
+  }
+  let reading = response.sensor_reading()
+  if shared && reading.reading_available && reading.scanning_enabled &&
+    reading.status_bits.is_empty() {
+    return None
+  }
+  Some(reading)
 }
 
 ///|
@@ -506,18 +530,37 @@ async fn run_sdr_list(
   csv~ : Bool,
   extended~ : Bool = false,
 ) -> Unit {
-  let results = read_sensor_results(client, filter~)
-  for result in results {
-    @io.Writer::write(@stdio.stdout, sdr_list_row(result, csv~, extended~))
+  let rows = @async.with_timeout(10000, async fn() {
+    let rows = []
+    for entry in read_sdr_sensor_records(client, filter~) {
+      let response = client.read(@ipmi.GetSensorReading(entry.sensor.number))
+      let reading = listed_sensor_reading(response, shared=entry.shared)
+      rows.push(sdr_list_row(entry.sensor, reading, csv~, extended~))
+    }
+    rows
+  })
+  for row in rows {
+    @io.Writer::write(@stdio.stdout, row)
   }
 }
 
 ///|
 fn sdr_list_row(
-  result : SensorResult,
+  sensor : @ipmi.SdrSensor,
+  reading : @ipmi.SensorReading?,
   csv~ : Bool,
   extended~ : Bool,
 ) -> String raise {
+  guard reading is Some(reading) else {
+    if csv {
+      return sdr_unreadable_csv(sensor)
+    }
+    if extended {
+      return sdr_extended_row(sensor, "ns", "No Reading")
+    }
+    return "\{sensor.name.unwrap().pad_end(16, ' ')} | \{"Not Readable".pad_end(17, ' ')} | ns\n"
+  }
+  let result : SensorResult = { sensor, reading, }
   if !csv {
     return if extended {
       sdr_extended_text(result)
@@ -525,8 +568,7 @@ fn sdr_list_row(
       sdr_list_text(result)
     }
   }
-  let sensor = result.sensor
-  match sensor.value(result.reading) {
+  match sensor.value(reading) {
     Numeric(value) => {
       let status = if extended {
         sdr_extended_status(result)
@@ -623,8 +665,8 @@ fn sensor_list_row(
 async fn run_sensor_list(client : @ipmi.Client) -> Unit {
   let rows = @async.with_timeout(10000, async fn() {
     let rows = []
-    for pair in read_sdr_sensor_records(client, allow_dynamic=true) {
-      let (record, sensor) = pair
+    for entry in read_sdr_sensor_records(client, allow_dynamic=true) {
+      let { record, sensor, shared } = entry
       if uses_dynamic_factors(sensor) {
         let sample = match client.read_dynamic_sensor_value_result(record) {
           Ok(sample) => Some((sample.reading, sample.value))
@@ -635,13 +677,9 @@ async fn run_sensor_list(client : @ipmi.Client) -> Unit {
         continue
       }
       let response = client.read(@ipmi.GetSensorReading(sensor.number))
-      let sample = if response.completion_code == 0xcb &&
-        response.data.is_empty() {
-        None
-      } else {
-        let reading = response.sensor_reading()
-        Some((reading, sensor.value(reading)))
-      }
+      let sample = listed_sensor_reading(response, shared~, allow_missing=true).map(
+        reading => (reading, sensor.value(reading)),
+      )
       let thresholds = if sensor.record_type == 1 && sensor.event_type == 1 {
         let response = client.read(@ipmi.GetSensorThresholds(sensor.number))
         if response.completion_code != 0 || response.data.is_empty() {

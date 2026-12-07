@@ -135,7 +135,8 @@ pub extend SensorThresholds with @debug.Debug::{to_repr}
 
 ///|
 /// Parsed Full (1) or Compact (2) Sensor record. Unknown ID encodings preserve
-/// raw_name and return no name. Compact shared-record expansion is not supported.
+/// raw_name and return no name. Use SdrRecord::sensor_instances() for resolved
+/// identities from a shared Compact record.
 #derive(Eq, @debug.Debug)
 pub struct SdrSensor {
   record_type : Int32
@@ -258,8 +259,8 @@ fn SdrRecord::sensor_with_name(
 }
 
 ///|
-/// This initial reader addresses only an unshared sensor at BMC 0x20, channel/LUN 0.
-/// Other owners, channels/LUNs and shared Compact records must not be misread as local.
+/// Check whether this single sensor can be read at BMC 0x20, channel/LUN 0.
+/// Resolve a shared Compact record to one member before reading it.
 pub fn SdrSensor::read_support(self : SdrSensor) -> String? {
   if self.owner_id != 0x20 || self.owner_lun != 0 || self.owner_channel != 0 {
     Some("unsupported sensor owner/channel/LUN; bridging is not implemented")

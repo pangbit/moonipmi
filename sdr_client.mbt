@@ -447,8 +447,9 @@ pub async fn Client::sdr_records(
 }
 
 ///|
-/// Read a local unshared sensor using its SDR identity. Unsupported routing is
-/// rejected before sending Get Sensor Reading, never silently redirected.
+/// Read one local sensor using its SDR identity. For a shared Compact record,
+/// pass one of the resolved SdrRecord::sensor_instances() results.
+/// Unsupported routing is rejected before sending Get Sensor Reading.
 pub async fn Client::read_sensor(
   self : Client,
   sensor : SdrSensor,

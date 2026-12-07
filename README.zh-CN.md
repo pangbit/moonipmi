@@ -61,7 +61,7 @@ IPMI v2.0 Rev. 1.1（含 E7 勘误）对主机端系统管理软件（SMS）和�
   已知重启原因文字与 ipmitool 1.8.19 一致；受限 `fru print/list <id>`、`sel info` 与 `sel list`
   CLI 提供参考文本/CSV 和只读分配信息，见 [只读诊断](docs/DIAGNOSTICS.md)。
 - 有界 SDR 仓库遍历、Full/Compact 记录、支持的固定公式工程值、阈值/离散状态及单位，
-  并提供面向本地非共享传感器的受限 `sdr info`、`sdr list [all]`、`sensor list` 与
+  并提供面向本地传感器的受限 `sdr info`、`sdr list [all]`、`sensor list` 与
   `sensor reading`；`sensor list` 读取可用阈值设置值，`sensor get` 查看一个支持的同名 Full
   或 Compact 记录。选定的标准 `0x70` 动态读数和阈值需显式调用并使用对应值的因子，
   见 [SDR 支持](docs/SDR.md)。
@@ -79,7 +79,7 @@ IPMI v2.0 Rev. 1.1（含 E7 勘误）对主机端系统管理软件（SMS）和�
 仅 Chassis Power Control（`00/02`）与 Identify（`00/04`）作为有状态命令实现，不包含其他硬件控制写操作、
 通用网络命令入口、通用 OEM 命令族、SOL 激活或数据流、FRU 写入或 SEL 修改、桥接、IPMI 1.5、
 密码套件协商、Kg 覆盖或自动重连。会话管理与 SDR 预留不修改硬件配置。
-OEM 传感器换算和共享 Compact 展开不支持。用户名/密码长度分别为 1..16 / 1..20 字节。
+OEM 传感器换算不支持。用户名/密码长度分别为 1..16 / 1..20 字节。
 
 ## 构建与测试
 
@@ -128,7 +128,7 @@ moon build --target native --deny-warn --frozen
 `chassis status`、`chassis power status` 和 `power status` 通过一次既有读取输出完整正常状态文本；
 显式 `chassis power` 与 `power` 支持 on/off/cycle/reset/diag/soft，并保留参考输出和关闭行为。
 `chassis poh` 提供参考通电计数文本和单精度舍入；`chassis identify` 支持默认、定时关闭和强制识别。
-`sdr info` 输出仓库元数据；`sdr list [all]` 与 `sensor list` 为本地非共享线性
+`sdr info` 输出仓库元数据；`sdr list [all]` 与 `sensor list` 为本地
 Full/Compact 传感器提供参考 CSV 格式及可读阈值设置值。`sdr list full` 与 `sdr list compact` 分别筛选 Full 与 Compact Sensor 记录，
 支持文本和 `-c` CSV。`sdr elist [full|compact]` 显示编号、实体、状态和模拟读数或已触发事件。
 省略选择器时按仓库顺序列出两类传感器。`sdr list event` 和 `sdr elist event` 以文本或 CSV
@@ -137,7 +137,9 @@ Full/Compact 传感器提供参考 CSV 格式及可读阈值设置值。`sdr lis
 只有 Full 和 Compact 传感器需要读数。`sdr dump <新文件>` 仅读取中央仓库原始记录，
 保存后可用 `sdr readraw` 离线查看。`sdr elist generic`、`sdr elist fru` 和 `sdr elist mcloc`
 仅读取 SDR 仓库元数据，分别列出一种定位记录。`sdr type Fan` 按仓库顺序汇总三类风扇记录，
-`-c sdr type Fan` 输出 CSV，只轮询匹配的 Full 和 Compact 传感器。`sensor reading <id>...`
+`-c sdr type Fan` 输出 CSV，只轮询匹配的 Full 和 Compact 传感器。清单会将
+[本地共享 Compact 记录](docs/SDR.md#shared-compact-members)按成员分别命名和读取。
+`sensor reading <id>...`
 按名称输出参考文本或 CSV 模拟读数。`sensor get <name>` 读取一个支持的本地非共享 Full 模拟阈值或
 Compact 离散传感器，适用时区分阈值来源。不支持阈值写入。
 `fru print` 汇总设备声明支持的内建 FRU 和 SDR 中的本地逻辑 FRU，

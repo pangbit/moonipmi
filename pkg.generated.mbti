@@ -2293,6 +2293,7 @@ pub fn SdrRecord::mc_locator(Self) -> SdrMcLocator? raise ProtocolError
 pub fn SdrRecord::not_equal(Self, Self) -> Bool
 pub fn SdrRecord::oem_envelope(Self) -> SdrOemEnvelope? raise ProtocolError
 pub fn SdrRecord::sensor(Self) -> SdrSensor? raise ProtocolError
+pub fn SdrRecord::sensor_instances(Self) -> Array[SdrSensor] raise ProtocolError
 pub fn SdrRecord::sensor_type(Self) -> Int32? raise ProtocolError
 pub fn SdrRecord::stored_bcd_plus_name(Self) -> String?
 pub fn SdrRecord::stored_calibration(Self) -> SdrCalibrationMetadata? raise ProtocolError

@@ -67,8 +67,11 @@ fn SdrEntitySelector::matches(
   guard data.length() > offset + 1 else {
     raise CliError("truncated SDR entity")
   }
+  // Compact records are filtered by instance after their members are resolved.
   data[offset].to_int() == self.id &&
-  (self.instance == 127 || (data[offset + 1].to_int() & 0x7f) == self.instance)
+  (record.record_type == 2 ||
+    self.instance == 127 ||
+    (data[offset + 1].to_int() & 0x7f) == self.instance)
 }
 
 ///|
@@ -89,22 +92,22 @@ async fn sdr_inventory_rows(
     }
     match record.record_type {
       1 | 2 => {
-        let sensor = checked_sdr_sensor(record)
-        let response = read_sensor(sensor)
-        let row = if response.completion_code == 0xcb && response.data.is_empty() {
-          if csv {
-            sdr_unreadable_csv(sensor)
-          } else {
-            sdr_extended_row(sensor, "ns", "No Reading")
+        let instances = record.sensor_instances()
+        let shared = instances.length() > 1
+        for sensor in instances {
+          if entity is Some(selector) &&
+            selector.instance != 127 &&
+            sensor.entity_instance != selector.instance {
+            continue
           }
-        } else {
-          sdr_list_row(
-            { sensor, reading: response.sensor_reading(), },
-            csv~,
-            extended=true,
+          check_sdr_sensor(sensor)
+          let reading = listed_sensor_reading(
+            read_sensor(sensor),
+            shared~,
+            allow_missing=true,
           )
+          rows.push(sdr_list_row(sensor, reading, csv~, extended=true))
         }
-        rows.push(row)
       }
       3 => rows.push(sdr_event_row(record.data, csv~, extended=true))
       0x10 | 0x11 | 0x12 => rows.push(sdr_locator_row(record, csv~))

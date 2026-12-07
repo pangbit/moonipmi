@@ -63,6 +63,40 @@ async test "SDR elist all exports mixed records in wire order and reads only liv
 }
 
 ///|
+async test "SDR inventory reads shared local Compact members in order and keeps readable members" {
+  let record = @ipmi.decode_sdr_record(
+    b"\x01\x00\x51\x02\x1f\x20\x00\x31\x0a\x01\x63\x40\x25\x6f" +
+    b"\x07\x00\x07\x00\x07\x00\xc0\x00\x00\x03\x85" +
+    Bytes::make(6, 0) + b"\xc4PSU ",
+  )
+  let reads = []
+  let read_sensor = async fn(sensor : @ipmi.SdrSensor) {
+    @async.pause()
+    reads.push(sensor.number.to_int())
+    let reply = match sensor.number {
+      b'\x31' => b"\x81\x14\x6b\x20\x00\x2d\x00\x00\xc0\x01\x00\xf2"
+      b'\x32' => b"\x81\x14\x6b\x20\x00\x2d\xcb\xe8"
+      b'\x33' => b"\x81\x14\x6b\x20\x00\x2d\x00\x00\xc0\x02\x00\xf1"
+      _ => fail("unexpected sensor read")
+    }
+    @ipmi.ReadCommand::GetSensorReading(sensor.number).decode(reply, 0)
+  }
+  assert_eq(
+    sdr_inventory_rows([record], None, read_sensor, csv=true),
+    "PSU 5,31h,ok,10.1,Present\nPSU 6,32h,ns,10.2,No Reading\nPSU 7,33h,ok,10.3,Absent\n",
+  )
+  assert_eq(reads, [0x31, 0x32, 0x33])
+  reads.clear()
+  assert_eq(
+    sdr_inventory_rows(
+      [record], None, read_sensor, csv=true, entity=Some({ id: 10, instance: 3, }),
+    ),
+    "PSU 7,33h,ok,10.3,Absent\n",
+  )
+  assert_eq(reads, [0x33])
+}
+
+///|
 test "SDR elist fru preserves locator aliases and emits only FRU metadata" {
   let first = @ipmi.decode_sdr_record(
     b"\x01\x00\x51\x11\x15\x20\x0a\x80\x00\x00\x10\x00\x0a\x01\x00\xcaBay module",

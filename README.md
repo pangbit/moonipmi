@@ -87,7 +87,7 @@ and remote management clients. Matching ipmitool is a separate goal.
 - Bounded SDR repository traversal, Full/Compact Sensor records, supported fixed
   engineering values, threshold/discrete states and units, plus restricted
   `sdr info`, `sdr list [all]`, `sensor list` and `sensor reading` CLIs for local
-  unshared sensors. `sensor list` combines fixed and standard `0x70` readings
+  sensors. `sensor list` combines fixed and standard `0x70` readings
   in CSV and includes readable fixed threshold settings.
   `sensor get` inspects one supported named Full or Compact record.
   Selected standard `0x70` dynamic readings and thresholds use explicit
@@ -114,7 +114,7 @@ state-changing commands. No other hardware-control writes, generic network comma
 API, general OEM command families, SOL activation or stream, FRU writes, SEL
 mutation, bridging, IPMI 1.5, cipher negotiation, Kg override or automatic
 reconnection. Session housekeeping and SDR reservations do not change hardware
-configuration. OEM sensor conversion and shared Compact expansion are unsupported.
+configuration. OEM sensor conversion is unsupported.
 Username/password lengths are 1..16/1..20 bytes.
 
 ## Build and test
@@ -175,7 +175,7 @@ implement on/off/cycle/reset/diag/soft with reference output and close behavior.
 `chassis poh` exposes the reference power-on-hours text and single-precision rounding;
 `chassis identify` supports default, timed/off and force identification.
 `sdr info` prints repository metadata. `sdr list [all]` provides CSV for
-local, non-shared Full/Compact sensors. `sensor list` also includes standard
+local Full/Compact sensors. `sensor list` also includes standard
 dynamic Full analog readings and readable fixed threshold settings. Unreadable
 samples and completion-only factor failures stay in the list as `na`.
 `sdr list full` and `sdr list compact` select
@@ -192,6 +192,8 @@ Use `sdr elist generic`, `sdr elist fru` or `sdr elist mcloc` to list one kind
 of locator using only SDR repository metadata.
 Use `sdr type Fan` to group Full, Compact and Event-Only fan records in repository order.
 `-c sdr type Fan` produces CSV and polls only matching Full and Compact sensors.
+Listings expand a [local shared Compact record](docs/SDR.md#shared-compact-members)
+into separately named and read members.
 `sensor reading <id>...`
 provides named analog readings in reference text or CSV form. `sensor get <name>`
 shows one supported local, unshared Full analog threshold or Compact discrete

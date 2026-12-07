@@ -537,8 +537,8 @@ configuration, verify a channel or use a route. SDK:
 - Printable ASCII ID strings are decoded; other encodings retain `raw_name` and
   `name_encoding`, with `name=None`. No guessed or lossy decoded name is returned.
 - `sensor.read_support()` explains unsupported routing. `client.read_sensor(sensor)`
-  reads only unshared local BMC sensors (owner 0x20, channel 0, LUN 0), rejecting
-  other routes before sending. No bridging or shared Compact expansion is hidden.
+  reads one local BMC sensor (owner 0x20, channel 0, LUN 0). For a shared Compact
+  record, pass a member returned by `record.sensor_instances()`.
 - `client.read_sensor_thresholds(sensor)` reads Get Sensor Thresholds (`04/27`)
   with a strict seven-byte response, six raw settings and their readable mask.
   `sensor.linear_value(raw)` applies the shared linear conversion to a raw setting
@@ -576,8 +576,8 @@ configuration, verify a channel or use a route. SDK:
 - 解码 0x51 记录格式；未知记录类型保留原始内容，其 `sensor()` 返回 `None`。
   Full/Compact 提供名称、所有者/通道/LUN、编号/类型、实体/实例/逻辑实体位、事件类型和单位元数据。
 - 名称只解码可打印 ASCII；其他编码保留原始字节及编码，名称返回 `None`，不猜测或有损转换。
-- 只读取 owner=0x20、channel=0、LUN=0 的非共享本地传感器；其他路由在发送前拒绝。
-  不静默桥接，也不将共享 Compact 误当成单个本地传感器。
+- 每次读取一个 owner=0x20、channel=0、LUN=0 的本地传感器。共享 Compact 记录先用
+  `record.sensor_instances()` 取得成员。
 - `client.read_sensor_thresholds(sensor)` 通过 Get Sensor Thresholds（`04/27`）严格读取七字节响应，
   保留六项原始设置值及 readable 掩码；`sensor.linear_value(raw)` 在不依赖当前读数可用性的情况下
   复用线性换算。不提供阈值设置命令。
@@ -963,7 +963,7 @@ capability-dependent timestamps. List commands validate up to 64 repository reco
 and acquire the selected readings before writing output, within a 10-second overall
 acquisition limit. Repository, routing or conversion failures produce no partial
 inventory. Full/Compact sensor reads require local owner `0x20`, channel 0/LUN 0,
-non-shared records, printable ASCII names and known units. The SDR list views
+printable ASCII names and known units. The SDR list views
 use fixed conversion. `sensor list` also supports standard `0x70` Full analog
 threshold sensors.
 
@@ -995,16 +995,46 @@ inventory in repository order. The sensor reports `ns` and no value. The
 completion describes the requested sensor or data. Physical presence and FRU
 identity require their own evidence. Other failure completions, `CBh` with a
 payload, malformed readings, and repository or transport failures prevent
-inventory output. `sdr list`, plain `sdr elist`, `sdr elist full` and
-`sdr elist compact` require successful sensor-reading completions.
+inventory output for unshared records. `sdr list`, plain `sdr elist`,
+`sdr elist full` and `sdr elist compact` require successful completions
+for unshared records.
 [IPMI E7 completion codes](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=70)
 
 在 `sdr elist all`、`sdr entity` 和指定类型的 `sdr type` 中，本地读数回复只有完成码
 `CBh` 时，仍按仓库顺序保留该传感器及其他清单项。该传感器显示 `ns`，没有测量值。
 完成码描述请求的传感器或数据，物理在位及 FRU 身份另需证据。其他失败完成码、带数据的
 `CBh`、畸形读数以及仓库或传输失败都会使清单无输出。`sdr list`、裸 `sdr elist`、
-`elist full` 和 `elist compact` 要求读取完成码成功。合成回放入口为
+`elist full` 和 `elist compact` 对非共享记录要求读取完成码成功。合成回放入口为
 `python3 tools/sdr_inventory_missing_check.py`。
+
+<a id="shared-compact-members"></a>
+
+### Shared Compact members / 共享 Compact 记录的成员
+
+`record.sensor_instances()` resolves shared Compact records with printable
+ASCII names. It appends the declared decimal or alphabetic suffix directly
+to the stored name, starting at the declared offset. For example, a base name
+of `Bay ` with alphabetic offset 25 yields `Bay Z`, then `Bay AA`. The sensor
+number increments for each member. The entity instance increments only when
+the record declares it. Counts zero and one retain the base name and number.
+The SDK rejects groups that reach sensor number `FFh`, exceed entity instance
+127, or use a reserved suffix type. Resolved members keep the source raw name
+bytes and route. [IPMI E7 Table 43-2](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=562)
+
+The list commands, including `sdr elist all`, `sdr elist compact`,
+`sdr type`, `sdr entity` and `sensor list`, use the members in order.
+A shared member with a completion-only `CBh` or `CDh` reply, or with
+scanning enabled and no returned state byte, has an unavailable row. Other
+members retain the state from their own replies. Repository, protocol and
+transport errors still fail the acquisition. The fixed ipmitool 1.8.19
+handler reads only each record's base number in the same synthetic inventory.
+[Pinned handler](https://github.com/ipmitool/ipmitool/blob/19d78782d795d0cf4ceefe655f616210c9143e62/lib/ipmi_sdr.c)
+
+`record.sensor_instances()` 展开可打印 ASCII 的共享 Compact 记录。按声明偏移将数字或字母
+直接追加到名称，逐一递增传感器编号。实体实例只在声明递增时递增。计数为 0 或 1 时保留原名称
+和编号。编号触及 `FFh`、实体实例超过 127 或使用保留后缀类型会报错。成员保留原始名称字节和路由。
+清单按顺序单独读取成员。共享成员只返回 `CBh` 或 `CDh`，或启用扫描却未返回状态字节时，显示为
+不可用，其余成员显示各自的回复状态。固定 ipmitool 1.8.19 在同一合成清单中仅读取共享记录的起始编号。
 
 `sdr elist fru` selects only FRU locator records in repository order, including
 aliases. Text includes the logical FRU ID; CSV ends with entity ID and instance.
