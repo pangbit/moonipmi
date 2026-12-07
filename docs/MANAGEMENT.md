@@ -95,6 +95,29 @@ Reading stored self-test results does not initiate a test/reset. A valid result 
 
 看门狗返回用途、运行及日志状态、超时动作、预超时中断及秒数、到期位图，以及两个无符号 16 位倒计时。倒计时原单位为 0.1 秒，秒数方法除以十。描述与参考已知/保留标签一致，`raw` 保留全部八字节及保留位。到期位 1–5 对应上述用途，0/6/7 保留；读取不重置、配置或停止计时器。
 
+### Inspect a saved watchdog report / 查看保存的看门狗报告
+
+`decode_saved_watchdog_timer(request, reply)` reads a previously saved logical
+Get Watchdog Timer exchange. Pass the direct LUN-0 request `18 25` and
+the reply starting at `1c 25`, followed by its completion code. A successful
+reply carries exactly eight payload bytes. The decoder validates the command
+headers and uses the existing `WatchdogTimer` representation. A nonzero
+completion code yields a protocol error. Pairing the stored messages with
+their capture source remains the caller's responsibility.
+[IPMI E7 §27.7, Table 27-4](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=412)
+
+```moonbit
+let timer = @moonipmi.decode_saved_watchdog_timer(
+  b"\x18\x25",
+  b"\x1c\x25\x00\x42\x21\x05\x14\xf4\x01\x7b\x00",
+)
+// timer.running is true. The recorded countdowns are 500 and 123 tenths.
+```
+
+`decode_saved_watchdog_timer` 接受已保存的直连 LUN 0 逻辑请求 `18 25` 与从 `1c 25` 开始的回复。
+成功回复包含完成码和八字节数据。SDK 校验帧头后返回既有 `WatchdogTimer`，保留原始字节、运行标志、
+到期位图和两个以 0.1 秒为单位的计数。非零完成码产生协议错误。采集来源由调用者提供。
+
 `PowerOnHours` preserves the reported minutes-per-count byte and unsigned 32-bit count, including a zero multiplier. `total_minutes()` returns their exact `UInt64` product without overflow over the complete wire range. This is the reported counter, not a guarantee of accurate wall-clock uptime.
 
 累计通电计数保留设备报告的分钟倍率（含零）及无符号 32 位计数，`total_minutes()` 返回完整报文范围内无溢出的精确 `UInt64` 乘积。它是设备报告值，不保证等于准确的实际开机时长。

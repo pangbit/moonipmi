@@ -66,6 +66,48 @@ test "watchdog preserves reserved bits and unsigned 100ms countdown units" {
 }
 
 ///|
+test "saved watchdog pair retains the reported timer state and raw countdowns" {
+  let request = b"\x18\x25"
+  let raw = b"\x42\x21\x05\x14\xf4\x01\x7b\x00"
+  let running = decode_saved_watchdog_timer(request, b"\x1c\x25\x00" + raw)
+  assert_eq(running, Response::{ completion_code: 0, data: raw }.watchdog_timer())
+  assert_true(running.running)
+  assert_eq(running.expiration_flags, 0x14)
+  assert_eq(running.initial_countdown_tenths, 500)
+  assert_eq(running.present_countdown_tenths, 123)
+  let stopped = decode_saved_watchdog_timer(
+    request,
+    b"\x1c\x25\x00\x84\x00\x00\x00\xfa\x00\x00\x00",
+  )
+  assert_false(stopped.running)
+  assert_false(stopped.logging_enabled)
+  assert_eq(stopped.initial_countdown_tenths, 250)
+  assert_eq(stopped.present_countdown_tenths, 0)
+}
+
+///|
+test "saved watchdog pair rejects mismatched messages and unsuccessful replies" {
+  let request = b"\x18\x25"
+  let reply = b"\x1c\x25\x00\x42\x21\x05\x14\xf4\x01\x7b\x00"
+  for (query, answer, message) in [
+    (b"\x19\x25", reply, "expected a saved direct LUN-0 Get Watchdog Timer request"),
+    (request + b"\x00", reply, "expected a saved direct LUN-0 Get Watchdog Timer request"),
+    (request, b"\x1d" + slice(reply, 1, reply.length()), "saved Get Watchdog Timer reply header does not match"),
+    (request, b"\x1c\x04" + slice(reply, 2, reply.length()), "saved Get Watchdog Timer reply header does not match"),
+    (request, b"\x1c\x25", "saved Get Watchdog Timer reply header does not match"),
+    (request, b"\x1c\x25\xc1", "Get Watchdog Timer failed (completion code 193)"),
+    (request, b"\x1c\x25\x00\x42", "Watchdog Timer must contain 8 bytes"),
+    (request, reply + b"\x00", "saved Get Watchdog Timer reply exceeds eleven bytes"),
+  ] {
+    try decode_saved_watchdog_timer(query, answer) catch {
+      ProtocolError(reason) => assert_eq(reason, message)
+    } noraise {
+      _ => fail("invalid saved watchdog report accepted")
+    }
+  }
+}
+
+///|
 test "power on counter retains full unsigned range without floating point loss" {
   let maximum = Response::{ completion_code: 0, data: b"\xff\xff\xff\xff\xff", }.power_on_hours()
   assert_eq(maximum.count, 0xffffffffU)

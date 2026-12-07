@@ -103,6 +103,8 @@ pub fn decode_saved_sensor_type(Bytes, Bytes, Bytes) -> SavedSensorType raise Pr
 
 pub fn decode_saved_ssif_sdr_record(Bytes, Bytes) -> SavedSdrRepositoryRecord raise ProtocolError
 
+pub fn decode_saved_watchdog_timer(Bytes, Bytes) -> WatchdogTimer raise ProtocolError
+
 pub fn decode_sdr_capture(Bytes, max_records? : Int32) -> Array[SdrRecord] raise ProtocolError
 
 pub fn decode_sdr_latin1_name(Byte, Bytes) -> String?

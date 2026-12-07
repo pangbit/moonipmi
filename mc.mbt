@@ -127,6 +127,28 @@ pub fn Response::watchdog_timer(
 }
 
 ///|
+/// Decode one saved direct LUN-0 Get Watchdog Timer exchange (IPMI §27.7).
+/// The caller supplies the logical message bytes and their capture context.
+pub fn decode_saved_watchdog_timer(
+  request : Bytes,
+  reply : Bytes,
+) -> WatchdogTimer raise ProtocolError {
+  guard request == b"\x18\x25" else {
+    raise invalid("expected a saved direct LUN-0 Get Watchdog Timer request")
+  }
+  guard reply.length() >= 3 && reply[0] == 0x1c && reply[1] == 0x25 else {
+    raise invalid("saved Get Watchdog Timer reply header does not match")
+  }
+  guard reply.length() <= 11 else {
+    raise invalid("saved Get Watchdog Timer reply exceeds eleven bytes")
+  }
+  Response::{
+    completion_code: reply[2].to_int(),
+    data: slice(reply, 3, reply.length()),
+  }.watchdog_timer()
+}
+
+///|
 pub fn WatchdogTimer::timer_use_description(self : WatchdogTimer) -> String {
   match self.timer_use {
     1 => "BIOS FRB2"
