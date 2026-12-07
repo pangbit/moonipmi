@@ -1,6 +1,13 @@
 ///|
-fn health_report(sensor : Byte, rev : Byte, typ : Byte, data : Bytes) -> SelEvent raise {
-  let head = b"\x10\x00\x02\x00\x00\x00\x20\x20\x00"
+fn health_report(
+  sensor : Byte,
+  rev : Byte,
+  typ : Byte,
+  data : Bytes,
+  generator~ : Int32 = 0x20,
+) -> SelEvent raise {
+  let head = b"\x10\x00\x02\x00\x00\x00\x20" +
+    Bytes::from_array([generator.to_byte(), (generator >> 8).to_byte()])
   let body = Bytes::from_array([rev, sensor, 0x31, typ])
   guard decode_sel_record(head + body + data).event() is Some(event) else {
     fail("expected synthetic management subsystem health event")
@@ -50,5 +57,37 @@ test "management history keeps physical and malformed FRU extensions raw" {
   }
   for data in [b"\xf5\x80\xff", b"\xe5\x80\x05", b"\xc5\x80\x05", b"\x35\x80\x05", b"\xf6\x80\x05"] {
     assert_eq(health_report(0x28, 4, 0x6f, data).reported_logical_fru_failure(), None)
+  }
+}
+
+///|
+test "historical FRU failure needs a recorded IPMB generator" {
+  let target = SelLogicalFruFailure::{ device_id: 0x0a, lun: 1 }
+  let cases : Array[(Int32, Byte, SelGeneratorSource?, SelLogicalFruFailure?)] = [
+    (
+      0x1222,
+      4,
+      Some(IpmbGenerator(address_7bit=0x11, channel=1, lun=2)),
+      Some(target),
+    ),
+    (0x0023, 4, Some(SoftwareGenerator(id=0x11, channel=0)), None),
+    (0x1422, 4, None, None),
+    (0x0020, 3, None, None),
+    (0x0123, 4, None, None),
+    (
+      0x0020,
+      4,
+      Some(IpmbGenerator(address_7bit=0x10, channel=0, lun=0)),
+      Some(target),
+    ),
+  ]
+  for entry in cases {
+    let (generator, revision, expected_source, expected_fru) = entry
+    let data = b"\xf5\x88\x0a"
+    let event = health_report(0x28, revision, 0x6f, data, generator~)
+    assert_eq(event.generator_source(), expected_source)
+    assert_eq(event.reported_logical_fru_failure(), expected_fru)
+    assert_eq(event.generator_id, generator)
+    assert_eq(event.event_data, data)
   }
 }

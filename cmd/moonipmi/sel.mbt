@@ -376,7 +376,11 @@ async fn run_sel_time_utc_offset(client : @ipmi.Client) -> Unit {
 }
 
 ///|
-fn sel_get_text(record : @ipmi.SelRecord, csv : Bool) -> Bytes raise {
+fn sel_get_text(
+  record : @ipmi.SelRecord,
+  csv : Bool,
+  show_generator_source~ : Bool = false,
+) -> Bytes raise {
   let id = "0x" + sensor_hex(record.record_id, 4)
   let kind = "0x" + sensor_hex(record.record_type, 2)
   let raw = sel_raw_hex(record.raw, 0, record.raw.length())
@@ -398,6 +402,21 @@ fn sel_get_text(record : @ipmi.SelRecord, csv : Bool) -> Bytes raise {
       "Timestamp class  : \{ipmi_timestamp_class(event.timestamp)}\n",
     )
     sel_text(output, "Generator ID     : \{generator}\n")
+    if show_generator_source {
+      match event.generator_source() {
+        Some(IpmbGenerator(address_7bit~, channel~, lun~)) =>
+          sel_text(
+            output,
+            "Generator Source : IPMB address 0x\{address_7bit.to_hex()} (7-bit), channel \{channel}, LUN \{lun}\n",
+          )
+        Some(SoftwareGenerator(id~, channel~)) =>
+          sel_text(
+            output,
+            "Generator Source : System software ID 0x\{id.to_hex()}, channel \{channel}\n",
+          )
+        None => ()
+      }
+    }
     sel_text(output, "Event Revision   : \{event.revision}\n")
     sel_text(
       output,
@@ -597,7 +616,7 @@ fn sel_get_text(record : @ipmi.SelRecord, csv : Bool) -> Bytes raise {
 
 ///|
 fn sel_capture_record_text(record : @ipmi.SelRecord, csv : Bool) -> Bytes raise {
-  let base = sel_get_text(record, csv)
+  let base = sel_get_text(record, csv, show_generator_source=true)
   if csv {
     return base
   }

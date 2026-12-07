@@ -671,14 +671,18 @@ Watchdog 2 历史事件可显示到期、动作和中断类别。只解释明确
 
 Management Subsystem Health (`0x28/0x6F`) distinguishes a deliberately
 offline controller from error-related unavailability and separates sensor
-and FRU failures. A tagged affected sensor number is not the event source.
-The CLI shows a tagged, valid logical FRU number and LUN only in the context
-of the event's controller. Physical, OEM and malformed data remain raw;
-there is no routing, query, asset inference or present availability check.
+and FRU failures. A tagged affected sensor number describes the sensor
+reported in the event data. The SDK and CLI expose a tagged logical FRU
+number and LUN when the event has a standard IPMB generator. Software
+generators and unknown source layouts retain the FRU data as raw bytes.
+The reported number has the scope of the recorded controller.
+Historical asset identity still requires a contemporaneous FRU image
+and capture provenance. [IPMI E7 Table 42-3](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=545)
 
-管理子系统历史健康状态区分主动离线和故障不可用，以及传感器和 FRU 故障。有标准标签的受影响
-传感器编号不等于记录来源。合法的逻辑 FRU 编号和 LUN 只属于该事件控制器；物理、厂商或畸形
-字段保留原始字节，不选路、不查询、不识别资产，也不确认当前是否可用。
+管理子系统历史健康状态区分主动离线和故障不可用，以及传感器和 FRU 故障。受影响传感器编号
+来自事件数据。只有生成器是标准 IPMB 地址时，才显示带标准标签的逻辑 FRU 编号和 LUN。
+软件生成器或来源格式不明时保留 FRU 事件数据的原始字节。历史资产归属仍需要同期 FRU 镜像和
+采集来源证据。
 
 Version Change (`0x2B/0x6F`) separates detection, incompatibility and
 invalid-version events from results. Only the two result offsets interpret
@@ -891,14 +895,25 @@ session. It accepts up to 4096 consecutive 16-byte records, the binary framing
 read by [ipmitool 1.8.19](https://github.com/ipmitool/ipmitool/blob/IPMITOOL_1_8_19/lib/ipmi_sel.c#L2511-L2548).
 It preserves file order, duplicate IDs and raw bytes, including unsupported
 types. A trailing partial record is an error and no rows are printed. No
-password, SDR or FRU data is used. Text and CSV use the same detail and raw
-record formats as `sel get`. The SDK entry is `decode_sel_capture`.
+password, SDR or FRU data is used. Text adds a recorded generator source to the
+`sel get` details for revision-4 records with defined source fields. CSV
+keeps the raw record format. The SDK entry is `decode_sel_capture`.
 Pass the native CLI executable to `python3 tools/sel_readraw_check.py` to
 replay synthetic local files without a session.
 For the standard entity-presence fixture, the
 [pinned offline handler comparison](IPMITOOL_REFERENCE.md#saved-sel-reference)
 checks six nonempty files and records the difference in stderr for an empty
 file. It does not start the upstream full CLI or open an interface.
+
+`SelEvent::generator_source()` distinguishes the recorded 7-bit IPMB address
+and LUN from a 7-bit system software ID. Both carry the recorded ingress
+channel. Channel zero has several meanings in the standard. Unsupported
+revisions and reserved field layouts yield no decoded source. The original
+`generator_id` stays available. [IPMI E7 Table 32-1](https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/ipmi-intelligent-platform-mgt-interface-spec-2nd-gen-v2-0-spec-update.pdf#page=460)
+
+`sel readraw` 的文本显示可解码的 revision 4 生成器来源，区分 7 位 IPMB 地址及 LUN
+与系统软件 ID。通道字段描述接收事件的通道，零值有多种标准来源。SDK 的
+`SelEvent::generator_source()` 对旧版本或带保留字段的记录返回空，原始 `generator_id` 保留。
 
 `sel readraw --json <file>` writes one `moonipmi.saved-sel/v1` object
 with `record_count` and rows in file order. Each row carries its original

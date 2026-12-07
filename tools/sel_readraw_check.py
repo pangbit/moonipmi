@@ -487,6 +487,40 @@ def main():
               "Description      : Management controller unavailable due to an error" in health.stdout and
               health.stdout.count("Description      : FRU failure reported") == 4 and
               all(row.hex() in health.stdout for row in health_reports), health)
+        sources = (
+            (0x1222, 4, "IPMB address 0x11 (7-bit), channel 1, LUN 2", True),
+            (0x0023, 4, "System software ID 0x11, channel 0", False),
+            (0x1422, 4, None, False),
+            (0x0020, 3, None, False),
+            (0x0123, 4, None, False),
+            (0x0020, 4, "IPMB address 0x10 (7-bit), channel 0, LUN 0", True),
+        )
+        source_rows = [
+            (33 + i).to_bytes(2, "little") + raw[2:7] + generator.to_bytes(2, "little") +
+            bytes([revision]) + b"\x28\x31\x6f\xf5\x88\x0a"
+            for i, (generator, revision, _, _) in enumerate(sources)
+        ]
+        source_capture = make("mixed SEL generator sources.bin", b"".join(source_rows))
+        source_details = run(source_capture)
+        details = source_details.stdout.strip().split("\n\n")
+        check((source_details.returncode, source_details.stderr, len(details)) == (0, "", len(sources)),
+              source_details)
+        for paragraph, row, (generator, _, source, fru) in zip(details, source_rows, sources):
+            check(f"Generator ID     : 0x{generator:04x}" in paragraph and row.hex() in paragraph and
+                  ("Generator Source" in paragraph) == (source is not None) and
+                  (source is None or f"Generator Source : {source}" in paragraph) and
+                  ("Reported FRU ID   : 0x0a (LUN 1, event controller only)" in paragraph) == fru,
+                  source_details)
+        source_csv = run(source_capture, "-c")
+        check((source_csv.returncode, source_csv.stderr, source_csv.stdout) ==
+              (0, "", "".join(f"0x{33+i:04x},0x02,{row.hex()}\n" for i, row in enumerate(source_rows))),
+              source_csv)
+        source_json = run(source_capture, as_json=True)
+        projected = json.loads(source_json.stdout)["records"]
+        check((source_json.returncode, source_json.stderr) == (0, "") and
+              [item["raw_hex"] for item in projected] == [row.hex() for row in source_rows] and
+              [item["event"]["generator_id"] for item in projected] == [case[0] for case in sources] and
+              source_capture.read_bytes() == b"".join(source_rows), source_json)
         system_reports = [raw[:3] + stamp.to_bytes(4, "little") + raw[7:10] + b"\x12\x36\x6f" + payload
                           for stamp, payload in (
                               (40, b"\xc5\x00\xff"), (5, b"\xc5\x80\xff"),
@@ -679,7 +713,7 @@ def main():
             result = run(path, *options)
             check(result.returncode == 1 and not result.stdout and expected in result.stderr, result)
         assert capture.read_bytes() == raw + opaque
-    print("Passed 57 native SEL file cases; no credentials, BMC connection, or file modification.")
+    print("Passed 60 native SEL file cases; no credentials, BMC connection, or file modification.")
 
 
 if __name__ == "__main__":

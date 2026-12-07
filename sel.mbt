@@ -222,6 +222,41 @@ pub extend SelEvent with Eq::{equal, not_equal}
 pub extend SelEvent with @debug.Debug::{to_repr}
 
 ///|
+/// The two ID namespaces recorded by a standard SEL generator field.
+#derive(Eq, @debug.Debug)
+pub(all) enum SelGeneratorSource {
+  IpmbGenerator(address_7bit~ : Byte, channel~ : Int32, lun~ : Int32)
+  SoftwareGenerator(id~ : Byte, channel~ : Int32)
+}
+
+///|
+pub extend SelGeneratorSource with Eq::{equal, not_equal}
+
+///|
+pub extend SelGeneratorSource with @debug.Debug::{to_repr}
+
+///|
+/// Decode the recorded generator of a revision-4 SEL event (E7 Table 32-1).
+/// Channel identifies the recorded ingress; zero can have several origins.
+pub fn SelEvent::generator_source(self : SelEvent) -> SelGeneratorSource? {
+  guard self.revision == 4 && (self.generator_id & 0x0c00) == 0 else {
+    return None
+  }
+  let software = (self.generator_id & 1) != 0
+  let id = ((self.generator_id >> 1) & 0x7f).to_byte()
+  let channel = self.generator_id >> 12
+  let lun = (self.generator_id >> 8) & 3
+  guard !software || lun == 0 else { return None }
+  Some(
+    if software {
+      SoftwareGenerator(id~, channel~)
+    } else {
+      IpmbGenerator(address_7bit=id, channel~, lun~)
+    },
+  )
+}
+
+///|
 /// Decode only standard system-event records (type 0x02).
 pub fn SelRecord::event(self : SelRecord) -> SelEvent? raise ProtocolError {
   guard self.raw.length() == 16 else {

@@ -13,8 +13,7 @@ fn management_health_description(offset : Int32) -> String? {
 }
 
 ///|
-/// A reported logical FRU number scoped to the controller that generated the
-/// event. This is not a route, a present-day FRU identity or an asset tag.
+/// A reported logical FRU number in the scope of the recorded IPMB generator.
 #derive(Eq, @debug.Debug)
 pub struct SelLogicalFruFailure {
   device_id : Byte
@@ -55,14 +54,18 @@ pub fn SelEvent::reported_affected_sensor_number(self : SelEvent) -> Byte? {
 }
 
 ///|
-/// Read a well-formed logical FRU failure extension only. Physical FRU, OEM,
-/// unspecified and reserved layouts remain available as raw event data.
+/// Read a well-formed logical FRU failure extension with an IPMB generator.
+/// Physical FRU, software sources and unknown layouts remain available as raw
+/// event data.
 pub fn SelEvent::reported_logical_fru_failure(
   self : SelEvent,
 ) -> SelLogicalFruFailure? {
   guard self.management_health_event_data() is Some(data) else { return None }
   // Both extension tags; logical bit set, reserved and private-bus bits zero.
-  if data[0] == 0xf5 && (data[1] & 0xe7) == 0x80 && data[2] != 0xff {
+  if data[0] == 0xf5 &&
+    (data[1] & 0xe7) == 0x80 &&
+    data[2] != 0xff &&
+    self.generator_source() is Some(IpmbGenerator(address_7bit=_, channel=_, lun=_)) {
     Some({ device_id: data[2], lun: (data[1] >> 3) & 3 })
   } else {
     None

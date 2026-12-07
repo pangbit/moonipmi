@@ -2525,6 +2525,7 @@ pub fn SelEvent::discrete_description(Self) -> String?
 pub fn SelEvent::equal(Self, Self) -> Bool
 pub fn SelEvent::firmware_detail(Self) -> String?
 pub fn SelEvent::fru_state_context(Self) -> SelFruStateContext?
+pub fn SelEvent::generator_source(Self) -> SelGeneratorSource?
 pub fn SelEvent::generic_context(Self) -> SelGenericEventContext?
 pub fn SelEvent::logged_sel_fill_percent(Self) -> Byte?
 pub fn SelEvent::machine_check_logging_scope(Self) -> SelMachineCheckLoggingScope?
@@ -2555,6 +2556,15 @@ pub fn SelFruStateContext::equal(Self, Self) -> Bool
 pub fn SelFruStateContext::not_equal(Self, Self) -> Bool
 pub fn SelFruStateContext::previous_state_label(Self) -> String?
 pub fn SelFruStateContext::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SelGeneratorSource {
+  IpmbGenerator(address_7bit~ : Byte, channel~ : Int32, lun~ : Int32)
+  SoftwareGenerator(id~ : Byte, channel~ : Int32)
+}
+pub fn SelGeneratorSource::equal(Self, Self) -> Bool
+pub fn SelGeneratorSource::not_equal(Self, Self) -> Bool
+pub fn SelGeneratorSource::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct SelGenericEventContext {
