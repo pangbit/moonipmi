@@ -95,6 +95,8 @@ def main():
     opaque = b"\x42\x00" + replace_name(sensor, b"Unknown\xff")[2:]
     shared = bytearray(duplicate)
     shared[7], shared[23] = 0x30, 2
+    member = bytearray(replace_name(sensor, b'Bay, "A" '))
+    member[7], member[23], member[24] = 0x30, 0x13, 0x99
     wrong_type = sensor[:13] + b"\x01" + sensor[14:]
     quoted = replace_name(sensor, b'Bay, "A"')
     foreign = event[:7] + b"\x22" + event[8:]
@@ -136,6 +138,8 @@ def main():
         "duplicate": (event, [*sdrs, duplicate]),
         "opaque": (event, [*sdrs, opaque]),
         "shared": (event, [bytes(shared), *sdrs]),
+        "shared-reversed": (event, [*sdrs, bytes(shared)]),
+        "shared-member": (event, [bytes(member)]),
         "padded-compact": (event, [padded]),
         "padded-full": (full_event, [full_padded]),
         "nonzero-padding": (event, [padded[:-1] + b"X"]),
@@ -192,12 +196,18 @@ def main():
         require("Entity Presence #0x31 | Present | Asserted" in basic and "current SDR:" not in basic, "basic list")
         named = run("sel elist first 1")
         require("Entity Presence #0x31 (current SDR: PSU 1 presence)" in named, "unique local sensor")
+        current_member = 'Entity Presence #0x31 (current SDR: Bay, "A" AA)'
+        require(run("sel elist first 1", "shared-member") ==
+                basic.replace("Entity Presence #0x31", current_member), "unique shared member")
+        row, = csv.reader(run("sel elist first 1", "shared-member", csv_mode=True).splitlines())
+        require(len(row) == 6 and row[3:] == [current_member, "Present", "Asserted"],
+                "shared member CSV")
         for state, (kind, number, name) in padded_labels.items():
             row, = csv.reader(run("sel elist first 1", state, csv_mode=True).splitlines())
             require(len(row) == 6 and row[3] == f"{kind} #0x{number} (current SDR: {name})", f"{state}: {row!r}")
         require("Power Supply #0x09 (current SDR: PSU Alarm)" in run("sel elist first 1", "event-only"),
                 "event-only label")
-        for state in ("duplicate", "opaque", "shared", "wrong-type", "foreign",
+        for state in ("duplicate", "opaque", "shared", "shared-reversed", "wrong-type", "foreign",
                       "nonzero-padding", "padded-duplicate", "padded-other-channel"):
             require(run("sel elist last 1", state) == basic, state)
         row, = csv.reader(run("sel elist first 1", "quoted", csv_mode=True).splitlines())
@@ -252,7 +262,7 @@ def main():
         for state in ("zero-unmatched", "zero-foreign"):
             text = run("sel elist first 1", state)
             require("Entity Presence #0x00 | Present | Asserted" in text and "current SDR:" not in text, state)
-    print("Passed 34 in-memory native SEL-label cases; no live sensor or FRU requests.")
+    print("Passed 37 in-memory native SEL-label cases; no live sensor or FRU requests.")
 
 
 if __name__ == "__main__":

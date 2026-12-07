@@ -201,28 +201,33 @@ fn sel_current_sdr_label(
       continue
     }
     let offset = event.sensor_number - data[2].to_int()
-    // A potentially overlapping shared record makes the label ambiguous.
-    if sharing_at is Some(i) && data.length() > i {
-      let count = data[i].to_int() & 15
-      if count > 1 && offset >= 0 && offset < count {
-        return None
-      }
+    let count = match sharing_at {
+      Some(i) if data.length() > i => (data[i].to_int() & 15).max(1)
+      _ => 1
     }
-    if offset != 0 {
+    if offset < 0 || offset >= count {
       continue
     }
     if found is Some(_) {
       return None
     }
     let name = if record.record_type == 3 {
+      guard count == 1 else { return None }
       sdr_metadata_name(data, 11, "Event-Only", "sensor") catch {
         _ => return None
       }
     } else {
-      let decoded = record.sensor() catch {
+      let decoded = try {
+        if count > 1 {
+          Some(record.sensor_instances()[offset])
+        } else {
+          record.sensor()
+        }
+      } catch {
         _ => return None
       }
-      guard decoded is Some(sensor) && sensor.name is Some(name) else {
+      guard decoded is Some(sensor) && !sensor.raw_name.is_empty() &&
+        sensor.name is Some(name) else {
         return None
       }
       name

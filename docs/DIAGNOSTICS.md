@@ -845,11 +845,13 @@ advertised size and final consistency check still apply. The SDK prefix API is
 Add `--reference-profile` and the path to a [pinned reference profile](IPMITOOL_REFERENCE.md)
 to compare positional-count output against the ipmitool 1.8.19 handler.
 
-`sel elist` can add a `current SDR` label to a selected event, only when its
-local generator, sensor number, sensor and event types match one unshared
-current SDR. Full and Compact names use the same validation as `sdr get`,
-including supported zero-padded 16-byte ID fields. With no unambiguous match
-the numeric identity remains.
+`sel elist` can add a `current SDR` label when the event's local generator,
+sensor number, sensor type and event type select a single current SDR sensor.
+For a shared Compact SDR, the number selects one member of the declared range
+and the SDK derives its name from the stored modifier. Full and Compact names
+use the same validation as `sdr get`, including supported zero-padded
+16-byte ID fields. Overlapping or unsupported matches keep the numeric
+identity. In CSV, the label uses the existing sensor column.
 The extended view also shows valid sensor number `0x00`; basic list keeps
 its existing formatting. This is
 current metadata, not a historical part identity; there are no live sensor
@@ -1163,7 +1165,9 @@ FRU 的额定容量、可选峰值和热插拔标志。
 `python3 tools/sel_selection_check.py` 可用进程内合成响应复验。
 加 `--reference-profile` 和[固定版本对照配置](IPMITOOL_REFERENCE.md)的路径可核对 ipmitool 1.8.19 的输出。
 
-`sel elist` 仅为生成器、传感器编号和类型均可唯一匹配的本地事件追加当前 SDR 名称，保留原数字编号（包括 0x00）。
+`sel elist` 仅为生成器、传感器编号、传感器类型和事件类型均可唯一匹配的本地事件追加
+`current SDR` 名称。共享 Compact SDR 按声明的编号范围及名称修饰符解析成员。
+候选重叠或无法解析时只显示数字编号（包括 0x00）。CSV 在既有传感器栏显示该标注。
 不读取当前传感器值或 FRU，也不据此判断历史部件身份。SDR 读取失败（包括超过 64 条）不输出部分结果。
 普通 `sel list` 不查询 SDR；两者都解释标准实体在位事件。
 
