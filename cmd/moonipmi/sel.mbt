@@ -656,11 +656,15 @@ async fn run_sel_writeraw(client : @ipmi.Client, path : String) -> Int32 {
 }
 
 ///|
-async fn run_sel_readraw(path : String, csv : Bool, as_json~ : Bool) -> Unit {
+async fn run_sel_readraw(
+  path : String,
+  csv : Bool,
+  json~ : SelCaptureJsonMode?,
+) -> Unit {
   let raw = read_local_capture(path, 65536L, "SEL capture")
   let records = @ipmi.decode_sel_capture(raw)
-  if as_json {
-    @io.Writer::write(@stdio.stdout, saved_sel_json(records))
+  if json is Some(mode) {
+    @io.Writer::write(@stdio.stdout, saved_sel_json(records, mode))
     return
   }
   if records.is_empty() {

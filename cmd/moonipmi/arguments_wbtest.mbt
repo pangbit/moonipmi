@@ -1370,13 +1370,17 @@ test "CLI only decodes a saved host event buffer record" {
 ///|
 test "CLI parses local SEL captures without BMC options" {
   guard invocation(["-c", "sel", "readraw", "some log.bin"])
-    is ReadSelCapture(path, csv=true, as_json=false) else {
+    is ReadSelCapture(path, csv=true, json=None) else {
     fail("expected a local SEL capture")
   }
   assert_eq(path, "some log.bin")
   guard invocation(["sel", "readraw", "--json", "some log.bin"])
-    is ReadSelCapture("some log.bin", csv=false, as_json=true) else {
+    is ReadSelCapture("some log.bin", csv=false, json=Some(SelJsonV1)) else {
     fail("expected JSON from a local SEL capture")
+  }
+  guard invocation(["sel", "readraw", "--json-with-source", "some log.bin"])
+    is ReadSelCapture("some log.bin", csv=false, json=Some(SelJsonWithSource)) else {
+    fail("expected the JSON source view of a local SEL capture")
   }
   guard invocation(["sel", "decode-entry", "saved request.bin", "saved reply.bin"])
     is ReadSavedSelEntry("saved request.bin", "saved reply.bin", raw=false) else {
@@ -1398,7 +1402,13 @@ test "CLI parses local SEL captures without BMC options" {
       ["sel", "readraw", "--json", "a", "b"],
       ["-c", "sel", "readraw", "--json", "a"],
       ["-E", "sel", "readraw", "--json", "a"],
+      ["sel", "readraw", "--json-with-source"],
+      ["sel", "readraw", "--json-with-source", ""],
+      ["sel", "readraw", "--json", "--json-with-source", "a"],
+      ["-c", "sel", "readraw", "--json-with-source", "a"],
+      ["-E", "sel", "readraw", "--json-with-source", "a"],
       ["sdr", "readraw", "--json", "a"],
+      ["sdr", "readraw", "--json-with-source", "a"],
       ["sel", "decode-entry", "req"],
       ["sel", "decode-entry", "req", "", "reply"],
       ["-E", "sel", "decode-entry", "req", "reply"],

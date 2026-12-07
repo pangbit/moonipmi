@@ -174,8 +174,11 @@ def main():
             path.write_bytes(data)
             return path
 
-        def run(path, *options, as_json=False):
-            mode = ("--json",) if as_json else ()
+        def run(path, *options, as_json=False, with_source=False):
+            if with_source:
+                mode = ("--json-with-source",)
+            else:
+                mode = ("--json",) if as_json else ()
             return subprocess.run([str(executable), *options, "sel", "readraw", *mode, str(path)],
                                   env={"PATH": os.environ["PATH"], "LC_ALL": "C", "TZ": "UTC"},
                                   capture_output=True, text=True, timeout=10)
@@ -521,6 +524,36 @@ def main():
               [item["raw_hex"] for item in projected] == [row.hex() for row in source_rows] and
               [item["event"]["generator_id"] for item in projected] == [case[0] for case in sources] and
               source_capture.read_bytes() == b"".join(source_rows), source_json)
+        source_and_oem = make("generator sources with OEM event.sel", b"".join(source_rows) + opaque)
+        source_view = run(source_and_oem, with_source=True)
+        expected_source = json.loads(source_json.stdout)
+        expected_source["schema"] = "moonipmi.saved-sel-source/v1"
+        expected_source["record_count"] += 1
+        for row, generator in zip(expected_source["records"], (
+            {"kind": "ipmb", "address_7bit": 0x11, "channel": 1, "lun": 2},
+            {"kind": "system_software", "software_id": 0x11, "channel": 0},
+            None, None, None,
+            {"kind": "ipmb", "address_7bit": 0x10, "channel": 0, "lun": 0},
+        )):
+            row["event"]["generator_source"] = generator
+        expected_source["records"].append(json.loads(structured.stdout)["records"][1])
+        check((source_view.returncode, source_view.stderr) == (0, "") and
+              json.loads(source_view.stdout) == expected_source and
+              source_and_oem.read_bytes() == b"".join(source_rows) + opaque, source_view)
+        empty_source = run(make("empty source archive.sel", b""), with_source=True)
+        check((empty_source.returncode, empty_source.stderr) == (0, "") and
+              json.loads(empty_source.stdout) == {
+                  "schema": "moonipmi.saved-sel-source/v1", "scope": "saved_inputs_origin_unverified",
+                  "record_count": 0, "records": [],
+              }, empty_source)
+        for path, options, expected in (
+            (source_capture, ("-c",), "sel readraw --json-with-source cannot be combined with -c"),
+            (source_capture, ("-E",), "no BMC options"),
+            (make("incomplete generator source.sel", raw[:-1]), (), "incomplete 16-byte record"),
+        ):
+            rejected_source = run(path, *options, with_source=True)
+            check(rejected_source.returncode == 1 and not rejected_source.stdout and
+                  expected in rejected_source.stderr, rejected_source)
         system_reports = [raw[:3] + stamp.to_bytes(4, "little") + raw[7:10] + b"\x12\x36\x6f" + payload
                           for stamp, payload in (
                               (40, b"\xc5\x00\xff"), (5, b"\xc5\x80\xff"),
@@ -713,7 +746,7 @@ def main():
             result = run(path, *options)
             check(result.returncode == 1 and not result.stdout and expected in result.stderr, result)
         assert capture.read_bytes() == raw + opaque
-    print("Passed 60 native SEL file cases; no credentials, BMC connection, or file modification.")
+    print("Passed 65 native SEL file cases; no credentials, BMC connection, or file modification.")
 
 
 if __name__ == "__main__":

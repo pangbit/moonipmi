@@ -165,7 +165,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `sel` / `sel info` | Complete base information and optional read-only `0a/41` allocation metadata / 完整基础信息及可选只读 `0a/41` 分配信息 |
 | `sel list|elist [first|last <count>]` | Bounded repository-order output in text or CSV; first stops after the selected prefix, last validates the full traversal / 按仓库顺序输出文本或 CSV，first 在所选前缀后停止，last 校验完整遍历 |
 | `sel get <id>` | One `0a/43` read at the exact nonreserved ID, with raw bytes and decoded fields where available; no asset lookup / 按已知 ID 单条读取原始记录；识别的字段可解释，不关联资产 |
-| `sel readraw [--json] <file>` | Offline binary capture reader; credential-free text, raw CSV or JSON, with no BMC or asset lookups / 本地二进制日志的文本、原始 CSV 或 JSON，不需要凭据，也不查询 BMC 或资产 |
+| `sel readraw [--json\|--json-with-source] <file>` | Offline text, raw CSV or JSON. The explicit source view adds recorded generator metadata. / 离线文本、原始 CSV 或 JSON。显式选择来源视图时附加记录中的生成器元数据。 |
 | `sel decode-entry <request-file> <reply-file> [raw]` | Validate one saved whole entry exchange; `raw` writes exactly one 16-byte record / 核对一对已保存整条读取报文；`raw` 仅输出一条 16 字节记录 |
 | `sel decode-entry-chain --same-log-and-batch [--raw] <request> <reply> [<request> <reply> ...]` | Check a saved SEL chain and list its links or emit its original rows / 核对保存的 SEL 整条记录链，可输出原始记录。[Example / 示例](DIAGNOSTICS.md#check-a-saved-sel-entry-chain) |
 | `sel decode-allocation <reply-file>` | Inspect one saved SEL allocation report / 查看一份已保存的 SEL 分配报告。 [Example / 示例](#saved-allocation-reports) |

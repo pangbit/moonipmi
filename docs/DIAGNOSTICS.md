@@ -932,6 +932,26 @@ current state, sensor/asset correlation or verified capture origin.
 为 `null`。OEM/保留字节不解释。空文件是空列表且无提示，默认文本/CSV 行为不变。
 条目截断时不输出 JSON，`--json` 不与 `-c` 混用，不关联传感器或资产，也不证明来源。
 
+`sel readraw --json-with-source <file>` selects `moonipmi.saved-sel-source/v1`.
+It retains the v1 record fields and adds `event.generator_source` to each
+standard system event. The source has one of these shapes.
+
+- `{"kind":"ipmb","address_7bit":17,"channel":1,"lun":2}`
+- `{"kind":"system_software","software_id":17,"channel":0}`
+- `null` when the generator format cannot be decoded
+
+OEM and unrecognized records keep `event: null`. The original
+`event.generator_id`, file order and record bytes are preserved. The source
+describes the generator fields stored in the archive. Origin and historical
+FRU identity still require separate evidence. Select either JSON format by
+itself. `--json` continues to emit `moonipmi.saved-sel/v1` with its original
+field set.
+
+`sel readraw --json-with-source <file>` 选择独立的 `moonipmi.saved-sel-source/v1`。
+标准事件新增 `event.generator_source`，显示 IPMB 地址、通道和 LUN，或系统软件 ID 和通道。
+无法解码时该字段为 `null`，OEM 及未识别记录的 `event` 仍为 `null`。原始记录、生成器编号
+与顺序均保留。历史资产归属需要独立证据。普通 `--json` 继续输出字段形状原样的 v1。
+
 <a id="ipmitool-sel-migration"></a>
 
 #### Review an ipmitool 1.8.19 SEL archive / 复核 ipmitool 1.8.19 SEL 档案

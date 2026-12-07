@@ -14,10 +14,16 @@ struct Options {
 }
 
 ///|
+priv enum SelCaptureJsonMode {
+  SelJsonV1
+  SelJsonWithSource
+}
+
+///|
 enum Invocation {
   Help
   Version
-  ReadSelCapture(String, csv~ : Bool, as_json~ : Bool)
+  ReadSelCapture(String, csv~ : Bool, json~ : SelCaptureJsonMode?)
   CompareSavedFirmware(String, String, as_json~ : Bool)
   ReadSavedChassisStatus(String, full~ : Bool)
   ReadSavedRestartCause(String)
@@ -740,20 +746,28 @@ fn invocation(args : Array[String]) -> Invocation raise {
     (command[0] == "sel" || command[0] == "sdr") &&
     command[1] == "readraw" {
     let group = command[0]
-    let as_json = group == "sel" && command.length() > 2 && command[2] == "--json"
-    let path_index = if as_json { 3 } else { 2 }
+    let json = if group == "sel" && command.length() > 2 {
+      match command[2] {
+        "--json" => Some(SelJsonV1)
+        "--json-with-source" => Some(SelJsonWithSource)
+        _ => None
+      }
+    } else {
+      None
+    }
+    let path_index = if json is Some(_) { 3 } else { 2 }
     guard command.length() == path_index + 1 && !command[path_index].is_empty() else {
-      let mode = if group == "sel" { " [--json]" } else { "" }
+      let mode = if group == "sel" { " [--json|--json-with-source]" } else { "" }
       raise CliError("expected \{group} readraw\{mode} <file>")
     }
     guard !remote_options else {
       raise CliError("\{group} readraw accepts -c but no BMC options")
     }
     if group == "sel" {
-      guard !(as_json && csv) else {
-        raise CliError("sel readraw --json cannot be combined with -c")
+      guard !(json is Some(_) && csv) else {
+        raise CliError("sel readraw \{command[2]} cannot be combined with -c")
       }
-      return ReadSelCapture(command[path_index], csv~, as_json~)
+      return ReadSelCapture(command[path_index], csv~, json~)
     }
     return ReadSdrCapture(command[2], csv~)
   }

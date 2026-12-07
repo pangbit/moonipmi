@@ -16,6 +16,7 @@ priv struct CaptureSelEventJson {
   direction : String
   event_data_hex : String
   description : Json
+  generator_source : Json?
 }
 
 ///|
@@ -49,7 +50,28 @@ fn capture_sel_timestamp(stored : UInt32) -> CaptureTimestampJson {
 }
 
 ///|
-fn capture_sel_json_row(record : @ipmi.SelRecord) -> CaptureSelRecordJson raise {
+fn capture_sel_generator_source_json(
+  source : @ipmi.SelGeneratorSource?,
+) -> Json {
+  match source {
+    Some(IpmbGenerator(address_7bit~, channel~, lun~)) =>
+      {
+        "kind": "ipmb",
+        "address_7bit": address_7bit.to_int(),
+        "channel": channel,
+        "lun": lun,
+      }
+    Some(SoftwareGenerator(id~, channel~)) =>
+      { "kind": "system_software", "software_id": id.to_int(), "channel": channel }
+    None => Json::null()
+  }
+}
+
+///|
+fn capture_sel_json_row(
+  record : @ipmi.SelRecord,
+  with_source~ : Bool,
+) -> CaptureSelRecordJson raise {
   let (kind, timestamp, event) = match record.event() {
     Some(event) => {
       let description = if event.event_type == 1 {
@@ -66,6 +88,13 @@ fn capture_sel_json_row(record : @ipmi.SelRecord) -> CaptureSelRecordJson raise 
         direction: if event.deassertion { "deasserted" } else { "asserted" },
         event_data_hex: sel_raw_hex(event.event_data, 0, event.event_data.length()),
         description: capture_json_nullable(description),
+        // The default schema omits this field. The source view uses null for
+        // standard records whose generator cannot be decoded.
+        generator_source: if with_source {
+          Some(capture_sel_generator_source_json(event.generator_source()))
+        } else {
+          None
+        },
       }
       ("standard_system_event", Some(capture_sel_timestamp(event.timestamp)), Some(projected))
     }
@@ -88,12 +117,20 @@ fn capture_sel_json_row(record : @ipmi.SelRecord) -> CaptureSelRecordJson raise 
 }
 
 ///|
-fn saved_sel_json(records : Array[@ipmi.SelRecord]) -> String raise {
+fn saved_sel_json(
+  records : Array[@ipmi.SelRecord],
+  mode : SelCaptureJsonMode,
+) -> String raise {
+  let with_source = mode is SelJsonWithSource
   let projected : SavedSelJson = {
-    schema: "moonipmi.saved-sel/v1",
+    schema: if with_source {
+      "moonipmi.saved-sel-source/v1"
+    } else {
+      "moonipmi.saved-sel/v1"
+    },
     scope: "saved_inputs_origin_unverified",
     record_count: records.length(),
-    records: [ for record in records => capture_sel_json_row(record) ],
+    records: [ for record in records => capture_sel_json_row(record, with_source~) ],
   }
   @json.ToJson::to_json(projected).stringify() + "\n"
 }
