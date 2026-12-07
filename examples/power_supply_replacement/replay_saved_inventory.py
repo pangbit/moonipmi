@@ -143,8 +143,8 @@ def build_reader(workspace, sdk, cache, env, *, build_output=None):
     )
     (command / "moon.pkg").write_text(
         'import {\n  "pangbit/moonipmi" @ipmi,\n'
-        '  "moonbitlang/async/fs",\n  "moonbitlang/core/json",\n'
-        '  "moonbitlang/core/env",\n  "moonbitlang/core/encoding/utf8",\n'
+        '  "moonbitlang/async/fs",\n  "moonbitlang/async/os_error",\n'
+        '  "moonbitlang/core/json",\n  "moonbitlang/core/env",\n  "moonbitlang/core/encoding/utf8",\n'
         '}\npkgtype(kind: "executable")\noptions(supported_targets: "native")\n'
     )
     shutil.copyfile(EXAMPLE / "saved_inventory_reader.mbt.in", command / "main.mbt")
@@ -195,7 +195,33 @@ def verify_presence_replies(reader, captures, env, original):
             raise SystemExit(f"Saved sensor reply changed the wrong inventory fields: {payload}")
 
 
-def verify(known, missing):
+def verify_missing_image(reader, captures, env, original, replacement):
+    source = captures / "original"
+    prior = captures / "original-without-image"
+    shutil.copytree(source, prior, ignore=shutil.ignore_patterns("fru.bin"))
+    observed = observe(reader, captures, env, prior.name, "replacement")
+    expected = dict(original, fru_status="image_not_supplied", serial=None, tag=None)
+    if observed != {prior.name: expected, "replacement": replacement}:
+        raise SystemExit("Missing the earlier FRU image changed presence, SEL or replacement evidence.")
+
+    def reject(detail, diagnostic=""):
+        result = subprocess.run([str(reader), str(prior)], env=env, capture_output=True, text=True, timeout=15)
+        if result.returncode == 0 or result.stdout or not result.stderr or diagnostic not in result.stderr:
+            raise SystemExit(f"Invalid saved FRU evidence ({detail}): {result!r}")
+
+    image = prior / "fru.bin"
+    image.mkdir()
+    reject("image path is a directory")
+    image.rmdir()
+    image.write_bytes(b"")
+    reject("empty saved image", "stored FRU image size differs from the saved declaration")
+    shutil.copyfile(source / "fru.bin", image)
+    shutil.copyfile(captures / "original-fru-unreadable/fru-reply.bin", prior / "fru-reply.bin")
+    reject("supplied image conflicts with failed Area Info",
+           "failed saved FRU Area Info reply has unexpected data or image")
+
+
+def verify(known, missing, captures):
     if set(known) != {"empty-slot", "original", "replacement"} or set(missing) != {
         "original-fru-unreadable", "replacement",
     }:
@@ -204,21 +230,21 @@ def verify(known, missing):
         raise SystemExit("The replacement changed when earlier inventory was missing.")
     rows = known | missing
     expected = {
-        "empty-slot": ("Absent", 0xCB, None, None, 2),
-        "original": ("Present", 0, "SN-010", "AT-ORIGINAL", 1),
-        "replacement": ("Present", 0, "SN-020", "AT-NEW", 3),
-        "original-fru-unreadable": ("Present", 0xCB, None, None, 1),
+        "empty-slot": ("Absent", "area_info_failed", 0xCB, None, None, 2),
+        "original": ("Present", "image_supplied", 0, "SN-010", "AT-ORIGINAL", 1),
+        "replacement": ("Present", "image_supplied", 0, "SN-020", "AT-NEW", 3),
+        "original-fru-unreadable": ("Present", "area_info_failed", 0xCB, None, None, 1),
     }
     event_prefix = [
         (33, 1700000000, 49, 0, "Present"),
         (23, 1700000060, 49, 1, "Absent"),
         (50, 1700000120, 49, 0, "Present"),
     ]
-    event_keys = {"id", "timestamp", "sensor", "offset", "label"}
+    event_keys = {"id", "timestamp", "sensor", "offset", "label", "raw_hex"}
     for role, row in rows.items():
         want = expected[role]
-        values = tuple(row.get(k) for k in ("presence", "completion", "serial", "tag"))
-        if (values != want[:4] or row["presence_completion_code"] != 0 or "presence_assumption" in row
+        values = tuple(row.get(k) for k in ("presence", "fru_status", "completion", "serial", "tag"))
+        if (values != want[:5] or row["presence_completion_code"] != 0 or "presence_assumption" in row
                 or (row["controller"], row["slot"], row["sensor"]) !=
                 ("fixture-controller", "10.1", "PSU 1 presence")
                 or (row["fru_id"], row["locator_keys"], row["aliases"]) !=
@@ -227,8 +253,11 @@ def verify(known, missing):
         events = row["events"]
         actual = [tuple(event.get(key) for key in ("id", "timestamp", "sensor", "offset", "label"))
                   for event in events]
-        if any(set(event) != event_keys for event in events) or actual != event_prefix[:want[4]]:
+        if any(set(event) != event_keys for event in events) or actual != event_prefix[:want[5]]:
             raise SystemExit(f"Unexpected or attributed SEL events: {role}")
+        saved = (captures / role / "sel.bin").read_bytes()
+        if [event["raw_hex"] for event in events] != [saved[i:i + 16].hex() for i in range(0, len(saved), 16)]:
+            raise SystemExit(f"The original SEL bytes or order changed: {role}")
     if rows["original"]["events"] != rows["original-fru-unreadable"]["events"]:
         raise SystemExit("The earlier events changed when the contemporaneous FRU was unreadable.")
     return [{"id": name, "status": "passed"} for name, _ in SCENARIOS]
@@ -271,9 +300,12 @@ def main():
                               build_output=sys.stderr if args.json_result else None)
         known = observe(reader, captures, env, "empty-slot", "original", "replacement")
         missing = observe(reader, captures, env, "original-fru-unreadable", "replacement")
-        scenarios = verify(known, missing)
+        scenarios = verify(known, missing, captures)
+        verify_missing_image(reader, captures, env, known["original"], known["replacement"])
         verify_presence_replies(reader, captures, env, known["original"])
     print("PASS: saved sensor completions distinguish an inaccessible presence sensor from missing evidence.",
+          file=sys.stderr if args.json_result else sys.stdout)
+    print("PASS: absent earlier FRU image keeps the raw SEL and unknown identity; invalid image inputs are rejected.",
           file=sys.stderr if args.json_result else sys.stdout)
     for _, description in SCENARIOS:
         print("PASS: " + description, file=sys.stderr if args.json_result else sys.stdout)

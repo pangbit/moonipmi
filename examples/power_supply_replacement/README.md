@@ -94,6 +94,18 @@ SDK 示例的库存行分别保留传感器的 `presence_completion_code` 和 FR
 的读取回复为 `0xcb` 时，另列 `presence_assumption: "Absent"`。忙碌回复或读数不可用时
 不作推定。传感器请求或回复文件缺失、为空均会报输入错误，该快照不产生库存行。
 
+With a successful Area Info reply and no `fru.bin`, the SDK example emits
+`fru_status` as `image_not_supplied` and leaves both product identity fields
+null. A failed Area Info reply is `area_info_failed` and retains its completion code.
+A valid image is `image_supplied`. Empty or invalid images and file errors
+other than absence still fail validation. Each event carries its original
+16 bytes as `raw_hex` in the saved order. The event row contains no asset identity.
+
+Area Info 成功但未保存 `fru.bin` 时，SDK 示例将 `fru_status` 标为 `image_not_supplied`，
+序列号和资产标签保持 `null`。Area Info 失败时标为 `area_info_failed` 并保留完成码，
+有效镜像标为 `image_supplied`。空镜像、无效镜像和文件缺失之外的读入错误仍会报错。
+事件按保存顺序输出，每条用 `raw_hex` 保留原始 16 字节，事件行不包含资产身份。
+
 ## Inspect the saved binary files with the CLI / 用 CLI 查看已保存的二进制文件
 
 Build the native CLI and point the synthetic replay at that executable:

@@ -6,6 +6,7 @@ struct EventRow {
   sensor : Int32
   offset : Int32
   label : String?
+  raw_hex : String
 }
 
 ///|
@@ -18,6 +19,7 @@ struct InventoryRow {
   presence_completion_code : Int32
   presence_assumption : String?
   fru_id : Int32
+  fru_status : String
   completion : Int32
   aliases : Array[String]
   locator_keys : Int32
@@ -34,10 +36,9 @@ async fn read_capture(path : String) -> InventoryRow {
   let raw_sdr = @fs.read_file(path + "/sdr.bin").binary()
   let fru_reply = @fs.read_file(path + "/fru-reply.bin").binary()
   guard fru_reply.length() >= 3 else { fail("missing saved FRU completion") }
-  let image = if fru_reply[2] == 0 {
-    Some(@fs.read_file(path + "/fru.bin").binary())
-  } else {
-    None
+  let image = Some(@fs.read_file(path + "/fru.bin").binary()) catch {
+    @os_error.OSError(_) as error if error.is_ENOENT() => None
+    error => raise error
   }
   let inventory = @ipmi.inspect_saved_fru_slot(
     raw_sdr,
@@ -76,10 +77,11 @@ async fn read_capture(path : String) -> InventoryRow {
     aliases.push(locator_name)
     locator_keys[(controller, id)] = true
   }
-  let (completion, serial, tag) = match inventory.fru {
-    AreaInfoFailed(code) => (code.to_int(), None, None)
-    ImageNotSupplied(_) => (0, None, None)
-    ImageSupplied(_, identity) => (0, identity.serial_number, identity.asset_tag)
+  let (fru_status, completion, serial, tag) = match inventory.fru {
+    AreaInfoFailed(code) => ("area_info_failed", code.to_int(), None, None)
+    ImageNotSupplied(_) => ("image_not_supplied", 0, None, None)
+    ImageSupplied(_, identity) =>
+      ("image_supplied", 0, identity.serial_number, identity.asset_tag)
   }
   let raw_sel = @fs.read_file(path + "/sel.bin").binary()
   guard raw_sel.length() % 16 == 0 else { fail("incomplete saved SEL") }
@@ -102,6 +104,7 @@ async fn read_capture(path : String) -> InventoryRow {
       sensor: event.sensor_number,
       offset,
       label: sensor.discrete_state_name(offset),
+      raw_hex: [for byte in record.raw => byte.to_hex()].join(""),
     })
   }
   {
@@ -112,6 +115,7 @@ async fn read_capture(path : String) -> InventoryRow {
     presence_completion_code,
     presence_assumption,
     fru_id,
+    fru_status,
     completion,
     aliases,
     locator_keys: locator_keys.length(),
@@ -128,7 +132,13 @@ async fn main {
     fail("supply one or more saved capture directories")
   }
   for path in args[1:] {
-    let row = read_capture(path)
+    let row = read_capture(path) catch {
+      @ipmi.ProtocolError(message) => {
+        eprintln(message)
+        @env.exit(1)
+      }
+      error => raise error
+    }
     println(@json.ToJson::to_json(row).stringify())
   }
 }
