@@ -262,6 +262,28 @@ fn sdr_get_event_only_text(
 }
 
 ///|
+fn sdr_get_fru_locator_text(
+  locator : @ipmi.SdrFruLocator,
+  name : String,
+  id : Byte,
+) -> String {
+  let entity = "\{locator.entity_id}.\{locator.entity_instance}"
+  let label = sdr_get_entity_label(locator.entity_id)
+  let entity_text = if label == "" { entity } else { "\{entity} (\{label})" }
+  let hex = fn(value : Int32) { sensor_hex(value, 1).to_upper() + "h" }
+  [
+    "Device ID              : \{name}\n",
+    "Entity ID              : \{entity_text}\n",
+    "Device Access Address  : \{locator.access_address.to_hex().to_upper()}h\n",
+    "Logical FRU Device     : \{id.to_hex().to_upper()}h\n",
+    "Channel Number         : \{hex(locator.channel())}\n",
+    "LUN.Bus                : \{hex(locator.access_lun)}.\{hex(locator.private_bus)}\n",
+    "Device Type.Modifier   : \{hex(locator.device_type.to_int())}.\{hex(locator.device_modifier.to_int())} (IPMI FRU Inventory)\n",
+    "OEM                    : \{locator.oem.to_hex().to_upper()}h\n\n",
+  ].join("")
+}
+
+///|
 async fn run_sdr_get(client : @ipmi.Client, name : String, csv~ : Bool) -> Unit {
   @async.with_timeout(10000, async fn() {
     let records = client.sdr_records(max_records=64)
@@ -275,6 +297,20 @@ async fn run_sdr_get(client : @ipmi.Client, name : String, csv~ : Bool) -> Unit 
         raise CliError("sdr get requires a printable Event-Only sensor name")
       }
       @io.Writer::write(@stdio.stdout, sdr_get_event_only_text(sensor, name))
+      return
+    }
+    if record.record_type == 0x11 {
+      guard record.fru_locator() is Some(locator) &&
+        locator.name is Some(stored_name) &&
+        locator.local_standard_id() is Some(id) else {
+        raise CliError(
+          "sdr get requires a printable standard local logical FRU locator",
+        )
+      }
+      @io.Writer::write(
+        @stdio.stdout,
+        sdr_get_fru_locator_text(locator, stored_name, id),
+      )
       return
     }
     if record.record_type == 1 {
@@ -302,7 +338,7 @@ async fn run_sdr_get(client : @ipmi.Client, name : String, csv~ : Bool) -> Unit 
       sensor.sensor_type > 0 &&
       sensor.sensor_type < sensor_type_names.length() else {
       raise CliError(
-        "sdr get requires a local Full analog threshold sensor, a local Compact discrete sensor, or an Event-Only record",
+        "sdr get requires a local Full analog threshold sensor, a local Compact discrete sensor, an Event-Only record, or a standard local logical FRU locator",
       )
     }
     let reading = client.read_sensor(sensor)

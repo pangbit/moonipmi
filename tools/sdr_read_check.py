@@ -19,6 +19,7 @@ REFERENCE_SCENARIOS = (
     "generic-locator-list",
     "generic-locator-no-match",
     "get-event-only",
+    "get-fru-locator",
     "compact-list-unavailable",
 )
 

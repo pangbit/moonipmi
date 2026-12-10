@@ -1136,6 +1136,91 @@
       }
     }
   },
+  "get-fru-locator": {
+    "sdr_records": [
+      "01 00 51 02 29 20 00 31 0a 01 63 40 25 6f 07 00 07 00 07 00 c0 00 00 00 00 00 00 00 00 00 00 ce 50 53 55 20 31 20 70 72 65 73 65 6e 63 65",
+      "02 00 51 11 18 20 0a 80 00 00 10 00 0a 01 00 cd 50 53 55 20 69 6e 76 65 6e 74 6f 72 79",
+      "03 00 51 11 18 20 0b 80 00 00 10 00 0a 02 00 cd 50 53 55 20 69 6e 76 65 6e 74 6f 72 79",
+      "04 00 51 11 19 20 0a 80 00 00 10 02 0a 01 00 ce 50 53 55 20 73 6c 6f 74 20 61 6c 69 61 73"
+    ],
+    "commands": {
+      "sdr get \"PSU inventory\"": {
+        "stdout": [
+          "Device ID              : PSU inventory\n",
+          "Entity ID              : 10.1 (Power Supply)\n",
+          "Device Access Address  : 20h\n",
+          "Logical FRU Device     : 0Ah\n",
+          "Channel Number         : 0h\n",
+          "LUN.Bus                : 0h.0h\n",
+          "Device Type.Modifier   : 10h.0h (IPMI FRU Inventory)\n",
+          "OEM                    : 00h\n\n"
+        ],
+        "exit": 0,
+        "reads": []
+      },
+      "-c sdr get \"PSU inventory\"": {
+        "stdout": [
+          "Device ID              : PSU inventory\n",
+          "Entity ID              : 10.1 (Power Supply)\n",
+          "Device Access Address  : 20h\n",
+          "Logical FRU Device     : 0Ah\n",
+          "Channel Number         : 0h\n",
+          "LUN.Bus                : 0h.0h\n",
+          "Device Type.Modifier   : 10h.0h (IPMI FRU Inventory)\n",
+          "OEM                    : 00h\n\n"
+        ],
+        "exit": 0,
+        "reads": []
+      },
+      "sdr get \"PSU slot alias\"": {
+        "stdout": [
+          "Device ID              : PSU slot alias\n",
+          "Entity ID              : 10.1 (Power Supply)\n",
+          "Device Access Address  : 20h\n",
+          "Logical FRU Device     : 0Ah\n",
+          "Channel Number         : 0h\n",
+          "LUN.Bus                : 0h.0h\n",
+          "Device Type.Modifier   : 10h.2h (IPMI FRU Inventory)\n",
+          "OEM                    : 00h\n\n"
+        ],
+        "exit": 0,
+        "reads": []
+      },
+      "sdr get \"psu inventory\"": {
+        "stdout": [],
+        "stderr": [
+          "Unable to find sensor id 'psu inventory'\n"
+        ],
+        "exit": 0,
+        "reads": []
+      }
+    }
+  },
+  "get-fru-locator-scope": {
+    "sdr_records": [
+      "01 00 51 11 18 22 0a 80 00 00 10 00 0a 01 00 cd 50 53 55 20 69 6e 76 65 6e 74 6f 72 79",
+      "02 00 51 11 18 20 0b 80 00 00 10 00 0a 02 00 cd 50 53 55 20 69 6e 76 65 6e 74 6f 72 79",
+      "03 00 51 11 13 20 a4 00 00 00 0a 00 0a 03 00 c8 50 53 55 20 70 6c 75 67"
+    ],
+    "commands": {
+      "sdr get \"PSU inventory\"": {
+        "stdout": [],
+        "stderr": [
+          "moonipmi: sdr get requires a printable standard local logical FRU locator\n"
+        ],
+        "exit": 1,
+        "reads": []
+      },
+      "sdr get \"PSU plug\"": {
+        "stdout": [],
+        "stderr": [
+          "moonipmi: sdr get requires a printable standard local logical FRU locator\n"
+        ],
+        "exit": 1,
+        "reads": []
+      }
+    }
+  },
   "named-mixed-opaque": {
     "sdr_records": [
       "63 00 51 c0 03 01 02 03",

@@ -690,6 +690,19 @@ names, the first exact match wins if a later Full or Compact record has the same
 实体 ID 和实例以数字表示，电源和磁盘槽位附带名称。`-c` 仍显示详情文本。
 导出 CSV 可用 `-c sdr elist event`。普通存储名称同名时，以第一个匹配的记录为准。
 
+`sdr get "PSU inventory"` can also display a standard local logical FRU
+locator by exact printable ASCII name. It reports the stored FRU ID, entity,
+address, channel, LUN and bus, device type and modifier, and OEM byte. Duplicate names choose
+the first record in repository order. Both plain and `-c` invocations show
+detail text. This reads only the SDR repository, so the output identifies the
+locator without establishing the asset currently installed. Physical and
+nonlocal locators are outside this command's supported scope.
+
+`sdr get "PSU inventory"` 也可按完整名称查看标准本地逻辑 FRU 定位符。输出记录中的
+FRU ID、实体、地址、通道、LUN 和总线、设备类型与修饰码，以及 OEM 字节。同名时取仓库中
+第一条，带 `-c` 仍显示详情文本。操作只读取 SDR 仓库，结果说明定位记录，现装资产需单独确认。
+物理或非本地定位符不在此入口的支持范围。
+
 `sdr hysteresis <name>` explicitly reads only one local unshared Full or
 Compact threshold sensor's advertised hysteresis. The first exact name wins.
 Fixed values come from the SDR; an unadvertised value is not guessed. A
