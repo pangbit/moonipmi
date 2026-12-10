@@ -1038,12 +1038,18 @@ printable ASCII names and known units. The SDR list views
 use fixed conversion. `sensor list` also supports standard `0x70` Full analog
 threshold sensors.
 
+`sdr list` selects Full and Compact sensors in repository order and uses CSV
+by default. It skips other record types after the validated repository
+traversal. Explicit `sdr list all` retains the legacy CSV view for a
+repository containing only Full or Compact sensors. Use `sdr elist all`
+to include Event-Only and device locator metadata.
+
 `sdr list full` selects type `0x01` and `sdr list compact` selects type `0x02`.
 Both read only matching sensors in repository order, print the short text table
 by default and use CSV with `-c`. No matching records yields no output. An
 unavailable Compact sensor shows `Not Readable` in text and a discrete sensor
 shows `No Reading` in CSV. Unrecognized event masks without any known labels
-retain a numeric fallback. `sdr list` and `sdr list all` use CSV.
+retain a numeric fallback.
 
 `sdr elist` lists Full and Compact sensors in repository order, skipping other
 record types. `full` or `compact` selects one type. The extended table shows the
@@ -1253,10 +1259,13 @@ the sensor. [IPMI E7 §§35.5, 36.2](https://www.intel.com/content/dam/www/publi
 LUN=0、本地非共享记录、可打印 ASCII 名称和已知单位。SDR 清单使用固定换算。
 `sensor list` 另支持标准 `0x70` Full 模拟阈值传感器。
 
+`sdr list` 在验证仓库遍历后，按仓库顺序选择 Full 和 Compact 传感器，默认输出 CSV，
+跳过其他记录。显式 `sdr list all` 保留原有 CSV 行为，适用于只含 Full 或 Compact
+的仓库。需要 Event-Only 和设备定位元数据时使用 `sdr elist all`。
+
 `sdr list full` 选择类型 `0x01`，`sdr list compact` 选择类型 `0x02`。两者均按仓库顺序
 仅读取对应传感器，默认输出文本简表，`-c` 输出 CSV。无匹配记录时无输出。Compact 读数不可用时，
 文本显示 `Not Readable`，离散传感器 CSV 显示 `No Reading`。没有任何已知标签的非零事件掩码保留数值。
-`sdr list` 与 `sdr list all` 输出 CSV。
 
 `sdr elist` 按仓库顺序列出 Full 和 Compact 传感器，跳过其他记录类型。可用 `full` 或 `compact` 选择一种。
 扩展表显示十六进制编号、区分上下限的阈值状态和实体。模拟读数末列显示读数与单位，最多 15 个字符。
@@ -1464,7 +1473,7 @@ Threshold **writes** are not implemented. Go-ipmi is not part of this comparison
 | Drive Slot / 磁盘槽位 | For Compact type `0Dh` with event type `6Fh`, extended text and CSV name all nine standard states (offsets 0–8) in bit order. Mask `0x7` prints `Drive Present, Drive Fault, Predictive Failure` and bit 8 prints `Rebuild Aborted`. Short text shows the raw reading. If any bit 9–14 is set, moonipmi shows the entire mask in hex. ipmitool omits those bits. / 扩展文本和 CSV 按位序显示全部九个标准状态。短表显示原始读数。偏移 9–14 中有任一位置位时，moonipmi 显示完整十六进制掩码，ipmitool 省略这些位。 |
 | Non-analog Full states / 非模拟 Full 状态 | Full SDRs explicitly declaring a non-analog format reuse the Processor, Drive Slot and Entity Presence labels in extended text and CSV. When an unassigned bit is set, MoonIPMI shows the whole numeric mask. / 明确声明为非模拟量的 Full SDR 在扩展文本和 CSV 中复用处理器、磁盘槽位和实体在位状态名称。置位中含未定义位时，MoonIPMI 显示完整掩码。 |
 | Unassigned Processor offsets / 保留差异 | When offset 13 or 14 is asserted, the CLI displays the entire numeric mask, including any known states. The reference omits unassigned offsets. / 偏移 13 或 14 置位时，CLI 显示包含所有已置位状态的完整掩码。参考省略未定义偏移。 |
-| Default presentation / 兼容性取舍 | Bare `sdr list` defaults to CSV here and to text in the reference. CSV consumers can use `-c sdr list` or `-c sdr list all` with either CLI. The read-only demo already passes `-c` explicitly. / 裸 `sdr list` 在本项目默认输出 CSV，参考默认输出文本。解析 CSV 的脚本可在两个 CLI 上显式使用 `-c sdr list` 或 `-c sdr list all`。仓库内的只读演示已经显式传入 `-c`。 |
+| Default presentation / 兼容性取舍 | Bare `sdr list` defaults to CSV here and to text in the reference. On a mixed repository, `-c sdr list` selects Full and Compact sensors in both CLIs. The read-only demo already passes `-c` explicitly. / 裸 `sdr list` 在本项目默认输出 CSV，参考默认输出文本。混合仓库中，两套 CLI 均可用 `-c sdr list` 输出 Full 和 Compact 传感器。仓库内的只读演示已显式传入 `-c`。 |
 | Missing threshold status / 兼容性取舍 | With reading `2a c0`, short `sdr list full` prints the value and `ns`. The reference prints `ok`. The comparison byte is absent, so the SDK retains `MissingStatus`. An explicit clear mask yields `ok`, upper critical yields `cr`, and unavailable or disabled readings yield `ns` in both short tables. / `2a c0` 含读数但缺阈值比较字节，Full 短表报告数值与 `ns`，参考报告 `ok`，SDK 保留 `MissingStatus`。明确返回零掩码、上限严重、不可用和停扫时，两者分别显示 `ok`、`cr`、`ns`、`ns`。 |
 | Local boundaries / 本地边界 | Empty repositories stay empty. Traversal errors yield no partial inventory. The checks above distinguish these outcomes from reference output matches. / 空仓库保持为空，遍历失败不返回部分清单。上述检查单列这些结果。 |
 | Outside this subset / 本轮范围外 | Hardware behavior, bridged or shared sensors, Device SDRs, OEM-specific inventories, `sdr entity` and `sdr get` are outside this local listing comparison. / 实机行为、桥接与共享传感器、Device SDR、OEM 专用清单及 `sdr entity`、`sdr get` 超出本地清单对照范围。 |

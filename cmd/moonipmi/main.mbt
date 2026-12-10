@@ -496,7 +496,11 @@ async fn run_cli() -> Int32 {
         (SdrMetadataList(filter), _) =>
           run_sdr_metadata_list(client, filter, csv=options.csv)
         (SdrList(filter), _) =>
-          run_sdr_list(client, filter, csv=filter is All || options.csv)
+          run_sdr_list(
+            client,
+            filter,
+            csv=options.csv || filter is All || filter is Sensors,
+          )
         (SdrExtendedList(All), _) =>
           run_sdr_inventory(client, None, csv=options.csv)
         (SdrExtendedList(filter), _) =>

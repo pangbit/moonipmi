@@ -1271,7 +1271,8 @@ fn invocation(args : Array[String]) -> Invocation raise {
     command[0] == "sdr" &&
     command[1] == "list" {
     match command[2:] {
-      [] | ["all"] => SdrList(All)
+      [] => SdrList(Sensors)
+      ["all"] => SdrList(All)
       ["full"] => SdrList(Full)
       ["compact"] => SdrList(Compact)
       ["event"] => SdrMetadataList(EventOnly(extended=false))

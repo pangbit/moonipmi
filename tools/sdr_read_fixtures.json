@@ -868,6 +868,79 @@
       }
     }
   },
+  "default-list-mixed": {
+    "sdr_records": [
+      "01 00 51 11 18 20 0a 80 00 00 10 00 0a 01 00 cd 50 53 55 20 69 6e 76 65 6e 74 6f 72 79",
+      "02 00 51 01 36 20 00 42 0a 01 67 68 01 01 ff 7f ff 7f 3f 00 00 01 00 02 01 00 00 00 00 00 00 00 00 00 ff 00 00 00 00 00 00 00 00 00 00 00 00 cb 4f 75 74 6c 65 74 20 54 65 6d 70",
+      "03 00 51 03 15 20 00 09 0a 81 08 6f 00 00 00 00 c9 50 53 55 20 41 6c 61 72 6d",
+      "04 00 51 02 29 20 00 31 0a 01 63 40 25 6f 07 00 07 00 07 00 c0 00 00 00 00 00 00 00 00 00 00 ce 50 53 55 20 31 20 70 72 65 73 65 6e 63 65",
+      "05 00 51 11 19 20 0a 80 00 00 10 00 0a 01 00 ce 50 53 55 20 73 6c 6f 74 20 61 6c 69 61 73"
+    ],
+    "commands": {
+      "sdr list": {
+        "stdout": ["Outlet Temp,2,degrees C,ok\n", "PSU 1 presence,31h,ok,10.1,Present\n"],
+        "exit": 0,
+        "reads": [[66, "64 c0 00 00"], [49, "00 c0 01 00"]]
+      },
+      "-c sdr list": {
+        "stdout": ["Outlet Temp,2,degrees C,ok\n", "PSU 1 presence,31h,ok,10.1,Present\n"],
+        "exit": 0,
+        "reads": [[66, "64 c0 00 00"], [49, "00 c0 01 00"]]
+      },
+      "sdr list all": {
+        "stdout": [],
+        "stderr": ["moonipmi: unsupported SDR record type 17\n"],
+        "exit": 1,
+        "reads": []
+      },
+      "-c sdr list full": {
+        "stdout": ["Outlet Temp,2,degrees C,ok\n"],
+        "exit": 0,
+        "reads": [[66, "64 c0 00 00"]]
+      },
+      "-c sdr list compact": {
+        "stdout": ["PSU 1 presence,31h,ok,10.1,Present\n"],
+        "exit": 0,
+        "reads": [[49, "00 c0 01 00"]]
+      },
+      "-c sdr list event": {
+        "stdout": ["PSU Alarm,09h,ns,10.1,Event-Only\n"],
+        "exit": 0,
+        "reads": []
+      },
+      "-c sdr elist fru": {
+        "stdout": ["PSU inventory,00h,ns,10.1\n", "PSU slot alias,00h,ns,10.1\n"],
+        "exit": 0,
+        "reads": []
+      },
+      "-c sdr elist all": {
+        "stdout": [
+          "PSU inventory,00h,ns,10.1\n",
+          "Outlet Temp,2,degrees C,ok\n",
+          "PSU Alarm,09h,ns,10.1,Event-Only\n",
+          "PSU 1 presence,31h,ok,10.1,Present\n",
+          "PSU slot alias,00h,ns,10.1\n"
+        ],
+        "exit": 0,
+        "reads": [[66, "64 c0 00 00"], [49, "00 c0 01 00"]]
+      }
+    }
+  },
+  "default-list-truncated-sensor": {
+    "sdr_records": [
+      "01 00 51 01 36 20 00 42 0a 01 67 68 01 01 ff 7f ff 7f 3f 00 00 01 00 02 01 00 00 00 00 00 00 00 00 00 ff 00 00 00 00 00 00 00 00 00 00 00 00 cb 4f 75 74 6c 65 74 20 54 65 6d 70",
+      "02 00 51 11 18 20 0a 80 00 00 10 00 0a 01 00 cd 50 53 55 20 69 6e 76 65 6e 74 6f 72 79",
+      "03 00 51 02 01 20"
+    ],
+    "commands": {
+      "sdr list": {
+        "stdout": [],
+        "stderr": ["moonipmi: truncated Full/Compact Sensor SDR\n"],
+        "exit": 1,
+        "reads": []
+      }
+    }
+  },
   "fixed-list-views": {
     "sdr_records": [
       "03 00 51 01 36 20 00 42 0a 01 67 68 01 01 ff 7f ff 7f 3f 00 00 01 00 02 01 00 00 00 00 00 00 00 00 00 ff 00 00 00 00 00 00 00 00 00 00 00 00 cb 4f 75 74 6c 65 74 20 54 65 6d 70"

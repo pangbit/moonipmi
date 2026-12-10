@@ -95,7 +95,8 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `sdr device-record <first\|1..65534>` | One `04/21` whole-record read. Displays ID, next-ID marker, type, and raw body without following or interpreting it / 从当前设备读取指定的单条完整记录，显示 ID、下一条标记、类型和原始记录体，不跟读、不解释 |
 | `sdr device-dump <new-file>` | Capture the addressed target's complete advertised Device SDRs to a new raw file, with a record count and change check / 分块采集当前目标声明的 Device SDR，核验记录数及变化标记后保存到新文件 |
 | `sdr repository-header <first\|last\|1..65534>` | Check central repository version and read one five-byte header; no reservation or record body / 检查中央 SDR 仓库版本，仅取一条五字节记录头，不预留、不读取记录体 |
-| `sdr list [all]` | Complete validated traversal, then CSV for local unshared Full/Compact sensors with supported fixed formulas; no partial output or empty-repository rebuild / 完整验证遍历后输出本地非共享 Full/Compact 传感器的 CSV，支持固定换算，不输出部分结果或重建空仓库 |
+| `sdr list` | CSV for local Full/Compact sensors in repository order after a validated traversal. Other record types are skipped. / 完整验证遍历后按仓库顺序输出本地 Full/Compact 传感器的 CSV，跳过其他记录 |
+| `sdr list all` | Legacy CSV view for a repository containing only Full/Compact sensors / 适用于只含 Full/Compact 传感器仓库的既有 CSV 视图 |
 | `sdr list full` / `sdr list compact` | Read only the selected sensor type in repository order and display the reference short table or `-c` CSV / 按仓库顺序仅读取选定类型的传感器并输出参考简表或 `-c` CSV |
 | `sdr elist [full\|compact]` | Extended Full/Compact table with sensor number, status, entity and readings or events, or `-c` CSV / 显示编号、状态、实体和读数或事件的 Full/Compact 扩展表，支持 `-c` CSV |
 | `sdr elist fru` | Only FRU locator metadata, including duplicate aliases, in repository order / 仅读取 FRU 定位元数据，按仓库顺序保留别名 |
@@ -571,9 +572,9 @@ and close behavior for normal and failure cases.
 
 ## SDR info and sensor reads / SDR 信息与传感器读取
 
-`sdr info` prints the complete reference repository layout. `sdr list` and
-`sdr list all` share one CSV implementation; `sensor list` uses the same
-validated inventory and reads threshold settings through `04/27`. Masked or
+`sdr info` prints the complete reference repository layout. Lists validate
+the traversal before reading the selected sensors. `sensor list` reads
+threshold settings through `04/27`. Masked or
 unavailable settings remain `na`; malformed nonempty responses fail without a
 partial list. No threshold setting is sent. Only local, non-shared, linear
 Full/Compact sensors are accepted, and empty repositories are never rebuilt.
@@ -593,8 +594,8 @@ unfiltered non-CSV list output and threshold writes remain unsupported.
 See [SDR scope and evidence](SDR.md) for exact
 formatting and the **85-execution/52-leaf** checker.
 
-`sdr info` 输出完整参考仓库信息。`sdr list` 与 `sdr list all` 共用 CSV 实现，
-`sensor list` 使用同一已验证清单并通过 `04/27` 读取阈值设置值；掩码未声明或不可用的设置输出
+`sdr info` 输出完整参考仓库信息。清单命令先验证遍历，再读取所选传感器。
+`sensor list` 通过 `04/27` 读取阈值设置值；掩码未声明或不可用的设置输出
 `na`，非空畸形响应失败且不输出部分清单，不发送阈值设置。仅接受本地非共享线性 Full/Compact
 传感器，空仓库绝不重建。
 
