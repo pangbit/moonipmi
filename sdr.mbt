@@ -601,8 +601,8 @@ pub fn SdrSensor::discrete_state_name(
   self : SdrSensor,
   offset : Int32,
 ) -> String? {
-  if self.event_type == 0x01 &&
-    (self.record_type == 2 || self.analog_format == 3) {
+  let non_analog = self.record_type == 2 || self.analog_format == 3
+  if self.event_type == 0x01 && non_analog {
     threshold_event_description(offset)
   } else if self.event_type >= 2 && self.event_type <= 0x0c {
     generic_discrete_description(self.event_type, offset)
@@ -616,11 +616,13 @@ pub fn SdrSensor::discrete_state_name(
       "Power Supply Inactive",
     ]
     names.get(offset)
-  } else if self.record_type != 2 &&
-    (self.sensor_type == 0x07 ||
+  } else if !non_analog &&
+    (
+      self.sensor_type == 0x07 ||
       self.sensor_type == 0x0d ||
-      self.sensor_type == 0x25) {
-    // These sampled families remain compact-only, unlike historical SEL.
+      self.sensor_type == 0x25
+    ) {
+    // These sampled families require a Compact or explicitly non-analog Full SDR.
     None
   } else {
     sensor_specific_description(self.sensor_type, offset)

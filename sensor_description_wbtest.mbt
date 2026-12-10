@@ -8,7 +8,8 @@ test "common sensor names preserve source and record type eligibility" {
   for kind in types {
     let compact = presence_sensor(kind, 0x6f)
     let full = { ..compact, record_type: 1, }
-    let compact_only = kind == 0x07 || kind == 0x0d || kind == 0x25
+    let full_non_analog = { ..full, analog_format: 3, }
+    let requires_non_analog = kind == 0x07 || kind == 0x0d || kind == 0x25
     for offset in 0..<16 {
       let body = Bytes::from_array([
         kind,
@@ -27,11 +28,15 @@ test "common sensor names preserve source and record type eligibility" {
       )
       assert_eq(
         full.discrete_state_name(offset),
-        if compact_only {
+        if requires_non_analog {
           None
         } else {
           event.discrete_description()
         },
+      )
+      assert_eq(
+        full_non_analog.discrete_state_name(offset),
+        event.discrete_description(),
       )
     }
     assert_eq(compact.discrete_state_name(-1), None)

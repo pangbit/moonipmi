@@ -63,6 +63,77 @@ async test "SDR elist all exports mixed records in wire order and reads only liv
 }
 
 ///|
+async test "SDR inventory names Full non-analog discrete states and retains unknown masks" {
+  let cases : Array[(Byte, Byte, Byte, Bytes, Int32, Byte, Byte)] = [
+    (0x25, 10, 1, b"PSU Present", 7, 0xc0, 1),
+    (0x25, 10, 2, b"PSU Absent", 7, 0xc0, 2),
+    (0x25, 10, 3, b"PSU Disabled", 7, 0xc0, 4),
+    (0x0d, 26, 2, b"Bay Status", 0x1ff, 0xc0, 7),
+    (0x07, 3, 2, b"CPU Status", 0x1fff, 0xc0, 3),
+    (0x25, 10, 4, b"PSU Ambiguous", 7, 0xc0, 9),
+    (0x25, 10, 5, b"PSU Unreadable", 7, 0xe0, 2),
+    (0x25, 10, 6, b"PSU No State", 7, 0xc0, 0),
+  ]
+  let records = cases.mapi((i, entry) => {
+    let (kind, entity, instance, name, supported, _, _) = entry
+    let number = (0x31 + i).to_byte()
+    let record = type_test_record(1, kind, number, name, entity~, instance~)
+    let raw = record.captured_bytes().to_array()
+    raw[0] = (i + 1).to_byte()
+    raw[13] = 0x6f
+    for offset in [14, 16, 18] {
+      raw[offset] = supported.to_byte()
+      raw[offset + 1] = (supported >> 8).to_byte()
+    }
+    raw[20] = 0xc0
+    raw[21] = 0
+    raw[24] = 0
+    @ipmi.decode_sdr_record(Bytes::from_array(raw))
+  })
+  let reads : Array[Byte] = []
+  let read_sensor = async fn(sensor : @ipmi.SdrSensor) {
+    @async.pause()
+    let (_, _, _, _, _, flags, state) = cases[sensor.number.to_int() - 0x31]
+    reads.push(sensor.number)
+    let checksum = (0x1b3 - flags.to_int() - state.to_int()).to_byte()
+    let raw = b"\x81\x14\x6b\x20\x00\x2d\x00\x00" +
+      Bytes::from_array([flags, state, 0, checksum])
+    @ipmi.ReadCommand::GetSensorReading(sensor.number).decode(raw, 0)
+  }
+  assert_eq(
+    sdr_inventory_rows(records, None, read_sensor, csv=false),
+    "PSU Present      | 31h | ok  | 10.1 | Present\n" +
+    "PSU Absent       | 32h | ok  | 10.2 | Absent\n" +
+    "PSU Disabled     | 33h | ok  | 10.3 | Disabled\n" +
+    "Bay Status       | 34h | ok  | 26.2 | Drive Present, Drive Fault, Predictive Failure\n" +
+    "CPU Status       | 35h | ok  |  3.2 | IERR, Thermal Trip\n" +
+    "PSU Ambiguous    | 36h | ok  | 10.4 | 0x9\n" +
+    "PSU Unreadable   | 37h | ns  | 10.5 | No Reading\n" +
+    "PSU No State     | 38h | ok  | 10.6 | \n",
+  )
+  let expected_reads = b"\x31\x32\x33\x34\x35\x36\x37\x38".to_array()
+  assert_eq(reads, expected_reads)
+  reads.clear()
+  assert_eq(
+    sdr_inventory_rows(records, None, read_sensor, csv=true),
+    "PSU Present,31h,ok,10.1,Present\nPSU Absent,32h,ok,10.2,Absent\n" +
+    "PSU Disabled,33h,ok,10.3,Disabled\n" +
+    "Bay Status,34h,ok,26.2,Drive Present, Drive Fault, Predictive Failure\n" +
+    "CPU Status,35h,ok,3.2,IERR, Thermal Trip\nPSU Ambiguous,36h,ok,10.4,0x9\n" +
+    "PSU Unreadable,37h,ns,10.5,No Reading\nPSU No State,38h,ok,10.6,\n",
+  )
+  assert_eq(reads, expected_reads)
+  guard records[0].sensor() is Some(sensor) else {
+    fail("expected a Full sensor")
+  }
+  let reading = read_sensor(sensor).sensor_reading()
+  assert_eq(
+    sdr_list_row(sensor, Some(reading), csv=false, extended=false),
+    "PSU Present      | 0x00              | ok\n",
+  )
+}
+
+///|
 async test "SDR inventory reads shared local Compact members in order and keeps readable members" {
   let record = @ipmi.decode_sdr_record(
     b"\x01\x00\x51\x02\x1f\x20\x00\x31\x0a\x01\x63\x40\x25\x6f" +

@@ -112,7 +112,16 @@ fn sensor_event_labels(
 
 ///|
 fn sensor_event_text(sensor : @ipmi.SdrSensor, status : Bytes) -> String {
-  sensor_event_labels(sensor, status).join(", ")
+  // Keep unassigned bits visible alongside known states in these Full records.
+  let preserve_unknown = sensor.record_type == 1 &&
+    sensor.analog_format == 3 &&
+    sensor.event_type == 0x6f &&
+    (
+      sensor.sensor_type == 0x07 ||
+      sensor.sensor_type == 0x0d ||
+      sensor.sensor_type == 0x25
+    )
+  sensor_event_labels(sensor, status, preserve_unknown~).join(", ")
 }
 
 ///|
