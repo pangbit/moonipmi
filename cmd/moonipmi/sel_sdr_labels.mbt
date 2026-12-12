@@ -55,11 +55,16 @@ fn sel_sdr_names(record : @ipmi.SdrRecord, count : Int32) -> Array[String?] {
 }
 
 ///|
+fn sel_can_match_local_sdr(event : @ipmi.SelEvent) -> Bool {
+  event.revision == 4 && event.generator_id == 0x20 && event.sensor_number != 0xff
+}
+
+///|
 fn sel_current_sdr_label(
   event : @ipmi.SelEvent,
   sdrs : Array[@ipmi.SdrRecord],
 ) -> String? {
-  guard event.revision == 4 && event.generator_id == 0x20 else { return None }
+  guard sel_can_match_local_sdr(event) else { return None }
   let mut found = None
   for record in sdrs {
     guard sel_local_sdr_selector(record) is Some(selector) &&
@@ -123,7 +128,7 @@ fn saved_sel_sdr_name(
   event : @ipmi.SelEvent,
   labels : Map[Int32, SavedSelSdrLabel],
 ) -> String? {
-  guard event.revision == 4 && event.generator_id == 0x20 &&
+  guard sel_can_match_local_sdr(event) &&
     labels.get(event.sensor_number) is Some(label) &&
     label.sensor_type == event.sensor_type &&
     label.event_type == event.event_type else { return None }

@@ -103,6 +103,10 @@ def main():
     zero = event[:11] + b"\0" + event[12:]
     zero_sdr = sensor[:7] + b"\0" + sensor[8:]
     zero_foreign = zero[:7] + b"\x22" + zero[8:]
+    reserved = b"\x22\x00" + event[2:11] + b"\xff" + event[12:]
+    reserved_sdr = b"\x42\x00" + sensor[2:7] + b"\xff" + sensor[8:]
+    boundary = [struct.pack("<HBI", i, 2, stamp) + event[7:]
+                for i, stamp in enumerate((0x1fffffff, 0x20000000, 0x20000001), 1)]
     fixtures = json.loads((ROOT / "tools/sdr_read_fixtures.json").read_text())
     full = bytes.fromhex(fixtures["fixed-list-views"]["sdr_records"][0])
     event_only = bytes.fromhex(fixtures["get-event-only"]["sdr_records"][1])
@@ -125,6 +129,9 @@ def main():
         "zero": (zero, [zero_sdr]),
         "zero-unmatched": (zero, [sensor]),
         "zero-foreign": (zero_foreign, []),
+        "reserved-only": (reserved, []),
+        "reserved-mixed": (reserved + event, [reserved_sdr, sensor]),
+        "time-boundary": (b"".join(boundary), []),
         "generic": (event[:10] + b"\x08\x31\x8b\x86\x25\x09", []),
         "psu-input-loss": (event[:10] + b"\x08\x31\x6f\x03\x00\x00", []),
         "psu-config": (event[:10] + b"\x08\x31\xef\xc6\x1b\xa5", []),
@@ -177,15 +184,19 @@ def main():
             compare_padded_labels(args.reference_profile, work, inventory, sources, padded_labels, replay)
         exe = replay.build_replay(work, fixture)
 
-        def run(command, state="normal", csv_mode=False, error=None):
+        checked = 0
+
+        def run(command, state="normal", csv_mode=False, error=None, timezone="UTC"):
+            nonlocal checked
             options = ["-c"] if csv_mode else []
             argv = [str(exe), "-E", "-H", "fixture.invalid", "-U", "fixture", *options, *command.split()]
-            env = {"PATH": os.environ["PATH"], "LC_ALL": "C", "TZ": "UTC", "PSU_REPLAY": state + "/" + command}
+            env = {"PATH": os.environ["PATH"], "LC_ALL": "C", "TZ": timezone, "PSU_REPLAY": state + "/" + command}
             result = subprocess.run(argv, env=env, capture_output=True, text=True, timeout=15)
             if error:
                 require(result.returncode == 1 and not result.stdout and error in result.stderr, state)
             elif result.returncode or result.stderr:
                 raise SystemExit(str(result))
+            checked += 1
             return result.stdout
 
         def require(test, label):
@@ -262,7 +273,31 @@ def main():
         for state in ("zero-unmatched", "zero-foreign"):
             text = run("sel elist first 1", state)
             require("Entity Presence #0x00 | Present | Asserted" in text and "current SDR:" not in text, state)
-    print("Passed 37 in-memory native SEL-label cases; no live sensor or FRU requests.")
+        # The boundary is the first calendar timestamp, but the reference
+        # applies the local zone only to strictly later values.
+        output = run("sel list 0", "time-boundary", csv_mode=True, timezone="EST5")
+        rows = list(csv.reader(output.splitlines()))
+        require([row[2].split()[0] for row in rows] == ["0536870911", "18:48:32", "13:48:33"], output)
+        if args.reference_profile:
+            from reference import build_reference
+
+            fixture = {**inventory, "sel_records": [row.hex() for row in boundary]}
+            folder = work / "time-boundary"
+            folder.mkdir()
+            adapter = build_reference(args.reference_profile, folder, fixture,
+                                      replay.repository_info(len(sdrs)), require_bound_archives=True)
+            result = subprocess.run([adapter, "sel", "list", "0", "-c"], capture_output=True,
+                                    text=True, timeout=15, env={"PATH": os.environ["PATH"], "LC_ALL": "C", "TZ": "EST5"})
+            require((result.returncode, result.stdout, result.stderr) == (0, output, ""), f"SEL boundary: {result!r}")
+            print("Passed the in-memory ipmitool 1.8.19 SEL timestamp boundary comparison.", flush=True)
+
+        # A reserved number alone must not trigger repository access. Even
+        # when a valid event needs SDR, never label the reserved row.
+        numeric = run("sel elist first 1", "reserved-only")
+        require("Entity Presence #0xff | Present | Asserted" in numeric and "current SDR:" not in numeric,
+                "reserved sensor number")
+        require(run("sel elist 0", "reserved-mixed") == numeric + named, "reserved number alongside valid label")
+    print(f"Passed {checked} in-memory native SEL-label cases; no live sensor or FRU requests.")
 
 
 if __name__ == "__main__":

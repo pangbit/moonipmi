@@ -729,9 +729,7 @@ async fn run_sel_list(
     let mut sdrs = []
     if extended {
       for record in selected {
-        if record.event() is Some(event) &&
-          event.revision == 4 &&
-          event.generator_id == 0x20 {
+        if record.event() is Some(event) && sel_can_match_local_sdr(event) {
           sdrs = client.sdr_records(max_records=64)
           break
         }

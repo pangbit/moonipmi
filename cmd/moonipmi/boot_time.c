@@ -82,7 +82,10 @@ MOONBIT_FFI_EXPORT int moonipmi_sel_time_part(uint32_t stamp, int date,
   }
   time_t value = (time_t)stamp;
   struct tm calendar;
-  if (localtime_r(&value, &calendar) == NULL) return 0;
+  /* ipmitool 1.8.19 displays the boundary as a date without a local offset. */
+  struct tm *result = stamp <= 0x20000000u
+      ? gmtime_r(&value, &calendar) : localtime_r(&value, &calendar);
+  if (result == NULL) return 0;
   (void)setlocale(LC_TIME, "");
   return (int)strftime((char *)out, (size_t)capacity,
       date ? "%x" : "%X %Z", &calendar);

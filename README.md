@@ -213,7 +213,10 @@ and shows binary fields in hexadecimal. The `fru print` asset list and the saved
 `fru decode` or `fru compare-identity`.
 `sel info` and `sel list` provide allocation metadata and
 restricted threshold/discrete/OEM output. `sel writeraw <new-file>` saves the
-original SEL records in repository order for offline review. In saved logs, `sel readraw <file>` shows the
+original SEL records in repository order for offline review. `sel elist` never
+looks up an SDR label for reserved sensor number `0xff`. List timestamps at
+`0x20000000` use GMT, matching ipmitool 1.8.19 even outside UTC.
+In saved logs, `sel readraw <file>` shows the
 standard sensor type name alongside its code for revision-4 events, such as
 `Entity Presence` for `0x25`. Redundancy events distinguish degradation from a fully
 redundant state (offset `0x06`) or a non-redundant state (`0x07`).
