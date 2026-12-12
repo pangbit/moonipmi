@@ -9,7 +9,6 @@ import platform
 import shlex
 import shutil
 import subprocess
-import sys
 
 OPENSSL_HELP = "macOS: openssl@3; Debian/Ubuntu: libssl-dev"
 
@@ -52,7 +51,6 @@ def find_openssl(env, system):
 
 
 def main():
-    json.load(sys.stdin)  # Consume Moon's build context; do not log environment values.
     env = os.environ.copy()
     include, library = find_openssl(env, platform.system())
     print(json.dumps({
