@@ -1283,7 +1283,11 @@ fn invocation(args : Array[String]) -> Invocation raise {
   } else if command.length() >= 2 &&
     command[0] == "chassis" &&
     command[1] == "identify" {
-    Identify(if command.length() >= 3 { command[2] } else { "" })
+    match command.get(2) {
+      None => Identify("")
+      Some("") => raise CliError("chassis identify argument must not be empty")
+      Some(argument) => Identify(argument)
+    }
   } else if command.length() >= 2 &&
     command[0] == "chassis" &&
     command[1] == "poh" {

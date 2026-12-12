@@ -1691,6 +1691,8 @@ test "CLI parses identify requests and preserves interval text" {
   for
     (args, expected) in [
       (["chassis", "identify"], ""),
+      (["chassis", "identify", "0"], "0"),
+      (["chassis", "identify", "255"], "255"),
       (["chassis", "identify", "force"], "force"),
       (["chassis", "identify", "010"], "010"),
       (["chassis", "identify", "help"], "help"),
@@ -1701,6 +1703,21 @@ test "CLI parses identify requests and preserves interval text" {
     }
     assert_eq(options.channel, None)
     assert_eq(argument, expected)
+  }
+}
+
+///|
+test "CLI rejects an explicitly empty chassis identify argument" {
+  let command = ["chassis", "identify", ""]
+  let prefix = ["-E", "-Hfixture.invalid", "-Utester"]
+  for args in [prefix + command, command, prefix + command + ["ignored"]] {
+    try invocation(args) catch {
+      CliError(message) =>
+        assert_eq(message, "chassis identify argument must not be empty")
+      error => raise error
+    } noraise {
+      _ => fail("accepted an empty identify argument")
+    }
   }
 }
 
