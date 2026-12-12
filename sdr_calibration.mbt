@@ -38,7 +38,7 @@ pub fn SdrCalibrationMetadata::direction_label(self : SdrCalibrationMetadata) ->
 /// Expose exactly what is stored without applying conversion, estimating
 /// accuracy, querying a factor, or changing live name/route resolution.
 pub fn SdrRecord::stored_calibration(self : SdrRecord) -> SdrCalibrationMetadata? raise ProtocolError {
-  guard self.record_type == 1 && self.sensor() is Some(sensor) &&
+  guard self.record_type == 1 && self.saved_reading_sensor() is Some(sensor) &&
     sensor.analog_format != 3 && sensor.conversion is Some(conversion) else {
     return None
   }

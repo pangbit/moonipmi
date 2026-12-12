@@ -608,8 +608,8 @@ pub fn Response::sensor_event_enables(
 }
 
 ///|
-fn local_sensor_for_read(record : SdrRecord, layout_error : String) -> SdrSensor raise ProtocolError {
-  guard record.sensor() is Some(sensor) else { raise invalid(layout_error) }
+fn local_sensor_for_read(candidate : SdrSensor?, layout_error : String) -> SdrSensor raise ProtocolError {
+  guard candidate is Some(sensor) else { raise invalid(layout_error) }
   if sensor.read_support() is Some(reason) {
     raise invalid(reason)
   }
@@ -623,7 +623,7 @@ pub async fn Client::read_sensor_event_enables(
   self : Client,
   record : SdrRecord,
 ) -> SensorEventEnables {
-  let sensor = local_sensor_for_read(record, "event enables require a Full or Compact sensor")
+  let sensor = local_sensor_for_read(record.sensor(), "event enables require a Full or Compact sensor")
   self.exchange(4, 0x29, Bytes::from_array([sensor.number])).sensor_event_enables()
 }
 
@@ -670,7 +670,7 @@ pub async fn Client::read_sensor_event_status(
   self : Client,
   record : SdrRecord,
 ) -> SensorEventStatus {
-  let sensor = local_sensor_for_read(record, "event status requires a Full or Compact sensor")
+  let sensor = local_sensor_for_read(record.sensor(), "event status requires a Full or Compact sensor")
   self.exchange(4, 0x2b, Bytes::from_array([sensor.number])).sensor_event_status()
 }
 
@@ -705,7 +705,7 @@ pub async fn Client::read_sensor_type(
   self : Client,
   record : SdrRecord,
 ) -> SensorTypeInfo {
-  let sensor = local_sensor_for_read(record, "sensor type requires a Full or Compact sensor")
+  let sensor = local_sensor_for_read(record.sensor(), "sensor type requires a Full or Compact sensor")
   self.exchange(4, 0x2f, Bytes::from_array([sensor.number])).sensor_type_info()
 }
 
@@ -765,7 +765,7 @@ pub async fn Client::read_sensor_reading_factors(
   raw : Byte,
 ) -> SensorReadingFactors {
   let error = "reading factors require a standard Full analog sensor"
-  let sensor = local_sensor_for_read(record, error)
+  let sensor = local_sensor_for_read(record.sensor(), error)
   guard sensor.record_type == 1 &&
     sensor.analog_format != 3 &&
     sensor.conversion is Some(conversion) &&
@@ -811,7 +811,7 @@ fn dynamic_sensor_for_read(
   record : SdrRecord,
   error : String,
 ) -> SdrSensor raise ProtocolError {
-  let sensor = local_sensor_for_read(record, error)
+  let sensor = local_sensor_for_read(record.sensor(), error)
   guard sensor.record_type == 1 &&
     sensor.event_type == 1 &&
     sensor.analog_format != 3 &&
@@ -950,7 +950,7 @@ pub async fn Client::read_advertised_sensor_thresholds(
   record : SdrRecord,
 ) -> SensorThresholdSource {
   let error = "advertised thresholds require a Full threshold sensor"
-  let sensor = local_sensor_for_read(record, error)
+  let sensor = local_sensor_for_read(record.sensor(), error)
   guard sensor.record_type == 1 && sensor.event_type == 1 else {
     raise invalid(error)
   }

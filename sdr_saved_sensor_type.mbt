@@ -22,7 +22,7 @@ pub fn decode_saved_sensor_type(
   reply : Bytes,
 ) -> SavedSensorType raise ProtocolError {
   let record = decode_sdr_record(sdr)
-  let declared = local_sensor_for_read(record, "saved Get Sensor Type requires a Full or Compact SDR")
+  let declared = local_sensor_for_read(record.saved_reading_sensor(), "saved Get Sensor Type requires a Full or Compact SDR")
   guard request.length() == 3 && request[0] == 0x10 && request[1] == 0x2f else {
     raise invalid("expected a saved direct LUN-0 Get Sensor Type request")
   }

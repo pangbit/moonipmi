@@ -601,8 +601,21 @@ def main():
                 require(float(value.split()[1]) == 41.0, result)
             assert reply.read_bytes().hex() == binary
         regular_reply = make("normal saved reply.bin", bytes.fromhex("142d001440d5"))
+        # A packed ID leaves the saved sensor number and reading unchanged.
+        for source, offset in ((analog_input, 47), (compact_input, 31)):
+            original = source.read_bytes()
+            expected = run_reading(source, reading_request, regular_reply)
+            require((expected.returncode, expected.stderr) == (0, ""), expected)
+            for code, raw in ((0x84, packed_name), (0x45, bytes.fromhex("210d03"))):
+                data = write_id(original, int.from_bytes(original[:2], "little"), offset, code, raw)
+                path = make(f"packed {offset} {code}.bin", data)
+                result = run_reading(path, reading_request, regular_reply)
+                require((result.returncode, result.stderr, result.stdout) == (0, "", expected.stdout) and
+                        path.read_bytes() == data, result)
+        bad_packed = make("extra packed byte.bin", write_id(analog_bytes, 0x300, 47, 0x84, packed_name + b"\0"))
         oversized_reply = make("saved oversized reply.bin", bytes.fromhex("142d001440d50000"))
         for record, query, response, flags, reason in (
+            (bad_packed, reading_request, regular_reply, (), "invalid SDR sensor ID length"),
             (make("multiple SDRs.bin", analog_bytes * 2), reading_request, regular_reply, (), "SDR record length mismatch"),
             (analog_input, make("wrong number.req", bytes.fromhex("102d35")), regular_reply, (), "number does not match"),
             (analog_input, make("wrong command.req", bytes.fromhex("102c34")), regular_reply, (), "expected a saved direct LUN-0"),
@@ -755,7 +768,11 @@ def main():
         check_device_sdr_count(cli, EXAMPLE.parent / "device_sdr_count", work)
         check_saved_device_sdr_info(cli, EXAMPLE.parent / "device_sdr_count", work)
         check_device_sdr_info_comparison(cli, EXAMPLE.parent / "device_sdr_count", work)
-        check_bcd_name(cli, EXAMPLE.parent / "sdr" / "bcd-plus-name.sdr")
+        bcd_record = EXAMPLE.parent / "sdr" / "bcd-plus-name.sdr"
+        check_bcd_name(cli, bcd_record)
+        bcd_sharing = run(bcd_record, view="compact-sharing")
+        require((bcd_sharing.returncode, bcd_sharing.stderr) == (0, "") and
+                "Share count (stored): 0\n" in bcd_sharing.stdout, bcd_sharing)
         check_compact_sharing(cli, EXAMPLE.parent / "sdr" / "shared-presence.sdr")
         check_repository_sdr_chain(cli, EXAMPLE.parent / "sdr_repository_chain", records, work)
         check_saved_sdr_allocation(cli, EXAMPLE.parent / "sdr_repository_chain")
@@ -872,7 +889,7 @@ def main():
         assert dump.read_bytes() == total and names_file.read_bytes() == b"".join(named_rows)
         assert oem_file.read_bytes() == b"".join(oems) and legacy_file.read_bytes() == legacy
         assert fixed_file.read_bytes() == b"".join(fixed_names)
-    print("Passed 100 native SDR file cases; no credentials, live sensor reads, or input changes.")
+    print("Passed native SDR file checks without credentials, live sensor reads, or input changes.")
 
 
 if __name__ == "__main__":

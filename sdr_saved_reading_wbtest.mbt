@@ -82,6 +82,67 @@ test "saved Compact reading keeps presence bits with ASCII or packed sensor name
 }
 
 ///|
+test "saved readings use packed byte lengths for Full and Compact sensor IDs" {
+  let request = b"\x10\x2d\x34"
+  let reply = b"\x14\x2d\x00\x14\x40\x00"
+  for compact in [false, true] {
+    let with_id = fn(code : Byte, raw : Bytes) {
+      let data = saved_reading_record(compact~).to_array()
+      data[4] = (data[4].to_int() + raw.length()).to_byte()
+      data[data.length() - 1] = code
+      Bytes::from_array(data) + raw
+    }
+    for (code, raw) in [(b'\x84', b"\x29\xdc\xa6"), (b'\x45', b"\x21\x0d\x03")] {
+      for field in [raw, raw + Bytes::make(13, 0)] {
+        let record = with_id(code, field)
+        let result = decode_saved_sensor_reading(record, request, reply)
+        assert_eq(result.sensor.name, None)
+        assert_eq(result.sensor.name_encoding, code.to_int() >> 6)
+        assert_eq(result.sensor.raw_name, raw)
+        assert_eq(result.interpreted_value(), if compact { Discrete } else { Numeric(41.0) })
+        let stored = decode_sdr_record(record)
+        assert_eq(stored.captured_bytes(), record)
+        assert_eq(stored.stored_calibration() is Some(_), !compact)
+        assert_eq(stored.stored_threshold_declarations() is Some(_), !compact)
+        let thresholds = decode_saved_sensor_thresholds(
+          record, b"\x10\x27\x34", b"\x14\x27\x00\x3f\x01\x02\x03\x04\x05\x06",
+        )
+        assert_eq(thresholds.sensor_number, 0x34)
+        assert_eq(decode_stored_sensor_hysteresis(record).sensor_number, 0x34)
+        let enables = decode_saved_sensor_event_enables(
+          record, b"\x10\x29\x34", b"\x14\x29\x00\xc0",
+        )
+        assert_eq(enables.sensor_number, 0x34)
+        let status = decode_saved_sensor_event_status(
+          record, b"\x10\x2b\x34", b"\x14\x2b\x00\xc0\x00",
+        )
+        assert_eq(status.sensor_number, 0x34)
+        let classification = decode_saved_sensor_type(
+          record, b"\x10\x2f\x34", b"\x14\x2f\x00\x00\x01",
+        )
+        assert_eq(classification.declared.raw_name, raw)
+      }
+      // A field as long as the character count is not valid zero padding.
+      for bad in [
+        b"\x01\x02",
+        Bytes::make((code & 31).to_int(), 0),
+        raw + Bytes::make(12, 0) + b"\x01",
+      ] {
+        let record = with_id(code, bad)
+        rejected(() => ignore(decode_saved_sensor_reading(record, request, reply)))
+      }
+    }
+    for code in [b'\x40', b'\x80'] {
+      let empty = decode_saved_sensor_reading(with_id(code, b""), request, reply)
+      assert_eq(empty.sensor.raw_name, b"")
+      assert_eq(empty.sensor.name, None)
+    }
+  }
+  let event_only = sdr_packed_name_record(3, 0x84, b"\x29\xdc\xa6")
+  assert_eq(event_only.saved_reading_sensor(), None)
+}
+
+///|
 test "saved sensor reading keeps optional, unclassified and dynamic data separate" {
   let request = b"\x10\x2d\x34"
   let discrete = saved_reading_record(compact=true, event_type=0x6f)

@@ -36,11 +36,23 @@ pub fn SavedSensorReading::interpreted_value(self : SavedSensorReading) -> Senso
 
 ///|
 fn SdrRecord::saved_reading_sensor(self : SdrRecord) -> SdrSensor? raise ProtocolError {
-  if self.record_type == 2 && self.packed_name_field() is Some((_, raw_name)) {
-    Some(self.sensor_with_name(2, raw_name))
-  } else {
-    self.sensor()
+  let at = match self.record_type {
+    1 => 42
+    2 => 26
+    _ => return None
   }
+  guard self.data.length() > at else { return self.sensor() }
+  let code = self.data[at].to_int()
+  let encoding = code >> 6
+  guard (encoding == 1 || encoding == 2) && (code & 31) != 0 else {
+    return self.sensor()
+  }
+  // Packed IDs count characters. Never retry a malformed field as a byte count.
+  let format : SdrPackedNameFormat = if encoding == 1 { BcdPlus } else { Ascii6 }
+  guard self.packed_name_field(format~) is Some((_, raw_name)) else {
+    raise invalid("invalid SDR sensor ID length")
+  }
+  Some(self.sensor_with_name(encoding, raw_name))
 }
 
 ///|

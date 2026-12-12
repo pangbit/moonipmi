@@ -27,7 +27,7 @@ pub fn decode_saved_sensor_event_status(
   reply : Bytes,
 ) -> SavedSensorEventStatus raise ProtocolError {
   let record = decode_sdr_record(sdr)
-  let sensor = local_sensor_for_read(record, "saved Get Sensor Event Status requires a Full or Compact SDR")
+  let sensor = local_sensor_for_read(record.saved_reading_sensor(), "saved Get Sensor Event Status requires a Full or Compact SDR")
   guard request.length() == 3 && request[0] == 0x10 && request[1] == 0x2b && request[2] != 0xff else {
     raise invalid("expected a saved direct LUN-0 Get Sensor Event Status request")
   }

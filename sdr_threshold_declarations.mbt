@@ -195,7 +195,7 @@ pub fn SdrThresholdDeclarations::threshold(
 pub fn SdrRecord::stored_threshold_declarations(
   self : SdrRecord,
 ) -> SdrThresholdDeclarations? raise ProtocolError {
-  guard self.record_type == 1 && self.sensor() is Some(sensor) && sensor.event_type == 1 else {
+  guard self.record_type == 1 && self.saved_reading_sensor() is Some(sensor) && sensor.event_type == 1 else {
     return None
   }
   let d = self.data

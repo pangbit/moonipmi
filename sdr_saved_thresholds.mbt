@@ -46,7 +46,7 @@ pub fn decode_saved_sensor_thresholds(
   reply : Bytes,
 ) -> SavedSensorThresholds raise ProtocolError {
   let record = decode_sdr_record(sdr)
-  guard record.sensor() is Some(sensor) && sensor.event_type == 1 else {
+  guard record.saved_reading_sensor() is Some(sensor) && sensor.event_type == 1 else {
     raise invalid("saved Get Sensor Thresholds requires a Full or Compact threshold SDR")
   }
   if sensor.read_support() is Some(reason) {

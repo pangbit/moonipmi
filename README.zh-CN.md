@@ -202,7 +202,8 @@ Device SDR 与 SDR 仓库是不同能力，这些只是设备自报信息，不�
 枚举区分缺失、不支持与数值零，读取前可检查 `sensor.read_support()`。
 [SDR 示例与边界](docs/SDR.md) 实际运行 ipmitool `sdr`/`sensor` 对同一合成仓库进行对照。
 
-用 `sdr decode-reading` 可复放已保存的 Compact 传感器读数，也支持使用六位压缩 ASCII 名称的记录。`fru inspect-slot` 匹配槽位的在位读数时也支持这种名称。[保存的传感器读数](docs/SDR.md)。
+用 `sdr decode-reading` 可复放已保存的 Full 或 Compact 传感器读数，支持 ASCII、六位压缩 ASCII 和 BCD Plus 标识。
+保存的阈值、校准和事件配置使用相同的压缩长度规则。`fru inspect-slot` 也接受非共享在位记录的压缩标识。[保存的传感器读数](docs/SDR.md)。
 
 离线命令 `host decode-ssif-sdr` 从已保存的单段或多段回复解码一条完整 SDR，命令失败时报告完成码。[保存的 SSIF 读取](docs/HOST_INTERFACE.md)。
 

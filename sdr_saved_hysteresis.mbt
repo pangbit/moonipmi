@@ -35,7 +35,7 @@ fn sdr_hysteresis_declaration(record : SdrRecord) -> SdrHysteresisDeclaration {
 /// directional magnitudes from a single local, unshared threshold SDR.
 pub fn decode_stored_sensor_hysteresis(sdr : Bytes) -> StoredSensorHysteresis raise ProtocolError {
   let record = decode_sdr_record(sdr)
-  let sensor = local_sensor_for_read(record, "saved Get Sensor Hysteresis requires a Full or Compact SDR")
+  let sensor = local_sensor_for_read(record.saved_reading_sensor(), "saved Get Sensor Hysteresis requires a Full or Compact SDR")
   guard sensor.event_type == 1 else {
     raise invalid("saved Get Sensor Hysteresis requires a threshold sensor")
   }
