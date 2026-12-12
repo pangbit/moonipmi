@@ -47,7 +47,7 @@ def unpack_matching_sdk(archive, sdk):
             rel = PurePosixPath(name)
             mode = stat.S_IFMT(item.external_attr >> 16) if item.create_system == 3 else 0
             if (rel.is_absolute() or ".." in rel.parts or str(rel) != name
-                    or "\\" in name or set(rel.parts) & {".git", ".mooncakes", "_build", ".local-evidence"}
+                    or "\\" in name or set(rel.parts) & {".git", ".mooncakes", "_build", ".local-evidence", "local-artifacts"}
                     or any(part == ".env" or part.startswith(".env.") for part in rel.parts)
                     or rel.suffix.lower() in {".pem", ".key", ".pcap", ".pcapng"}
                     or mode not in {0, stat.S_IFREG}

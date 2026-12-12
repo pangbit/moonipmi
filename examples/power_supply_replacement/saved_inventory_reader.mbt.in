@@ -84,10 +84,8 @@ async fn read_capture(path : String) -> InventoryRow {
       ("image_supplied", 0, identity.serial_number, identity.asset_tag)
   }
   let raw_sel = @fs.read_file(path + "/sel.bin").binary()
-  guard raw_sel.length() % 16 == 0 else { fail("incomplete saved SEL") }
   let events = []
-  for n in 0..<(raw_sel.length() / 16) {
-    let record = @ipmi.decode_sel_record(raw_sel[n * 16:n * 16 + 16].to_owned())
+  for record in @ipmi.decode_sel_capture(raw_sel) {
     guard record.event() is Some(event) &&
       event.sensor_number == sensor.number.to_int() &&
       event.generator_id == sensor.owner_id &&

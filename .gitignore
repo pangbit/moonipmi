@@ -1,4 +1,6 @@
 _build/
+.local-evidence/
+local-artifacts/
 .mooncakes/
 .DS_Store
 .env

@@ -25,6 +25,7 @@ def main():
         check.ROOT = directory / "pretend-source"
         placeholders = {name: ("fixture bytes for " + name).encode() for name in required}
         prohibited = {
+            "local-artifacts/fixture.txt": b"local placeholder",
             ".local-evidence/fixture.txt": b"local placeholder",
             f"{EXAMPLE}/reference.c": b"reference placeholder",
             "ipmitool": b"binary placeholder",
@@ -63,7 +64,7 @@ def main():
                     raise
             else:
                 raise SystemExit(f"accepted bad package case {number}")
-    print("Passed 9 offline package membership cases; only synthetic placeholder files were used.")
+    print(f"Passed {1 + len(bad)} offline package membership cases; only synthetic placeholder files were used.")
 
 
 if __name__ == "__main__":
