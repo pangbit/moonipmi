@@ -71,7 +71,7 @@ peers with synthetic environment credentials. Its 89 executions / 49 leaves are:
 - Four retained differences: completion denial and an extra byte for both MC and
   chassis, recording the existing length/diagnostic/cleanup mismatch.
 - Nine local boundaries: zero/one-byte responses for both paths and five rejected
-  control/case variants, with no connection for rejected commands.
+  reset, missing-command and case variants. All five fail before connection.
 
 检查器以真实 CLI 二进制、合成环境凭据及每次重置的回环模拟对端执行上述有限用例，记录完整
 stdout/stderr/退出码及请求/响应。每次自检只允许无参数 `06/04` 及既有会话/参考初始化；回归读取

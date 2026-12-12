@@ -612,11 +612,11 @@ def main():
     owner_repo.ids = [1]
     local_unsupported("owner", owner_repo)
     shared_record = bytearray(sdr_fixture.compact(1, 0x30))
-    shared_record[23] = 2
+    shared_record[23] = 0x22  # Two members with a reserved ID modifier.
     shared_repo = sdr_fixture.Repository()
     shared_repo.records = {1: bytes(shared_record)}
     shared_repo.ids = [1]
-    local_unsupported("shared", shared_repo)
+    local_unsupported("shared-reserved-modifier", shared_repo)
     unknown_repo = sdr_fixture.Repository()
     unknown_repo.records = {1: b"\x01\x00\x51\xc0\x01\xff"}
     unknown_repo.ids = [1]

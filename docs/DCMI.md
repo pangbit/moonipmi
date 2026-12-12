@@ -28,12 +28,12 @@ let controller_id = client.dcmi_controller_id()
 retains its complete `raw` bytes, and contains little-endian conformance and a
 parameter revision. Selectors 1..4 require exactly eight bytes; selector 5
 requires exactly sixteen. Accepted conformance values are 1.0, 1.1 and 1.5
-(`0001`, `0101`, `0501` on the wire); only parameter revisions 1 and 2 are
+(`01 00`, `01 01`, `01 05` on the wire); only parameter revisions 1 and 2 are
 accepted. Invalid selectors fail before a request.
 
 `dcmi_capabilities(selector)` 接受选择器 1..5，发送 `[dc, selector]`。成功响应必须以组扩展
 `dc` 开头，完整保留 `raw`，并解释小端 conformance 和参数 revision。选择器 1–4 严格要求
-八字节，选择器 5 严格要求十六字节；接受 1.0/1.1/1.5（线上 `0001/0101/0501`）及参数修订
+八字节，选择器 5 严格要求十六字节；接受 1.0/1.1/1.5（线上字节依次为 `01 00`、`01 01`、`01 05`）及参数修订
 1/2。非法选择器在请求前失败。
 
 The direct `discover` CLI follows the reference's table and reads selectors
@@ -195,31 +195,31 @@ Get Power Limit（`2c/03`，数据 `dc 00 00`）。完成码 `00` 表示上限�
 The capability and temperature checker records **34 actual CLI executions /
 17 leaves per platform**.
 Nine leaves match stdout, stderr, exit status and DCMI request sequences,
-including normal text/`-c`, DCMI 1.0/1.1 capabilities, empty masks, skipped
+including normal text/`-c`, DCMI 1.5/1.1 capabilities, empty masks, skipped
 entities, empty temperatures and two-page acquisition. The synthetic fixture
 also models the reference's PICMG rejection followed by VSO discovery and its
 read-only IPMB-address query; these initialization requests are not MoonBit
 DCMI API calls.
 
 能力和温度检查每平台记录 **34 次真实 CLI 执行、17 个叶项**。九项完整对照 stdout、stderr、退出码
-和 DCMI 请求序列，覆盖正常文本/`-c`、DCMI 1.0/1.1 能力、空掩码、跳过实体、空温度和两页读取。
+和 DCMI 请求序列，覆盖正常文本/`-c`、DCMI 1.5/1.1 能力、空掩码、跳过实体、空温度和两页读取。
 合成 fixture 还模拟参考先拒绝 PICMG、再发现 VSO 及只读 IPMB 地址查询；这些初始化请求不是
 MoonBit DCMI API 调用。
 
 Eight leaves retain explicit safety/output differences:
 
-- Four capability failures/malformed responses: the reference may print earlier
+- Five capability failures/malformed responses: the reference may print earlier
   sections or read beyond supplied data; MoonBit rejects the acquisition without
   a partial report. Short and extra successful capability bytes are errors here.
-- Four temperature boundaries: short data, an inconsistent count and a total
+- Three temperature boundaries: short data, an inconsistent count and a total
   changing between pages are rejected instead of reproducing unchecked reads or
   partial output.
 
 八项保留明确的安全/输出差异：
 
-- 四项能力失败或畸形响应：参考可能保留前段输出或越过返回数据读取；本库不输出部分报告并失败。
+- 五项能力失败或畸形响应：参考可能保留前段输出或越过返回数据读取；本库不输出部分报告并失败。
   成功能力响应的短数据和额外字节均报错。
-- 四项温度边界：短数据、数量不一致及分页间总数变化均拒绝，不复制未检查读取或部分输出。
+- 三项温度边界：短数据、数量不一致及分页间总数变化均拒绝，不复制未检查读取或部分输出。
 
 These are recorded in the [decision register](PARITY_DECISIONS.md), not approved
 as full-parity exceptions. C22 remains **partial/divergent**. `oob_discover`,

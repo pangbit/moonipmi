@@ -299,7 +299,7 @@ def cli_main(args, ipmitool, reference):
     unsupported_records = [
         ("threshold-auxiliary", standard_event(1, 1700000000, 9, data1=1)),
         ("revision", standard_event(1, 1700000000, 9, revision=3)),
-        ("discrete", standard_event(1, 1700000000, 0, sensor_type=8, event_type=0x6f)),
+        ("reserved-psu-offset", standard_event(1, 1700000000, 8, sensor_type=8, event_type=0x6f)),
         ("kernel-panic", struct.pack("<HBI", 1, 0xf0, 0) + bytes(range(9))),
     ]
     for name, raw in unsupported_records:
@@ -430,6 +430,9 @@ def dcmi_main(args, ipmitool, reference):
         ref, rid, _ = run(models[1], False, ["dcmi", "discover"])
         assert moon.returncode != 0 and ref.returncode != 0 and not moon.stdout
         assert b"Mandatory platform capabilities" in ref.stdout
+        if fault == "capability-revision":
+            assert b"unsupported DCMI capabilities revision" in moon.stderr
+            assert b"not compatible with this version" in ref.stderr
         record("discover." + fault, "DIVERGENT_PARTIAL_OUTPUT", [mid, rid],
                reference_prefix_hex=ref.stdout.hex())
 

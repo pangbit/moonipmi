@@ -120,7 +120,7 @@ def main():
                    reason="No unchecked reference short-layout tail values assumed")
 
     for name, command in [("mc-reset", ["mc", "reset", "cold"]), ("bmc-reset", ["bmc", "reset", "warm"]),
-                          ("chassis-off", ["chassis", "power", "off"]), ("chassis-identify", ["chassis", "identify"]),
+                          ("chassis-missing", ["chassis"]), ("chassis-case", ["chassis", "SELFTEST"]),
                           ("case-sensitive", ["mc", "SELFTEST"])]:
         model = Status("self-test", b"\x55\x00")
         moon, trace, mid = run(model, True, command)

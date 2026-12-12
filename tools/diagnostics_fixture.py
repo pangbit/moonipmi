@@ -237,7 +237,7 @@ class Dcmi:
             if self.fault == "capability-conformance" and selector == 2:
                 return bytes([0xdc, 0, 0]) + response[3:], 0
             if self.fault == "capability-revision" and selector == 2:
-                return response[:2] + bytes([response[2] + 1]) + response[3:], 0
+                return response[:3] + b"\x03" + response[4:], 0
             return response, 0
         assert len(data) == 5 and data[0] == 0xdc and data[1] == 1 and data[4] == 0
         entity, instance = data[2], data[3]
