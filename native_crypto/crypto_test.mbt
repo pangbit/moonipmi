@@ -16,3 +16,14 @@ test "OpenSSL3 provider, RFC4231 HMAC and NIST SP800-38A raw CBC" {
   assert_false(@native_crypto.constant_time_equal(plain, b""))
   assert_eq(@native_crypto.random(16).length(), 16)
 }
+
+///|
+test "byte equality is independent of the protocol message size limit" {
+  assert_true(@native_crypto.constant_time_equal(b"", b""))
+  let prefix = Bytes::make(2048, 0x5a)
+  assert_true(@native_crypto.constant_time_equal(prefix, Bytes::make(2048, 0x5a)))
+  let longer = Bytes::make(2049, 0x5a)
+  assert_true(@native_crypto.constant_time_equal(longer, prefix + b"Z"))
+  assert_false(@native_crypto.constant_time_equal(longer, prefix + b"Y"))
+  assert_false(@native_crypto.constant_time_equal(longer, prefix))
+}

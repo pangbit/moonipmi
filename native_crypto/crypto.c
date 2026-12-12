@@ -43,6 +43,6 @@ MOONBIT_FFI_EXPORT int moonipmi_cbc(int encrypt, const uint8_t *key,
 }
 
 MOONBIT_FFI_EXPORT int moonipmi_equal(const uint8_t *a, const uint8_t *b, int length) {
-  if (length < 0 || length > 2048) return 0;
+  if (length < 0) return 0;
   return CRYPTO_memcmp(a, b, (size_t) length) == 0;
 }
