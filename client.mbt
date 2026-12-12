@@ -87,10 +87,9 @@ pub async fn Client::connect(
     raise invalid("timeout 1..60000 ms required")
   }
   validate_destination(addr)
-  // Validate credentials before opening a socket or consuming network resources.
-  ignore(handshake(username, password, 1U, Bytes::make(16, 0)))
   let random = @crypto.random(21)
   let console_id = u32(random, 0)
+  // Validate and pad the credentials only once, before opening the socket.
   let h = handshake(username, password, console_id, slice(random, 4, 20))
   let tag = random[20].to_int()
   let socket = @socket.UdpClient(addr)
