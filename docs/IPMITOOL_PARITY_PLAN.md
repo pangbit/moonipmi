@@ -40,7 +40,7 @@ ipmitool 兼容性计划覆盖完整的参考实现；当前已获准推进参�
 38 个入口包含 `bmc` 别名、`power` 快捷入口、未显示描述的 `echo` 及受 `HAVE_READLINE` 控制的 `shell`。
 `help` 由通用分发器处理，不能仅统计注册表或手册的帮助示例。
 
-**源码固定不等于所有参考构建均已冻结。** 无补丁参考构建及 CI 构建流程见 [P1 证据](IPMITOOL_REFERENCE.md)；全依赖/平台及全部接口构建仍未完成。
+**源码固定不等于所有参考构建均已冻结。** 无补丁参考构建及历史 CI 构建流程见 [P1 证据](IPMITOOL_REFERENCE.md)；全依赖/平台及全部接口构建仍未完成。
 P1 必须记录源码/补丁与二进制哈希、OS/架构、编译器、configure 参数、`config.h`、OpenSSL/FreeIPMI/readline/libsystemd 版本、
 默认接口、全部启用接口、`ENABLE_ALL_OPTIONS`、`HAVE_CRYPTO_SHA256` 和 `ENABLE_FILE_SECURITY`。
 发行版补丁、IANA 厂商数据、OEM 描述文件和环境变量均会影响结果；现有 `ipmitool -V = 1.8.19` 的测试记录不能替代这些资料。
@@ -97,7 +97,7 @@ ipmitool 中不可复现的未定义行为、崩溃或对环境偶然依赖的�
 | 请求者地址宽容策略 | 24 项报文策略对照 | 已知对 responder、netfn/LUN、IPMI checksum 的处理仍与参考不同 |
 
 实现提交 `81a7728` 的[确切 CI](https://github.com/pangbit/moonipmi/actions/runs/42971333879)在 Ubuntu 24.04 和 macOS 15 通过。
-两平台有 native 检查/测试/构建和本地模拟交互；ipmitool/Go/SDR/诊断/地址对照只在 Linux CI 执行。
+该提交的两个任务均执行 native 检查、测试、构建和本地模拟交互。只有 Linux 任务包含 ipmitool、Go、SDR、诊断和地址对照。
 固定 go-ipmi BMC 缺少 Get Sensor Reading，完整三读未通过；它也不是全功能基准。
 没有真实 BMC、完整平台认证或外部安全审计证据。[P1 指南](IPMITOOL_REFERENCE.md)说明了如何用绑定哈希的参考程序复现上述子集检查。
 
@@ -124,7 +124,7 @@ Mooncakes 发布是独立的用户手动决定，不属于这些阶段的自动�
 
 | 验证环境 | 要解决的问题 | 当前状态 |
 |---|---|---|
-| Ubuntu 24.04/macOS 15 native | 重建参考 profile 与 MoonBit；覆盖 CLI、lan/lanplus、加密库与 readline 差异 | 首个四接口 profile 已加入两个 CI 平台；更广 profile 未冻结；macOS 不能验证本地 Linux 驱动 |
+| Ubuntu 24.04/macOS 15 native | 重建参考 profile 与 MoonBit；覆盖 CLI、lan/lanplus、加密库与 readline 差异 | 旧版工作流在两个平台均配置了四接口 profile。[当前离线 CI](QUICKSTART.md#offline-review)不构建参考程序。更广的 profile 未冻结。macOS 不能验证本地 Linux 驱动 |
 | Linux/FreeBSD 主机 + OpenIPMI/FreeIPMI/IMB | ioctl/驱动 ABI、设备选择、权限、内核异步事件 | 缺少相应完整构建和设备证据；即使模拟通过仍未完成实机验收 |
 | Solaris 9/10 对应系统 | `lipmi`/`bmc` 的头文件、驱动与 ABI；默认选项可能受构建限制 | 工具链/OS/设备均待提供，不能标记“不需要” |
 | Cygwin、AIX 及其他上游 configure 分支 | 明确上游实际可构建组合与 MoonBit native 移植可行性 | 未验证；不把 Cygwin 等同于 Windows 原生支持；阻塞全集承诺 |

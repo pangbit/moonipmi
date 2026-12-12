@@ -75,6 +75,14 @@ encoder and decoder provide the independent packing example.
 `sdr decode-bcd-name <record-file>` 显示一条已保存 SDR 的 BCD Plus 名称。
 长度按字符计，每字节从低半字节开始；奇数长度的末字节只贡献一个字符。
 
+For stored Full and Compact sensor declarations, saved readings, thresholds,
+hysteresis, event masks and sensor type replies count packed identifiers in
+characters. ASCII6 and BCD Plus retain the encoded bytes. Padding to the fixed
+16-byte field must be zero. These fields do not become live lookup keys.
+
+读取保存的 Full、Compact 记录及读数、阈值、迟滞、事件掩码和类型回复时，压缩标识的长度按字符计。
+六位 ASCII 和 BCD Plus 保留编码字节。固定 16 字节字段的填充必须为零，压缩标识不参与实时名称查询。
+
 For a well-framed `0xC0` OEM record (Table 43-11), the text view separates
 the recorded manufacturer field from opaque vendor bytes. Zero is reported
 as unspecified; reserved high bits, the reserved ID and invalid sizes are
@@ -1429,14 +1437,16 @@ non-integer values, multiple names and recoverable failures. It records **85
 executions / 52 leaves per platform**: 33 complete reference matches, two empty
 cases without the reference rebuild, nine failures without partial output and
 eight safe local boundaries. Empty and local boundary cases are not claimed as
-reference output matches. CI runs this direct checker on both Linux and macOS;
-the original SDK comparison remains Linux-only.
+reference output matches. The earlier CI workflow included the direct CLI
+checker on Linux and macOS. Only the Linux job included the SDK comparison. The
+[current offline workflow](QUICKSTART.md#offline-review) skips both comparisons.
 
 直接 CLI 检查器另行对照 `sdr info`、`sdr list all`、`sensor list` 与 `sensor reading`
 的完整 stdout/stderr/退出行为和请求序列，覆盖每个阈值 readable 位、换算、非整数值、多名称及
 可恢复失败。每平台记录 **85 次执行、52 个叶项**：33 项完整参考对照、两项不执行参考重建的空仓库、
 九项故障无部分输出及八项本地安全边界。空仓库和本地边界不宣称与参考输出一致。
-CI 在 Linux/macOS 均运行直接 CLI 检查器，原 SDK 对照仍仅由 Linux 执行。
+旧版 CI 在 Linux 和 macOS 都配置了直接 CLI 检查器，原 SDK 对照只在 Linux 任务中配置。
+[当前离线流程](QUICKSTART.md#offline-review)不运行这两组对照。
 
 | Synthetic sensor / 合成传感器 | Compared result / 对照结果 |
 |---|---|

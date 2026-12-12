@@ -51,7 +51,7 @@ of the behaviour required by the specification.
 The tag object and resolved commit were checked through read-only GitHub access. See the [source inventory](ipmitool-parity-inventory.json) and [acceptance matrix](IPMITOOL_PARITY_MATRIX.en.md).
 The 38 entries include alias `bmc`, shortcut `power`, undescribed `echo`, and `shell` under `HAVE_READLINE`. Generic `help` is handled outside that table; neither the registration table alone nor an example help listing is sufficient.
 
-**Pinning source does not freeze every reference build.** The unpatched reference build and CI recipe are now identified in [P1 evidence](IPMITOOL_REFERENCE.md); full dependency/platform and all-interface builds remain incomplete.
+**Pinning source does not freeze every reference build.** The unpatched reference build and historical CI recipe are documented in [P1 evidence](IPMITOOL_REFERENCE.md); full dependency/platform and all-interface builds remain incomplete.
 P1 must record source/patch and binary hashes, OS/architecture, compiler, configure arguments, `config.h`, OpenSSL/FreeIPMI/readline/libsystemd versions, default/enabled interfaces, `ENABLE_ALL_OPTIONS`, `HAVE_CRYPTO_SHA256`, and `ENABLE_FILE_SECURITY`.
 Distribution patches, IANA enterprise data, OEM description files and environment variables affect behavior. Existing reports of `ipmitool -V = 1.8.19` are not substitutes for these records.
 
@@ -104,7 +104,7 @@ Finite tests cannot prove equivalence for every unknown device or input. Final s
 | Requester-address tolerance | 24 packet-policy comparisons | Responder, netfn/LUN and IPMI-checksum acceptance still differs |
 
 Implementation commit `81a7728` passed [exact-commit CI](https://github.com/pangbit/moonipmi/actions/runs/42971333879) on Ubuntu 24.04 and macOS 15.
-Both run native checks/tests/build and loopback exchange. ipmitool/Go/SDR/diagnostic/address comparisons run in Linux CI.
+At that commit both jobs ran native checks, tests, builds and the loopback exchange. Only the Linux job included the ipmitool, Go, SDR, diagnostic and address comparisons.
 The pinned go-ipmi BMC lacks Get Sensor Reading and did not pass the complete three-read exchange. It is not the full-feature reference.
 There is no real-BMC validation, comprehensive platform certification or external security audit. The [P1 guide](IPMITOOL_REFERENCE.md) explains how to reproduce the subset checks with a hash-bound reference.
 
@@ -131,7 +131,7 @@ Mooncakes publication remains a separate manual maintainer decision, never an au
 
 | Environment | Required investigation | Current state |
 |---|---|---|
-| Ubuntu 24.04/macOS 15 native | Reproducible reference/MoonBit builds, CLI, LAN transports, crypto/readline differences | First four-interface profile recipe added to both CI platforms; broader profiles remain unfrozen; macOS cannot validate Linux local drivers |
+| Ubuntu 24.04/macOS 15 native | Reproducible reference/MoonBit builds, CLI, LAN transports, crypto/readline differences | The earlier workflow configured the four-interface profile on both platforms. [Current offline CI](QUICKSTART.md#offline-review) skips the reference build. Broader profiles remain unfrozen. macOS cannot validate Linux local drivers |
 | Linux/FreeBSD plus applicable OpenIPMI/FreeIPMI/IMB | Driver/ioctl ABI, device selection, permissions, kernel event delivery | Full builds/device evidence missing; simulation cannot close hardware acceptance |
 | Relevant Solaris 9/10 environments | lipmi/bmc headers/drivers/ABI and potentially restricted default option sets | Toolchain, OS and devices unavailable; retain blockers |
 | Cygwin, AIX and other configure branches | Determine actual upstream buildability and MoonBit native portability | Unverified; Cygwin is not native Windows support; blocks a global claim |

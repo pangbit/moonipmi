@@ -363,8 +363,8 @@ pub fn FruInventory::power_rails(
 
 ///|
 /// Decode a complete byte-addressed FRU image after validating its framing and
-/// checksums. Text is available for BCD Plus, packed 6-bit ASCII, and printable
-/// type-3 ASCII in chassis or language-code-zero areas.
+/// checksums. Text supports BCD Plus, packed 6-bit ASCII, and type-3 Latin-1
+/// or UTF-16LE according to the field and language code.
 pub fn decode_fru_inventory(data : Bytes) -> FruInventory raise ProtocolError {
   guard data.length() >= 8 else { raise invalid("truncated FRU common header") }
   guard data[0] == 1 && data[6] == 0 else {

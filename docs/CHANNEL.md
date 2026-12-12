@@ -220,16 +220,17 @@ client executions / 108 leaves**: **61 output projections, 2 raw projections,
 9 rejection projections, 10 moon-only boundaries and 26 retained differences**.
 It checks exact read payloads and page data, all returned fields including reserved
 bits, output/CSV projections, missing/denied commands, malformed lengths/records,
-partial failures, protocol ceiling, byte limits and the overall deadline. Both CI
-platforms run this checker and retain its binary/profile identities, argv, complete
-outputs/exits and authenticated traces. The allowlist contains only these reads
+partial failures, protocol ceiling, byte limits and the overall deadline. The earlier CI
+workflow configured this checker on both platforms. Its report includes binary
+and profile identities, argv, complete outputs, exit codes and authenticated traces.
+The current offline workflow skips this comparison. The allowlist contains only these reads
 plus session/discovery housekeeping. The adapter is localhost-only.
 
 合成对照报告包含 **178 次实际客户端执行、108 个叶项**：
 **61 项输出映射、2 项原始值映射、9 项拒绝映射、10 项本库边界及 26 项保留差异**。
 验证精确请求及分页数据、全部返回字段及保留位、文本/CSV 映射、缺失/权限错误、坏长度/记录、
-部分失败、协议页数上限、字节限制与整体时限。两个 CI 平台均执行并保留构建身份、完整调用/
-输出/退出码和认证 trace。命令白名单只含这些读取及会话/发现操作，适配器仅连接本机。
+部分失败、协议页数上限、字节限制与整体时限。旧版 CI 在两个平台都配置了此对照。报告记录构建身份、完整调用、
+输出、退出码和认证 trace。当前离线流程不运行此对照。命令白名单只含这些读取及会话/发现操作，适配器仅连接本机。
 
 C20 remains partial/divergent. [Capability queries](NETWORK_STATUS.md) now exist
 with fallback/length differences. Controls, a complete CLI, other authentication/transports, real privilege policies and hardware are

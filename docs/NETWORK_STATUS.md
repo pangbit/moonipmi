@@ -226,7 +226,8 @@ support-bit combinations, all accepted privilege values, channel endpoints,
 explicit non-extended reads, fallback completion outcomes, distinct/zero/maximum
 counters, both LAN media, changing medium, both preflight rejection positions,
 malformed data and whole-operation timeouts. This is not an exhaustive matrix.
-Both CI platforms run the checker and archive build identities, exact argv,
+The earlier CI workflow included this checker on both platforms. The current
+offline workflow skips it. The report records build identities, exact argv,
 output bytes, exits, request/response traces and elapsed times. The fixture rejects
 any counter-clear selector and verifies the authenticated role is unchanged.
 
@@ -234,7 +235,8 @@ any counter-clear selector and verifies the authenticated role is unchanged.
 6 项 raw、18 项拒绝映射、17 项本库边界、8 项差异和 4 项短响应观察**。覆盖全部 64 种认证掩码、
 选定状态/支持位组合、全部合法查询权限、通道端点、显式非扩展查询、回退完成码结果、不同/零/最大
 计数、两种 LAN 类型、类型变化、两个预检查拒绝位置、坏数据和整体超时，尚非穷尽矩阵。
-两个 CI 平台均执行并归档构建身份、完整调用、输出字节、退出码、请求/响应和耗时。模拟器拒绝
+旧版 CI 在两个平台都配置了此对照。当前离线流程不运行此检查。
+报告记录构建身份、完整调用、输出字节、退出码、请求/响应和耗时。模拟器拒绝
 任何统计清零选择器，并验证认证权限未改变。
 
 C04/C20 remain partial/divergent. The later [restricted statistics CLI](CLI.md)

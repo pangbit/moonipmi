@@ -51,12 +51,12 @@ The case-sensitive `chassis policy list` prints the prefix
 after the colon and the first two labels' trailing spaces are retained, including
 an empty bitmap. CSV still prints this text. As in the reference dispatcher,
 trailing words are ignored and never dispatch a change. Success closes the session
-and exits 0. Policy changes, boot writes and power controls are rejected before
-connecting.
+and exits 0. Policy changes and boot writes are rejected before connecting.
+Power controls are separate state-changing commands.
 
 命令区分大小写，按上述顺序及支持位输出，保留冒号后两个空格、前两个标签的尾随空格和换行；
 空位图也输出前缀。CSV 保持文本。按参考忽略尾随词，不触发策略变更。成功后关闭会话并退出 0；
-策略设置、启动写入和电源控制在连接前拒绝。
+策略设置和启动写入在连接前拒绝。电源控制是单独的命令，会改变设备状态。
 
 Completion failures produce no status stdout and exit 1. Existing diagnostic
 text and local abort versus reference remote close remain different, as do the

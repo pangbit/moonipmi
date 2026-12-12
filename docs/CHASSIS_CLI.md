@@ -129,12 +129,12 @@ operation. A complete valid response prints status, closes the session and exits
 大小写，分发器按参考忽略尾随参数，CSV 模式保持文本；被忽略的词不会触发另一操作。完整合法
 响应输出状态、关闭会话并退出 0。
 
-Power on/off/up/down/cycle/reset/diag/soft/acpi, identify, boot configuration and
-all other controls remain unsupported. Reading the status and showing button
-permissions does not press a button, clear events or change the device.
+Status and button-permission queries leave the device unchanged. Separate
+Power Control and Identify commands change device state and require explicit
+authorization. Boot configuration writes are unsupported.
 
-电源开关/循环/复位/诊断/软关机、identify、启动配置等控制仍不支持。读取状态和显示按钮权限
-不会按下按钮、清空事件或修改设备。
+状态和按钮权限查询不会改变设备。独立的电源控制和识别命令会改变设备状态，须另行授权。
+不支持写入启动配置。
 
 ## Retained differences / 保留差异
 
@@ -209,8 +209,8 @@ The checker uses real CLI binaries and synthetic environment credentials against
 separately reset loopback peers. Its 72 executions / 39 leaves include 24 complete
 chassis/power text/exit/request matches, three affected regressions (nonzero MC
 self-test result, automatic LAN statistics, explicit LAN alert), six retained
-length/completion/cleanup differences, and ten local boundaries (four short layouts
-and six rejected controls/case variants). All eight front-panel bits, four restore
+length/completion/cleanup differences, and six local boundaries (four short layouts
+and two rejected command variants). All eight front-panel bits, four restore
 policies, power/fault/event/misc masks, absent/zero/nonzero optional bytes, both
 power aliases, CSV and trailing arguments are covered. A trace allowlist excludes
 controls and clearing; no real device or credentials are used.

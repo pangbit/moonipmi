@@ -50,15 +50,15 @@ layouts and nonzero completion codes fail single-field decoding. Cipher-suite
 count and ID blocks remain separate raw values. The later [LAN policy decoders](LAN_POLICY.md)
 interpret their normal counted layouts, privilege nibbles and lockout policy.
 The [IPv4 header and ARP decoders](LAN_IPV4_HEADER_ARP.md) cover parameters 7,
-10 and 11 with an exact millisecond interval. SNMP rendering and NUL handling
-remain pending. Reading advertisements changes no algorithm, authentication,
+10 and 11 with an exact millisecond interval. The SDK retains the raw SNMP bytes.
+The CLI displays bytes up to the first NUL. Reading advertisements changes no algorithm, authentication,
 account, password or privilege setting.
 
 `LanParameterField` 返回参数、完整修订字节、修订后的全部数据及整个响应，多余字节也保留。
 短于已知布局或非零完成码使单项解码失败。套件计数和 ID 块分别保留为原始值，后续
 [LAN 策略解码](LAN_POLICY.md)补齐正常计数布局、权限半字节及锁定策略。
 [IPv4 头和 ARP 解码](LAN_IPV4_HEADER_ARP.md)补齐参数 7、10、11，保留精确的毫秒间隔。
-SNMP 显示及 NUL 处理仍待定。
+SDK 保留完整 SNMP 原始字节，CLI 显示首个 NUL 之前的内容。
 读取声明值不会改变算法、认证、账户、密码或权限配置。
 
 Requests are exactly `0c/02 [channel, selector, 0, 0]`, on explicit channels 1..14.
@@ -80,14 +80,14 @@ retries, set/commit requests, or atomic-snapshot guarantees. SNMP community and
 policy bytes can be sensitive; callers choose whether and where to display them.
 [Alert destinations](LAN_ALERTS.md) have a separate read-only API. The
 [`lan_configuration_auto` API](LAN_DISCOVERY.md) discovers a channel before this
-acquisition. IPv6, writes, compatible CLI behavior and real-device evidence remain
-outside this implementation/evidence.
+acquisition. IPv6 reads use separate commands. This API does not write LAN settings.
+Hardware behavior remains unverified.
 
 组合整体时限默认 10000 ms，允许 1..60000，覆盖全部读取；失败时中止本地会话，不返回部分配置。
 不加锁、不重试、不发送设置/提交，也不保证原子快照。SNMP community 和策略数据可能敏感，由调用者
 决定显示位置和方式。[告警目的地](LAN_ALERTS.md)有单独的只读 API。
-[`lan_configuration_auto`](LAN_DISCOVERY.md) 可先发现通道再执行本采集。IPv6、写入、兼容 CLI
-行为及实机证据仍缺失或未验证。
+[`lan_configuration_auto`](LAN_DISCOVERY.md) 可先发现通道再执行本采集。IPv6 读取使用其他命令。
+此 API 不写入 LAN 配置，实机行为仍未验证。
 
 The [read-only CLI](CLI.md) now implements `lan print` and `printconf`, including
 reference SNMP `%s` bytes, counted IDs, partial text and completion/exit behavior.

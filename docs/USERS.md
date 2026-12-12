@@ -150,7 +150,7 @@ whole-acquisition difference: the CLI emits no partial output while the referenc
 keeps its earlier rows or detail sections. The checker records **130 executions /
 67 leaves per platform**: 55 complete output/read-sequence matches, four
 `DIVERGENT_PARTIAL_OUTPUT` cases, four rejection cases and four safe local name
-boundaries. CI runs it on both Linux and macOS.
+boundaries. The earlier CI workflow included this comparison on Linux and macOS.
 
 `user summary [channel]` 单次执行 `06/44` 并输出参考文本或 `-c` CSV；
 `user list [channel]` 使用 `FollowMaximum` 输出参考表格或 CSV；
@@ -161,7 +161,7 @@ boundaries. CI runs it on both Linux and macOS.
 正常 stdout、stderr、退出码和 `06/44`/`06/46` 请求序列与参考一致，包括完整 63 用户扫描。
 后续失败仍保留整体采集差异：本 CLI 不输出部分结果，参考保留此前行或详情段落。
 检查器每平台记录 **130 次执行、67 个叶项**：55 项完整输出/读取序列对照、四项部分输出差异、
-四项拒绝和四项本地名字安全边界。CI 在 Linux/macOS 均运行。
+四项拒绝和四项本地名字安全边界。旧版 CI 在 Linux 和 macOS 上均配置了此对照。
 
 ## Validation / 验证
 
@@ -188,8 +188,9 @@ client executions / 104 leaves**: **57 output projections, 5 raw projections,
 and 3 unescaped-name observations**. It covers all privilege nibbles, enable states,
 access flags, zero/full counts, both enumeration rules, changing counts, name bytes
 and 0xcc handling, malformed/denied reads, later failures, limits and deadlines.
-Both CI platforms run it. Reports retain binary/profile identities, exact requests
-and responses, argv, stdout/stderr **hex bytes**, readable escaped views, exits and
+The current offline workflow skips both the SDK and CLI comparisons.
+Reports retain binary/profile identities, exact requests and responses, argv,
+stdout/stderr **hex bytes**, readable escaped views, exits and
 elapsed times. The shared runner's optional binary capture leaves existing text
 checks unchanged. Allowed commands are user reads plus session/discovery housekeeping.
 The 200 ms deadline cases accept the valid one- or two-request prefix, since CI
@@ -199,8 +200,8 @@ bounded elapsed time remain required.
 合成模拟器记录 **174 次实际客户端执行、104 个叶项**：
 **57 项输出映射、5 项原始值映射、12 项拒绝映射、15 项本库边界、12 项部分输出差异及 3 项
 未转义名字观察**。覆盖全部权限半字节、启用状态、访问位、零/满计数、两种扫描规则、动态计数、
-名字字节及 0xcc、坏响应/权限拒绝、后续失败、上限与时限。两个 CI 平台均执行；报告保留构建身份、
-精确请求/响应、完整调用、输出**十六进制字节**及可读转义视图、退出码和耗时。
+名字字节及 0xcc、坏响应/权限拒绝、后续失败、上限与时限。当前离线流程不运行 SDK 或 CLI 对照。
+报告保留构建身份、精确请求/响应、完整调用、输出**十六进制字节**及可读转义视图、退出码和耗时。
 共享运行器新增可选二进制捕获，既有文本检查保持原行为。白名单仅含用户读取及会话/发现命令。
 200 ms 超时用例允许合法的一至两次请求前缀，因为 CI 调度可能消耗首个响应的时间预算；
 仍必须失败、不返回部分结果并满足总耗时限制。

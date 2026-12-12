@@ -1230,14 +1230,18 @@ chassis, board/product FRU and three SEL records. Actual ipmitool 1.8.19 runs
 also exercises short FRU progress, malformed count/checksum, size/record limits,
 SEL cycles/identity/count/change/completion failures, empty SEL and slow-drip
 whole-operation timeouts. It asserts no partial output and the client command
-allowlist. The current CI recipe runs the pinned reference build and diagnostics on both Linux and macOS.
+allowlist. The earlier CI workflow included the pinned reference build and diagnostics
+on both Linux and macOS. The [current offline workflow](QUICKSTART.md#offline-review)
+uses recorded ipmitool output for the inventory replay.
 Build the profile first using [P1 instructions](IPMITOOL_REFERENCE.md); that page distinguishes 24 differential projections from 62 total executions.
 No real BMC, hardware compatibility certification or security audit is implied.
 
 本机模拟器使用公开合成凭据、固定机箱/主板/产品 FRU 和三条 SEL。实际 ipmitool 1.8.19
 运行上述只读命令，包括字节/字 FRU 对照。另验证有效短读、坏计数/校验和、总量限额、
 SEL 循环/身份/数量/变化/完成码、空仓库与慢速分批响应下的整体超时，并断言无部分输出和命令白名单。
-当前 CI 流程在 Linux/macOS 均构建固定参考并执行诊断对照。先按 [P1 说明](IPMITOOL_REFERENCE.md)构建 profile；其中区分 24 项差分映射与 62 次总执行。不代表真实 BMC 兼容认证或安全审计。
+旧版 CI 在 Linux 和 macOS 上均配置了固定参考构建和诊断对照。
+[当前离线流程](QUICKSTART.md#offline-review)使用已记录的 ipmitool 输出回放库存读取。
+先按 [P1 说明](IPMITOOL_REFERENCE.md)构建 profile；其中区分 24 项差分映射与 62 次总执行。不代表真实 BMC 兼容认证或安全审计。
 
 The direct `--cli` checker records **88 executions / 53 leaves per platform**: 33
 complete stdout/stderr/exit matches, two acquisition differences, 11 failures
@@ -1245,13 +1249,13 @@ without partial output and seven safe local boundaries. It covers both FRU alias
 and access units, Extra fields, packed ASCII, timestamps, all threshold transitions and Physical
 Security offsets, text/CSV, OEM layouts, allocation metadata, invalid arguments
 and malformed responses. The two differences are short FRU progress and SEL
-allocation completion failure. CI runs this checker on both platforms alongside
-the original SDK comparison.
+allocation completion failure. The earlier workflow paired this checker with the
+original SDK comparison on both platforms.
 
 直接 `--cli` 检查器每平台记录 **88 次执行、53 个叶项**：33 项完整 stdout/stderr/退出对照、
 两项采集差异、11 项故障无部分输出及七项本地安全边界。覆盖 FRU 两个别名和访问单位、Extra、压缩 ASCII、时间、
 全部阈值转换和 Physical Security 偏移、文本/CSV、OEM 布局、分配信息、非法参数及畸形响应。
-两项差异为 FRU 短读进展和 SEL 分配完成码失败。CI 与原 SDK 对照一起在双平台运行该检查器。
+两项差异为 FRU 短读进展和 SEL 分配完成码失败。旧版 CI 在两个平台上都配置了此检查器和原 SDK 对照。
 
 The `--fru-fields` check compares complete CLI output and exit status for BCD Plus
 and binary fields with byte-access `fru print 0` and word-access `fru list 0`.

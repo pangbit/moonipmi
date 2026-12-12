@@ -184,12 +184,13 @@ replacement power supply's serial number and asset tag.
 ```sh
 moon check --target native --deny-warn
 moon build --target native --deny-warn --frozen
-moon test . --target native --deny-warn --frozen --filter 'FRU chassis board product retain fields and raw image'
+moon test --target native --deny-warn --frozen
 python3 examples/power_supply_replacement/replay.py
 python3 examples/power_supply_replacement/replay_capture_cli.py _build/native/debug/build/cmd/moonipmi/moonipmi.exe
 moon package --frozen
-python3 tools/offline_package_check.py _build/publish/pangbit-moonipmi-*.zip
-python3 examples/power_supply_replacement/replay_saved_inventory.py _build/publish/pangbit-moonipmi-*.zip
+archive=_build/publish/pangbit-moonipmi-0.2.0.zip
+python3 tools/offline_package_check.py "$archive"
+python3 examples/power_supply_replacement/replay_saved_inventory.py "$archive"
 ```
 
 The current offline review workflow lists macOS and Ubuntu jobs for pushes

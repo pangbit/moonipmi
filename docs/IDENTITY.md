@@ -169,25 +169,33 @@ it explicitly; counts can therefore differ with the reference build.
 与时间边界，以及六个字符串参数、分块和长度边界、编码/零字节/填充、完成码、元数据/长度错误、
 上限及整体超时。长度 128 用例显式记录两种 char 符号性结果，因此其他构建的状态计数可能不同。
 
-The actual CLI checker runs `tools/mc_identity_cli_check.py` on both platforms:
+The earlier `tools/mc_identity_cli_check.py` comparison recorded per platform:
 **197 executions / 99 leaves**, with 97 complete stdout/stderr/exit/read matches,
 one retained signed-`char` difference and one safe 255-byte boundary. It covers
 `mc` and `bmc`, unknown GUID modes, UTC/non-UTC time, all six string parameters,
 completion and metadata failures. The older 180/94 results above remain the SDK
 comparison, not a count of the new CLI coverage.
 
-实际 CLI 检查器 `tools/mc_identity_cli_check.py` 在两个平台分别执行 197 次、形成 99 个叶项：
+早期 CLI 检查器 `tools/mc_identity_cli_check.py` 在两个平台分别执行 197 次、形成 99 个叶项：
 97 项完整 stdout/stderr/退出/读取一致，1 项 signed-char 差异和 1 项 255 字节安全边界。
 覆盖 `mc`/`bmc`、未知 GUID 模式、UTC/非 UTC 时间、六个字符串参数及完成码/元数据失败。
 上述 180/94 仍是 SDK 对照，不改写为新 CLI 的通过数量。
 
-Both CI platforms run this checker and retain its report. Every trace is restricted
+The checker now also compares unknown completion code `0x8A` for both `guid`
+and `getsysinfo`. These two cases are outside the historical counts above.
+The reference help text mentions `setsysinfo`. MoonIPMI only supports reading these strings.
+
+当前检查器还对照 `guid` 和 `getsysinfo` 的未知完成码 `0x8A`，原统计未包含这两项。
+参考帮助中出现的 `setsysinfo` 不属于 MoonIPMI 的支持范围，系统信息字符串仅读。
+
+The earlier CI workflow included this checker and its report on both platforms.
+The current offline workflow skips this comparison. Every trace is restricted
 to the requested reads and session/discovery housekeeping; success requires a closed
 session. The adapter connects only to loopback using synthetic credentials. C08
 remains partial/divergent: controls, the full CLI, additional build/privilege/OEM
 combinations and real hardware remain unverified or absent.
 
-两个 CI 平台均执行并保留报告。trace 只允许目标读取及会话/发现命令；成功操作须关闭会话。
+旧版 CI 在两个平台都配置了此检查及报告归档。当前离线流程不运行此对照。trace 只允许目标读取及会话/发现命令；成功操作须关闭会话。
 适配器只连接本机回环地址并使用合成凭据。C08 仍为部分实现/存在差异，控制、完整 CLI、其他构建/
 权限/OEM 组合及真实硬件仍缺失或未验证。
 

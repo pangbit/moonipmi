@@ -60,18 +60,18 @@ wrong parameter kinds and the existing raw-layout regression.
 参数校验及整体时限。参考执行完整 `lan print` 并读取 21 个合成参数，新 SDK 只发本组三次读取。
 5 项相关原生测试覆盖掩码、两项独立使能位、精确与显示间隔、错误参数类型和既有 raw 布局。
 
-The `native` CI job is configured to run this comparison on macOS and Ubuntu. It
-builds an unpatched ipmitool 1.8.19 from upstream commit
-`19d78782d795d0cf4ceefe655f616210c9143e62` and verifies the build fingerprints
+The earlier `native` CI job included this comparison on macOS and Ubuntu.
+It specified an unpatched ipmitool 1.8.19 build from upstream commit
+`19d78782d795d0cf4ceefe655f616210c9143e62` and fingerprint checks
 with `--reference-profile`. The comparison checks request order, where the group
-stops on error, and the shared deadline. CI retains the JSON report with the
-other comparisons. Each profile identifies its runner's build, using a
+stops on error, and the shared deadline. The current offline workflow skips this
+comparison and does not upload reports. Each profile identifies its runner's build, using a
 synthetic registry and fingerprinted dependencies. Validation covers synthetic
 loopback.
 
-`native` CI 作业在 macOS 和 Ubuntu 矩阵中运行此对照，从上游固定提交构建未打补丁的
+旧版 `native` CI 作业在 macOS 和 Ubuntu 上均配置了此对照，从上游固定提交构建未打补丁的
 ipmitool 1.8.19，通过 `--reference-profile` 核对构建指纹。对照校验请求顺序、组读取
-失败后的停止位置及整体时限，并保留 JSON 报告。每份清单对应所在运行环境的构建，
+失败后的停止位置及整体时限。当前离线流程不运行此对照，也不上传报告。每份清单对应所在运行环境的构建，
 使用合成注册表并记录依赖指纹。验证范围限于合成回环。
 
 The checker covers SDK fields and selected reference text. The separate

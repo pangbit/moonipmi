@@ -28,12 +28,12 @@ description behavior are unchanged.
 
 Names are case-sensitive. CSV retains the same text, and trailing arguments are
 ignored as in the reference dispatcher; words such as `power reset` never trigger
-another command. No `mc` or root-level alias is added. Power/reset, policy-setting
-and boot-writing commands remain unsupported. Authentication, privilege and
+another command. No `mc` or root-level alias is added. Power actions are separate commands.
+Policy changes and boot writes remain unsupported. Authentication, privilege and
 sensitive-field policies are unchanged.
 
 命令名区分大小写，CSV 保持相同文本；按参考忽略尾随参数，`power reset` 等词不会触发另一条
-命令。不新增 `mc` 或顶层别名，电源/复位、策略设置及启动写入继续不支持。认证、权限和敏感字段
+命令。不新增 `mc` 或顶层别名，电源操作使用独立命令，仍不支持策略设置及启动写入。认证、权限和敏感字段
 策略不变。
 
 ## Retained boundaries / 保留边界

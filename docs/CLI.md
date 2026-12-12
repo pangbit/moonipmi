@@ -1,34 +1,24 @@
 # Management CLI with chassis power controls / 管理命令行与机箱电源控制
 
-The unreleased checkout now builds `cmd/moonipmi`, a native command-line client
-for `lan print`/`printconf`, `lan stats get [channel]` and
-`lan alert print [channel [destination]]`, `mc getenables`, `mc watchdog get`,
-`mc selftest`, `mc guid`, `mc getsysinfo`, [`mc info`](MC_INFO_CLI.md) (also via `bmc`), `chassis selftest`, `chassis status`,
-`chassis power status`, `power status`, `chassis policy list`, `chassis restart_cause`
-and `chassis bootparam get <0..7> [set-selector]` plus explicit hex
-`chassis bootmbox get block n` (parameter 7 with the selected IANA data),
-`sdr info`, `sdr list [all|full|compact|event]`, `sdr elist [all|full|compact|event|fru]`, `sdr type [name]`, `sdr entity <id>[.<instance>]`, `sdr get <name>`, `sensor list` and `sensor reading <id>...`,
-`fru print [id]`, `fru list <id>`, `fru power <id>`, `fru rails <id>`, `sel [info]`, `sel list|elist [first|last <count>]`, `sel get <id>`, `sel time get`, `user summary`, `user list`,
-`channel authcap`, `channel getaccess`, `channel info`,
-`channel getciphers <ipmi|sol> [channel]`, `session info active/all/id/handle`,
-`dcmi discover` and `dcmi get_temp_reading` read flows, and explicitly selected
-`chassis power` / `power` control actions. It uses typed LAN, management, chassis,
-SDR, FRU, SEL, channel/user/access, session and DCMI APIs. This is a restricted CLI
-increment toward ipmitool 1.8.19, not full CLI or
-C04/C05/C06/C08/C09/C10/C11/C12/C14/C19/C20/C21/C22 acceptance.
+The native CLI in this checkout supports remote diagnostics and offline inspection
+of saved captures. Run `moonipmi -h` for command syntax. Remote commands require
+`-H`, `-U` and `-E`. The `bmc` alias applies to remote `mc` commands.
+Offline commands such as `mc compare-firmware`, `sdr readraw`, `sel readraw`
+and `fru decode` reject connection options and open no session.
 
-未发布源码可构建原生命令行客户端 `cmd/moonipmi`，接入 `lan print`/`printconf`、
-`lan stats get [channel]`、`lan alert print [channel [destination]]`、`mc getenables`、`mc watchdog get`、
-`mc selftest`、`mc guid`、`mc getsysinfo`、[`mc info`](MC_INFO_CLI.md)（也接受 `bmc`）、`chassis selftest`、`chassis status`、`chassis power status` 和
-`power status`、`chassis policy list`、`chassis restart_cause` 和启动参数读取
-`chassis bootparam get <0..7> [set-selector]` 及显式十六进制 `chassis bootmbox get block n`
-（参数 7 名称取决于指定 IANA 数据），并接入 `sdr info`、`sdr list [all|full|compact|event]`、`sdr elist [all|full|compact|event|fru]`、`sdr type [name]`、`sdr entity <id>[.<instance>]`、`sdr get <name>`、`sensor list`、
-`sensor reading <id>...`、`fru print [id]`、`fru list <id>`、`fru power <id>`、`fru rails <id>`、`sel [info]`、`sel list|elist [first|last <count>]`、`sel get <id>`、`sel time get`、
-`user summary`、`user list`、`channel authcap`、`channel getaccess`、`channel info`、
-`channel getciphers <ipmi|sol> [channel]`、`session info active/all/id/handle`、
-`dcmi discover` 与 `dcmi get_temp_reading` 只读流程及显式 `chassis power` / `power` 电源控制，使用类型化 LAN、管理状态、机箱、SDR、FRU、SEL、
-通道/用户访问、会话和 DCMI API。
-这是向 ipmitool 1.8.19 对齐的受限 CLI 增量，尚未通过完整 CLI 或 C04/C05/C06/C08/C09/C10/C11/C12/C14/C19/C20/C21/C22 验收。
+**State-changing commands** include explicit chassis power actions and
+`chassis identify`. Use them only with separate authorization.
+`chassis power status` and `power status` only read the reported state.
+This CLI implements a [subset of ipmitool 1.8.19](IPMITOOL_PARITY_MATRIX.en.md).
+
+当前源码中的原生 CLI 可远程诊断，也可离线查看已保存的文件。用 `moonipmi -h` 查看语法。
+远程命令必须提供 `-H`、`-U` 和 `-E`，远程 `mc` 命令也接受 `bmc` 别名。
+`mc compare-firmware`、`sdr readraw`、`sel readraw` 及 `fru decode` 等离线命令
+拒绝连接选项，也不建立会话。
+
+**机箱电源操作和 `chassis identify` 会改变设备状态**，须另行获得授权。
+`chassis power status` 与 `power status` 只读取报告的状态。
+命令行仅实现 [ipmitool 1.8.19 的部分功能](IPMITOOL_PARITY_MATRIX.md)。
 
 ```sh
 moon build cmd/moonipmi --target native --deny-warn --frozen
@@ -39,15 +29,15 @@ _build/native/debug/build/cmd/moonipmi/moonipmi.exe \
 
 The address/port above is only an example; it does not start a mock BMC. Run the
 checker below for a self-contained synthetic demonstration. For actual use, supply
-one authorised peer and credentials. No host-range scanning or device mutation is
-implemented. The CLI prints all nine unsigned 16-bit counters with the reference's
+one authorised peer and credentials. `lan stats get` reads the selected peer's
+counters without clearing them. The CLI prints all nine unsigned 16-bit counters with the reference's
 labels, spaces, order and final newlines. Success exits 0. Errors go to stderr and
 exit 1; acquisition failures produce no statistics stdout. A later close failure
 can occur after the counters have already been printed, following the existing SDK
 close contract; reference cleanup/error equivalence remains unclaimed.
 
 上面地址/端口仅为示例，不会启动模拟 BMC；下面检查器提供独立可运行的合成演示。实际使用时指定
-一个已授权对端及其凭据，不提供主机范围扫描或设备修改。九个无符号 16 位计数器按参考的标签、
+一个已授权对端及其凭据。`lan stats get` 只读该对端的计数器，不清零。九个无符号 16 位计数器按参考的标签、
 空格、顺序和末尾换行输出，成功退出 0；错误写 stderr 并退出 1，采集失败时不输出统计。
 沿用既有 SDK close 契约，计数器输出后仍可能关闭失败；不宣称清理/错误与参考完全一致。
 
@@ -87,24 +77,30 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `chassis status` | One empty-payload `00/01` read; complete status text including optional front-panel controls / 一次无参数读取，输出完整状态文本及可选前面板控制状态 |
 | `chassis capabilities` | One empty-payload `00/00` read; shows advertised capabilities and raw address metadata without following it / 一次无参数读取，只显示声明的能力和原始地址元数据，不访问所报告地址 |
 | `chassis poh` | Reference single-precision POH text; exact SDK counter retained / 参考单精度通电计数文本，SDK 仍保留精确计数 |
-| `chassis identify [interval|force]` | Default 15s, timed/off and force via `00/04`, including force warning and reference help/exit behavior / 默认 15 秒、定时关闭及强制识别，保留 force 警告和参考帮助/退出行为 |
+| `chassis identify [interval\|force]` | Changes the identification state via `00/04`. The default interval is 15 seconds. / 通过 `00/04` 改变识别状态，默认时长为 15 秒。 |
+| `chassis policy list` | Query supported restore policies using the no-change selector / 仅查询支持的恢复策略，保持原设置 |
+| `chassis restart_cause` | Read the recorded restart cause / 读取已记录的重启原因 |
+| `chassis bootparam get <0..7> [set-selector]` | Read a boot parameter with an optional set selector / 读取指定启动参数，可选集合选择器 |
+| `chassis bootmbox get block <nonnegative-short>` | Read one mailbox block using the low byte of a value in 0..32767 / 取 0..32767 范围内数值的低字节作为邮箱块编号，仅读取该块 |
 | `sdr info` | One repository-info read; complete reference fields, free-space sentinels, operation flags and timestamps / 单次仓库信息读取，输出完整参考字段、空间特殊值、操作位和时间 |
 | `sdr allocation` | Separate optional allocation info; one additional Get only when advertised, real zero distinct from unspecified / 单独查看分配信息，声明支持才追加一次 Get，区分零与未指定 |
 | `sdr time get` | One `0A/28` read of the SDR clock; raw value and time class, no SEL fallback / 单次读取 SDR 仓库时钟，保留原值与时间类别，不回退到 SEL |
 | `sdr device-info [sensors\|records]` | One `04/20` read of the addressed device. LUN 0 sensor count by default, or explicit device SDR record count / 单次读取当前设备，默认 LUN 0 传感器数，也可明确选择设备 SDR 记录数 |
 | `sdr device-record <first\|1..65534>` | One `04/21` whole-record read. Displays ID, next-ID marker, type, and raw body without following or interpreting it / 从当前设备读取指定的单条完整记录，显示 ID、下一条标记、类型和原始记录体，不跟读、不解释 |
-| `sdr device-dump <new-file>` | Capture the addressed target's complete advertised Device SDRs to a new raw file, with a record count and change check / 分块采集当前目标声明的 Device SDR，核验记录数及变化标记后保存到新文件 |
+| `sdr dump <new-file>` | Save up to 1024 central repository records in order. An empty repository produces a zero-byte file. / 按顺序保存中央仓库记录，最多 1024 条。空仓库生成零字节文件。 |
+| `sdr device-dump <new-file>` | Save up to 255 Device SDRs from the addressed target after checking the count and population metadata. / 核对记录数、LUN 掩码和变更标记后，保存当前目标的 Device SDR，最多 255 条。 |
 | `sdr repository-header <first\|last\|1..65534>` | Check central repository version and read one five-byte header; no reservation or record body / 检查中央 SDR 仓库版本，仅取一条五字节记录头，不预留、不读取记录体 |
 | `sdr list` | CSV for local Full/Compact sensors in repository order after a validated traversal. Other record types are skipped. / 完整验证遍历后按仓库顺序输出本地 Full/Compact 传感器的 CSV，跳过其他记录 |
 | `sdr list all` | Legacy CSV view for a repository containing only Full/Compact sensors / 适用于只含 Full/Compact 传感器仓库的既有 CSV 视图 |
 | `sdr list full` / `sdr list compact` | Read only the selected sensor type in repository order and display the reference short table or `-c` CSV / 按仓库顺序仅读取选定类型的传感器并输出参考简表或 `-c` CSV |
 | `sdr elist [full\|compact]` | Extended Full/Compact table with sensor number, status, entity and readings or events, or `-c` CSV / 显示编号、状态、实体和读数或事件的 Full/Compact 扩展表，支持 `-c` CSV |
 | `sdr elist fru` | Only FRU locator metadata, including duplicate aliases, in repository order / 仅读取 FRU 定位元数据，按仓库顺序保留别名 |
+| `sdr elist mcloc` / `sdr elist generic` | List only management controller or generic device locators, without polling sensors / 仅列出管理控制器或通用设备定位记录，不读取传感器 |
 | `sdr elist all` | Repository-order text or `-c` CSV for Full, Compact, Event-Only and generic device, FRU and management controller locators. Only Full/Compact sensors are polled. / 按仓库顺序导出三类传感器及通用设备、FRU、管理控制器定位记录的文本或 CSV，仅 Full/Compact 需要读数 |
 | `sdr list event` / `sdr elist event` | Event-Only record metadata in short text, extended text or CSV. No reading or threshold queries / 以短表、扩展表或 CSV 显示 Event-Only 元数据，读数和阈值查询均为零 |
 | `sdr type [name]` | Lists type names when omitted. A name such as `Fan` selects matching Full, Compact and Event-Only records in repository order, with extended text or `-c` CSV. / 省略名称时显示类型目录。按名称筛选三类记录，按仓库顺序输出扩展文本或 CSV。 |
 | `sdr entity <id>[.<instance>]` | Selects one decimal SDR entity or slot before acquiring matching local sensor readings; text or CSV, locator aliases retained / 先按十进制 SDR 实体或槽位筛选，再读匹配的本地传感器；文本或 CSV 保留别名 |
-| `sdr get <name>` | Selects the first exact SDR name. Displays Event-Only or standard local logical FRU locator metadata as text even with `-c`, or reads one local Compact discrete or Full analog threshold sensor with fixed conversion. Tolerance is available for linear records. / 选择首个完整同名 SDR。Event-Only 或标准本地逻辑 FRU 定位符即使用 `-c` 也显示元数据文本。本地 Compact 离散或支持固定换算的 Full 模拟阈值传感器读取一次。线性记录可显示容差。 |
+| `sdr get <name>` | Selects the first exact stored name or a unique shared Compact member name. Displays Event-Only or standard local logical FRU locator metadata as text even with `-c`, or reads one local Compact discrete or Full analog threshold sensor with fixed conversion. Tolerance is available for linear records. / 按存储名称取首个完整匹配项，共享 Compact 成员名必须唯一。Event-Only 或标准本地逻辑 FRU 定位符即使用 `-c` 也显示元数据文本。本地 Compact 离散或支持固定换算的 Full 模拟阈值传感器读取一次。线性记录可显示容差。 |
 | `sdr hysteresis <name>` | Read raw hysteresis for the first exact name only if it is a local unshared threshold sensor; uses fixed SDR values or one Get command / 读取首个同名的本地非共享阈值传感器，固定值来自 SDR，其余仅在声明可读时发一次 Get |
 | `sdr event-enables <name>` | Read event-message/scanning flags and raw optional masks for the selected local sensor; no setter / 只读所选本地传感器的事件发送、测量扫描标志和原始可选掩码，不修改状态 |
 | `sdr event-status <name>` | Read present or latched event-status bytes for the selected local sensor; masks are not interpreted when state is unavailable / 只读所选本地传感器的当前或闩锁事件状态，状态不可用时不解释掩码 |
@@ -138,7 +134,7 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `sdr compare-captures [--json] <before-file> <after-file>` | Compare exact saved binary records and duplicate counts, not sensor or FRU identities / 离线逐字节核对快照与重复项，不关联传感器或 FRU 身份 |
 | `sdr decode-legacy-channel <file>` | Decode one saved version-01h/type-14h channel record, not present configuration or a route / 离线解码一条旧通道声明，不确认当前配置或选路 |
 | `host decode-capabilities <kind> <file>` | [Offline host-interface reply decoder](HOST_INTERFACE.md) for SSIF, KCS, SMIC or BT; no driver or network / 离线解码主机接口响应，不打开驱动或网络 |
-| `host decode-interface-status <kcs\\|smic\\|bt> <file>` | Decode one previously saved register byte, without register or device access / 离线查看一个已保存的状态字节，不访问寄存器或设备 |
+| `host decode-interface-status <kcs\|smic\|bt> <file>` | Decode one previously saved register byte, without register or device access / 离线查看一个已保存的状态字节，不访问寄存器或设备 |
 | `host decode-ssif-sdr <request-file> <read-blocks-file>` | Decode one complete saved repository record from a single-part or multipart Get SDR reply / 从保存的单段或多段 Get SDR 回复解码一条完整仓库记录 |
 | `host decode-selftest <request-file> <reply-file>` | Inspect a saved result; exit success confirms decoding, not health / 解码已存自检报告，成功退出不代表设备健康 |
 | `host compare-declarations <spmi-file> <smbios-type38-file>` | Compare two stored interface and revision declarations without resolving resources or identity / 离线对照双方声明的接口和版本，不选资源、不判定身份 |
@@ -147,11 +143,12 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `host decode-device-id <kind> <request-file> <reply-file>` | Validate saved KCS/SMIC/BT or single-part SSIF Get Device ID framing and display its reported result / 核对已保存的 KCS、SMIC、BT 或单段 SSIF 设备标识帧并显示声明 |
 | `host decode-message-flags <file>` | Offline standard message flag metadata; does not read or clear queues / 离线解码消息标志，不读取或清除队列 |
 | `host decode-event-buffer <file>` | Decode one saved event without inferring an SEL entry from reserved IDs or accessing a queue / 离线解码已存事件，保留占位记录号，不关联仓库或访问队列 |
-| `sensor list` | Three-decimal analog values plus six threshold-setting columns from read-only `04/27`; unavailable settings remain `na`, threshold changes unsupported / 模拟量固定三位小数，通过只读 `04/27` 输出六项阈值设置值；不可用设置为 `na`，不支持写阈值 |
+| `sensor list` | CSV with readings and six threshold columns. Fixed Full threshold sensors use `04/27`. Unavailable settings and dynamic thresholds show `na`. / CSV 输出读数与六个阈值列。固定换算的 Full 阈值传感器通过 `04/27` 读取设定值，不可用的设置和动态阈值显示 `na`。 |
 | `sensor reading <id>...` | Case-sensitive named analog readings, one repository traversal and only selected reads; first matching metadata or unsupported route does not redirect to a duplicate / 大小写敏感且仅读取所选项，若首个同名项仅是元数据或路由不支持，不会转读后续同名项 |
 | `sensor get <name>` | Text detail for one exact, local Full analog threshold or Compact discrete sensor. Thresholds use only their advertised source / 仅对一个精确名称的本地 Full 模拟阈值或 Compact 离散传感器显示文本详情，阈值严格按声明来源 |
 | `fru print` | Local asset inventory with locator names, product serials and asset tags. Reads the advertised built-in FRU first, then local logical FRUs in SDR order. / 本地资产清单，先读设备声明支持的内建 FRU，再按 SDR 顺序列出本地逻辑 FRU 的定位名称、产品序列号和资产标签 |
-| `fru print/list <id>` | Explicit-ID byte/word inventory with BCD Plus, binary hex, printable and packed 6-bit ASCII, Extra fields and manufacturing time; bounded whole-inventory validation, no discovery or writes / 显式 ID 的 byte/word 清单，支持 BCD Plus、二进制十六进制、可打印 ASCII、压缩 6 位 ASCII、Extra 和制造时间，有界整仓校验，不支持发现或写入 |
+| `fru print <id>` / `fru list <id>` | Read and validate one local FRU by ID, with byte or word access / 按 ID 读取并校验一个本地 FRU，支持按字节或字访问 |
+| `fru read <0..254> <new-file>` | Save one complete validated FRU image, up to 8192 bytes, to a new local file / 将校验通过的完整 FRU 镜像保存至本地新文件，最多 8192 字节 |
 | `fru info <id>` | One inventory-area metadata read for ID 0..254; reports bytes and access mode without reading the body or inferring presence / 对一个 0..254 ID 只读区元数据，显示字节数和访问方式，不读库存内容、不推断在位 |
 | `fru retry-busy <id>` | Explicit single-ID read with one complete restart after Read FRU Data `81h`; no stale prefix, discovery or writes / 显式单 ID 只读，数据读取返回 `81h` 时最多完整重读一次，不拼接旧前缀、不发现或写入 |
 | `fru power <id>` | Advertised PSU capacity, optional peak ratings and hot-swap flag from the local FRU, not live measurement / 从指定本地 FRU 读取标称功率、可选峰值和热插拔标志，不是实时测量 |
@@ -165,7 +162,8 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `fru decode-info <info-reply>` | Show the reported size in bytes and byte/word access mode from one saved reply / 单份离线回复中的字节数与访问模式。 [Example / 示例](DIAGNOSTICS.md#inspect-a-saved-fru-area-info-reply) |
 | `fru reassemble <file> [raw]` | Inspect one complete FRU reconstructed from saved read pairs; `raw` writes only the complete image / 离线核对保存的读取分段；`raw` 仅输出完整镜像 |
 | `sel` / `sel info` | Complete base information and optional read-only `0a/41` allocation metadata / 完整基础信息及可选只读 `0a/41` 分配信息 |
-| `sel list|elist [first|last <count>]` | Bounded repository-order output in text or CSV; first stops after the selected prefix, last validates the full traversal / 按仓库顺序输出文本或 CSV，first 在所选前缀后停止，last 校验完整遍历 |
+| `sel list\|elist [<count>\|first <count>\|last <count>]` | Text or CSV in repository order. A count alone selects the first entries if positive and the last if negative. Zero selects all. / 按仓库顺序输出文本或 CSV。单独给出计数时，正数取开头若干条，负数取末尾若干条，零取全部。 |
+| `sel writeraw <new-file>` | Save complete 16-byte records to a new file. An empty SEL prints a diagnostic and creates no file. / 将完整的 16 字节记录保存到新文件。空 SEL 输出提示，不创建文件。 |
 | `sel get <id>` | One `0a/43` read at the exact nonreserved ID, with raw bytes and decoded fields where available; no asset lookup / 按已知 ID 单条读取原始记录；识别的字段可解释，不关联资产 |
 | `sel readraw [--json\|--json-with-source] <file>` | Offline text, raw CSV or JSON. The explicit source view adds recorded generator metadata. / 离线文本、原始 CSV 或 JSON。显式选择来源视图时附加记录中的生成器元数据。 |
 | `sel ereadraw [--same-controller-and-batch <sdr-file>] <sel-file>` | Offline text with a unique saved SDR name when the caller declares matching capture context. / 离线文本。调用者声明同一控制器和批次后，显示可唯一对应的保存 SDR 名称。 |
@@ -194,13 +192,17 @@ close contract; reference cleanup/error equivalence remains unclaimed.
 | `session info id <uint32>` | Full uint32 ID including `0xffffffff` / 完整 uint32 ID，包含 `0xffffffff` |
 | `session info handle <uint32>` | Reference low-byte truncation; SDK keeps 0..255 / 按参考截断低 8 位，SDK 仍限制 0..255 |
 | `dcmi discover` | Reference capability selectors 1–4 and complete normal text / 按参考读取能力选择器 1–4，输出完整正常文本 |
+| `dcmi asset_tag` | Read the asset tag and show raw bytes in hex when needed / 读取资产标签，必要时以十六进制显示原始字节 |
+| `dcmi get_mc_id_string` | Read the management controller identifier string / 读取管理控制器标识字符串 |
+| `dcmi power reading` | Show the measurement state and power statistics when active / 显示测量状态，启用时输出功率统计 |
+| `dcmi power get_limit` | Inspect the power limit state and available settings without changing them / 只读功率限制状态及已报告的设置 |
 | `dcmi get_temp_reading` | Signed inlet/CPU/baseboard readings, entity completion diagnostics and reference pagination / 带符号 inlet/CPU/baseboard 读数、实体完成码诊断及参考分页 |
 | `chassis power status` / `power status` | The same read and complete-layout decoder; one reference power-state line / 同一读取和完整布局解码器，输出参考单行电源状态 |
 | `chassis power <action>` / `power <action>` | Explicit on/up/off/down/cycle/reset/diag/soft/acpi through `00/02`; reference text, state, completion and close behavior / 通过 `00/02` 执行显式电源操作，保留参考文本、状态、完成码和关闭行为 |
-| `-H`, `-p` | Required single hostname/address; UDP port defaults to 623, accepts 1..65535; dependency resolver selects one address / 必填单个主机名或地址，端口默认 623、允许 1..65535，由依赖解析一个地址 |
-| `-U`, `-E` | Required username and environment-password flag; UTF-8 1..16 / 1..20 bytes; `IPMITOOL_PASSWORD` takes precedence over `IPMI_PASSWORD`, including an empty primary value that is rejected / 用户名及环境凭据开关必填，UTF-8 长度分别为 1..16 / 1..20 字节，首个变量优先，即使其为空也不改用后备值 |
+| `-H`, `-p` | Remote commands require a single hostname/address. UDP port defaults to 623, accepts 1..65535; dependency resolver selects one address / 远程命令必填单个主机名或地址，端口默认 623、允许 1..65535，由依赖解析一个地址 |
+| `-U`, `-E` | Remote commands require a username and the environment-password flag. UTF-8 1..16 / 1..20 bytes; `IPMITOOL_PASSWORD` takes precedence over `IPMI_PASSWORD`, including an empty primary value that is rejected / 远程命令必填用户名及环境凭据开关，UTF-8 长度分别为 1..16 / 1..20 字节，首个变量优先，即使其为空也不改用后备值 |
 | `-I lanplus`, `-C 17`, `-L USER[+]` | Only supported interface/suite/privilege; current SDK defaults and RAKP role `0x02` retained / 仅支持该接口/套件/权限，保留当前 SDK 默认值与 RAKP role `0x02` |
-| `-N`, `-R` | Exchange seconds 1..60 (default 2). `-R 1` sets one transport attempt per request. Multi-read LAN, SDR/sensor, FRU, SEL-list, user, channel-cipher, session-enumeration and DCMI-temperature acquisitions also have a 10-second overall limit, excluding resolution/login/close. Commands use their documented request flows. / 单次交换时限 1..60 秒（默认 2）。只接受 `-R 1`，每条请求仅尝试传输一次。多次读取的 LAN、SDR/sensor、FRU、SEL 清单、用户、通道套件、会话枚举及 DCMI 温度采集另有 10 秒整体时限，不含解析/登录/关闭。各命令使用各自文档定义的请求流程。 |
+| `-N`, `-R` | Exchange seconds 1..60 (default 2). `-R 1` sets one transport attempt per request. Multi-read LAN, SDR/sensor, FRU, SEL list and export, user, channel-cipher, session-enumeration and DCMI temperature, asset tag and controller ID acquisitions also have a 10-second overall limit, excluding resolution/login/close. Commands use their documented request flows. / 单次交换时限 1..60 秒（默认 2）。只接受 `-R 1`，每条请求仅尝试传输一次。多次读取的 LAN、SDR/sensor、FRU、SEL 清单与导出、用户、通道套件、会话枚举及 DCMI 温度、资产标签和控制器标识采集另有 10 秒整体时限，不含解析/登录/关闭。各命令使用各自文档定义的请求流程。 |
 | `-c` | Selects CSV for filtered `sdr list` (full, compact, event), `sdr elist`, `sdr type/entity/get/readraw`, `sensor reading`, `sel list/elist/get/readraw`, `user summary`, `user list`, `channel getciphers` and `session info`. Bare `sdr list` and `sdr list all` already print CSV. / SDR 分类短表（full、compact、event）、SDR 扩展表、按传感器类型筛选的清单及前述传感器、SEL、用户、通道和会话命令均可用此选项输出 CSV。裸 `sdr list` 和 `sdr list all` 默认输出 CSV。 |
 | `-h`, `-V` | Local help and moonipmi identity, with no connection; not ipmitool help/version equivalence / 本地帮助及 moonipmi 身份，不连接；尚非参考帮助/版本一致 |
 
@@ -324,13 +326,13 @@ forms. It preserves every normal reference field, optional front-panel output,
 event trailing spaces, and the single `00/01` request. All three accept ignored
 trailing arguments as in the reference and exit 0 on a valid complete response.
 The existing 3/4-byte decoder also applies to power status: unlike the reference,
-one/two-byte prefixes or extra bytes fail. Other controls remain unsupported;
-explicit power actions are covered below.
+one/two-byte prefixes or extra bytes fail. The status commands never send
+power or identify actions.
 
 [机箱状态 CLI](CHASSIS_CLI.md)新增完整 `chassis status` 及两个 power-status 入口，保留全部正常
 参考字段、可选面板输出、事件尾随空格及单次 `00/01` 请求。三者均按参考忽略尾随参数，完整合法
 响应退出 0。电源状态也沿用严格 3/4 字节解码器；参考接受的一/两字节前缀或多余字节仍失败。
-控制命令不支持。
+这些状态查询不会触发电源控制或机箱识别。
 
 The [supported restore-policy query](POWER_RESTORE_POLICIES.md) adds
 `chassis policy list`. It sends only `00/06` with fixed NO_CHANGE `03`, and prints
@@ -546,14 +548,17 @@ and close behavior for normal and failure cases.
 
 ## Read-only inspection choices / 只读诊断入口
 
-- For saved evidence, use `sdr readraw <file>`, `sel readraw <file>`, or
-  `fru decode <file>` without a BMC address or credentials. The files stay separate.
+- Save captures from an authorized controller with `sdr dump`, `sdr device-dump`,
+  `sel writeraw` or `fru read`. These commands never overwrite an existing file.
+  Record the source and batch separately. The two SDR exports use the same raw format.
+- Inspect saved captures with `sdr readraw <file>`, `sel readraw <file>` or
+  `fru decode <file>` without a BMC address or credentials.
   Use completed, stable capture files. The reader checks for regular-file paths
   and compares size, modification time and status-change time on the open file.
   Detected changes fail without output. These checks are not an atomic snapshot
   or a guarantee about files in a concurrently modified directory.
-- For a known local sensor on an authorized controller, use `sdr get <name>`
-  for its reading or Event-Only record details, `sdr thresholds <name>` and
+- Use `sdr get <name>` for a supported local sensor reading or for Event-Only
+  and local logical FRU locator metadata. Use `sdr thresholds <name>` and
   `sdr hysteresis <name>` for settings,
   or `sdr event-enables <name>` and `sdr event-status <name>` to tell settings and
   reported events apart.
@@ -563,21 +568,34 @@ and close behavior for normal and failure cases.
   converts reported settings without a new measurement. These named diagnostics
   do no writes.
 
-已经保存的证据用三种本地文件入口分别查看，无需设备或凭据。
+从已授权的控制器采集时，`sdr dump`、`sdr device-dump`、`sel writeraw` 和 `fru read`
+都不会覆盖已有文件。两种 SDR 导出使用相同的原始格式，来源和批次需另行记录。
+用 `sdr readraw`、`sel readraw` 或 `fru decode` 离线查看，无需设备地址或凭据。
 建议使用已写完的稳定文件。读前后检查同一打开文件的大小、修改时间和状态变更时间；若发现变化
 则不输出。这不是原子快照，不能保证并发修改目录中的文件一致。
-显示当前阈值/滞回设置、事件开关和事件状态时分别使用对应的只读命令，不把设置当成已发生的事件。
-对于存在标准动态系数的传感器，只有显式 `sdr dynamic-value` 才会在可用读数后查询该样本的系数。
+用 `sdr get` 查看本地传感器读数、Event-Only 记录或本地逻辑 FRU 定位信息。
+阈值、滞回设置、事件开关和事件状态各有只读命令。用 `sdr sensor-type` 核对分类，
+用 `sdr factors` 查询指定原始字节的系数。`sdr dynamic-value` 先取读数，再查询可用样本对应的系数。
 `sdr dynamic-thresholds` 则明确选择换算已报告阈值，不读取实时测量值。
 
 ## SDR info and sensor reads / SDR 信息与传感器读取
 
-`sdr info` prints the complete reference repository layout. Lists validate
-the traversal before reading the selected sensors. `sensor list` reads
-threshold settings through `04/27`. Masked or
-unavailable settings remain `na`; malformed nonempty responses fail without a
-partial list. No threshold setting is sent. Only local, non-shared, linear
-Full/Compact sensors are accepted, and empty repositories are never rebuilt.
+`sdr info` reports repository metadata. SDR and sensor lists accept up to
+64 repository records. Named SDR diagnostics, `sensor get` and `sensor reading`
+accept up to 1024. Both paths have a ten-second acquisition limit and validate
+the entire chain before polling. Empty repositories are never rebuilt.
+Offline `sdr readraw` accepts up to 4096 records.
+
+Lists expand supported shared Compact records. Only `sdr get` resolves a
+derived member name, and ambiguity stops the command before polling.
+Ordinary lookups use the first exact printable ASCII name in repository order.
+
+SDR lists use fixed conversions. `sensor list` and `sensor reading` also
+request factors for available standard `0x70` Full analog threshold samples.
+For fixed Full threshold sensors, `sensor list` reads threshold settings
+through `04/27`. Masked, unavailable and dynamic settings show `na`.
+Malformed nonempty threshold replies fail without a partial list.
+No threshold settings are written.
 
 `sensor reading <id>...` traverses once and reads only named sensors. It matches
 reference case-sensitive lookup, text/CSV formatting, repeated and missing names,
@@ -589,22 +607,31 @@ It makes one reading request. Full sensors display raw thresholds from
 the advertised source; the device is queried for those only when declared
 readable. Compact sensors are never queried for thresholds. Known presence
 layouts report an explicit result, with uncertain states distinct from absent.
-This restricted view is not full ipmitool verbose parity. Other routes,
-unfiltered non-CSV list output and threshold writes remain unsupported.
+Other routes and threshold writes remain unsupported. Bare `sdr list` and
+`sensor list` always emit CSV. Use `sdr elist` for an extended text table.
 See [SDR scope and evidence](SDR.md) for exact
 formatting and the **85-execution/52-leaf** checker.
 
-`sdr info` 输出完整参考仓库信息。清单命令先验证遍历，再读取所选传感器。
-`sensor list` 通过 `04/27` 读取阈值设置值；掩码未声明或不可用的设置输出
-`na`，非空畸形响应失败且不输出部分清单，不发送阈值设置。仅接受本地非共享线性 Full/Compact
-传感器，空仓库绝不重建。
+`sdr info` 显示仓库元数据。SDR 和传感器清单的仓库上限为 64 条。
+按名 SDR 诊断、`sensor get` 和 `sensor reading` 的仓库上限为 1024 条。
+两类采集都限时 10 秒，先校验整条记录链再读取传感器，不重建空仓库。
+离线 `sdr readraw` 最多读取 4096 条。
+
+清单会展开受支持的共享 Compact 记录。按名命令中，只有 `sdr get` 能解析派生的成员名，
+遇到歧义会在读数前停止。普通名称按仓库顺序选择首个完全匹配的可打印 ASCII 名称。
+
+SDR 清单使用固定换算。`sensor list` 和 `sensor reading` 还会查询标准 `0x70` Full
+模拟阈值传感器可用样本的系数。对固定换算的 Full 阈值传感器，`sensor list` 通过
+`04/27` 读取阈值设置。掩码未声明、不可用或动态换算的设置显示 `na`。
+非空畸形阈值回复会使整份清单失败，不输出部分结果。命令不修改阈值。
 
 `sensor reading <id>...` 一次遍历且仅读取命名传感器，对齐参考大小写查找、文本/CSV、重复/缺失名称、
 Compact/离散/不可用分支及可恢复退出行为；传输失败仍中止，多余读数字节保留严格本地错误。
 独立的 `sensor get <name>` 仅支持一个本地 Full 模拟阈值或 Compact 离散传感器的文本详情。
 只读一次传感器；Full 依声明来源取六个阈值，Compact 不查阈值。识别到在位布局时，未知和缺席
 分别显示。不转读同名项，不是完整参考 verbose 行为。
-其他路由、未筛选清单的非 CSV 输出和阈值写入仍不支持。精确格式及每平台
+仍不支持其他路由和阈值写入。裸 `sdr list` 与 `sensor list` 始终输出 CSV。
+需要扩展文本表时请用 `sdr elist`。精确格式及每平台
 **85 次执行、52 个叶项**的检查见 [SDR 范围与证据](SDR.md)。
 
 ### Saved allocation reports
@@ -627,14 +654,27 @@ See [IPMI Table 31-3](https://www.intel.com/content/dam/www/public/us/en/documen
 
 ## FRU and SEL diagnostics / FRU 与 SEL 诊断
 
-`fru print/list <id>` requires an explicit local ID and renders validated
-inventory fields with BCD Plus, binary hex, printable or packed 6-bit ASCII, Extra fields and
-reference manufacturing timestamps. It never
-performs discovery, bridging or writes. `sel`/`sel info` prints all base fields
-and optionally reads allocation metadata through `0a/41`. `sel list` supports
-revision-4 threshold transitions without auxiliary threshold data, all defined
-Physical Security offsets and raw OEM layouts in text or CSV. Unsupported events
-fail before output. Empty SEL repositories print `SEL has no entries` to stderr.
+With an explicit local ID, `fru print <id>` and `fru list <id>` read one
+inventory without discovery or bridging. Fields support BCD Plus, binary hex,
+packed six-bit ASCII and language-dependent Latin-1 or UTF-16LE text.
+Both forms also display extra fields and the reported manufacturing time.
+Without an ID, `fru print` checks for the built-in FRU and follows local
+logical FRU locators in SDR order.
+
+`sel` and `sel info` print base fields and optionally read allocation
+metadata through `0a/41`. `sel list` and `sel elist` require at most 256
+advertised entries, even for a prefix. `first 2` and `2` read only the
+first two entries. `last 2` and `-2` validate the entire chain before selecting
+the last two. `elist` can look up current SDR names for local events using a
+separate 64-record repository limit. Offline `sel readraw` and `sel ereadraw`
+accept up to 4096 entries. For name lookup, `sel ereadraw` uses
+only the supplied SDR capture when the caller declares a common controller
+and batch.
+
+The lists support selected revision-4 threshold and discrete events,
+including separate Power Supply and Power Unit labels, and raw OEM layouts
+except type `0xf0`. Unsupported events fail before output. Empty SEL
+repositories print `SEL has no entries` to stderr.
 
 The direct checker records **88 executions / 53 leaves per platform**: 33 complete
 stdout/stderr/exit matches, two acquisition differences, 11 no-partial-output
@@ -645,10 +685,21 @@ base-info stdout, unlike the reference. SEL list adds a final repository
 consistency check. These are not claimed as request-sequence matches. See
 [diagnostic scope and evidence](DIAGNOSTICS.md).
 
-`fru print/list <id>` 必须显式指定本地 ID，输出已校验的 BCD Plus、二进制十六进制、可打印 ASCII、压缩 6 位 ASCII、Extra 和参考制造时间，
-不支持发现、桥接或写入。`sel`/`sel info` 输出全部基础字段，并可通过 `0a/41` 读取分配信息。
-`sel list` 支持无附加阈值数据的 revision-4 阈值转换、全部已定义 Physical Security 偏移和
-原始 OEM 布局的文本/CSV；不支持事件在输出前失败，空 SEL 在 stderr 输出 `SEL has no entries`。
+显式指定本地 ID 时，`fru print <id>` 和 `fru list <id>` 仅读取一份清单，不发现或桥接。
+字段支持 BCD Plus、二进制十六进制、压缩六位 ASCII 和依语言规则解释的 Latin-1 或 UTF-16LE 文本。
+两种形式也会显示额外字段和报告的制造时间。
+省略 ID 的 `fru print` 检查内建 FRU 支持情况，再按 SDR 顺序读取本地逻辑 FRU。
+
+`sel` 和 `sel info` 输出基础字段，可通过 `0a/41` 读取分配信息。
+`sel list` 和 `sel elist` 要求报告总数不超过 256 条，即使只取前几条也一样。
+`first 2` 和 `2` 仅读取前两条，`last 2` 和 `-2` 校验整条链后选择末两条。
+`elist` 可按本地事件查询当前 SDR 名称，另有 64 条 SDR 仓库上限。
+离线 `sel readraw` 和 `sel ereadraw` 最多读取 4096 条日志。仅在调用者声明同一控制器和批次
+并提供 SDR 文件后，`sel ereadraw` 才使用该文件中的名称。
+
+清单支持部分 revision-4 阈值和离散事件，区分 Power Supply 与 Power Unit，
+也可显示 `0xf0` 之外的原始 OEM 布局。不支持的事件在输出前失败，
+空 SEL 在 stderr 输出 `SEL has no entries`。
 
 直接检查器每平台记录 **88 次执行、53 个叶项**：33 项完整 stdout/stderr/退出对照、两项采集差异、
 11 项故障无部分输出及七项本地安全边界。FRU 整仓读取不同于参考按区域读取；有效短读在本库成功，
@@ -703,15 +754,15 @@ The checker records **34 executions / 17 leaves per platform**: nine complete
 stdout/stderr/exit/read-sequence matches, four partial-output differences and
 four response-length differences. Strict group/layout/count/total validation
 prevents unchecked malformed-data reads; later failures produce no partial
-MoonBit report. Other DCMI/NM commands and writes are excluded. See
+MoonBit report. The checker covers only these two DCMI reads. See
 [DCMI scope and evidence](DCMI.md).
 
 `dcmi discover` 按参考读取能力选择器 1–4 并输出完整正常文本；`dcmi get_temp_reading`
 先探测 inlet/CPU/baseboard 数量，再按参考实体实例偏移及页大小读取。带符号值、负零、
 跳过实体诊断和末尾空行均对齐。检查器每平台记录 **34 次执行、17 个叶项**：九项完整
 stdout/stderr/退出/读取序列对照、四项部分输出差异和四项响应长度差异。严格组标识/布局/
-数量/总数校验避免读取畸形数据之外的内存，后续失败不输出本库部分报告。其他 DCMI/NM 命令
-和写入不在范围内，详见 [DCMI 范围与证据](DCMI.md)。
+数量/总数校验避免越界读取，后续失败不输出本库部分报告。此检查器仅覆盖上述两条 DCMI 读取，
+详见 [DCMI 范围与证据](DCMI.md)。
 
 ## Channel info and cipher lists / 通道信息与套件列表
 
@@ -724,7 +775,7 @@ sequence matches, four access partial-output differences, four partial-parse
 differences, four multiple-unknown display differences and ten rejection cases.
 Multiple unknown IDs stay distinct rather than copying compiler-dependent static-
 buffer aliases. Later access failures and malformed records produce no partial
-MoonBit output. `authcap`, `setaccess` and configuration changes are excluded.
+MoonBit output. This check excludes `authcap`, `setaccess` and configuration changes.
 See [channel scope and evidence](CHANNEL.md).
 
 `channel info` 输出完整介质/协议/会话/厂商字段，LAN 介质依次读取活动、持久策略。

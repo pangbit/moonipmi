@@ -181,7 +181,8 @@ and one reference-only observation**. It covers the selector endpoints, all
 privilege/auxiliary nibbles, serial activities, zero/full counts, changing counts,
 all five decoded layouts, completion exceptions, malformed responses, limits and
 whole-operation deadlines. It does not exhaust all combinations or all 32-bit IDs.
-Both CI platforms execute it and retain build/profile hashes, exact argv,
+The earlier CI workflow included this checker on both platforms. The current
+offline workflow skips it. The report records build and profile hashes, exact argv,
 stdout/stderr bytes, exits, request/response traces and elapsed times. Only Get
 Session Info and session/discovery housekeeping are allowed in the fixture.
 Deadline cases allow a valid one- or two-read prefix while requiring failure,
@@ -190,8 +191,8 @@ no partial result, local abort and bounded elapsed time.
 会话检查记录 **283 次实际客户端执行、186 个叶项**：
 **116 项输出映射、2 项 raw、12 项拒绝映射、12 项本库边界、43 项差异及 1 项参考单侧观察**。
 覆盖选择器端点、全部权限/辅助半字节、串口活动、零/满计数及动态计数、五种解码布局、完成码
-例外、坏响应、上限和整体时限；并非所有组合或全部 32 位 ID 穷举。两个 CI 平台均执行并保留
-构建/profile 哈希、精确参数、输出字节、退出码、请求/响应及耗时。模拟器白名单仅允许会话
+例外、坏响应、上限和整体时限；并非所有组合或全部 32 位 ID 穷举。旧版 CI 在两个平台都配置了此检查。
+当前离线流程不运行此对照。报告记录构建及 profile 哈希、精确参数、输出字节、退出码、请求/响应及耗时。模拟器白名单仅允许会话
 信息读取及会话/发现维护命令。超时用例允许合法一至两次读取前缀，同时要求失败、无部分结果、
 本地中止及有界总耗时。
 

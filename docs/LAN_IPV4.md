@@ -184,13 +184,15 @@ CLI output. Authentication/fallback/privilege decisions are unchanged.
 采集参考 print 全部参数可使用 `lan_configuration`。本选定 API 仍保留较小范围；两个 API 都不实现
 完整 CLI 输出。认证、回退及权限事项未改变。
 
-The Linux and macOS workflow runs this checker against a synthetic peer. C04
-remains partial or divergent. Full configuration semantics, IPv6, writes,
+The earlier Linux and macOS jobs included this synthetic peer comparison.
+The current offline workflow skips it.
+C04 remains partial or divergent. Full configuration semantics, IPv6, writes,
 compatible CLI output and real-device behavior remain open.
 [LAN alert reads](LAN_ALERTS.md) and [LAN discovery](LAN_DISCOVERY.md) have
 dedicated checkers.
 
-Linux 和 macOS 工作流配置了合成对端验证。C04 仍有缺项或差异，完整配置语义、IPv6、写入、
+旧版工作流在 Linux 和 macOS 上都配置了合成对端对照。当前离线流程不运行此对照。
+C04 仍有缺项或差异，完整配置语义、IPv6、写入、
 兼容 CLI 输出及实机行为仍待完成。[告警读取](LAN_ALERTS.md)和 [LAN 发现](LAN_DISCOVERY.md)有独立检查器。
 
 Pinned sources: [LAN reads and print behavior](https://github.com/ipmitool/ipmitool/blob/19d78782d795d0cf4ceefe655f616210c9143e62/lib/ipmi_lanp.c),

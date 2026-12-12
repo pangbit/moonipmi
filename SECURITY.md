@@ -9,8 +9,12 @@ matching ipmitool 1.8.19; a wrong echo alone is no longer an error. This removes
 one diagnostic/misrouting check, not authentication. Responder address, both LUNs,
 netfn, command, sequence and checksums remain checked. The connected peer, session
 ID, HMAC and anti-replay checks still apply; `decode_response` alone is only a
-codec and does not authenticate. Other malformed/authentication/I/O failures close
-the client. There is no anonymous mode, automatic downgrade or retry.
+codec and does not authenticate. Authentication, packet validation and transport
+errors during an exchange close the client. A later command-specific decoding
+error need not close it. Use a single client sequentially and abort it after
+an uncertain result. There is no anonymous access, downgrade or transport retry.
+Some reads have explicit recovery rules, including the CLI authcap fallback and
+the bounded FRU busy restart.
 
 The high-level client exposes typed read-only device/sensor/chassis diagnostics,
 bounded SDR/FRU/SEL retrieval and session housekeeping, plus explicitly selected
@@ -52,7 +56,9 @@ details or private information.
 随机数和 IV 来自 OpenSSL RAND_bytes，标签使用 CRYPTO_memcmp 比较。校验会话 ID、请求身份和递增序号。
 响应请求者地址字节与 ipmitool 1.8.19 一样不参与关联，单独回显错误不再拒绝；这减少了一项错误路由/诊断检查，
 不取消认证。响应者地址、两个 LUN、netfn、命令、序号、校验和、连接对端、会话 ID、HMAC 与防重放检查仍保留。
-单独调用 `decode_response` 只是编解码，不提供认证。其他畸形、认证或 I/O 错误会关闭会话，不提供匿名、自动降级或重试。
+单独调用 `decode_response` 只是编解码，不提供认证。交换过程中的认证、报文校验或传输错误会关闭会话。
+后续的命令数据解码错误不一定关闭会话。请串行使用同一客户端，结果不确定时中止会话。
+不提供匿名访问、自动降级或传输层重试。部分只读命令有明确的恢复规则，包括 CLI authcap 的一次回退和有界的 FRU 忙重读。
 
 高层客户端提供设备/传感器/机箱只读诊断、有界 SDR/FRU/SEL 获取、会话管理及显式
 Chassis Power Control（`00/02`）与 Identify（`00/04`）。FRU/SEL 限制总量与整体时长，
