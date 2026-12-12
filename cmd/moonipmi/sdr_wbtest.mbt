@@ -142,6 +142,55 @@ test "Named analog lookup validates records after the requested sensor" {
 }
 
 ///|
+test "Named lookups pass valid encoded IDs without using their display text" {
+  let bcd = @ipmi.decode_sdr_record(
+    b"\x01\x00\x51\x02\x1e" +
+    b"\x20\x00\x31\x0a\x01\x63\x40\x25\x6f\x07\x00\x07\x00\x07\x00\xc0" +
+    Bytes::make(10, 0) +
+    b"\x45\x21\x0d\x03",
+  )
+  let packed = @ipmi.decode_sdr_record(
+    b"\x02\x00\x51\x11\x0e\x20\x0a\x80\x00\x00\x10\x00\x0a\x01\x00\x84\x29\xdc\xa6",
+  )
+  let latin = type_test_record(3, 8, 9, b"Caf\xe9")
+  let empty = type_test_record(1, 1, 0x43, b"")
+  let unnamed = @ipmi.decode_sdr_record(
+    b"\x03\x00\x51\x01\x2b" + empty.data[:42].to_owned() + b"\x00",
+  )
+  let records = [bcd, packed, latin, unnamed, empty]
+  let index = sensor_reading_index(records)
+  for name in ["12:03", "IPMI", "Café", ""] {
+    assert_eq(index.get(name), None)
+    assert_eq(named_sdr_record(records, name), None)
+  }
+  let target = type_test_record(1, 1, 0x42, b"Outlet Temp")
+  records.push(target)
+  assert_eq(sensor_reading_index(records).get("Outlet Temp"), Some(target))
+  assert_eq(named_sdr_get(records, "Outlet Temp"), Some((target, None)))
+}
+
+///|
+test "Named lookups reject invalid packed lengths and Latin-1 controls" {
+  let prefix = b"\x02\x00\x51\x11\x0d\x20\x0a\x80\x00\x00\x10\x00\x0a\x01\x00"
+  let target = type_test_record(1, 1, 0x42, b"Outlet Temp")
+  for id in [b"\x84\x29\xdc", b"\x45\x21\x0d", b"\xc2A\x85"] {
+    let invalid = @ipmi.decode_sdr_record(prefix + id)
+    try named_sdr_record([invalid, target], "Outlet Temp") catch {
+      CliError(_) => ()
+      error => raise error
+    } noraise {
+      _ => fail("accepted an invalid identifier before the target")
+    }
+    try sensor_reading_index([target, invalid]) catch {
+      CliError(_) => ()
+      error => raise error
+    } noraise {
+      _ => fail("accepted an invalid identifier after the target")
+    }
+  }
+}
+
+///|
 test "SDR get selects one exact name and preserves the first record" {
   let prefix = ["-E", "-Hfixture.invalid", "-Ufixture"]
   for (flags, csv) in [([], false), (["-c"], true)] {

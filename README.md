@@ -194,6 +194,9 @@ Use `sdr type Fan` to group Full, Compact and Event-Only fan records in reposito
 `-c sdr type Fan` produces CSV and polls only matching Full and Compact sensors.
 Listings expand a [local shared Compact record](docs/SDR.md#shared-compact-members)
 into separately named and read members.
+`sdr get`, `sensor get` and `sensor reading` search up to 1024 SDR records
+within ten seconds. Ordinary names match the first exact, case-sensitive
+entry in repository order. Listing commands retain their 64-record limit.
 `sensor reading <id>...`
 provides named analog readings in reference text or CSV form. `sensor get <name>`
 shows one supported local, unshared Full analog threshold or Compact discrete

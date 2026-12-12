@@ -250,10 +250,24 @@ int main(int argc, char **argv) {
         status = ipmi_sdr_main(&intf, 2, argv + 3);
         require(sensor_reads == 0 && fru_info_reads == 0 &&
                 exported_records == sizeof(records) / sizeof(records[0]));
-    } else if (argc >= 5 && strcmp(argv[2], "sdr") == 0 &&
-               (strcmp(argv[3], "get") == 0 ||
-                (strcmp(argv[3], "elist") == 0 &&
-                 (strcmp(argv[4], "mcloc") == 0 || strcmp(argv[4], "generic") == 0)))) {
+    } else if (argc >= 5 &&
+               ((strcmp(argv[2], "sdr") == 0 && strcmp(argv[3], "get") == 0) ||
+                (strcmp(argv[2], "sensor") == 0 && strcmp(argv[3], "reading") == 0))) {
+        /* Never enter the reference's empty-repository rebuild path. */
+        require(sizeof(records) > 0);
+        listing_sensors = 1;
+        csv_output = strcmp(argv[argc - 1], "-c") == 0;
+        const int nargs = argc - 3 - csv_output;
+        if (strcmp(argv[2], "sdr") == 0) {
+            require(nargs == 2);
+            status = ipmi_sdr_main(&intf, nargs, argv + 3);
+        } else {
+            require(nargs >= 2);
+            status = ipmi_sensor_main(&intf, nargs, argv + 3);
+        }
+        require(sensor_reads == sizeof(sensor_list_readings) / sizeof(sensor_list_readings[0]));
+    } else if (argc >= 5 && strcmp(argv[2], "sdr") == 0 && strcmp(argv[3], "elist") == 0 &&
+               (strcmp(argv[4], "mcloc") == 0 || strcmp(argv[4], "generic") == 0)) {
         require(argc == 5 || (argc == 6 && strcmp(argv[5], "-c") == 0));
         repository_only = 1;
         csv_output = argc == 6;

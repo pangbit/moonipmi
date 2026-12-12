@@ -1,40 +1,46 @@
 ///|
+// A packed ID counts characters, so validate its storage before applying
+// any single-byte length checks. Only printable ASCII is a lookup key.
+fn sdr_lookup_name(record : @ipmi.SdrRecord) -> String? raise {
+  if record.stored_packed_ascii_name() is Some(_) ||
+    record.stored_bcd_plus_name() is Some(_) {
+    return None
+  }
+  let data = record.data
+  let (code, id) = match record.record_type {
+    1 | 2 => {
+      guard record.sensor() is Some(sensor) else {
+        raise CliError("unsupported SDR sensor layout")
+      }
+      if sensor.name is Some(name) && !name.is_empty() {
+        return Some(name)
+      }
+      // The SDK strips validated zero padding from fixed-length fields.
+      let at = if record.record_type == 1 { 42 } else { 26 }
+      (data[at], sensor.raw_name[:])
+    }
+    3 => sdr_metadata_id(data, 11, "Event-Only", "sensor")
+    0x10 | 0x11 | 0x12 => sdr_metadata_id(data, 10, "locator", "device")
+    _ => return None
+  }
+  if (code == 0 || code == 0xc0) && id.is_empty() {
+    return None
+  }
+  if id.iter().any(b => b >= 0x80) &&
+    @ipmi.decode_sdr_latin1_name(code, id.to_owned()) is Some(_) {
+    return None
+  }
+  let kind = if record.record_type <= 3 { "sensor" } else { "device" }
+  Some(sdr_ascii_id(code, id, kind))
+}
+
+///|
 fn named_sdr_record(
   records : Array[@ipmi.SdrRecord],
   name : String,
 ) -> @ipmi.SdrRecord? raise {
-  let wanted = @utf8.encode(name)
   for record in records {
-    let id_offset = match record.record_type {
-      1 => 42
-      2 => 26
-      3 => 11
-      0x10 | 0x11 | 0x12 => 10
-      _ => continue
-    }
-    let data = record.data
-    guard data.length() > id_offset else {
-      raise CliError("truncated SDR identifier")
-    }
-    if record.record_type == 1 || record.record_type == 2 {
-      // Use the SDK's validated significant name bytes, including for a
-      // fixed-length record. Exact matching and first-match order are unchanged.
-      let sensor = record.sensor() catch {
-        _ => raise CliError("invalid SDR identifier length")
-      }
-      if sensor is Some(sensor) &&
-        sensor.name_encoding == 3 &&
-        sensor.raw_name[:] == wanted[:] {
-        return Some(record)
-      }
-      continue
-    }
-    let code = data[id_offset].to_int()
-    let length = code & 31
-    guard length <= 16 && data.length() == id_offset + 1 + length else {
-      raise CliError("invalid SDR identifier length")
-    }
-    if code >> 6 == 3 && data[id_offset + 1:] == wanted[:] {
+    if sdr_lookup_name(record) == Some(name) {
       return Some(record)
     }
   }
@@ -286,7 +292,7 @@ fn sdr_get_fru_locator_text(
 ///|
 async fn run_sdr_get(client : @ipmi.Client, name : String, csv~ : Bool) -> Unit {
   @async.with_timeout(10000, async fn() {
-    let records = client.sdr_records(max_records=64)
+    let records = client.sdr_records()
     guard named_sdr_get(records, name) is Some((record, resolved)) else {
       @io.Writer::write(@stdio.stderr, "Unable to find sensor id '\{name}'\n")
       return
@@ -351,7 +357,7 @@ async fn named_sdr_read_record(
   client : @ipmi.Client,
   name : String,
 ) -> @ipmi.SdrRecord {
-  let records = client.sdr_records(max_records=64)
+  let records = client.sdr_records()
   guard named_sdr_record(records, name) is Some(record) else {
     raise CliError("Unable to find sensor id '\{name}'")
   }

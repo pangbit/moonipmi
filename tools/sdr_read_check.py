@@ -10,6 +10,8 @@ import subprocess
 import sys
 import tempfile
 
+from sdr_fixture import event_only
+
 ROOT = Path(__file__).resolve().parents[1]
 REPLAY = ROOT / "examples/power_supply_replacement/replay.py"
 FIXTURE = Path(__file__).with_name("sdr_read_fixtures.json")
@@ -21,7 +23,88 @@ REFERENCE_SCENARIOS = (
     "get-event-only",
     "get-fru-locator",
     "compact-list-unavailable",
+    "named-last-64",
+    "named-last-65",
+    "named-last-1024",
+    "named-duplicate-65",
+    "named-event-first-65",
+    "named-mixed-ids",
 )
+
+
+def add_named_scenarios(scenarios):
+    # Keep distinct sensor numbers and sequential record IDs for the C adapter.
+    def records(count, *tail):
+        prefix = [event_only(i, 0x80 + i, f"Alarm {i}", (7, 1))
+                  for i in range(1, count - len(tail) + 1)]
+        return [(i.to_bytes(2, "little") + row[2:]).hex()
+                for i, row in enumerate([*prefix, *tail], 1)]
+
+    analog = scenarios["mixed-analog"]
+    first, second = map(bytes.fromhex, analog["sdr_records"][2:4])
+    reading = 'sensor reading "Outlet Temp"'
+    get = '-c sdr get "Outlet Temp"'
+    single = {reading: analog["commands"][reading], get: scenarios["get-full"]["commands"][get]}
+    for count in (64, 65):
+        scenarios[f"named-last-{count}"] = {"sdr_records": records(count, first), "commands": single}
+
+    # Use opaque OEM records instead of exhausting the local sensor numbers.
+    oem = [bytes.fromhex("00 00 51 c0 05 00 00 00") + i.to_bytes(2, "little")
+           for i in range(1023)]
+    scenarios["named-last-1024"] = {
+        "sdr_records": records(1024, *oem, first), "commands": {reading: single[reading]},
+    }
+
+    # Same name at positions 64 and 65. Repeated arguments resample sensor 42h.
+    scenarios["named-duplicate-65"] = {
+        "sdr_records": records(65, first, second),
+        "commands": {'-c sensor reading "Outlet Temp" "Outlet Temp"': {
+            "reads": [[0x42, "7d c0 00 00"], [0x42, "82 c0 00 00"]],
+            "stdout": ["Outlet Temp,12.500\n", "Outlet Temp,13\n"], "exit": 0,
+        }},
+    }
+    events = scenarios["get-event-only"]
+    event, compact = map(bytes.fromhex, events["sdr_records"][1:3])
+    event_get = 'sdr get "PSU Alarm"'
+    scenarios["named-event-first-65"] = {
+        "sdr_records": records(65, event, compact),
+        "commands": {
+            event_get: events["commands"][event_get],
+            'sensor reading "PSU Alarm"': {"reads": [], "stdout": [], "exit": 0},
+        },
+    }
+    # A stored BCD Plus Compact ID, six-bit ASCII locator ("IPMI"), Latin-1
+    # Event-Only ID and unnamed Full record all precede a selectable ASCII ID.
+    bcd = (ROOT / "examples/sdr/bcd-plus-name.sdr").read_bytes()
+    packed = bytes.fromhex("02 00 51 11 0e 20 0a 80 00 00 10 00 0a 01 00 84 29 dc a6")
+    latin = bytes.fromhex("03 00 51 03 10 20 00 09 0a 81 08 6f 00 00 00 00 c4 43 61 66 e9")
+    unnamed = second[:4] + b"\x2b" + second[5:47] + b"\x00"
+    scenarios["named-mixed-ids"] = {
+        "sdr_records": records(5, bcd, packed, latin, unnamed, first), "commands": single,
+    }
+    presence = scenarios["get-original"]["commands"]['sdr get "PSU 1 presence"']
+    scenarios["named-sensor-get-65"] = {
+        "sdr_records": records(65, bytes.fromhex(analog["sdr_records"][1])),
+        "commands": {'sensor get "PSU 1 presence"': {
+            **presence, "stdout": [*presence["stdout"], "Entity Presence: Present\n"],
+        }},
+    }
+    # These local boundaries must stop after the repository info response.
+    scenarios["named-empty"] = {
+        "advertised_count": 0,
+        "commands": {
+            reading: {"reads": [], "stdout": [], "exit": 1, "stderr": ['Sensor "Outlet Temp" not found!\n']},
+            get: {"reads": [], "stdout": [], "exit": 0, "stderr": ["Unable to find sensor id 'Outlet Temp'\n"]},
+            'sensor get "Outlet Temp"': {"reads": [], "stdout": [], "exit": 1,
+                                         "stderr": ["moonipmi: Unable to find sensor id 'Outlet Temp'\n"]},
+        },
+    }
+    scenarios["named-over-limit"] = {
+        "advertised_count": 1025,
+        "commands": {cmd: {"reads": [], "stdout": [], "exit": 1,
+                           "stderr": ["moonipmi: SDR repository exceeds record limit\n"]}
+                     for cmd in (reading, get, 'sensor get "Outlet Temp"')},
+    }
 
 
 def check_output(output, expected, label):
@@ -41,6 +124,8 @@ def check_reference(profile, work, scenarios, replay):
         if name not in scenarios:
             continue
         scenario = scenarios[name]
+        if not scenario.get("sdr_records"):
+            raise SystemExit(f"{name}: refusing to run ipmitool with an empty repository")
         commands = scenario["commands"]
         readings = next(iter(commands.values()))["reads"]
         if any(case["reads"] != readings for case in commands.values()):
@@ -63,6 +148,7 @@ def check_reference(profile, work, scenarios, replay):
 
 def main():
     scenarios = json.loads(FIXTURE.read_text())
+    add_named_scenarios(scenarios)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scenario", action="append", choices=scenarios,
                         help="run a named fixture scenario (repeat to select several)")
@@ -79,6 +165,9 @@ def main():
 
     def exchanges(_fixture, scenario, command):
         if command not in scenario["commands"]:
+            return
+        if "advertised_count" in scenario:
+            yield 10, 0x20, b"", 0, replay.repository_info(scenario["advertised_count"])
             return
         yield from replay.repository_reads([bytes.fromhex(record) for record in scenario["sdr_records"]])
         for sensor, response, *request in scenario["commands"][command]["reads"]:

@@ -641,15 +641,38 @@ entity. Disabled and unavailable readings do not reuse old asserted bits.
 Missing status bytes remain missing, and unknown asserted offsets preserve
 the full numeric mask. A missing name reports a diagnostic and exits 0.
 
-The command shares the 64-record and 10-second limits. It does not read live
-event enables/status or infer a part's identity. The verbose fields not yet
-implemented by this command are not claimed as full ipmitool output parity.
-Reproduce the synthetic cases with `python3 tools/sdr_read_check.py`.
+`sdr get`, the other named SDR diagnostics, `sensor get` and `sensor reading`
+use the SDK's 1024-record limit and a ten-second overall timeout. They read
+the complete repository chain before polling a sensor. A higher advertised
+count fails at the repository info step. List commands retain the 64-record
+limit. ipmitool 1.8.19 searches incrementally and can stop at an early match.
+
+Only printable ASCII names are selectable. A valid BCD Plus, packed six-bit
+ASCII, non-ASCII Latin-1 or absent identifier can precede a match. Its
+display text never becomes a lookup key. `sdr get` does not query live event
+enables or event status. Its detailed output covers a subset of ipmitool's
+verbose fields.
 
 按完整名称选择一条记录，区分大小写。普通名称按仓库顺序取第一个同名记录。
 每次只读取一个本地 Compact 离散传感器；
 停采、无有效读数或缺少状态字节时，不沿用旧状态。无法解释的断言偏移保留完整掩码。
 无同名项时输出诊断并退出 0；不查询事件使能或推断部件身份。
+
+`sdr get`、其他按名 SDR 诊断、`sensor get` 和 `sensor reading` 使用 SDK 默认的
+1024 条上限，整体时限仍为 10 秒。仓库报告超过上限时只查询仓库信息就报错。
+即使目标靠前，也先验证整条记录链，再读取传感器。ipmitool 可在找到目标后提前停止。
+清单命令仍限 64 条。查询只匹配可打印的 ASCII 名称。前面的合法 BCD Plus、
+六位压缩 ASCII、含非 ASCII 字符的 Latin-1 或无名称记录不会阻断查找，也不以显示文本参与匹配。
+
+Run `python3 tools/sdr_read_check.py` to replay the synthetic cases. With a
+[pinned profile](IPMITOOL_REFERENCE.md), add `--reference-profile <profile.json>`
+to check the 64th, 65th and 1024th records, duplicate names and mixed identifiers
+against ipmitool 1.8.19 in memory. Empty and over-limit cases run only on
+moonipmi.
+
+运行 `python3 tools/sdr_read_check.py` 可离线回放。已有固定参考构建时，加上
+`--reference-profile <profile.json>` 即可在内存中对照第 64、65、1024 条记录、重名与混合编码。
+空仓库和超限样本只运行 moonipmi。
 
 Copy a shared Compact member name from the inventory, for example
 `sdr get "Bay AA"`. The command resolves the name using
@@ -1214,8 +1237,8 @@ The value and status columns both show `na`. The in-memory
 `compact-list-unavailable` fixture compares readable, unavailable and disabled
 rows with ipmitool 1.8.19 and verifies one reading per row and no threshold queries.
 
-`sensor reading` traverses once and reads only named sensors. Lookup is
-case-sensitive, with repeated names and the first duplicate record preserved.
+`sensor reading` traverses once and reads only named sensors. Each repeated
+argument samples the same first matching sensor again, in argument order.
 Full and Compact sensors may coexist with Event-Only, standard locators and
 opaque records. An Event-Only or locator record in the first matching position
 produces no row and no device read, even if a later sensor has the same name.
@@ -1319,7 +1342,7 @@ SDK 可通过 `Client::read_dynamic_sensor_value_result(record)` 区分上述单
 `sensor list` 的非阈值 Compact 行在读数不可用或停扫时仍保留 `discrete` 列，读数和状态均为 `na`。
 `compact-list-unavailable` 用例一次对照可读、不可用与停扫三种行，每行读取一次且不查询阈值。
 
-`sensor reading` 一次遍历且仅读取命名传感器，名称大小写敏感，保留重复名称及首个同名记录。
+`sensor reading` 一次遍历且仅读取命名传感器。重复传入同一名称时，按参数顺序对首个匹配的传感器重新采样。
 Full/Compact 传感器可与 Event-Only、标准定位和未知记录并存。若首个同名项仅是元数据，
 不访问设备，也不跳过它去读后面的同名传感器。只对实际匹配的传感器检查路由和换算；
 所选项不支持时报告后继续处理其他名称。已知记录中的畸形标识仍在读取传感器前导致失败；合成复验运行 `python3 tools/sdr_read_check.py`。

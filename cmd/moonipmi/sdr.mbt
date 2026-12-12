@@ -384,26 +384,42 @@ fn sdr_unreadable_csv(sensor : @ipmi.SdrSensor) -> String {
 }
 
 ///|
+fn sdr_metadata_id(
+  data : Bytes,
+  id_offset : Int32,
+  kind : String,
+  id_kind : String,
+) -> (Byte, BytesView) raise {
+  guard data.length() > id_offset else {
+    raise CliError("truncated \{kind} SDR")
+  }
+  let code = data[id_offset]
+  let length = code.to_int() & 31
+  let id = data[id_offset + 1:]
+  guard length <= 16 && id.length() == length else {
+    raise CliError("invalid \{kind} \{id_kind} ID length")
+  }
+  (code, id)
+}
+
+///|
+fn sdr_ascii_id(code : Byte, id : BytesView, id_kind : String) -> String raise {
+  guard (code == 0 || code >> 6 == 3) &&
+    id.iter().all(b => b >= 0x20 && b <= 0x7e) else {
+    raise CliError("unsupported \{id_kind} ID encoding")
+  }
+  @utf8.decode(id)
+}
+
+///|
 fn sdr_metadata_name(
   data : Bytes,
   id_offset : Int32,
   kind : String,
   id_kind : String,
 ) -> String raise {
-  guard data.length() > id_offset else {
-    raise CliError("truncated \{kind} SDR")
-  }
-  let code = data[id_offset].to_int()
-  let length = code & 31
-  let id = data[id_offset + 1:]
-  guard length <= 16 && id.length() == length else {
-    raise CliError("invalid \{kind} \{id_kind} ID length")
-  }
-  guard (code == 0 || code >> 6 == 3) &&
-    id.iter().all(b => b >= 0x20 && b <= 0x7e) else {
-    raise CliError("unsupported \{id_kind} ID encoding")
-  }
-  @utf8.decode(id)
+  let (code, id) = sdr_metadata_id(data, id_offset, kind, id_kind)
+  sdr_ascii_id(code, id, id_kind)
 }
 
 ///|
@@ -716,21 +732,7 @@ fn sensor_reading_index(
 ) -> Map[String, @ipmi.SdrRecord] raise {
   let index = Map([])
   for record in records {
-    let name = match record.record_type {
-      1 | 2 => {
-        guard record.sensor() is Some(sensor) else {
-          raise CliError("unsupported SDR sensor layout")
-        }
-        guard sensor.name is Some(name) else {
-          raise CliError("unsupported sensor ID encoding")
-        }
-        name
-      }
-      3 => sdr_metadata_name(record.data, 11, "Event-Only", "sensor")
-      0x10 | 0x11 | 0x12 =>
-        sdr_metadata_name(record.data, 10, "locator", "device")
-      _ => continue
-    }
+    guard sdr_lookup_name(record) is Some(name) else { continue }
     if !index.contains(name) {
       index[name] = record
     }
@@ -751,7 +753,7 @@ async fn run_sensor_reading(
     return 1
   }
   @async.with_timeout(10000, async fn() {
-    let index = sensor_reading_index(client.sdr_records(max_records=64))
+    let index = sensor_reading_index(client.sdr_records())
     let mut exit_code = 0
     for name in names {
       guard index.get(name) is Some(record) else {
