@@ -52,9 +52,13 @@ def exchanges(_fixture, snapshot, command):
         following = RECORDS[i + 1] if i + 1 < len(RECORDS) else 0xffff
         if state == "bad-link" and i + 1 == len(ids):
             following = RECORDS[0]
+        if state == "zero-link":
+            following = 0
         request = struct.pack("<HHBB", 0, requested, 0, 255)
         response = struct.pack("<H", following) + record(record_id)
         yield 10, 0x43, request, 0, response
+        if state == "zero-link":
+            return  # Selector zero may only be issued once.
         requested = following
     if state != "bad-link":
         yield 10, 0x40, b"", 0, info(count, addition=61 if state == "changed" else 60)
@@ -107,7 +111,8 @@ def main():
     spec.loader.exec_module(replay)
     replay.COMMANDS = tuple(command for command, _, _ in (*NAMED_CASES, *COUNT_CASES))
     replay.exchanges = exchanges
-    fixture = {"snapshots": {s: {"state": s} for s in ("normal", "empty", "oversize", "changed", "bad-link")}}
+    states = ("normal", "empty", "oversize", "changed", "bad-link", "zero-link")
+    fixture = {"snapshots": {s: {"state": s} for s in states}}
     env = {"PATH": os.environ["PATH"], "LC_ALL": "C", "TZ": "UTC"}
     with tempfile.TemporaryDirectory(prefix="moonipmi-sel-selection-") as tmp:
         work = Path(tmp)
@@ -142,6 +147,7 @@ def main():
         for state, expected in (
                 ("oversize", "SEL repository exceeds record limit"),
                 ("changed", "SEL repository changed during read"),
+                ("zero-link", "invalid next SEL record ID"),
                 ("bad-link", "invalid next SEL record after selected prefix")):
             result = run("sel list first 2", state)
             if result.returncode != 1 or result.stdout or expected not in result.stderr:

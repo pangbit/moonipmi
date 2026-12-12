@@ -451,6 +451,8 @@ async fn Client::read_partial_sdrs(
       label=read_label,
     )
     let actual_id = u16(header, 0)
+    // Zero selects the first record and cannot continue a traversal.
+    guard next != 0 else { raise invalid("invalid next SDR record ID") }
     guard actual_id != 0xffff &&
       (id == 0 || actual_id == id) &&
       !seen.contains(actual_id) else {

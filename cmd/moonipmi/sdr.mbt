@@ -530,7 +530,10 @@ async fn run_device_sdr_record(client : @ipmi.Client, id : Int32) -> Unit {
 
 ///|
 async fn run_sdr_repository_header(client : @ipmi.Client, id : Int32) -> Unit {
-  match client.sdr_repository_header(id) {
+  let result = @async.with_timeout(10000, async fn() {
+    client.sdr_repository_header(id)
+  })
+  match result {
     None => @io.Writer::write(@stdio.stdout, "SDR repository has no records\n")
     Some(header) => {
       let next = match header.next_record_id {

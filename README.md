@@ -197,6 +197,8 @@ into separately named and read members.
 `sdr get`, `sensor get` and `sensor reading` search up to 1024 SDR records
 within ten seconds. Ordinary names match the first exact, case-sensitive
 entry in repository order. Listing commands retain their 64-record limit.
+Central and Device SDR walks and SEL lists reject a zero next-record ID
+before it can restart the traversal at the first record.
 `sensor reading <id>...`
 provides named analog readings in reference text or CSV form. `sensor get <name>`
 shows one supported local, unshared Full analog threshold or Compact discrete

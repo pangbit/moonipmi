@@ -141,6 +141,7 @@ Full/Compact 传感器提供参考 CSV 格式及可读阈值设置值。`sdr lis
 [本地共享 Compact 记录](docs/SDR.md#shared-compact-members)按成员分别命名和读取。
 `sdr get`、`sensor get` 和 `sensor reading` 在 10 秒内最多查询 1024 条 SDR 记录。
 普通存储名称区分大小写，按仓库顺序取首个完整匹配项。清单命令仍以 64 条记录为限。
+遍历中央 SDR、Device SDR 或 SEL 列表时，若下一条记录的 ID 为零，客户端会报错并停止，避免重新请求首条记录。
 `sensor reading <id>...`
 按名称输出参考文本或 CSV 模拟读数。`sensor get <name>` 读取一个支持的本地非共享 Full 模拟阈值或
 Compact 离散传感器，适用时区分阈值来源。不支持阈值写入。

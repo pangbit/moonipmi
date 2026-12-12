@@ -70,6 +70,8 @@ def cases(records):
                         "Get Device SDR failed (completion code 192)"),
         "early_end": (start + list(fragments(records[0], 0, 0xFFFF)), None,
                       "SDR chain ended before advertised record count"),
+        "zero_link": (start + [next(fragments(records[0], 0, 0))], None,
+                      "invalid next SDR record ID"),
         "changed_next_id": (start + [first[0], wrong_next], None,
                             "SDR next-record ID changed during read"),
         "changed_population": (inventory + [info(2, 0x01020305)], None,

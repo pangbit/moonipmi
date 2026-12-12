@@ -105,6 +105,17 @@ def add_named_scenarios(scenarios):
                            "stderr": ["moonipmi: SDR repository exceeds record limit\n"]}
                      for cmd in (reading, get, 'sensor get "Outlet Temp"')},
     }
+    scenarios["list-over-limit"] = {
+        "advertised_count": 65,
+        "commands": {cmd: {"reads": [], "stdout": [], "exit": 1,
+                           "stderr": ["moonipmi: SDR repository exceeds record limit\n"]}
+                     for cmd in ("sdr list", "sdr list all", "sdr elist", "sdr elist all", "sensor list")},
+    }
+    scenarios["zero-link"] = {
+        "invalid_header": first[:5],
+        "commands": {reading: {"reads": [], "stdout": [], "exit": 1,
+                               "stderr": ["moonipmi: invalid next SDR record ID\n"]}},
+    }
 
 
 def check_output(output, expected, label):
@@ -168,6 +179,12 @@ def main():
             return
         if "advertised_count" in scenario:
             yield 10, 0x20, b"", 0, replay.repository_info(scenario["advertised_count"])
+            return
+        if "invalid_header" in scenario:
+            # A zero link would restart the walk. Stop at the first header.
+            yield 10, 0x20, b"", 0, replay.repository_info(2)
+            yield 10, 0x22, b"", 0, b"\x01\x00"
+            yield 10, 0x23, b"\x01\x00\x00\x00\x00\x05", 0, b"\0\0" + scenario["invalid_header"]
             return
         yield from replay.repository_reads([bytes.fromhex(record) for record in scenario["sdr_records"]])
         for sensor, response, *request in scenario["commands"][command]["reads"]:

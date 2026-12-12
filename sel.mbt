@@ -747,6 +747,9 @@ pub async fn Client::sel_first_records(
     let seen : Map[Int32, Bool] = Map([])
     let mut id = 0
     while records.length() < wanted {
+      guard records.is_empty() || id != 0 else {
+        raise invalid("invalid next SEL record ID")
+      }
       guard id != 0xffff else {
         raise invalid("SEL chain ended before advertised record count")
       }
