@@ -86,7 +86,7 @@ async fn system_info_body(
     @io.Writer::write(@stdio.stderr, "getsysinfo \{name} parameter not supported\n")
   } else if completion != 0 {
     @io.Writer::write(@stdio.stderr,
-      "getsysinfo command failed: \{completion_text(completion)}\n",
+      "getsysinfo command failed: \{completion_text(completion, uppercase_hex=true)}\n",
     )
   }
   0

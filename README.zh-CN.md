@@ -123,7 +123,7 @@ moon build --target native --deny-warn --frozen
 `mc getenables`、`mc watchdog get`、`mc selftest`（也接受 `bmc` 别名）及 `chassis selftest`。
 [`mc info` / `bmc info`](docs/MC_INFO_CLI.md)输出完整正常 Device ID 字段、选定 IANA 来源的
 制造商名称及固定参考的 OEM 产品名。`mc`/`bmc` 的 `guid` 和 `getsysinfo` 提供参考身份文本、
-分块及完成码行为。831 条产品记录保留 BSD [版权与许可](licenses/ipmitool-BSD.txt)，完整默认 IANA 表仍未附带。
+分块及完成码行为，未知完成码用大写十六进制显示。831 条产品记录保留 BSD [版权与许可](licenses/ipmitool-BSD.txt)，完整默认 IANA 表仍未附带。
 自检命令读取已有结果，保留各自参考文本/退出码；含 LAN 自动通道选择、参考状态文本及环境凭据（`-E`）。
 `chassis status`、`chassis power status` 和 `power status` 通过一次既有读取输出完整正常状态文本；
 显式 `chassis power` 与 `power` 支持 on/off/cycle/reset/diag/soft，并保留参考输出和关闭行为。

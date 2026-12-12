@@ -69,7 +69,7 @@ def main():
             assert executions[mid]["trace"]["closed"] and executions[rid]["trace"]["closed"]
             record(f"guid.{alias}.length-{length}", "PASS_STDOUT_STDERR_EXIT_AND_READS", [mid, rid])
 
-    for completion in (0xc1, 0xd4):
+    for completion in (0x8a, 0xc1, 0xd4):
         moon, mid = run(Identity("guid", b"", completion=completion), ("moon", "mc", "guid", "auto"))
         ref, rid = run(Identity("guid", b"", completion=completion), ("reference", "mc", "guid", "auto"))
         assert moon.returncode == ref.returncode == 1 and moon.stdout == ref.stdout == b""
@@ -124,7 +124,7 @@ def main():
     record("getsysinfo.maximum-255-safe", "PASS_SAFE_LOCAL_BOUNDARY", [mid],
            reason="reference fixed 256-byte output buffer is not overflowed for comparison")
 
-    for completion in (0x80, 0xc1, 0xd4):
+    for completion in (0x80, 0x8a, 0xc1, 0xd4):
         compare_sysinfo(f"completion-{completion:02x}", b"", completion=completion)
     for fault in ("selector", "revision", "short", "extra", "second-error"):
         compare_sysinfo(fault, b"X" * 31, fault=fault)

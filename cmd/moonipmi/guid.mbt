@@ -74,7 +74,7 @@ async fn run_guid(client : @ipmi.Client, mode : String) -> Int32 {
   let response = client.system_guid_response()
   if response.completion_code != 0 {
     @io.Writer::write(@stdio.stderr,
-      "IPMI command failed: \{completion_text(response.completion_code)}\n",
+      "IPMI command failed: \{completion_text(response.completion_code, uppercase_hex=true)}\n",
     )
     return 1
   }

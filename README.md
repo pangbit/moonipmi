@@ -166,7 +166,8 @@ It also supports `mc getenables`,
 [`mc info` / `bmc info`](docs/MC_INFO_CLI.md) print complete normal Device ID
 fields, manufacturer names from the selected IANA source and the fixed
 reference's OEM product names. `mc`/`bmc` `guid` and `getsysinfo` provide reference
-identity text, block handling and completion behavior. The 831-record product table retains its BSD
+identity text, block handling and completion behavior, including uppercase hex for
+unknown codes. The 831-record product table retains its BSD
 [notice and license](licenses/ipmitool-BSD.txt); full default IANA data remains absent.
 Self-test commands read stored results with their distinct reference text/exits.
 `chassis status`, `chassis power status` and `power status` expose complete normal
