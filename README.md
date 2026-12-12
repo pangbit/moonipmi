@@ -173,8 +173,10 @@ Self-test commands read stored results with their distinct reference text/exits.
 `chassis status`, `chassis power status` and `power status` expose complete normal
 status text through one existing read. Explicit `chassis power` and `power` actions
 implement on/off/cycle/reset/diag/soft with reference output and close behavior.
-`chassis poh` exposes the reference power-on-hours text and single-precision rounding;
-`chassis identify` supports default, timed/off and force identification.
+`chassis poh` exposes the reference power-on-hours text and single-precision rounding.
+`chassis identify` accepts an interval in seconds (`0` turns identification off)
+or `force`. Omitting the argument uses the 15-second default. The CLI rejects
+an explicit empty string (`""`) before connecting.
 `sdr info` prints repository metadata. `sdr list [all]` provides CSV for
 local Full/Compact sensors. `sensor list` also includes standard
 dynamic Full analog readings and readable fixed threshold settings. Unreadable

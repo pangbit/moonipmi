@@ -127,7 +127,9 @@ moon build --target native --deny-warn --frozen
 自检命令读取已有结果，保留各自参考文本/退出码；含 LAN 自动通道选择、参考状态文本及环境凭据（`-E`）。
 `chassis status`、`chassis power status` 和 `power status` 通过一次既有读取输出完整正常状态文本；
 显式 `chassis power` 与 `power` 支持 on/off/cycle/reset/diag/soft，并保留参考输出和关闭行为。
-`chassis poh` 提供参考通电计数文本和单精度舍入；`chassis identify` 支持默认、定时关闭和强制识别。
+`chassis poh` 提供参考通电计数文本和单精度舍入。
+`chassis identify` 接受以秒为单位的时长（`0` 表示关闭识别灯）或 `force`。
+省略参数时默认使用 15 秒。显式传入空字符串（`""`）时，CLI 会在连接前报参数错误。
 `sdr info` 输出仓库元数据；`sdr list [all]` 与 `sensor list` 为本地
 Full/Compact 传感器提供参考 CSV 格式及可读阈值设置值。`sdr list full` 与 `sdr list compact` 分别筛选 Full 与 Compact Sensor 记录，
 支持文本和 `-c` CSV。`sdr elist [full|compact]` 显示编号、实体、状态和模拟读数或已触发事件。
