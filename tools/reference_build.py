@@ -83,6 +83,8 @@ def iana_variant(source, output, directory, user_directory):
 
 
 def main():
+    if not __debug__:
+        raise SystemExit("Reference builds require assertions. Remove -O/-OO and unset PYTHONOPTIMIZE.")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, help="upstream Git checkout containing the pinned commit")
     parser.add_argument("--output", required=True, type=Path, help="new, empty build directory")

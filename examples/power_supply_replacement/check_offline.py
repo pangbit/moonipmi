@@ -221,6 +221,8 @@ def main():
         print(f"PASS: retained SDK ZIP and native CLI match the receipt for {expected}.")
         print("No checks were rerun; this does not verify the receipt's origin.")
         return
+    if not __debug__:
+        raise SystemExit("Offline builds require assertions. Remove -O/-OO and unset PYTHONOPTIMIZE.")
     need_receipt = args.json_receipt or args.keep_evidence is not None
     progress = sys.stderr if args.json_receipt else sys.stdout
     checks = []
@@ -247,6 +249,7 @@ def main():
                 raise SystemExit("Capture regressions require these source-checkout files: " + ", ".join(missing))
 
         env = {**os.environ, "RUST_LOG": "error", "PYTHONDONTWRITEBYTECODE": "1"}
+        env.pop("PYTHONOPTIMIZE", None)
         for key in ("IPMI_PASSWORD", "IPMITOOL_PASSWORD", "IPMI_PASSWORD_FILE", "IPMITOOL_PASSWORD_FILE"):
             env.pop(key, None)
 

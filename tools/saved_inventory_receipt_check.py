@@ -16,6 +16,20 @@ from check_offline import (ROOT, evidence_destination, file_sha256, inventory_re
 
 
 class SavedInventoryReceiptTests(unittest.TestCase):
+    def test_optimized_python_cannot_certify_skipped_assertions(self):
+        tools = ROOT / "tools"
+        for args in (
+            [EXAMPLE / "check_offline.py", "--json-receipt"],
+            [tools / "reference_build.py", "--help"],
+            ["-c", "import reference_profile; reference_profile.resolve(None)"],
+        ):
+            with self.subTest(command=args[0]):
+                result = subprocess.run([sys.executable, "-O", *args], cwd=tools,
+                                        capture_output=True, text=True, timeout=10)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, "")
+                self.assertIn("require assertions", result.stderr)
+
     def test_compiler_and_build_tool_versions_are_separate_and_path_free(self):
         build = "moon 0.1.20261126 (ccd306a 2026-11-26)"
         compiler = "moonc v1.0.0-rc1+3c0520448 (2026-11-26)"

@@ -21,6 +21,9 @@ def add_arguments(parser):
 
 
 def resolve(args):
+    # Comparison scripts also rely on assertions for their request allowlists.
+    if not __debug__:
+        raise SystemExit("Reference checks require assertions. Remove -O/-OO and unset PYTHONOPTIMIZE.")
     if args.reference_profile:
         path = args.reference_profile.resolve()
         manifest = json.loads(path.read_text())

@@ -50,6 +50,13 @@ new required inventory workflows or tests of a live host.
 加 `--capture-regressions` 可共用同一原生二进制多跑六个保存文件检查，包括 FRU 输入/电压、SDR、SEL
 和主机响应。不增加三项清单验收范围，不开设备或主机接口。
 
+Run offline builds and fixed reference checks with Python assertions enabled.
+Remove `-O` and `-OO` and unset `PYTHONOPTIMIZE`. Otherwise these entry points
+stop before building or certifying a comparison.
+
+离线构建和固定参考对照依赖 Python 断言。请移除 `-O`、`-OO` 并取消 `PYTHONOPTIMIZE`，
+否则这些入口会在构建或确认对照结果之前停止。
+
 For a machine-readable receipt, add `--json-receipt`. Build and check
 progress goes to stderr. A successful run writes one JSON object to stdout
 with the exact clean commit (or an explicit working-files/exported label),
