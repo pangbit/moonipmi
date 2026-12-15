@@ -148,6 +148,11 @@ compiler wrapper in their manifest. This toolchain API may change; the CI pins
 the compiler version. Use the native target for the SDK and its C stubs.
 [Run the offline example in an independent module](docs/QUICKSTART.md).
 
+If Moon prints `Legacy stdin JSON for prebuild script`, no build change is
+needed. [Moon issues this notice when it reads the prebuild declaration](https://github.com/moonbitlang/moon/blob/454d7df/docs/dev/reference/modules-packages.md#L159-L163).
+`build.py` does not read stdin. Keep it enabled so downstream applications
+can link against OpenSSL 3.
+
 ## Use
 
 The [management CLI with explicit chassis power controls](docs/CLI.md) builds

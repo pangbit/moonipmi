@@ -107,6 +107,10 @@ moon build --target native --deny-warn --frozen
 自定义编译器包装器。CI 固定工具链以适配此实验性接口。SDK 和 C 存根使用 native 目标。
 [在独立模块运行离线示例](docs/QUICKSTART.md)。
 
+若出现 `Legacy stdin JSON for prebuild script` 提示，无需调整构建配置。
+[Moon 读取 prebuild 声明时就会发出此提示](https://github.com/moonbitlang/moon/blob/454d7df/docs/dev/reference/modules-packages.md#L159-L163)。
+`build.py` 不读取标准输入。请保留该脚本，以便下游应用链接 OpenSSL 3。
+
 ## 使用
 
 用 `moon build cmd/moonipmi --target native` 构建[含显式机箱电源控制的管理 CLI](docs/CLI.md)，
