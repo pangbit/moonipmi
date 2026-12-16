@@ -19,15 +19,18 @@ BMC is involved; only the explicitly selected Chassis `00/02` power-control and 
 | Wrong synthetic password / 错误合成密码 | Rejected before activation / 激活前失败 | Same / 相同 | Same / 相同 |
 | Absent sensor: completion `0xcb` / 不存在的传感器 | Nonzero exit and code exposed / 非零退出并显示完成码 | Same / 相同 | Same / 相同 |
 
-The 30-case comparison passed locally on macOS with ipmitool **1.8.19**, Go **1.24.0**,
-and go-ipmi pinned to [`d4fb9c6`](https://github.com/bougou/go-ipmi/tree/d4fb9c6923cb22f7e3c982590e57f1f2c3b58ce6).
-The runner requires ipmitool 1.8.19 and records its version; a different version
-requires explicit baseline review. Linux CI runs the same matrix. Native
-unit tests and the original complete MoonBit/Python exchange remain separate.
+The matrix runs ten synthetic cases per client, for 30 executions with all
+three clients. The [Go module](../tools/go-reference/go.mod) pins go-ipmi to
+[`d4fb9c6`](https://github.com/bougou/go-ipmi/tree/d4fb9c6923cb22f7e3c982590e57f1f2c3b58ce6).
+The runner requires ipmitool 1.8.19 and records its version. A different version
+requires explicit baseline review. The Linux job at `3092964` included this matrix.
+The [current offline workflow](QUICKSTART.md#offline-review) skips it. Native
+unit tests and the complete MoonBit/Python loopback exchange are separate checks.
 
-上述 30 项已在 macOS 本地通过，版本如上；运行器要求并记录 ipmitool 1.8.19，其他版本需先审阅基线。
-Linux CI 执行相同矩阵。
-原生单元测试及原来的 MoonBit/Python 完整交互继续保留。
+每个客户端运行相同的十个合成用例，三客户端共执行 30 次。Go 模块将 go-ipmi 固定到
+`d4fb9c6`。运行器要求并记录 ipmitool 1.8.19，其他版本需先审阅基线。
+`3092964` 的 Linux CI 配置了此矩阵。[当前离线流程](QUICKSTART.md#offline-review)不运行这组对照。
+原生单元测试与 MoonBit/Python 完整回环交互各自独立。
 
 Only overlapping fields are compared. Firmware minor revision is normalized from
 MoonBit's raw BCD to the decoded decimal value; sensor disabled/enabled booleans
@@ -112,12 +115,16 @@ python3 tools/compare_clients.py \
   --output _build/client-comparison.json
 ```
 
-The JSON contains only synthetic command/results and non-secret protocol metadata;
-it records which clients actually ran. Omitting `--go-client` runs twenty cases for
-MoonBit/ipmitool, not the full three-client matrix. No package is published.
+The command above looks up ipmitool on `PATH` and records
+`UNFROZEN_VERSION_ONLY`. To verify the [pinned build](IPMITOOL_REFERENCE.md),
+add `--reference-profile _build/ipmitool-reference/profile.json` to
+`compare_clients.py`. The JSON identifies the clients, build and synthetic
+results. Omitting `--go-client` leaves twenty MoonBit/ipmitool executions.
 
-JSON 只记录合成命令/结果和非秘密协议元数据，并列明实际运行的客户端。
-省略 `--go-client` 时只运行 MoonBit/ipmitool 的二十项，不能视为完整三客户端矩阵。不发布包。
+上述命令从 `PATH` 查找 ipmitool，报告标记为 `UNFROZEN_VERSION_ONLY`。
+如需核验[固定构建](IPMITOOL_REFERENCE.md)，给 `compare_clients.py` 加上
+`--reference-profile _build/ipmitool-reference/profile.json`。JSON 记录实际运行的客户端、
+构建信息和合成结果。省略 `--go-client` 时只运行 MoonBit/ipmitool 的二十项。
 
 ## Requester-address compatibility / 请求者地址兼容
 
@@ -215,12 +222,12 @@ python3 tools/go_interop.py "$(command -v ipmitool)" _build/reference-bmc \
   --ipmitool-address-probe
 ```
 
-These checks passed locally on macOS with ipmitool 1.8.19; Linux CI runs them too.
+The Linux job at `3092964` included both checks with the pinned ipmitool 1.8.19 profile.
 Reports contain synthetic results, not verbose cryptographic logs. This change
 is unreleased: Mooncakes 0.1.0 retains its prior requester check. No real BMC,
 full protocol coverage or security audit is claimed.
 
-上述检查已在 macOS 本地以 ipmitool 1.8.19 通过，Linux CI 也执行这些检查。
+`3092964` 的 Linux CI 使用固定的 ipmitool 1.8.19 profile 配置了上述两项检查。
 报告只含合成结果，不输出密码学调试日志。改动尚未发布，Mooncakes 0.1.0 仍使用旧请求者校验。
 不宣称真实 BMC、完整协议或安全审计。
 
@@ -247,14 +254,16 @@ FRU/SEL 限制总量和整体时长，失败不返回部分结果。不支持的
 The original diagnostic checker had 30 mixed executions/boundary cases. The
 [P1 reference work](IPMITOOL_REFERENCE.md) replaces weak text assertions with
 24 field/description/raw projections across 62 executions, using an unpatched,
-hash-bound reference; moon-only negative cases are counted separately. The current
-CI recipe builds the fixed reference and runs diagnostics on Linux and macOS.
+hash-bound reference; moon-only negative cases are counted separately. The earlier
+CI workflow included the pinned reference build and diagnostics on Linux and macOS.
+The current workflow uses recorded ipmitool output for the inventory replay.
 This does not extend the original three-client matrix or the pinned go-ipmi BMC
 comparison to FRU/SEL, establish full CLI/wire equivalence, real-BMC compatibility
 or a security audit. These APIs remain unreleased; Mooncakes 0.1.0 is unchanged.
 
 原诊断脚本包含 30 次混合执行/边界检查。[P1 参考工作](IPMITOOL_REFERENCE.md)使用无补丁、
 绑定哈希的参考程序，将弱文本断言改为 62 次执行中的 24 项字段/描述/raw 映射；仅 moonipmi
-的负面场景单独计数。当前 CI 流程在 Linux/macOS 均构建固定参考并执行诊断。
+的负面场景单独计数。旧版 CI 在 Linux 和 macOS 上均配置了固定参考构建和诊断对照。
+当前流程使用已记录的 ipmitool 输出回放库存读取。
 这不表示原三客户端矩阵或 go-ipmi BMC 对照扩展到 FRU/SEL，也不证明完整 CLI/报文一致、
 真实 BMC 兼容或安全审计。API 仍未发布，Mooncakes 0.1.0 不变。

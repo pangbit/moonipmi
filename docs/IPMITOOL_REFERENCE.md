@@ -22,13 +22,13 @@ On macOS the build uses `-Wl,-no_fixup_chains`: the unmodified upstream packed D
 
 macOS 显式使用该链接选项：测试中的 Apple 链接器无法直接处理上游 Dell 紧凑结构表内未对齐的指针。该选项有记录，不是源码补丁，也不证明 Dell 功能通过。Linux 不使用该选项。
 
-`profile.json` records source-archive, binary, daemon, config and data SHA-256; OS/architecture, compiler/autotools, OpenSSL version, configure/environment, enabled features and readable linked-library hashes. New profiles also record the five static archives used by the in-process adapter. `reference_profile.py` checks these files before execution. An explicit `--ipmitool` or PATH fallback is labelled `UNFROZEN_VERSION_ONLY`, never silently promoted. Implementation reports include the binary hash, Git commit, tree ID, committed source archive SHA-256 and dirty-tree flag. The archive hash identifies committed files, not uncommitted edits; dirty local runs are not exact-commit evidence. CI artifacts bind clean checkout runs to their workflow commit.
+`profile.json` records source-archive, binary, daemon, config and data SHA-256; OS/architecture, compiler/autotools, OpenSSL version, configure/environment, enabled features and readable linked-library hashes. New profiles also record the five static archives used by the in-process adapter. `reference_profile.py` checks these files before execution. An explicit `--ipmitool` or PATH fallback is labelled `UNFROZEN_VERSION_ONLY`, never silently promoted. Implementation reports include the binary hash, Git commit, tree ID, committed source archive SHA-256 and dirty-tree flag. The archive hash identifies committed files, not uncommitted edits; dirty local runs are not exact-commit evidence. Historical CI artifacts apply only to the commit that generated them.
 
-profile 记录源码归档、两个程序、配置、数据的哈希，以及系统/架构、工具链、OpenSSL、编译参数、特性和可读取动态库哈希；新 profile 还记录进程内适配器会链接的五份静态归档。运行前逐项核对。未提供 profile 的对照明确标记为仅版本号证据。实现端也记录二进制哈希、提交、树 ID、已提交源码归档 SHA-256 与工作区状态；归档哈希不标识未提交修改，本地未提交运行不能冒充精确提交证据，CI 产物绑定干净检出提交。
+profile 记录源码归档、两个程序、配置、数据的哈希，以及系统/架构、工具链、OpenSSL、编译参数、特性和可读取动态库哈希；新 profile 还记录进程内适配器会链接的五份静态归档。运行前逐项核对。未提供 profile 的对照明确标记为仅版本号证据。实现端也记录二进制哈希、提交、树 ID、已提交源码归档 SHA-256 与工作区状态；归档哈希不标识未提交修改，本地未提交运行不能冒充精确提交证据，历史 CI 产物只对应生成它们的提交。
 
-Toolchain packages and OS libraries are fingerprinted, not provided as a hermetic lock or guaranteed bit-for-bit rebuild. Build paths affect the binary/config hashes. Each CI platform produces its own profile; preserve artifacts instead of comparing its binary hash to a different machine's. Other interfaces, readline builds, restricted options, file-security, crypto variants and full data snapshots remain P1 work.
+Toolchain packages and OS libraries are fingerprinted, not provided as a hermetic lock or guaranteed bit-for-bit rebuild. Build paths affect the binary/config hashes. Preserve each platform's profile and artifacts when comparing builds across machines. Other interfaces, readline builds, restricted options, file-security, crypto variants and full data snapshots remain P1 work.
 
-工具链及系统库目前记录身份，并未提供封闭依赖锁或逐字节重构保证；路径会影响二进制及配置哈希。每个平台各自产生 profile 并保留产物，不能强求不同机器哈希相同。其他接口、readline、受限选项、file-security、加密变体及完整数据快照仍属 P1 未完成项。
+工具链及系统库目前记录身份，并未提供封闭依赖锁或逐字节重构保证；路径会影响二进制及配置哈希。跨机器对照时，请分别保留各平台的 profile 和构建产物。其他接口、readline、受限选项、file-security、加密变体及完整数据快照仍属 P1 未完成项。
 
 ## Reproduce / 复现
 
@@ -44,9 +44,9 @@ python3 tools/reference_cases.py --reference-profile _build/ipmitool-reference/p
 python3 tools/diagnostics_check.py --reference-profile _build/ipmitool-reference/profile.json --moon-client _build/native/debug/build/examples/diagnostics/diagnostics.exe --output _build/diagnostics-comparison.json
 ```
 
-The same `--reference-profile` argument is supported by `compare_clients.py`, `sdr_check.py`, `address_check.py` and the reference modes of `go_interop.py`. Reports/build logs stay under ignored `_build`; do not commit local paths, generated binaries or execution reports. The historical workflow retained reference artifacts. The [offline review workflow](QUICKSTART.md#offline-review) uses recorded outputs and has no artifact upload step.
+The same `--reference-profile` argument is supported by `compare_clients.py`, `sdr_check.py`, `address_check.py` and the reference modes of `go_interop.py`. Reports/build logs stay under ignored `_build`; do not commit local paths, generated binaries or execution reports. The workflow at `3092964` configured reference builds and artifact uploads on Linux and macOS. The [offline review workflow](QUICKSTART.md#offline-review) uses recorded outputs and has no artifact upload step.
 
-原三读、SDR、地址校验及 `go_interop.py` 的参考模式也接受同一参数。报告及日志留在忽略目录，不提交本机路径、二进制或执行报告。历史工作流保存参考产物。本分支的[离线审阅工作流](QUICKSTART.md#offline-review)使用已记录的输出，无产物上传步骤。
+原三读、SDR、地址校验及 `go_interop.py` 的参考模式也接受同一参数。报告及日志留在忽略目录，不提交本机路径、二进制或执行报告。`3092964` 的工作流在 Linux 和 macOS 上配置了参考构建和产物上传。本分支的[离线审阅工作流](QUICKSTART.md#offline-review)使用已记录的输出，无产物上传步骤。
 
 <a id="saved-sel-reference"></a>
 
@@ -150,37 +150,41 @@ CLI startup is tested.
 正常 `sdr readraw` 也按原顺序读取参考文件。两个定位记录仍指向同一 FRU ID，
 不推断真机在位或身份。不含异常仓库、Device SDR 或上游完整 CLI 启动测试。
 
-## Leaf inventory and actual evidence / 叶项及实际证据
+## Leaf inventory and comparison scope / 叶项与对照范围
 
-Local validation on 2026-11-11: macOS 27.2 arm64, Apple clang 21.0.0, OpenSSL 3.6.3, autoconf 2.72, automake 1.18.1. This is not Linux/other-platform evidence; consult the new CI run for those results.
+Build and run the checks separately on each target platform. Compare the
+source archive and synthetic registry with the inputs below. Use the
+`binary_sha256` in that build's `profile.json` to identify its executable.
+The current offline CI does not build the reference.
 
-本地验证使用上述环境，不能代替 Linux 或其他平台结果；其他平台以本次 CI 实际结果为准。
+每个目标平台都需单独构建并运行对照。源码归档和合成厂商表可与下表核对，
+实际程序以该次构建的 `profile.json` 中的 `binary_sha256` 标识。
+当前离线 CI 不构建参考程序。
 
-| Identity / 身份 | SHA-256 |
+| Reference input / 参考输入 | SHA-256 |
 |---|---|
 | Unpatched Git archive / 无补丁源码归档 | `17dd44f0fb6c4017b5446a3fd33fc2407842eeedb4300ea065032556f1f1d03b` |
-| Measured local ipmitool / 本地参考程序 | `3a54ae3de3646929a644d23cf33047ad6d3878dcd93435f94eef893b83528eb5` |
 | Synthetic registry / 合成厂商表 | `df7ba33bbda02e24d0eb0fb7e750c35c832944caf0ea4c68a875eee2e42694cb` |
 
-| Stable leaf IDs / 稳定叶 ID | Actual result / 实际结果 | Limit / 限制 |
+| Stable leaf IDs / 稳定叶 ID | Check / 检查内容 | Limit / 限制 |
 |---|---|---|
-| `C01.dispatch-help` … `C38.dispatch-help` | 37 reference observations; `C30` blocked by disabled readline / 37 项参考记录，shell 构建阻塞 | Literal `help` dispatch only; echo/exec/set/TSOL have distinct semantics; no moonipmi CLI / 仅实际分发行为，无兼容 CLI |
-| `C39.help`, `O01.help/version/invalid-option`, `O02.invalid-interface`, `D03.help/version` | 7 pre-session reference observations / 7 项会话前参考记录 | Exact stdout/stderr/exit recorded, not parity passes / 输出与退出码记录，不算一致通过 |
+| `C01.dispatch-help` … `C38.dispatch-help` | 37 reference dispatches, `C30` blocked by disabled readline / 37 项参考分派，禁用 readline 时 `C30` 受阻 | Reference-only `help` dispatch, with distinct echo/exec/set/TSOL semantics / 仅检查参考端的 `help` 分派，echo/exec/set/TSOL 语义各异 |
+| `C39.help`, `O01.help/version/invalid-option`, `O02.invalid-interface`, `D03.help/version` | 7 pre-session branches / 7 项会话前分支 | Record stdout, stderr and exit status only / 仅记录输出和退出码 |
 | `Oxx.missing-<flag>` | All 26 argument-taking global options reject missing arguments / 26 个必需参数选项的缺参路径 | No valid-value/default/boundary completeness claim / 未覆盖合法值、默认和完整边界 |
-| `C05.status.chassis-{basic,faults,buttons,reserved-policy}` | 4 semantic projections pass / 4 项语义映射通过 | All printed status fields checked, not identical CLI/wire sequence / 校验全部打印字段，不代表 CLI 或报文序列相同 |
-| `C05.capabilities.raw` | Six bytes match reference raw / 六字节对照通过 | Reference raw query, not a complete chassis family / 仅该 raw 查询 |
-| `C05.restart-cause.0` … `.11` | 12 description projections pass / 12 个描述映射通过 | Reserved values remain raw/None; channel checked against fixture / 保留值不解释，通道与 fixture 核对 |
-| `C12.print.byte`, `.word` | 2 complete label/value sets pass / 2 组完整标签和值通过 | Basic ASCII fixture; whitespace/file/encoding/multirecord/CLI gaps remain / 基础 ASCII，其他差距保留 |
-| `C14.info.basic`, `.version-2` | 2 complete printed-field projections pass / 2 组全部打印字段映射通过 | Two known version encodings, fixed UTC and capability flags / 固定时间和能力组合 |
-| `C14.get.raw.1`, `.3`, `.5` | 3 full raw-record comparisons pass / 3 条完整原始记录通过 | Full `sel list` reference stdout additionally asserted; moonipmi lacks its formatter/OEM interpretation / 另断言完整参考列表输出，实现端仍缺格式化及 OEM 解释 |
+| `C05.status.chassis-{basic,faults,buttons,reserved-policy}` | Compare all printed status fields for four fixtures / 核对四种机箱状态的全部打印字段 | CLI formatting and wire sequence excluded / 不比较 CLI 格式或报文序列 |
+| `C05.capabilities.raw` | Compare six capability bytes / 对照六字节能力数据 | One reference raw query / 仅该 raw 查询 |
+| `C05.restart-cause.0` … `.11` | Compare 12 descriptions / 对照 12 个重启原因描述 | Reserved values remain raw/None, channel checked against fixture / 保留值不解释，通道与合成数据核对 |
+| `C12.print.byte`, `.word` | Compare all labels and values for both access modes / 对照两种访问方式下的全部标签和值 | Basic ASCII only, excluding whitespace, files, other encodings, multirecord data and CLI parity / 仅基础 ASCII，不含空白、文件、其他编码、多记录区和 CLI 一致性 |
+| `C14.info.basic`, `.version-2` | Compare all printed fields for two version encodings / 对照两种版本编码的全部打印字段 | Fixed UTC and capability flags / 固定时间和能力组合 |
+| `C14.get.raw.1`, `.3`, `.5` | Compare three complete raw records / 对照三条完整原始记录 | Check `sel list` stdout on the reference only, excluding MoonIPMI formatting and OEM interpretation / 仅断言参考列表输出，不比较 MoonIPMI 格式或 OEM 解释 |
 
-The diagnostic run has **24 differential projections across 62 executions**, including moonipmi-only short-read, empty and 13 rejection/deadline cases. Do not call these 62 direct comparisons. The reference catalogue has **71 leaf states: 70 observed, one build-blocked**. These seeds do not exhaust nested subcommands, parameter tables, privileges, build variants, error paths or G0–G7.
+`reference_cases.py` defines 71 reference-only leaves, including one blocked by this build profile. In the default `diagnostics_check.py` report, `comparisons` contains 24 differential projections. The 62 executions in `results` include MoonIPMI-only short reads, an empty repository and 13 rejection or deadline cases. Neither report exhausts nested commands, parameter tables, privileges, build variants, error paths or G0–G7.
 
-诊断运行共 **24 项差分映射、62 次执行**，含仅 moonipmi 的短读、空仓库及 13 项拒绝/时限场景，不能把 62 次称为直接对照。参考目录共 **71 个叶项状态：70 已观察、1 构建阻塞**。仍未穷尽嵌套子命令、参数表、权限、构建变体、错误路径及 G0–G7。
+`reference_cases.py` 定义 71 个仅参考端的叶项，其中一项受此构建配置限制。默认 `diagnostics_check.py` 报告的 `comparisons` 包含 24 项差分映射。`results` 的 62 次执行还包括仅 MoonIPMI 的短读、空仓库及 13 项拒绝或时限场景。两份报告均未穷尽嵌套命令、参数表、权限、构建变体、错误路径或 G0–G7。
 
-Also passed locally with this reference: 41 native tests, offline/independent loopback example, the 30-execution three-client matrix, 33 SDR-backed output projections plus nine repository boundaries, and 24 response-policy executions. These are distinct scopes, not additive coverage percentages. The last matrix still shows authenticated responder/netfn/LUN/checksum differences.
+Run the [loopback example](DEMO.md), [client and response-policy comparisons](COMPARISON.md) and [SDR checks](SDR.md) separately. Their counts cannot be added into a coverage percentage. The response-policy comparison documents differences in responder, NetFn, LUN and checksum handling.
 
-本地还通过原生 41 组、离线及独立模拟示例、三客户端 30 次执行、SDR 33 项输出及 9 项边界、报文策略 24 次执行。不同范围不合并成覆盖率；最后一组依然证明 responder/netfn/LUN/checksum 的接受行为有差异。
+[回环示例](DEMO.md)、[客户端与报文策略对照](COMPARISON.md)和 [SDR 检查](SDR.md)各自独立，不能将用例数相加计算覆盖率。报文策略对照列出响应者、NetFn、LUN 和校验和处理上的差异。
 
 ## Corrections and decisions / 修正与待决定项
 
