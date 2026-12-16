@@ -40,7 +40,7 @@ ipmitool 兼容性计划覆盖完整的参考实现；当前已获准推进参�
 38 个入口包含 `bmc` 别名、`power` 快捷入口、未显示描述的 `echo` 及受 `HAVE_READLINE` 控制的 `shell`。
 `help` 由通用分发器处理，不能仅统计注册表或手册的帮助示例。
 
-**源码固定不等于所有参考构建均已冻结。** 首个无补丁参考程序及 CI 构建流程见 [P1 证据](IPMITOOL_REFERENCE.md)；全依赖/平台及全部接口构建仍未完成。
+**源码固定不等于所有参考构建均已冻结。** 无补丁参考构建及 CI 构建流程见 [P1 证据](IPMITOOL_REFERENCE.md)；全依赖/平台及全部接口构建仍未完成。
 P1 必须记录源码/补丁与二进制哈希、OS/架构、编译器、configure 参数、`config.h`、OpenSSL/FreeIPMI/readline/libsystemd 版本、
 默认接口、全部启用接口、`ENABLE_ALL_OPTIONS`、`HAVE_CRYPTO_SHA256` 和 `ENABLE_FILE_SECURITY`。
 发行版补丁、IANA 厂商数据、OEM 描述文件和环境变量均会影响结果；现有 `ipmitool -V = 1.8.19` 的测试记录不能替代这些资料。
@@ -81,9 +81,9 @@ ipmitool 中不可复现的未定义行为、崩溃或对环境偶然依赖的�
 | Device ID、Chassis Status、raw Sensor Reading | 同一 Python 模拟器上 30 项三客户端对照，记录在 [COMPARISON](COMPARISON.md) | 这 30 项不是全部命令，也不验证 CLI 全输出 |
 | SDR 仓库与 Full/Compact 部分解释 | 历史 SDK 33 项输出对照、9 项仓库边界；直接 CLI 85 次执行/52 叶项。选定 `sensor get`、固定公式、显式标准 `0x70` 因子或阈值、单设备计数和单记录均有[针对性合成复跑入口](READ_ONLY_VERIFICATION.md)；[SDR](SDR.md) | 不代表全量命名/清单、任意 Device SDR 发现与遍历、自动动态或 OEM 换算、共享/桥接、完整参考对齐或阈值写入 |
 | SOL 配置及载荷状态 | 读取选定字段和已报告的载荷实例状态；[进程内检查](READ_ONLY_VERIFICATION.md) | 不支持激活、串口数据流、交互会话、写入或实机验证 |
-| 机箱能力/重启原因、基础 FRU、SEL | 历史阶段 41 组原生测试总数；原诊断 62 次执行/24 项映射；直接 FRU/SEL CLI 88 次执行/53 叶项，含分配信息、阈值/离散及 OEM 输出；[DIAGNOSTICS](DIAGNOSTICS.md) | 完整编码/事件语义、自动发现、其他 CLI、写入及实机仍缺失；FRU 读取策略、分配失败与一致性检查保留差异，不合并为覆盖率 |
-| 自检/全局使能/看门狗/通电计数读取 | 共 46 组原生测试；[管理状态 127 次执行](MANAGEMENT.md)，含 56 项输出、8 项完成码错误映射、11 项本库边界及 1 项显示差异 | 仅类型化 API；CLI、控制、硬件仍缺失；通电计数 float 显示有差异 |
-| GUID 与六项系统信息字符串读取 | 共 50 组原生测试；[身份信息 180 次执行 / 94 叶项](IDENTITY.md)；新增身份 CLI 197 次执行 / 99 叶项：97 项全等、1 项 signed-char 差异、1 项安全边界 | 严格 SDK 保留边界；GUID 时间及 System Info 文本/分块/正完成码 CLI 已对齐，其他构建/权限/OEM 与实机仍待验收 |
+| 机箱能力/重启原因、基础 FRU、SEL | 原诊断 62 次执行/24 项映射；直接 FRU/SEL CLI 88 次执行/53 叶项，含分配信息、阈值/离散及 OEM 输出；[DIAGNOSTICS](DIAGNOSTICS.md) | 完整编码/事件语义、自动发现、其他 CLI、写入及实机仍缺失；FRU 读取策略、分配失败与一致性检查保留差异，不合并为覆盖率 |
+| 自检/全局使能/看门狗/通电计数读取 | [管理状态 127 次执行](MANAGEMENT.md)，含 56 项输出、8 项完成码错误映射、11 项本库边界及 1 项显示差异 | 仅类型化 API；CLI、控制、硬件仍缺失；通电计数 float 显示有差异 |
+| GUID 与六项系统信息字符串读取 | [身份信息 180 次执行 / 94 叶项](IDENTITY.md)；新增身份 CLI 197 次执行 / 99 叶项：97 项全等、1 项 signed-char 差异、1 项安全边界 | 严格 SDK 保留边界；GUID 时间及 System Info 文本/分块/正完成码 CLI 已对齐，其他构建/权限/OEM 与实机仍待验收 |
 | 通道信息/访问策略/套件列表读取 | 原 SDK 178 次执行 / 108 叶项；直接 channel info/getciphers CLI 198 次执行/99 叶项，含 77 项输出及请求序列对照；[CHANNEL](CHANNEL.md) | C20 部分实现；getaccess 见下行，authcap/控制/写入及实机仍缺失；多未知算法别名、畸形前缀和部分输出有差异 |
 | 用户权限/名字/记录/枚举 | 原 SDK 174 次执行 / 104 叶项；直接用户/访问 CLI 130 次执行/67 叶项，含 55 项输出及请求序列对照；[USERS](USERS.md) | C19/C20 仍部分实现；控制/非 ASCII 名字与失败后部分输出有差异，写入/密码测试/其他通道 CLI/实机缺失 |
 | 会话信息/枚举 | 原 SDK 283 次执行 / 186 叶项；直接 session info CLI 360 次执行/180 叶项，含 126 项输出及请求序列对照；[SESSIONS](SESSIONS.md) | C21 仍部分实现/有差异；PPP 端口、非法长度和部分输出保留差异，handle 截断已对齐；完整默认行为/其他传输/实机缺失 |
@@ -97,9 +97,9 @@ ipmitool 中不可复现的未定义行为、崩溃或对环境偶然依赖的�
 | 请求者地址宽容策略 | 24 项报文策略对照 | 已知对 responder、netfn/LUN、IPMI checksum 的处理仍与参考不同 |
 
 实现提交 `81a7728` 的[确切 CI](https://github.com/pangbit/moonipmi/actions/runs/42971333879)在 Ubuntu 24.04 和 macOS 15 通过。
-两平台有 native 检查/测试/构建和本地模拟交互；ipmitool/Go/SDR/诊断/地址对照只在 Linux CI 执行，macOS 有另行记录的本地对照。
+两平台有 native 检查/测试/构建和本地模拟交互；ipmitool/Go/SDR/诊断/地址对照只在 Linux CI 执行。
 固定 go-ipmi BMC 缺少 Get Sensor Reading，完整三读未通过；它也不是全功能基准。
-没有真实 BMC、完整平台认证或外部安全审计证据；P1 已使用绑定哈希的参考程序重跑上述本地子集，精确提交的 CI 证据另行记录。
+没有真实 BMC、完整平台认证或外部安全审计证据。[P1 指南](IPMITOOL_REFERENCE.md)说明了如何用绑定哈希的参考程序复现上述子集检查。
 
 ## 4. 分阶段实施建议 / Stages for review
 

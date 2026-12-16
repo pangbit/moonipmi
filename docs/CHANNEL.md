@@ -215,7 +215,7 @@ python3 tools/channel_check.py --cli \
   --output _build/channel-cli-comparison.json
 ```
 
-Local checks passed **55 native test groups**. The new report contains **178 actual
+The synthetic report contains **178 actual
 client executions / 108 leaves**: **61 output projections, 2 raw projections,
 9 rejection projections, 10 moon-only boundaries and 26 retained differences**.
 It checks exact read payloads and page data, all returned fields including reserved
@@ -225,7 +225,7 @@ platforms run this checker and retain its binary/profile identities, argv, compl
 outputs/exits and authenticated traces. The allowlist contains only these reads
 plus session/discovery housekeeping. The adapter is localhost-only.
 
-本地通过 **55 组原生测试**。新报告包含 **178 次实际客户端执行、108 个叶项**：
+合成对照报告包含 **178 次实际客户端执行、108 个叶项**：
 **61 项输出映射、2 项原始值映射、9 项拒绝映射、10 项本库边界及 26 项保留差异**。
 验证精确请求及分页数据、全部返回字段及保留位、文本/CSV 映射、缺失/权限错误、坏长度/记录、
 部分失败、协议页数上限、字节限制与整体时限。两个 CI 平台均执行并保留构建身份、完整调用/

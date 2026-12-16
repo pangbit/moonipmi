@@ -218,7 +218,7 @@ python3 tools/network_status_check.py --cli \
   --output _build/authcap-cli-comparison.json
 ```
 
-Local native tests total **64 passing groups**. **291 actual-client executions /
+**291 actual-client executions /
 158 leaves** record **105 output projections, 6 raw projections, 18 rejection
 projections, 17 moon-only boundaries, 8 differences and 4 short-response
 observations**. Coverage includes all 64 authentication masks, selected status/
@@ -230,7 +230,7 @@ Both CI platforms run the checker and archive build identities, exact argv,
 output bytes, exits, request/response traces and elapsed times. The fixture rejects
 any counter-clear selector and verifies the authenticated role is unchanged.
 
-本地共 **64 组原生测试通过**。**291 次实际客户端执行、158 个叶项**记录 **105 项输出映射、
+**291 次实际客户端执行、158 个叶项**记录 **105 项输出映射、
 6 项 raw、18 项拒绝映射、17 项本库边界、8 项差异和 4 项短响应观察**。覆盖全部 64 种认证掩码、
 选定状态/支持位组合、全部合法查询权限、通道端点、显式非扩展查询、回退完成码结果、不同/零/最大
 计数、两种 LAN 类型、类型变化、两个预检查拒绝位置、坏数据和整体超时，尚非穷尽矩阵。

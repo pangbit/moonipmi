@@ -174,7 +174,7 @@ python3 tools/session_check.py --cli \
   --output _build/session-cli-comparison.json
 ```
 
-Local native checks pass **61 test groups**. The session checker records
+The session checker records
 **283 actual client executions / 186 leaves**: **116 output projections, two raw
 projections, 12 rejection projections, 12 moon-only boundaries, 43 differences
 and one reference-only observation**. It covers the selector endpoints, all
@@ -187,7 +187,7 @@ Session Info and session/discovery housekeeping are allowed in the fixture.
 Deadline cases allow a valid one- or two-read prefix while requiring failure,
 no partial result, local abort and bounded elapsed time.
 
-本地 **61 组原生测试**通过。新检查记录 **283 次实际客户端执行、186 个叶项**：
+会话检查记录 **283 次实际客户端执行、186 个叶项**：
 **116 项输出映射、2 项 raw、12 项拒绝映射、12 项本库边界、43 项差异及 1 项参考单侧观察**。
 覆盖选择器端点、全部权限/辅助半字节、串口活动、零/满计数及动态计数、五种解码布局、完成码
 例外、坏响应、上限和整体时限；并非所有组合或全部 32 位 ID 穷举。两个 CI 平台均执行并保留

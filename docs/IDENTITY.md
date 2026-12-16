@@ -152,7 +152,7 @@ python3 tools/identity_check.py \
   --output _build/identity-comparison.json
 ```
 
-The local macOS run passed **50 native test groups** and recorded **180 real client
+The synthetic comparison records **180 real client
 executions / 94 leaves**: **62 output projections, 5 rejection projections,
 8 moon-only boundaries and 19 retained differences**. The report freezes the UTC
 year, records all argv/stdout/stderr/exits, typed results, request/response traces
@@ -163,7 +163,7 @@ completion errors, metadata/length faults, limits and a whole-operation timeout.
 The checker accepts either observed signedness outcome for length 128 and records
 it explicitly; counts can therefore differ with the reference build.
 
-本地 macOS 通过 **50 组原生测试**；差分报告包含 **180 次实际客户端执行、94 个叶项**：
+差分报告包含 **180 次实际客户端执行、94 个叶项**：
 **62 项输出映射、5 项拒绝映射、8 项本库边界及 19 项保留差异**。报告冻结 UTC 年份，保留
 完整调用、输出、退出码、类型化结果、报文 trace 和构建身份。覆盖 GUID 各版本/编码/检测顺序
 与时间边界，以及六个字符串参数、分块和长度边界、编码/零字节/填充、完成码、元数据/长度错误、

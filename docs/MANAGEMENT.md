@@ -126,9 +126,9 @@ python3 tools/management_check.py \
   --output _build/management-comparison.json
 ```
 
-Local checks passed 46 native test groups. The new independent synthetic fixture executes the actual reference and library against identical reset input. Its **127 executions** record **56 successful output projections, eight completion-error projections, 11 moonipmi-only length boundaries and one retained display difference**. Self-test cases cover every standard failure bit and all reference result categories; enables cover each bit; watchdog covers all use/action/interrupt values, running/logging states, expiration bits and countdown boundaries; POH covers units, unsigned values and the precision difference.
+The independent synthetic fixture executes the actual reference and library against identical reset input. Its **127 executions** record **56 successful output projections, eight completion-error projections, 11 moonipmi-only length boundaries and one retained display difference**. Self-test cases cover every standard failure bit and all reference result categories; enables cover each bit; watchdog covers all use/action/interrupt values, running/logging states, expiration bits and countdown boundaries; POH covers units, unsigned values and the precision difference.
 
-本地通过 46 组原生测试。新独立模拟器让两个实际客户端分别读取相同初始输入。**127 次执行**记录 **56 项成功输出映射、8 项完成码错误映射、11 项仅 moonipmi 的长度边界、1 项保留的显示差异**。覆盖自检全部标准错误位和参考结果类别、使能各位、看门狗全部用途/动作/中断值及状态/计数边界、通电倍率/无符号数及精度差异。
+独立模拟器让两个实际客户端分别读取相同初始输入。**127 次执行**记录 **56 项成功输出映射、8 项完成码错误映射、11 项仅 moonipmi 的长度边界、1 项保留的显示差异**。覆盖自检全部标准错误位和参考结果类别、使能各位、看门狗全部用途/动作/中断值及状态/计数边界、通电倍率/无符号数及精度差异。
 
 The report records binary/profile identities, exact argv/stdout/stderr/exit codes, typed values and request/response traces. It requires one requested read per invocation and an allowlist that excludes control commands. Both CI platforms run the checker and retain its report. These are typed API/output projections; neither a family-level PASS nor a compatible CLI is claimed. The subsequent [identity-read batch](IDENTITY.md) adds GUID and six System Info strings with retained differences; management controls and the full CLI are still missing.
 

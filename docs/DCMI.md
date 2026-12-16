@@ -141,17 +141,17 @@ python3 tools/diagnostics_check.py --dcmi \
   --output _build/dcmi-cli-comparison.json
 ```
 
-Local macOS and Linux verification passed **134 native test groups** and the
-checker above. Both CI platforms run this checker. Reports retain
-reference/implementation identities, exact argv, stdout/stderr bytes, exits, authenticated request traces
-and elapsed time. The command allowlist contains only session housekeeping,
-reference discovery and the two DCMI reads; the adapter binds localhost only.
-No Mooncakes package was published.
+The `--dcmi` checker runs only `dcmi discover` and `dcmi get_temp_reading` on
+loopback. It also allows session housekeeping and reference discovery. The
+report records both executable identities, exact arguments, stdout/stderr
+bytes, exit codes, authenticated request traces and elapsed time. The workflow
+at `3092964` included this comparison on Linux and macOS. The
+[current offline workflow](QUICKSTART.md#offline-review) skips it.
 
-本地 macOS/Linux 均通过 **134 组原生测试**及上述检查。两个 CI 平台均执行该检查。
-报告保留参考/实现身份、精确参数、stdout/stderr 字节、退出码、
-认证请求 trace 和耗时。命令白名单仅包含会话维护、参考发现及这两个 DCMI 读取；适配器只绑定
-本机。未发布 Mooncakes 包。
+`--dcmi` 检查器仅在回环接口上对照 `dcmi discover` 和 `dcmi get_temp_reading`，
+另允许会话维护和参考程序的发现请求。报告记录双方程序身份、精确参数、stdout/stderr 字节、
+退出码、认证请求轨迹和耗时。`3092964` 的工作流在 Linux 和 macOS 上均配置了此项对照，
+[当前离线流程](QUICKSTART.md#offline-review)不运行该项。
 
 Pinned sources: [DCMI requests, tables and rendering](https://github.com/ipmitool/ipmitool/blob/19d78782d795d0cf4ceefe655f616210c9143e62/lib/ipmi_dcmi.c),
 [DCMI group and command identifiers](https://github.com/ipmitool/ipmitool/blob/19d78782d795d0cf4ceefe655f616210c9143e62/include/ipmitool/ipmi_dcmi.h),

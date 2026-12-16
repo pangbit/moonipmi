@@ -182,7 +182,7 @@ python3 tools/user_check.py --cli \
   --output _build/user-cli-comparison.json
 ```
 
-Local checks pass **58 native test groups**. The new fixture records **174 actual
+The synthetic fixture records **174 actual
 client executions / 104 leaves**: **57 output projections, 5 raw projections,
 12 rejection projections, 15 moon-only boundaries, 12 partial-output differences
 and 3 unescaped-name observations**. It covers all privilege nibbles, enable states,
@@ -196,7 +196,7 @@ The 200 ms deadline cases accept the valid one- or two-request prefix, since CI
 scheduling may consume the first response budget; failure, no partial result and
 bounded elapsed time remain required.
 
-本地通过 **58 组原生测试**。新模拟器记录 **174 次实际客户端执行、104 个叶项**：
+合成模拟器记录 **174 次实际客户端执行、104 个叶项**：
 **57 项输出映射、5 项原始值映射、12 项拒绝映射、15 项本库边界、12 项部分输出差异及 3 项
 未转义名字观察**。覆盖全部权限半字节、启用状态、访问位、零/满计数、两种扫描规则、动态计数、
 名字字节及 0xcc、坏响应/权限拒绝、后续失败、上限与时限。两个 CI 平台均执行；报告保留构建身份、
